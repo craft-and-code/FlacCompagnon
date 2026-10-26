@@ -1,8 +1,8 @@
 //! The DSD branch of the analysis pipeline.
 //!
 //! Separate from the PCM path in [`super`] because almost nothing is shared:
-//! the container is parsed by hand rather than probed, decoding needs an
-//! external ffmpeg, only one of the three detections can even apply, and the
+//! the container is parsed by hand rather than probed, decoding uses the
+//! shared native DSD decoder, only one of the three detections can even apply, and the
 //! badge is granted on different grounds. The two only meet at
 //! [`FileAnalysis`], which both fill in.
 //!
@@ -16,7 +16,7 @@ use crate::decode;
 use crate::dsd as dsd_format;
 use crate::types::{FileAnalysis, ScanOptions};
 
-/// ffmpeg decodes a 1-bit DSD stream to PCM at one eighth of its rate
+/// The shared measurement profile decodes a 1-bit DSD stream to PCM at one eighth of its rate
 /// (352.8 kHz for DSD64). The spectral analysis must use *that* rate, not the
 /// 1-bit rate from the header.
 const DSD_TO_PCM_DIVISOR: u32 = 8;
@@ -26,14 +26,18 @@ const DSD_TO_PCM_DIVISOR: u32 = 8;
 /// anything under 23 kHz is the former.
 const CD_NYQUIST_CEILING_HZ: f64 = 23_000.0;
 
-/// Exact DSF/DFF header verification plus, when ffmpeg is available, a content
+/// Exact DSF/DFF header verification plus a native wideband content
 /// check on the decoded PCM (the PCM-source brick wall).
 pub(super) fn analyze(
     path: &Path,
     opts: &ScanOptions,
     result: &mut FileAnalysis,
     selection: crate::AnalysisSelection,
+    cancelled: &(dyn Fn() -> bool + Sync),
 ) {
+    if !admit(result, cancelled) {
+        return;
+    }
     let info = match dsd_format::parse(path) {
         Ok(i) => i,
         Err(e) => {
@@ -41,6 +45,9 @@ pub(super) fn analyze(
             return;
         }
     };
+    if !admit(result, cancelled) {
+        return;
+    }
     result.format = info.label();
     result.sample_rate = info.sample_rate;
     result.channels = info.channels;
@@ -57,23 +64,42 @@ pub(super) fn analyze(
         );
     } else if !content_selection.audio() {
         return;
-    } else if let Some(ffmpeg) = &opts.ffmpeg {
+    } else if let Some(outcome) = {
         let decoded_rate = (info.sample_rate / DSD_TO_PCM_DIVISOR).max(1);
-        match decode::decode_and_analyze_dsd_selected(
-            ffmpeg,
-            path,
-            info.channels,
-            decoded_rate,
-            content_selection,
-        ) {
+        if aede_audio::dsd::supports_pcm_profile(info.sample_rate, info.channels) {
+            Some(decode::decode_and_analyze_dsd_selected(
+                path,
+                info.channels,
+                decoded_rate,
+                content_selection,
+                cancelled,
+            ))
+        } else {
+            opts.ffmpeg.as_deref().map(|ffmpeg| {
+                decode::dsd::decode_and_analyze_dsd_selected(
+                    ffmpeg,
+                    path,
+                    info.channels,
+                    decoded_rate,
+                    content_selection,
+                    cancelled,
+                )
+            })
+        }
+    } {
+        let decoded_rate = (info.sample_rate / DSD_TO_PCM_DIVISOR).max(1);
+        match outcome {
             Ok(outcome) => {
-                analyzed = true;
-                // The DFF header carries a byte size, not a sample count, so
-                // its duration is often unavailable until the audio is decoded.
+                // Retain exact source duration when known; the decoded PCM
+                // clock rounds a partial final DSD byte up to a whole frame.
                 if result.duration_secs == 0.0 {
                     result.duration_secs = outcome.duration_secs;
                 }
                 let summary = outcome.analyzer.finish(decoded_rate, None);
+                if !admit(result, cancelled) {
+                    return;
+                }
+                analyzed = true;
                 result.cutoff_hz = Some(summary.cutoff_hz);
                 result.cutoff_ratio = Some(summary.cutoff_ratio);
                 result.clipping = summary.clipping.clone();
@@ -119,10 +145,13 @@ pub(super) fn analyze(
     } else {
         result.detections = verdict(
             false,
-            "DSD header verified. Install ffmpeg to enable the content authenticity check.",
+            "DSD header verified. Native content analysis currently supports uncompressed DSD64/128 mono/stereo.",
         );
     }
 
+    if !admit(result, cancelled) {
+        return;
+    }
     // DSD badge: header authentic and content not flagged as PCM-sourced.
     // "(unverified)" when only the header could be checked, so the badge never
     // claims more than was actually measured.
@@ -132,6 +161,15 @@ pub(super) fn analyze(
         } else {
             format!("{} (unverified)", info.label())
         });
+    }
+}
+
+fn admit(result: &mut FileAnalysis, cancelled: &(dyn Fn() -> bool + Sync)) -> bool {
+    if cancelled() {
+        result.error = Some("decode error: cancelled".into());
+        false
+    } else {
+        true
     }
 }
 

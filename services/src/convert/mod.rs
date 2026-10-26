@@ -8,8 +8,9 @@
 //!
 //! FLAC uses the pure-Rust `flacenc` encoder. Opus and MP3 vendor their C
 //! codecs; building Opus requires the autotools documented in the README.
-//! DSD sources fail with [`ConvertError::Unsupported`] because the shared PCM
-//! decoder does not handle them.
+//! DSD conversion remains outside this workflow even though the shared decoder
+//! supports DSD for analysis/playback. Both DSD content and declared DSD extensions
+//! fail with [`ConvertError::Unsupported`] before any PCM decode or output write.
 //!
 //! Source tags are always copied. A metadata failure returns a warning in
 //! [`ConvertOutcome`] while preserving the converted audio. Encoders live in
@@ -192,19 +193,17 @@ pub fn convert_file(
 ) -> Result<ConvertOutcome, ConvertError> {
     let name = || src.display().to_string();
 
-    if matches!(lower_ext(src).as_deref(), Some("dsf" | "dff")) {
+    // Cancellation precedes even the signature probe: queued work must not
+    // reopen its source after the caller has already stopped the transfer.
+    if is_cancelled() {
+        return Err(ConvertError::Cancelled(name()));
+    }
+    if matches!(lower_ext(src).as_deref(), Some("dsf" | "dff")) || decode::has_dsd_signature(src) {
         return Err(ConvertError::Unsupported(
             name(),
             "DSD conversion isn't supported yet".to_string(),
         ));
     }
-    // Checked before the source is even opened, not only inside the decode
-    // loop: a worker that picks up its next file just as Cancel lands should
-    // not pay for opening and probing it first.
-    if is_cancelled() {
-        return Err(ConvertError::Cancelled(name()));
-    }
-
     let pcm = pcm::decode_cancellable(src, is_cancelled)?;
     if is_cancelled() {
         return Err(ConvertError::Cancelled(name()));

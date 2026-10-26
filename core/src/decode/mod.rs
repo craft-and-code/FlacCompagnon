@@ -11,8 +11,8 @@
 //!   lives here rather than under `analysis/` because this is where it is
 //!   decided: the MD5 comparison is part of the FLAC decode, by design, so
 //!   the file is read once for both the hash and the measurements.
-//! * [`dsd`] — DSD (DSF/DFF), which Symphonia cannot decode; ffmpeg converts
-//!   the 1-bit stream to PCM and we analyze that.
+//! * [`dsd_native`] — shared native DSD64/128 wideband measurement input.
+//! * [`dsd`] — optional legacy external input for other DSD profiles.
 //! * [`playback`] — decoding for the preview player rather than for analysis:
 //!   whole-file and progressive variants, no analyzer involved.
 //! * [`probe`] — the shared "open the file, find its default track" step, plus
@@ -28,6 +28,7 @@
 
 pub mod container;
 pub mod dsd;
+pub mod dsd_native;
 pub mod flac;
 pub mod flac_md5;
 pub mod pcm;
@@ -39,11 +40,11 @@ use crate::analysis::analyzer::StreamAnalyzer;
 use std::ffi::OsStr;
 use std::process::Command;
 
-pub(crate) use dsd::decode_and_analyze_dsd_selected;
+pub(crate) use dsd_native::decode_and_analyze_dsd_selected;
 pub(crate) use flac::decode_and_analyze_flac_selected;
 pub(crate) use stream::decode_and_analyze_selected;
 
-pub use container::{detect_container, ext_canonical};
+pub use container::{detect_container, ext_canonical, has_dsd_signature};
 pub use dsd::decode_and_analyze_dsd;
 pub use flac::{decode_and_analyze_flac, decode_flac_to_pcm, flac_md5_signature, verify_flac_md5};
 pub use flac_md5::FlacMd5Status;

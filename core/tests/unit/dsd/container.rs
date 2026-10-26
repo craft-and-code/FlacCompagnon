@@ -4,12 +4,29 @@ fn parse_dff(bytes: &[u8]) -> Result<DsdInfo, AnalysisError> {
     parse_dff_reader(&mut std::io::Cursor::new(bytes), bytes.len() as u64)
 }
 
-/// Build a minimal valid DSF header (the exact layout our parser reads).
+// Exercise the real descriptor-based parser with sparse payloads. Test headers
+// remain small even for the retained one-minute duration case.
+fn parse_dsf(bytes: &[u8]) -> Result<DsdInfo, AnalysisError> {
+    let directory = tempfile::tempdir()?;
+    let path = directory.path().join("source.dsf");
+    std::fs::write(&path, bytes)?;
+    if bytes.len() == 92 {
+        let length = u64::from_le_bytes(bytes[12..20].try_into().unwrap());
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&path)?
+            .set_len(length)?;
+    }
+    parse(&path)
+}
+
+/// A spec-derived DSF header, including its padded payload extent.
 fn dsf_header(rate: u32, channels: u32, samples: u64) -> Vec<u8> {
     let mut v = Vec::new();
     v.extend(b"DSD ");
     v.extend(28u64.to_le_bytes());
-    v.extend(0u64.to_le_bytes()); // total size (unused by parser)
+    let payload = samples.div_ceil(8).div_ceil(4096) * 4096 * u64::from(channels);
+    v.extend((92 + payload).to_le_bytes()); // total file size
     v.extend(0u64.to_le_bytes()); // metadata ptr
     v.extend(b"fmt ");
     v.extend(52u64.to_le_bytes());
@@ -22,6 +39,8 @@ fn dsf_header(rate: u32, channels: u32, samples: u64) -> Vec<u8> {
     v.extend(samples.to_le_bytes());
     v.extend(4096u32.to_le_bytes());
     v.extend(0u32.to_le_bytes());
+    v.extend(b"data");
+    v.extend((payload + 12).to_le_bytes());
     v
 }
 
@@ -71,11 +90,13 @@ fn chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
     bytes
 }
 
-fn dff_header(properties: &[u8]) -> Vec<u8> {
+fn dff_header(properties: &[u8], compression: &[u8; 4]) -> Vec<u8> {
     let mut form = b"DSD ".to_vec();
+    form.extend(chunk(b"FVER", &[1, 5, 0, 0]));
     let mut prop = b"SND ".to_vec();
     prop.extend(properties);
     form.extend(chunk(b"PROP", &prop));
+    form.extend(chunk(compression, &[0; 4]));
     chunk(b"FRM8", &form)
 }
 
@@ -93,12 +114,19 @@ fn sound_properties(compression: &[u8; 4]) -> Vec<u8> {
 #[test]
 fn parses_dff_header() {
     for (compression, expected_dst) in [(b"DSD ", false), (b"DST ", true)] {
-        let header = dff_header(&sound_properties(compression));
+        let header = dff_header(&sound_properties(compression), compression);
         let info = parse_dff(&header).expect("valid header from the format specification");
         assert_eq!(info.container, "DFF");
         assert_eq!(info.multiple, 128);
         assert_eq!(info.channels, 2);
         assert_eq!(info.dst_compressed, expected_dst);
+        assert_eq!(info.sample_count, (!expected_dst).then_some(16));
+        let duration = if expected_dst {
+            0.0
+        } else {
+            16.0 / f64::from(2 * DSD64_RATE)
+        };
+        assert_eq!(info.duration_secs(), duration);
     }
 }
 
@@ -138,13 +166,13 @@ fn dff_fields_cannot_read_bytes_outside_their_declared_chunk() {
         let mut properties = sound_properties(b"DSD ");
         properties[at..at + 8].copy_from_slice(&size.to_be_bytes());
         assert!(
-            parse_dff(&dff_header(&properties)).is_err(),
+            parse_dff(&dff_header(&properties, b"DSD ")).is_err(),
             "field at {at}"
         );
     }
-    let mut header = dff_header(&sound_properties(b"DSD "));
+    let mut header = dff_header(&sound_properties(b"DSD "), b"DSD ");
     // PROP now ends before the first property's four-byte sample-rate field.
-    header[20..28].copy_from_slice(&16u64.to_be_bytes());
+    header[36..44].copy_from_slice(&16u64.to_be_bytes());
     assert!(parse_dff(&header).is_err());
 }
 
@@ -152,15 +180,15 @@ fn dff_fields_cannot_read_bytes_outside_their_declared_chunk() {
 fn dff_rejects_missing_and_duplicate_compression_properties() {
     let mut properties = sound_properties(b"DST ");
     properties.truncate(38); // FS plus CHNL, without mandatory CMPR.
-    assert!(parse_dff(&dff_header(&properties)).is_err());
+    assert!(parse_dff(&dff_header(&properties, b"DSD ")).is_err());
     let mut properties = sound_properties(b"DSD ");
     properties.extend(chunk(b"CMPR", b"DST \0"));
-    assert!(parse_dff(&dff_header(&properties)).is_err());
+    assert!(parse_dff(&dff_header(&properties, b"DSD ")).is_err());
 }
 
 #[test]
 fn every_truncated_dff_property_header_is_rejected_without_panicking() {
-    let header = dff_header(&sound_properties(b"DSD "));
+    let header = dff_header(&sound_properties(b"DSD "), b"DSD ");
     for end in 0..header.len() {
         assert!(parse_dff(&header[..end]).is_err(), "{end}-byte prefix");
     }
@@ -210,4 +238,17 @@ fn dff_with_overflowing_chunk_size_terminates() {
     v.extend(b"SND ");
     v.extend([0u8; 64]);
     assert!(parse_dff(&v).is_err());
+}
+
+#[test]
+fn dff_checks_the_audio_extent_after_sound_properties() {
+    let valid = dff_header(&sound_properties(b"DSD "), b"DSD ");
+    let audio = valid.len() - 16;
+    for size in [0u64, 3, 5, u64::MAX] {
+        let mut source = valid.clone();
+        source[audio + 4..audio + 12].copy_from_slice(&size.to_be_bytes());
+        assert!(parse_dff(&source).is_err(), "invalid audio size {size}");
+    }
+    assert!(parse_dff(&dff_header(&sound_properties(b"DSD "), b"DST ")).is_err());
+    assert!(parse_dff(&valid).is_ok());
 }

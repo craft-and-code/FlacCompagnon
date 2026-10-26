@@ -4,8 +4,8 @@
 //! The progressive reader delegates to aede-audio. The whole-file helper remains
 //! for explicit conversion/analysis workflows; preview playback never uses it.
 //!
-//! DSD (`.dsf`/`.dff`) is not handled here — Symphonia cannot decode it, and
-//! callers check for it before getting this far.
+//! DSD measurement input uses the shared wideband profile; the minimal device
+//! player independently selects its ultrasonic-filtered listening profile.
 
 use std::path::Path;
 

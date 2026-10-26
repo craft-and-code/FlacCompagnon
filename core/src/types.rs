@@ -240,16 +240,15 @@ pub struct FolderReport {
 /// ```
 /// use flaccompagnon_core::ScanOptions;
 ///
-/// // Defaults: recurse, verify FLAC MD5, no ffmpeg (DSD headers only).
+/// // Defaults: recurse, verify FLAC MD5, native DSD64/128 content.
 /// let opts = ScanOptions::default();
 /// assert!(opts.recursive);
 /// assert!(opts.verify_flac_md5);
 /// assert!(opts.ffmpeg.is_none());
 ///
-/// // Skim a single folder, and enable DSD content analysis.
+/// // Skim a single folder; native DSD content needs no extra option.
 /// let quick = ScanOptions {
 ///     recursive: false,
-///     ffmpeg: Some("/opt/homebrew/bin/ffmpeg".into()),
 ///     ..ScanOptions::default()
 /// };
 /// assert!(!quick.recursive);
@@ -262,8 +261,8 @@ pub struct ScanOptions {
     /// decode pass (near-free, since analysis decodes every sample anyway).
     /// When false, only the signature's presence is reported.
     pub verify_flac_md5: bool,
-    /// Path to an `ffmpeg` binary, used to decode DSD (DSF/DFF) content.
-    /// `None` limits DSD files to exact header verification.
+    /// Legacy optional external decoder setting. Native DSD64/128 mono/stereo
+    /// content analysis does not use an external executable.
     pub ffmpeg: Option<String>,
 }
 

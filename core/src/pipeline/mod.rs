@@ -59,7 +59,8 @@ pub fn analyze_file(path: &Path, opts: &ScanOptions) -> FileAnalysis {
 }
 
 /// Analyze a file, allowing the expensive codec sweeps to stop between alignments.
-/// The initial streaming decode does not yet support cancellation.
+/// Native DSD checks cancellation during progressive decoding. Other initial
+/// decodes and whole-file fingerprint reads do not yet support interruption.
 pub fn analyze_file_cancellable(
     path: &Path,
     opts: &ScanOptions,
@@ -84,16 +85,27 @@ fn analyze_selected_cancellable(
     selection: AnalysisSelection,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> FileAnalysis {
-    let mut result = skeleton(path, selection.enabled(Kind::Fingerprints));
-
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
         .map(|e| e.to_ascii_lowercase())
         .unwrap_or_default();
 
+    let dsd_input = decode::has_dsd_signature(path);
+    let cancelled_dsd = dsd_input && selection.audio() && cancelled();
+    let mut result = skeleton(
+        path,
+        selection.enabled(Kind::Fingerprints) && !cancelled_dsd,
+    );
+    if cancelled_dsd {
+        result.error = Some("decode error: cancelled".into());
+        flag_container_mismatch(path, &mut result, false);
+        result.restrict_to(selection);
+        return result;
+    }
+
     if !selection.audio() {
-        if ext == "flac" && selection.enabled(Kind::FlacMd5) {
+        if ext == "flac" && !dsd_input && selection.enabled(Kind::FlacMd5) {
             match decode::verify_flac_md5(path, opts.verify_flac_md5) {
                 Ok(status) => result.flac_md5 = Some(status),
                 Err(error) => {
@@ -107,10 +119,10 @@ fn analyze_selected_cancellable(
         return result;
     }
 
-    // DSD files take a dedicated path: exact header verification, then (when
-    // ffmpeg is available) content analysis on the decoded PCM.
-    if ext == "dsf" || ext == "dff" {
-        dsd::analyze(path, opts, &mut result, selection);
+    // The real signature selects DSD analysis; an incorrect extension remains
+    // a reported mismatch, not a reason to send DSD to a PCM/FLAC decoder.
+    if dsd_input {
+        dsd::analyze(path, opts, &mut result, selection, cancelled);
         flag_container_mismatch(path, &mut result, false);
         result.restrict_to(selection);
         return result;

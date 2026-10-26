@@ -70,6 +70,14 @@ pub fn detect_container(path: &Path) -> Option<&'static str> {
     None
 }
 
+/// Recognize DSD by content before choosing its dedicated decoder.
+/// Refuse special files before the signature probe can open them.
+/// This recognizes the header only; the selected reader still validates the file.
+pub fn has_dsd_signature(path: &Path) -> bool {
+    std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file())
+        && matches!(detect_container(path), Some("DSF" | "DFF"))
+}
+
 /// Canonical container name expected from a file's extension.
 pub fn ext_canonical(path: &Path) -> Option<&'static str> {
     match lower_ext(path).as_deref() {

@@ -28,7 +28,7 @@ pub struct DsdInfo {
     pub sample_rate: u32,
     /// Channel count declared by the header.
     pub channels: usize,
-    /// Total 1-bit samples per channel, when the header declares it.
+    /// Valid 1-bit samples per channel, from DSF or the uncompressed DFF extent.
     pub sample_count: Option<u64>,
     /// DSD speed grade: 64, 128, 256… (sample_rate / 44100 rounded).
     pub multiple: u32,
@@ -43,7 +43,7 @@ impl DsdInfo {
     }
 
     /// Track length in seconds, derived from the declared sample count and
-    /// rate; `0.0` when the header didn't declare a sample count.
+    /// rate; `0.0` when a compressed stream has no known source sample count.
     pub fn duration_secs(&self) -> f64 {
         self.sample_count
             .map(|n| n as f64 / self.sample_rate as f64)
@@ -65,12 +65,6 @@ fn rd<const N: usize>(b: &[u8], at: usize) -> Option<[u8; N]> {
 // Fixed-width integer reads, all built on `rd` so none of them can be the one
 // that forgets a bounds check.
 
-fn rd_u32_le(b: &[u8], at: usize) -> Option<u32> {
-    rd(b, at).map(u32::from_le_bytes)
-}
-fn rd_u64_le(b: &[u8], at: usize) -> Option<u64> {
-    rd(b, at).map(u64::from_le_bytes)
-}
 fn rd_u64_be(b: &[u8], at: usize) -> Option<u64> {
     rd(b, at).map(u64::from_be_bytes)
 }
@@ -85,7 +79,19 @@ pub fn parse(path: &Path) -> Result<DsdInfo, AnalysisError> {
     let magic = read_array::<4>(&mut file)?;
     file.seek(SeekFrom::Start(0))?;
     match &magic {
-        b"DSD " => parse_dsf(&read_array::<80>(&mut file)?),
+        b"DSD " => {
+            let source = aede_audio::dsd::inspect_dsf(&mut file)
+                .map_err(|error| AnalysisError::Decode(error.to_string()))?;
+            validate(source.sample_rate, source.channels)?;
+            Ok(DsdInfo {
+                container: "DSF",
+                sample_rate: source.sample_rate,
+                channels: source.channels,
+                sample_count: Some(source.samples),
+                multiple: multiple_of(source.sample_rate),
+                dst_compressed: false,
+            })
+        }
         b"FRM8" => {
             let size = file.metadata()?.len();
             parse_dff_reader(&mut file, size)
@@ -98,52 +104,6 @@ fn read_array<const N: usize>(reader: &mut impl Read) -> Result<[u8; N], Analysi
     let mut bytes = [0; N];
     reader.read_exact(&mut bytes)?;
     Ok(bytes)
-}
-
-/// DSF (Sony): little-endian. Layout: "DSD " chunk (28 bytes), then "fmt "
-/// chunk (52 bytes) holding version, format id, channel type, channel count,
-/// sampling frequency, bits per sample, sample count, block size.
-fn parse_dsf(head: &[u8]) -> Result<DsdInfo, AnalysisError> {
-    const FMT: usize = 28; // "fmt " chunk starts right after the 28-byte DSD chunk
-    const FMT_LEN: usize = 52; // the spec fixes the fmt chunk's size
-
-    // The *whole* fmt chunk has to be there. Checking only the fields we read
-    // would accept a file that stops at byte 72, since the last of them
-    // (sample_count) ends exactly there — but such a file is truncated, and
-    // the block size that follows is part of what makes it a valid DSF.
-    if head.len() < FMT + FMT_LEN {
-        return Err(truncated("DSF"));
-    }
-    if head.get(FMT..FMT + 4) != Some(b"fmt ") {
-        return Err(AnalysisError::Decode("DSF: missing fmt chunk".into()));
-    }
-    if rd_u64_le(head, 4) != Some(28) || rd_u64_le(head, FMT + 4) != Some(FMT_LEN as u64) {
-        return Err(AnalysisError::Decode(
-            "DSF: invalid header chunk size".into(),
-        ));
-    }
-    // The per-field reads below are still bounds-checked rather than trusting
-    // the length test above: one upfront check that every later offset
-    // silently depends on is exactly the pattern that breaks when a field is
-    // added.
-    let channels = rd_u32_le(head, FMT + 24).ok_or_else(|| truncated("DSF"))? as usize;
-    let sample_rate = rd_u32_le(head, FMT + 28).ok_or_else(|| truncated("DSF"))?;
-    let bits = rd_u32_le(head, FMT + 32).ok_or_else(|| truncated("DSF"))?;
-    let sample_count = rd_u64_le(head, FMT + 36).ok_or_else(|| truncated("DSF"))?;
-    if bits != 1 && bits != 8 {
-        return Err(AnalysisError::Decode(format!(
-            "DSF: unexpected bits per sample {bits}"
-        )));
-    }
-    validate(sample_rate, channels)?;
-    Ok(DsdInfo {
-        container: "DSF",
-        sample_rate,
-        channels,
-        sample_count: Some(sample_count),
-        multiple: multiple_of(sample_rate),
-        dst_compressed: false,
-    })
 }
 
 struct DffChunk {
@@ -189,25 +149,58 @@ fn parse_dff_reader(
     reader: &mut (impl Read + Seek),
     file_size: u64,
 ) -> Result<DsdInfo, AnalysisError> {
-    let header = read_array::<16>(reader)?;
-    if header.get(..4) != Some(b"FRM8") || header.get(12..16) != Some(b"DSD ") {
-        return Err(AnalysisError::Decode("not a DFF file".into()));
+    let form_end = aede_audio::dsd::read_dff_header(reader)
+        .map_err(|error| AnalysisError::Decode(error.to_string()))?;
+    if form_end > file_size {
+        return Err(truncated("DFF"));
     }
-    let form_end = rd_u64_be(&header, 4)
-        .and_then(|size| size.checked_add(12))
-        .filter(|end| (16..=file_size).contains(end))
-        .ok_or_else(|| truncated("DFF"))?;
-    let mut pos = 16;
+    let (mut info, mut audio) = (None, None);
+    let mut pos = 32;
     while pos < form_end {
         let chunk = dff_chunk(reader, pos, form_end)?;
-        if &chunk.id == b"PROP" && chunk.size >= 4 && read_array::<4>(reader)? == *b"SND " {
-            return parse_dff_properties(reader, chunk.end);
+        match &chunk.id {
+            b"FVER" => {
+                return Err(AnalysisError::Decode(
+                    "DFF: duplicate format version".into(),
+                ))
+            }
+            b"PROP" if chunk.size >= 4 && read_array::<4>(reader)? == *b"SND " => {
+                if info.is_some() {
+                    return Err(AnalysisError::Decode(
+                        "DFF: duplicate sound properties".into(),
+                    ));
+                }
+                info = Some(parse_dff_properties(reader, chunk.end)?);
+            }
+            b"DSD " | b"DST " if info.is_none() => {
+                return Err(AnalysisError::Decode(
+                    "DFF: audio precedes sound properties".into(),
+                ));
+            }
+            b"DSD " | b"DST " if audio.is_some() => {
+                return Err(AnalysisError::Decode("DFF: duplicate audio".into()));
+            }
+            b"DSD " | b"DST " => audio = Some((chunk.id, chunk.size)),
+            _ => {}
         }
         pos = chunk.next;
     }
-    Err(AnalysisError::Decode(
-        "DFF: missing sound properties".into(),
-    ))
+    let mut info =
+        info.ok_or_else(|| AnalysisError::Decode("DFF: missing sound properties".into()))?;
+    let (kind, size) = audio.ok_or_else(|| AnalysisError::Decode("DFF: missing audio".into()))?;
+    if (kind == *b"DST ") != info.dst_compressed
+        || (!info.dst_compressed && (size == 0 || size % info.channels as u64 != 0))
+    {
+        return Err(AnalysisError::Decode("DFF: invalid audio layout".into()));
+    }
+    if !info.dst_compressed {
+        info.sample_count = Some(
+            (size / info.channels as u64)
+                .checked_mul(8)
+                .ok_or_else(|| AnalysisError::Decode("DFF: sample count overflow".into()))?,
+        );
+    }
+    Ok(info)
 }
 
 fn parse_dff_properties(

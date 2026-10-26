@@ -78,12 +78,12 @@ pub fn audio_description(info: &BasicInfo) -> String {
     format!("{rate} kHz · {depth} · {channels}")
 }
 
-/// Whether a source uses the optional external DSD decoder rather than native PCM decoding.
+/// Whether this DSD source still requires the optional legacy external decoder.
 pub fn requires_dsd_decoder(path: &Path) -> bool {
-    path.extension()
-        .and_then(|value| value.to_str())
-        .is_some_and(|extension| {
-            extension.eq_ignore_ascii_case("dsf") || extension.eq_ignore_ascii_case("dff")
+    crate::decode::has_dsd_signature(path)
+        && crate::dsd::parse(path).is_ok_and(|info| {
+            !info.dst_compressed
+                && !aede_audio::dsd::supports_pcm_profile(info.sample_rate, info.channels)
         })
 }
 
@@ -93,16 +93,24 @@ fn visit(
     sink: &mut dyn FnMut(&[f32]) -> Result<(), AnalysisError>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(BasicInfo, u64), AnalysisError> {
-    if requires_dsd_decoder(path) {
+    if crate::decode::has_dsd_signature(path) {
         let dsd = crate::dsd::parse(path)?;
-        let program = ffmpeg.ok_or_else(|| {
-            AnalysisError::Decode(
-                "DSD content decoding requires FFmpeg; PCM spectrograms do not".into(),
-            )
-        })?;
+        if dsd.dst_compressed {
+            return Err(AnalysisError::Decode(
+                "DST-compressed DFF is unsupported".into(),
+            ));
+        }
         let rate = dsd.sample_rate / 8;
-        let frames =
-            crate::decode::dsd::visit_dsd_pcm(program, path, dsd.channels, rate, sink, cancelled)?;
+        let frames = if aede_audio::dsd::supports_pcm_profile(dsd.sample_rate, dsd.channels) {
+            crate::decode::dsd_native::visit(path, dsd.channels, rate, sink, cancelled)?
+        } else {
+            let program = ffmpeg.ok_or_else(|| {
+                AnalysisError::Decode(
+                    "This DSD rate/layout still requires the optional external decoder".into(),
+                )
+            })?;
+            crate::decode::dsd::visit_dsd_pcm(program, path, dsd.channels, rate, sink, cancelled)?
+        };
         Ok((
             BasicInfo {
                 sample_rate: rate,

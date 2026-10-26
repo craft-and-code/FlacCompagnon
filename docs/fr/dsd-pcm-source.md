@@ -29,3 +29,7 @@ cargo test -p flaccompagnon-core pipeline::dsd
 ```
 
 Utilisez du DSD de provenance connue avec FFmpeg installé. Un simple ton PCM converti en DSD teste le chemin de traitement, mais ne représente pas une référence de DSD natif musical.
+
+## Décodeur natif en préparation
+
+Le profil DSD64/128 mono/stéréo en préparation utilise le décodeur Rust partagé d’Aède sans FFmpeg. Les mesures conservent une large bande à 352,8/705,6 kHz PCM, indépendamment du filtrage d’écoute à 30 kHz. La réponse du filtre diffère du décodeur historique : les signaux synthétiques vérifient les niveaux et la conservation des ultrasons ; les comparaisons sur une bibliothèque réelle restent nécessaires. Une publication coordonnée du socle Aède et de FlacCompagnon doit précéder l’activation dans les builds habituels. Les autres fréquences/configurations déjà gérées peuvent conserver leur décodeur externe optionnel ; DST et les images SACD ISO restent exclus.
