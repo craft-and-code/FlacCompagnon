@@ -180,13 +180,7 @@ pub(super) fn codec_label(codec: CodecType) -> Option<&'static str> {
 /// reports Symphonia's own error rather than a guess.
 pub(super) fn missing_decoder_reason(codec: CodecType) -> Option<&'static str> {
     Some(match codec {
-        // Encoding *to* Opus works (that path uses libopus directly), which is
-        // why this one is worth naming: the app can write a format it cannot
-        // read back, and that asymmetry is otherwise baffling.
-        CODEC_TYPE_OPUS => {
-            "Opus decoding is not supported yet — Symphonia has no Opus decoder \
-             (conversion to Opus does work, it uses libopus directly)"
-        }
+        CODEC_TYPE_OPUS => "Native Opus requires a complete mono/stereo mapping-family-zero stream",
         _ => return None,
     })
 }

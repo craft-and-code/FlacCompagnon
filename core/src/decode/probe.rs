@@ -102,6 +102,10 @@ impl ProbedTrack {
                 }
                 Err(error) => return Err(AnalysisError::Decode(format!("packet error: {error}"))),
             };
+            // A regular-file read or codec call can finish after owner retirement.
+            if cancelled() {
+                return Err(AnalysisError::Decode("cancelled".into()));
+            }
             if packet.track_id() != self.track_id {
                 continue;
             }
@@ -109,10 +113,21 @@ impl ProbedTrack {
                 .decode(&packet)
                 .map_err(|e| AnalysisError::Decode(format!("decode error: {e}")))?;
             validate_decoded_spec(&decoded, sample_rate, channels)?;
+            if cancelled() {
+                return Err(AnalysisError::Decode("cancelled".into()));
+            }
             frames = frames
                 .checked_add(decoded.frames() as u64)
                 .ok_or_else(|| AnalysisError::Decode("audio frame count overflow".into()))?;
             sink(decoded)?;
+        }
+        if cancelled() {
+            return Err(AnalysisError::Decode("cancelled".into()));
+        }
+        if self.params.codec == symphonia::core::codecs::CODEC_TYPE_OPUS
+            && decoder.finalize().verify_ok != Some(true)
+        {
+            return Err(AnalysisError::Decode("incomplete Opus stream".into()));
         }
         Ok(frames)
     }
@@ -133,18 +148,16 @@ impl ProbedTrack {
     }
 
     pub(super) fn make_decoder(&self) -> Result<Box<dyn Decoder>, AnalysisError> {
-        symphonia::default::get_codecs()
-            .make(&self.params, &DecoderOptions::default())
-            .map_err(|e| {
-                // A codec Symphonia can name but not decode gets said plainly
-                // — see `missing_decoder_reason`. Everything else keeps
-                // Symphonia's own wording, which is the honest answer when we
-                // don't know better.
-                AnalysisError::Decode(match missing_decoder_reason(self.params.codec) {
-                    Some(reason) => reason.to_string(),
-                    None => format!("no decoder: {e}"),
-                })
+        aede_audio::decode::make_decoder(&self.params, &DecoderOptions::default()).map_err(|e| {
+            // A codec Symphonia can name but not decode gets said plainly
+            // — see `missing_decoder_reason`. Everything else keeps
+            // Symphonia's own wording, which is the honest answer when we
+            // don't know better.
+            AnalysisError::Decode(match missing_decoder_reason(self.params.codec) {
+                Some(reason) => reason.to_string(),
+                None => format!("no decoder: {e}"),
             })
+        })
     }
 }
 
@@ -230,3 +243,7 @@ pub fn probe_info(path: &Path) -> Result<BasicInfo, AnalysisError> {
         format: format_label(path, codec),
     })
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/decode/probe.rs"]
+mod tests;

@@ -88,14 +88,11 @@ fn opus_extension_is_labelled_by_its_codec() {
     assert_eq!(format_label(Path::new("a.ogg"), Some("Vorbis")), "OGG");
 }
 
-/// Symphonia identifies far more codecs than it decodes. The bare
-/// "unsupported codec" it returns for Opus reads like a corrupt file, so
-/// the one gap we know about is named explicitly — and anything else must
-/// keep falling through to Symphonia's own wording rather than being
-/// guessed at.
+/// Shared Opus decoding has an explicit initial profile; an unsupported
+/// stream explains that boundary rather than claiming no Opus codec exists.
 #[test]
 fn known_missing_decoders_explain_themselves() {
-    let opus = missing_decoder_reason(CODEC_TYPE_OPUS).expect("Opus is a known gap");
+    let opus = missing_decoder_reason(CODEC_TYPE_OPUS).expect("Opus has a bounded native profile");
     assert!(opus.contains("Opus"), "{opus}");
     assert!(missing_decoder_reason(CODEC_TYPE_FLAC).is_none());
     assert!(missing_decoder_reason(CODEC_TYPE_VORBIS).is_none());

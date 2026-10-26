@@ -7,7 +7,7 @@
 //! hi-res sources (88.2/96/176.4/192kHz) are exactly what this app spends
 //! most of its analysis code detecting, so they are a routine input to this
 //! encoder, not an edge case. A source outside the supported set is
-//! resampled first with [`super::resample_linear`] (the same helper
+//! resampled first with [`super::resample_pcm`] (the same helper
 //! [`super::opus`] uses) down to the nearest rate LAME accepts, preferring an
 //! even division (88.2k -> 44.1k, 96k -> 48k, ...) over the closest rate by
 //! raw distance, since that keeps the common hi-res cases landing on the
@@ -52,12 +52,10 @@ pub(super) fn encode(pcm: &PcmAudio, dest: &Path, bitrate_kbps: u32) -> Result<(
     let resampled = if target_rate == pcm.sample_rate {
         Cow::Borrowed(pcm.samples.as_slice())
     } else {
-        Cow::Owned(super::resample_linear(
-            &pcm.samples,
-            pcm.channels,
-            pcm.sample_rate,
-            target_rate,
-        ))
+        Cow::Owned(
+            super::resample_pcm(&pcm.samples, pcm.channels, pcm.sample_rate, target_rate)
+                .map_err(|e| ConvertError::Encode(name(), e))?,
+        )
     };
 
     let mut encoder = Builder::new()

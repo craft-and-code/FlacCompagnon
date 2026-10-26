@@ -60,3 +60,37 @@ fn cancellation_stops_before_opening_the_source() {
     .to_string()
     .contains("cancelled"));
 }
+
+#[test]
+fn shared_native_opus_feeds_analysis_and_spectrograms_without_ffmpeg() {
+    for (name, channels, frames) in [("opus-mono.opus", 1, 12037), ("opus-stereo.opus", 2, 48013)] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/native-opus")
+            .join(name);
+        let before = std::fs::read(&path).unwrap();
+        let (data, info) = analyze_file(
+            &path,
+            &AnalysisOptions {
+                width: 80,
+                height: 65,
+                fft_size: Some(512),
+                ..Default::default()
+            },
+            None,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(data.signal().frames, frames);
+        assert_eq!(info.sample_rate, 48000);
+        assert_eq!(info.channels, channels);
+        let analysis = crate::decode::decode_and_analyze(&path).unwrap();
+        assert!((analysis.duration_secs - frames as f64 / 48000.0).abs() < 1e-10);
+        let calls = std::cell::Cell::new(0);
+        assert!(analyze_file(&path, &AnalysisOptions::default(), None, &|| {
+            calls.set(calls.get() + 1);
+            calls.get() > 5
+        })
+        .is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+}

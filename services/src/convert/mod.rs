@@ -36,7 +36,7 @@ use crate::decode;
 
 pub use cleanup::undo_batch;
 pub use layout::{passthrough_files, plan_batch, ConvertSource};
-pub(crate) use pcm::{f32_to_ints, resample_linear};
+pub(crate) use pcm::{f32_to_ints, resample_pcm};
 
 /// A conversion target format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

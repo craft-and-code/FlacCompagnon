@@ -7,7 +7,7 @@
 //! output format ([`super::opus`]/[`super::mp3`] resample, all four
 //! quantize, every one of them decodes first). The two helpers stay
 //! re-exported from [`super`] so the encoders keep calling
-//! `super::f32_to_ints` / `super::resample_linear` unchanged.
+//! `super::f32_to_ints` / `super::resample_pcm`.
 
 use std::path::Path;
 
@@ -55,46 +55,32 @@ pub(super) fn decode_cancellable(
     })
 }
 
-/// Simple linear-interpolation resampler, shared by [`super::opus`] and
-/// [`super::mp3`] — both formats only accept a short, fixed list of sample
-/// rates (Opus: 8/12/16/24/48kHz; MP3/LAME: the MPEG1/2/2.5 rates), so a
-/// source at any other rate (44.1kHz being the common case for music, and any
-/// of this app's own hi-res detections being another) needs resampling before
-/// either encoder will accept it. Not a mastering-grade resampler with proper
-/// anti-aliasing filtering — a windowed-sinc/polyphase resampler would do
-/// better, at the cost of a filter design neither format's own lossy coding
-/// otherwise needs; both already discard far more information than this
-/// step adds at any ordinary music sample rate, which is why the simpler
-/// approach was judged good enough here — worth revisiting if it turns out
-/// to matter in practice.
-pub(crate) fn resample_linear(
+/// Adapt an explicit file conversion with Aède's existing bandlimited converter.
+/// Supported conversion rates are 8–384 kHz; other profiles fail explicitly.
+/// The helper assembles the requested output, while the shared filter processes
+/// bounded blocks without normalization, volume or another DSP implementation.
+pub(crate) fn resample_pcm(
     samples: &[f32],
     channels: usize,
     from_hz: u32,
     to_hz: u32,
-) -> Vec<f32> {
-    if from_hz == to_hz || channels == 0 {
-        return samples.to_vec();
+) -> Result<Vec<f32>, String> {
+    use aede_audio::dsp::{PcmFormat, RateConverter};
+    let channels_u16 = u16::try_from(channels).map_err(|_| "invalid resampling channel count")?;
+    let format = PcmFormat::new(from_hz, channels_u16).map_err(|e| e.to_string())?;
+    if !samples.len().is_multiple_of(channels) || samples.iter().any(|n| !n.is_finite()) {
+        return Err("resampling requires finite complete PCM frames".into());
     }
-    let frames_in = samples.len() / channels;
-    if frames_in == 0 {
-        return Vec::new();
+    if from_hz == to_hz {
+        return Ok(samples.to_vec());
     }
-    let ratio = to_hz as f64 / from_hz as f64;
-    let frames_out = ((frames_in as f64) * ratio).round().max(1.0) as usize;
-    let mut out = Vec::with_capacity(frames_out * channels);
-    for i in 0..frames_out {
-        let src_pos = i as f64 / ratio;
-        let i0 = (src_pos.floor() as usize).min(frames_in - 1);
-        let i1 = (i0 + 1).min(frames_in - 1);
-        let frac = (src_pos - i0 as f64) as f32;
-        for c in 0..channels {
-            let a = samples[i0 * channels + c];
-            let b = samples[i1 * channels + c];
-            out.push(a + (b - a) * frac);
-        }
+    let mut converter = RateConverter::new(format, to_hz).map_err(|e| e.to_string())?;
+    let mut output = Vec::new();
+    for block in samples.chunks(1024 * channels) {
+        output.extend_from_slice(converter.push(block, false).map_err(|e| e.to_string())?);
     }
-    out
+    output.extend_from_slice(converter.push(&[], true).map_err(|e| e.to_string())?);
+    Ok(output)
 }
 
 /// Converts normalized `[-1.0, 1.0]` samples to signed integers at

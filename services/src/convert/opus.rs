@@ -5,12 +5,9 @@
 //! the container a `.opus` file actually needs in order to be playable at
 //! all.
 //!
-//! Opus only accepts four fixed sample rates (8/12/16/24/48 kHz); a source at
-//! any other rate (44.1 kHz being the common case for music) is resampled to
-//! 48 kHz first with [`super::resample_linear`] — the same plain linear
-//! interpolator [`super::mp3`] also uses, since neither format's own lossy
-//! coding needs a mastering-grade resampler ahead of it (see that function's
-//! own doc comment for the full reasoning).
+//! Opus accepts fixed codec clocks; file exports use 48 kHz. Sources at
+//! another rate pass through Aède's shared bandlimited converter, keeping
+//! ultrasound from folding into the audible band before lossy encoding.
 
 use std::{borrow::Cow, path::Path};
 
@@ -37,6 +34,15 @@ const OGG_SERIAL: u32 = 1;
 /// Encode `pcm` as Ogg Opus to `dest`, at `bitrate_kbps`.
 pub(super) fn encode(pcm: &PcmAudio, dest: &Path, bitrate_kbps: u32) -> Result<(), ConvertError> {
     let name = || dest.display().to_string();
+    let bitrate_bps = bitrate_kbps
+        .checked_mul(1000)
+        .and_then(|value| i32::try_from(value).ok())
+        .ok_or_else(|| {
+            ConvertError::Encode(
+                name(),
+                "Opus bitrate exceeds the supported integer range".into(),
+            )
+        })?;
 
     let channels_enum = match pcm.channels {
         1 => Channels::Mono,
@@ -52,24 +58,30 @@ pub(super) fn encode(pcm: &PcmAudio, dest: &Path, bitrate_kbps: u32) -> Result<(
     let resampled = if pcm.sample_rate == OPUS_SAMPLE_RATE {
         Cow::Borrowed(pcm.samples.as_slice())
     } else {
-        Cow::Owned(super::resample_linear(
-            &pcm.samples,
-            pcm.channels,
-            pcm.sample_rate,
-            OPUS_SAMPLE_RATE,
-        ))
+        Cow::Owned(
+            super::resample_pcm(
+                &pcm.samples,
+                pcm.channels,
+                pcm.sample_rate,
+                OPUS_SAMPLE_RATE,
+            )
+            .map_err(|e| ConvertError::Encode(name(), e))?,
+        )
     };
 
     let mut encoder = Encoder::new(SampleRate::Hz48000, channels_enum, Application::Audio)
         .map_err(|e| ConvertError::Encode(name(), e.to_string()))?;
     encoder
-        .set_bitrate(Bitrate::BitsPerSecond(
-            bitrate_kbps.saturating_mul(1000) as i32
-        ))
+        .set_bitrate(Bitrate::BitsPerSecond(bitrate_bps))
         .map_err(|e| ConvertError::Encode(name(), e.to_string()))?;
     // Opus's own algorithmic delay — folded into the granule position so a
     // decoder can compensate for it, per RFC 7845 §4.
-    let pre_skip = encoder.lookahead().unwrap_or(0).min(u16::MAX as u32) as u16;
+    let pre_skip = u16::try_from(
+        encoder
+            .lookahead()
+            .map_err(|e| ConvertError::Encode(name(), e.to_string()))?,
+    )
+    .map_err(|_| ConvertError::Encode(name(), "Opus delay exceeds header range".into()))?;
 
     let file = std::fs::File::create(dest).map_err(|e| ConvertError::Io(name(), e.to_string()))?;
     let mut writer = PacketWriter::new(file);
@@ -78,10 +90,14 @@ pub(super) fn encode(pcm: &PcmAudio, dest: &Path, bitrate_kbps: u32) -> Result<(
 
     let frame_len = FRAME_SAMPLES_PER_CHANNEL * pcm.channels;
     let mut out_buf = vec![0u8; MAX_PACKET_BYTES];
-    let mut samples_encoded: u64 = pre_skip as u64;
-    // At least one frame even for a near-empty source, so the stream always
-    // gets its `EndStream` packet.
-    let total_frames = resampled.len().div_ceil(frame_len.max(1)).max(1);
+    let source_frames = resampled.len() / pcm.channels;
+    // Encode the algorithmic tail as well as the source: omitting it loses the
+    // final samples after pre-skip, especially at exact packet boundaries.
+    let total_frames = source_frames
+        .checked_add(usize::from(pre_skip))
+        .ok_or_else(|| ConvertError::Encode(name(), "Opus frame count overflow".into()))?
+        .div_ceil(FRAME_SAMPLES_PER_CHANNEL)
+        .max(1);
     let mut padded = vec![0.0; frame_len];
 
     for frame_index in 0..total_frames {
@@ -106,10 +122,12 @@ pub(super) fn encode(pcm: &PcmAudio, dest: &Path, bitrate_kbps: u32) -> Result<(
             .encode_float(frame, &mut out_buf)
             .map_err(|e| ConvertError::Encode(name(), e.to_string()))?;
 
-        let real_samples_this_frame = end.saturating_sub(start) / pcm.channels.max(1);
-        samples_encoded += real_samples_this_frame as u64;
-
         let is_last = frame_index + 1 == total_frames;
+        let samples_encoded = if is_last {
+            source_frames as u64 + u64::from(pre_skip)
+        } else {
+            (frame_index as u64 + 1) * FRAME_SAMPLES_PER_CHANNEL as u64
+        };
         let end_info = if is_last {
             PacketWriteEndInfo::EndStream
         } else {

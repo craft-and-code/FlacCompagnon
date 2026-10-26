@@ -89,7 +89,10 @@ pub(crate) fn decode_and_analyze_selected(
 
     // Prefer the container's declared length; fall back to what we counted
     // when it doesn't declare one (common for streamed/edited files).
-    let duration_secs = if declared_duration > 0.0 {
+    let duration_secs = if probed.params.codec == symphonia::core::codecs::CODEC_TYPE_OPUS {
+        // Opus demuxer n_frames retains pre-skip; analysis counts only playable PCM.
+        frame_count as f64 / sample_rate as f64
+    } else if declared_duration > 0.0 {
         declared_duration
     } else {
         frame_count as f64 / sample_rate as f64

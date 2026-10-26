@@ -1415,6 +1415,7 @@ dependencies = [
 name = "flaccompagnon-services"
 version = "0.10.0"
 dependencies = [
+ "aede-audio",
  "audiopus",
  "base64 0.22.1",
  "claxon",

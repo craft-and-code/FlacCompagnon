@@ -8,6 +8,8 @@ authors.workspace = true
 
 [dependencies]
 flaccompagnon-core = { path = "../core" }
+# Shared bandlimited conversion only; no device or loudness processing.
+aede-audio = { workspace = true, features = ["dsp"] }
 lofty = "0.24"
 base64 = "0.22"
 serde = { version = "1", features = ["derive"] }
