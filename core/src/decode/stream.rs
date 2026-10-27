@@ -93,9 +93,11 @@ pub(crate) fn decode_and_analyze_selected(
     // when it doesn't declare one (common for streamed/edited files).
     let duration_secs = if matches!(
         probed.params.codec,
-        symphonia::core::codecs::CODEC_TYPE_OPUS | symphonia::core::codecs::CODEC_TYPE_ALAC
+        symphonia::core::codecs::CODEC_TYPE_OPUS
+            | symphonia::core::codecs::CODEC_TYPE_ALAC
+            | symphonia::core::codecs::CODEC_TYPE_AAC
     ) {
-        // Opus retains pre-skip; ALAC media ticks can differ from PCM frames.
+        // Opus/AAC exclude priming; ALAC media ticks can differ from PCM frames.
         frame_count as f64 / sample_rate as f64
     } else if declared_duration > 0.0 {
         declared_duration

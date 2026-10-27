@@ -49,6 +49,8 @@ fn cancellation_during_codec_packet_read_never_publishes_retired_pcm() {
     for name in [
         "native-opus/opus-mono.opus",
         "native-opus/opus-stereo.opus",
+        "native-aac/mono441.m4a",
+        "native-aac/stereo48.m4a",
         "native-alac/mono16.m4a",
         "native-alac/stereo24.m4a",
     ] {

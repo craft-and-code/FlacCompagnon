@@ -1,10 +1,4 @@
-//! Opening a file and finding its default audio track.
-//!
-//! This exists because four call sites needed the same twenty lines — probe
-//! the container, take the default track, pull the sample rate and channel
-//! count off its codec parameters — and had four copies of them, which is how
-//! they had already started to drift apart (only one of them disabled gapless
-//! playback, for no stated reason). `ProbedTrack` is that step, once.
+//! Shared container probe and the strict analysis packet visitor.
 
 use std::fs::File;
 use std::path::Path;
@@ -13,8 +7,8 @@ use symphonia::core::audio::{AudioBufferRef, SampleBuffer, SignalSpec};
 use symphonia::core::codecs::{CodecParameters, Decoder, DecoderOptions};
 use symphonia::core::conv::ConvertibleSample;
 use symphonia::core::formats::{FormatOptions, FormatReader};
+#[cfg(test)]
 use symphonia::core::io::MediaSourceStream;
-use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 use symphonia::core::sample::Sample;
 
@@ -38,37 +32,20 @@ pub(super) struct ProbedTrack {
 /// packet, so the setting cannot affect its answer either way.
 pub(super) fn probe(path: &Path, gapless: bool) -> Result<ProbedTrack, AnalysisError> {
     let file = File::open(path)?;
-    let mss = MediaSourceStream::new(Box::new(file), Default::default());
-
     let mut hint = Hint::new();
     if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
         hint.with_extension(ext);
     }
-
-    let probed = symphonia::default::get_probe()
-        .format(
-            &hint,
-            mss,
-            &FormatOptions {
-                enable_gapless: gapless,
-                ..Default::default()
-            },
-            &MetadataOptions::default(),
-        )
-        .map_err(|e| AnalysisError::Decode(format!("probe failed: {e}")))?;
-
-    let format = probed.format;
-    let track = format
-        .default_track()
-        .ok_or_else(|| AnalysisError::Decode("no default track".into()))?;
-    let track_id = track.id;
-    // The shared codec configuration supplies ALAC properties absent from MP4 hints.
-    let params = if gapless {
-        aede_audio::decode::codec_parameters(&track.codec_params)
-            .map_err(|e| AnalysisError::Decode(format!("invalid codec configuration: {e}")))?
-    } else {
-        track.codec_params.clone()
-    };
+    let shared = aede_audio::decode::probe_file(
+        file,
+        &hint,
+        &FormatOptions {
+            enable_gapless: gapless,
+            ..Default::default()
+        },
+    )
+    .map_err(|e| AnalysisError::Decode(e.to_string()))?;
+    let (format, track_id, params) = (shared.format, shared.track_id, shared.params);
 
     Ok(ProbedTrack {
         format,
@@ -145,11 +122,13 @@ impl ProbedTrack {
         if expected_alac_frames.is_some_and(|expected| frames != expected) {
             return Err(AnalysisError::Decode("incomplete ALAC stream".into()));
         }
-        if self.params.codec == symphonia::core::codecs::CODEC_TYPE_ALAC
-            && decoder.finalize().verify_ok == Some(false)
+        if matches!(
+            self.params.codec,
+            symphonia::core::codecs::CODEC_TYPE_ALAC | symphonia::core::codecs::CODEC_TYPE_AAC
+        ) && decoder.finalize().verify_ok == Some(false)
         {
             return Err(AnalysisError::Decode(
-                "incomplete ALAC packet timeline".into(),
+                "incomplete native audio stream".into(),
             ));
         }
         if self.params.codec == symphonia::core::codecs::CODEC_TYPE_OPUS
@@ -274,6 +253,15 @@ pub fn probe_info(path: &Path) -> Result<BasicInfo, AnalysisError> {
                 .and_then(aede_audio::decode::read_alac_configuration)
         })
         .flatten();
+    let aac = (probed.params.codec == symphonia::core::codecs::CODEC_TYPE_AAC)
+        .then(|| {
+            probed
+                .params
+                .extra_data
+                .as_deref()
+                .and_then(aede_audio::decode::read_aac_lc_configuration)
+        })
+        .flatten();
     Ok(BasicInfo {
         // Unlike the decode paths, a missing rate or channel count is not
         // fatal here: this only captions an image, and "0" is a better answer
@@ -281,11 +269,13 @@ pub fn probe_info(path: &Path) -> Result<BasicInfo, AnalysisError> {
         sample_rate: alac
             .and_then(|c| c.sample_rate)
             .filter(|r| *r > 0)
+            .or(aac.map(|c| c.sample_rate))
             .or(probed.params.sample_rate)
             .unwrap_or(0),
         channels: alac
             .map(|c| usize::from(c.channels))
             .filter(|n| *n > 0)
+            .or(aac.map(|c| usize::from(c.channels)))
             .or_else(|| probed.params.channels.map(|c| c.count()))
             .unwrap_or(0),
         bits: alac
@@ -299,3 +289,7 @@ pub fn probe_info(path: &Path) -> Result<BasicInfo, AnalysisError> {
 #[cfg(test)]
 #[path = "../../tests/unit/decode/probe.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../../tests/unit/decode/aac.rs"]
+mod aac_tests;

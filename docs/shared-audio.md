@@ -42,11 +42,43 @@ Conversion between different rates admits the common converter's 8–384 kHz, 1�
 
 The shared `codec_parameters` function supplies the codec clock, integer precision and mono/stereo layout when an M4A demuxer omits ALAC channels. This avoids refusing valid files or treating the 48 kHz sample-entry placeholder as the actual clock of a 96 kHz stream. Analysis, spectral captions and preview use the same shared configuration; the original cookie and files remain unchanged. Real ALAC16 mono/44.1 kHz and ALAC24 stereo/96 kHz references cover exact samples in Aède and analysis precision/counted duration in FC. Existing declared layouts remain unchanged; legacy cookies, other layouts and native platform acceptance are separate scopes.
 
-This candidate API still needs coordinated Aède publication before standard client builds can use it. AAC configuration and MP4 encoder delay/edit-list handling remain separate work; a channel-count fix alone would not qualify AAC playback timing. The existing optional Aède compatibility path is retained.
+This candidate API still needs coordinated Aède publication before standard client builds can use it. AAC uses the separate shared admission below; the existing optional Aède compatibility path is retained for unqualified profiles.
 
 ALAC media durations may use ticks that differ from PCM frames. Analysis and spectral visitors use the shared `declared_pcm_frames` conversion for exact integer-clock counts; coarse or fractional durations are not treated as exact sample bounds. Analysis duration comes from counted PCM. The shared analysis/spectral visitor refuses both missing and excess frames whenever the ALAC media clock declares an exact PCM length; an excess packet is refused before it reaches a sink. Coarse-clock hints remain outside that exact PCM-bound rule. The shared codec separately tracks contiguous packet coverage in container ticks, and both ALAC EOF paths reject failed finalization. This catches an absent tail without rounding a 48 kHz media clock into the wrong 96 kHz PCM length. The same factory checks decoded PCM against each packet duration before publication, with no frame tolerance for an exact sample clock and at most one media tick for a rounded clock. A present packet with an inconsistent decoded length therefore fails in preview, analysis and spectral visits. These are structural completion checks, not a checksum. The six-channel reference remains readable as header metadata without granting native decoder admission.
 
 The shared factory turns unexpected codec unwinding into a terminal decoder error, without exposing old output or allowing Reset to revive the panicked instance. Full analysis and spectral visits therefore return an error for the malformed ALAC regression instead of unwinding to their caller. This is a decoder-state guard, not a checksum or a promise that every changed bit is detectable. Native platform and real-library acceptance remain separate.
+
+## Candidate AAC-LC MP4 input
+
+Preview, PCM analysis and native spectrograms now use Aède's common `probe_file`
+and codec factory for qualified mono/stereo AAC-LC M4A. The original Symphonia
+AAC decoder is reused. The shared adapter reads the explicit single-edit media
+window, decodes priming for predictive history, removes only its declared PCM
+prefix/tail and verifies packet timing/completion. No fixed encoder-delay value,
+application volume, EQ or normalization is added. Analysis reports counted
+playable duration; the known LC header inspector supplies actual channels/rate
+without inventing source PCM precision.
+
+Native admission requires the 1024-frame LC configuration, one audio track,
+a reciprocal PCM media clock, a contiguous STTS timeline and one normal-speed
+full-track edit. Coarse movie-clock rounding needs an unambiguous short final
+STTS delta and a source end not exactly representable in movie time. A different
+sample-accurate edit is refused by the full-track profile; it cannot silently
+retain the uncropped duration. Missing/complex edits, HE/SBR/PS, PCE, broader layouts and other
+profiles are not certified by this change. Aède retains optional compatibility
+outside admission; FC keeps explicit native failures. Ordinary ADTS LC remains
+native with coded duration because its original edit length is absent. Neither
+metadata recognition nor implicit signalling establishes HE-AAC compatibility.
+
+Independent generated AAC references cover mono/44.1 kHz, stereo/48 and 96 kHz,
+short and rounded-clock tracks. Tests check exact frame counts, full analysis,
+native spectral input, truncated tails and cancellation after packet reads.
+The shared reader bounds header/packet work and restores the opened descriptor's
+cursor; no encoded audio or artwork is loaded by its edit inspector. A cancelled
+PCM visitor cannot publish a late packet, but a running OS read/codec call is not
+forcibly interrupted. The older initial full-analysis PCM call remains
+non-interruptible. Standard builds still require coordinated publication of
+these candidate shared APIs; no local path dependency is checked in.
 
 ## Candidate additional spectral inputs
 
