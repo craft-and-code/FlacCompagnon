@@ -62,7 +62,13 @@ pub(super) fn probe(path: &Path, gapless: bool) -> Result<ProbedTrack, AnalysisE
         .default_track()
         .ok_or_else(|| AnalysisError::Decode("no default track".into()))?;
     let track_id = track.id;
-    let params = track.codec_params.clone();
+    // The shared codec configuration supplies ALAC properties absent from MP4 hints.
+    let params = if gapless {
+        aede_audio::decode::codec_parameters(&track.codec_params)
+            .map_err(|e| AnalysisError::Decode(format!("invalid codec configuration: {e}")))?
+    } else {
+        track.codec_params.clone()
+    };
 
     Ok(ProbedTrack {
         format,
@@ -82,6 +88,13 @@ impl ProbedTrack {
         use symphonia::core::errors::Error as SymError;
         let sample_rate = self.sample_rate()?;
         let channels = self.channels()?;
+        let expected_alac_frames = if self.params.codec == symphonia::core::codecs::CODEC_TYPE_ALAC
+        {
+            aede_audio::decode::declared_pcm_frames(&self.params)
+                .map_err(|e| AnalysisError::Decode(e.to_string()))?
+        } else {
+            None
+        };
         let mut decoder = self.make_decoder()?;
         let mut frames = 0_u64;
         loop {
@@ -119,10 +132,25 @@ impl ProbedTrack {
             frames = frames
                 .checked_add(decoded.frames() as u64)
                 .ok_or_else(|| AnalysisError::Decode("audio frame count overflow".into()))?;
+            if expected_alac_frames.is_some_and(|expected| frames > expected) {
+                return Err(AnalysisError::Decode(
+                    "ALAC exceeds declared PCM frame count".into(),
+                ));
+            }
             sink(decoded)?;
         }
         if cancelled() {
             return Err(AnalysisError::Decode("cancelled".into()));
+        }
+        if expected_alac_frames.is_some_and(|expected| frames != expected) {
+            return Err(AnalysisError::Decode("incomplete ALAC stream".into()));
+        }
+        if self.params.codec == symphonia::core::codecs::CODEC_TYPE_ALAC
+            && decoder.finalize().verify_ok == Some(false)
+        {
+            return Err(AnalysisError::Decode(
+                "incomplete ALAC packet timeline".into(),
+            ));
         }
         if self.params.codec == symphonia::core::codecs::CODEC_TYPE_OPUS
             && decoder.finalize().verify_ok != Some(true)
@@ -233,13 +261,34 @@ pub struct BasicInfo {
 pub fn probe_info(path: &Path) -> Result<BasicInfo, AnalysisError> {
     let probed = probe(path, false)?;
     let codec = codec_label(probed.params.codec);
+    // Metadata inspection must not require admission of a native decoder/layout.
+    let alac = (probed.params.codec == symphonia::core::codecs::CODEC_TYPE_ALAC)
+        .then(|| {
+            probed
+                .params
+                .extra_data
+                .as_deref()
+                .and_then(aede_audio::decode::read_alac_configuration)
+        })
+        .flatten();
     Ok(BasicInfo {
         // Unlike the decode paths, a missing rate or channel count is not
         // fatal here: this only captions an image, and "0" is a better answer
         // than refusing to render the spectrogram at all.
-        sample_rate: probed.params.sample_rate.unwrap_or(0),
-        channels: probed.params.channels.map(|c| c.count()).unwrap_or(0),
-        bits: probed.params.bits_per_sample,
+        sample_rate: alac
+            .and_then(|c| c.sample_rate)
+            .filter(|r| *r > 0)
+            .or(probed.params.sample_rate)
+            .unwrap_or(0),
+        channels: alac
+            .map(|c| usize::from(c.channels))
+            .filter(|n| *n > 0)
+            .or_else(|| probed.params.channels.map(|c| c.count()))
+            .unwrap_or(0),
+        bits: alac
+            .map(|c| u32::from(c.bit_depth))
+            .filter(|b| (8..=32).contains(b))
+            .or(probed.params.bits_per_sample),
         format: format_label(path, codec),
     })
 }

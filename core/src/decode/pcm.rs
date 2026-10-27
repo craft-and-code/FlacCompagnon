@@ -38,7 +38,8 @@ pub fn visit_pcm(
             super::container::codec_label(source.params.codec),
         ),
     };
-    let declared = source.params.n_frames;
+    let declared = aede_audio::decode::declared_pcm_frames(&source.params)
+        .map_err(|e| AnalysisError::Decode(e.to_string()))?;
     let mut integer = false;
     let mut buffer = InterleavedBuf::<f32>::default();
     let frames = source.visit_decoded(cancelled, &mut |decoded| {

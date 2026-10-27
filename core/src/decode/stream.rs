@@ -34,6 +34,8 @@ pub(crate) fn decode_and_analyze_selected(
     }
     let codec = codec_label(probed.params.codec).map(str::to_string);
     let declared_bits = probed.params.bits_per_sample;
+    let declared_frames = aede_audio::decode::declared_pcm_frames(&probed.params)
+        .map_err(|e| AnalysisError::Decode(e.to_string()))?;
     let declared_duration = probed
         .params
         .n_frames
@@ -84,13 +86,16 @@ pub(crate) fn decode_and_analyze_selected(
     // include encoder padding, so those remain presentation metadata.
     validate_decoded_frames(
         frame_count,
-        saw_integer.then_some(probed.params.n_frames).flatten(),
+        saw_integer.then_some(declared_frames).flatten(),
     )?;
 
     // Prefer the container's declared length; fall back to what we counted
     // when it doesn't declare one (common for streamed/edited files).
-    let duration_secs = if probed.params.codec == symphonia::core::codecs::CODEC_TYPE_OPUS {
-        // Opus demuxer n_frames retains pre-skip; analysis counts only playable PCM.
+    let duration_secs = if matches!(
+        probed.params.codec,
+        symphonia::core::codecs::CODEC_TYPE_OPUS | symphonia::core::codecs::CODEC_TYPE_ALAC
+    ) {
+        // Opus retains pre-skip; ALAC media ticks can differ from PCM frames.
         frame_count as f64 / sample_rate as f64
     } else if declared_duration > 0.0 {
         declared_duration
