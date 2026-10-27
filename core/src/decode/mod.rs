@@ -26,6 +26,7 @@
 //!
 //! [`StreamAnalyzer`]: crate::analysis::analyzer::StreamAnalyzer
 
+pub mod additional;
 pub mod container;
 pub mod dsd;
 pub mod dsd_native;

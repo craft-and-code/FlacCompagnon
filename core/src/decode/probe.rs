@@ -259,6 +259,9 @@ pub struct BasicInfo {
 /// Read basic stream parameters from a file's header only (fast — no full
 /// decode). Used e.g. to caption spectrogram images.
 pub fn probe_info(path: &Path) -> Result<BasicInfo, AnalysisError> {
+    if let Some(info) = super::additional::probe_info(path)? {
+        return Ok(info);
+    }
     let probed = probe(path, false)?;
     let codec = codec_label(probed.params.codec);
     // Metadata inspection must not require admission of a native decoder/layout.

@@ -1,1 +1,7 @@
 *.md text eol=lf
+
+# Shared native codec fixtures: preserve their original bytes.
+*.ape binary
+*.wv binary
+*.mpc binary
+*.spx binary

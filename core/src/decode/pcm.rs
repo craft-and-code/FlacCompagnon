@@ -13,6 +13,12 @@ pub fn visit_pcm(
     sink: &mut dyn FnMut(&[f32]) -> Result<(), AnalysisError>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(BasicInfo, u64), AnalysisError> {
+    if cancelled() {
+        return Err(AnalysisError::Decode("cancelled".into()));
+    }
+    if let Some(result) = super::additional::visit_pcm(path, sink, cancelled)? {
+        return Ok(result);
+    }
     if path
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("flac"))
