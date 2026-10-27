@@ -9,6 +9,8 @@ fn shared_additional_spectral_decoders_count_actual_frames_and_preserve_the_sour
     for (name, rate, channels, frames) in [
         ("track.wv", 44100, 2, 44100),
         ("ramp.ape", 44100, 2, 132300),
+        ("silence-3950.ape", 44100, 2, 882000),
+        ("silence-3970.ape", 44100, 2, 882000),
         ("tone-sv8.mpc", 44100, 2, 44113),
         ("speex-nb.spx", 8000, 1, 8160),
         ("speex-wb.spx", 16000, 2, 16640),
@@ -51,7 +53,13 @@ fn shared_additional_spectral_decoders_count_actual_frames_and_preserve_the_sour
 }
 #[test]
 fn cancelled_additional_visits_never_call_the_sink_again() {
-    for name in ["track.wv", "ramp.ape", "tone-sv8.mpc", "speex-wb.spx"] {
+    for name in [
+        "track.wv",
+        "ramp.ape",
+        "silence-3970.ape",
+        "tone-sv8.mpc",
+        "speex-wb.spx",
+    ] {
         let retired = std::cell::Cell::new(false);
         let calls = std::cell::Cell::new(0);
         let result = crate::decode::visit_pcm(
@@ -259,4 +267,52 @@ fn equivalent_wavpack_clocks_keep_actual_spectral_rate_and_frame_count() {
         assert_eq!(image.signal().sample_rate, expected);
         assert_eq!(image.signal().frames, 44100);
     }
+}
+
+#[test]
+fn historical_ape_preview_preserves_pcm_and_spectral_crc_errors_stay_errors() {
+    let path = fixture("silence-3970.ape");
+    let mut reader = crate::decode::PcmStreamDecoder::open(&path).unwrap();
+    let mut count = 0;
+    while let Some(pcm) = reader.next_chunk().unwrap() {
+        assert!(pcm.iter().all(|v| *v == 0.0));
+        count += pcm.len() / 2;
+    }
+    assert_eq!(count, 882000);
+    let mut bytes = std::fs::read(&path).unwrap();
+    bytes[44] ^= 1;
+    let file = std::env::temp_dir().join(format!("fc-legacy-crc-{}.ape", std::process::id()));
+    std::fs::write(&file, &bytes).unwrap();
+    let mut called = false;
+    assert!(crate::decode::visit_pcm(
+        &file,
+        &mut |_| {
+            called = true;
+            Ok(())
+        },
+        &|| false
+    )
+    .is_err());
+    assert!(!called);
+    assert!(crate::spectrogram::analyze_file(
+        &file,
+        &crate::spectrogram::AnalysisOptions {
+            width: 64,
+            height: 32,
+            ..Default::default()
+        },
+        None,
+        &|| false
+    )
+    .is_err());
+    assert_eq!(std::fs::read(&file).unwrap(), bytes);
+    std::fs::remove_file(file).unwrap();
+}
+
+#[test]
+fn bundled_native_notices_match_the_linked_shared_decoders() {
+    assert_eq!(
+        include_str!("../../../../THIRD_PARTY_NOTICES.txt"),
+        aede_audio::native::THIRD_PARTY_NOTICES
+    );
 }
