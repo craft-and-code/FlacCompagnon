@@ -17,7 +17,7 @@
 //!   whole-file and progressive variants, no analyzer involved.
 //! * [`probe`] — the shared "open the file, find its default track" step, plus
 //!   the header-only [`probe_info`].
-//! * [`container`] — what the file *actually* is, from its magic bytes, versus
+//! * [`detect_container`] — what the file *actually* is, from its magic bytes, versus
 //!   what its extension claims.
 //!
 //! Every path exposes audio as normalized `f32` for spectral analysis.

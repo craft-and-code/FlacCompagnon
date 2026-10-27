@@ -11,9 +11,13 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 [[package]]
 name = "aede-audio"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=b00c38fd2078fc2fcd03f90fb6306cf9019279f9#b00c38fd2078fc2fcd03f90fb6306cf9019279f9"
+source = "git+https://github.com/craft-and-code/aede?rev=660a1fed2f1f4873e4567020e90c88ce2e588d18#660a1fed2f1f4873e4567020e90c88ce2e588d18"
 dependencies = [
  "aede-dsp",
+ "ape-decoder",
+ "audiopus",
+ "audiopus_sys",
+ "cc",
  "cpal",
  "rtrb",
  "symphonia",
@@ -22,7 +26,7 @@ dependencies = [
 [[package]]
 name = "aede-dsp"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=b00c38fd2078fc2fcd03f90fb6306cf9019279f9#b00c38fd2078fc2fcd03f90fb6306cf9019279f9"
+source = "git+https://github.com/craft-and-code/aede?rev=660a1fed2f1f4873e4567020e90c88ce2e588d18#660a1fed2f1f4873e4567020e90c88ce2e588d18"
 dependencies = [
  "biquad",
  "rubato",
@@ -105,6 +109,16 @@ name = "anyhow"
 version = "1.0.103"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2a4385e2e34eb35d6b3efe798b9eb88096925d87726c0798709bf56d9ed84af3"
+
+[[package]]
+name = "ape-decoder"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "95097ef8efebf7b1e1d638b77935cfce25576163614427b464efe256bb8b2ec1"
+dependencies = [
+ "crc32fast",
+ "md-5",
+]
 
 [[package]]
 name = "apple-native-keyring-store"
