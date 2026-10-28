@@ -1,7 +1,6 @@
 //! Serial native ownership and event delivery, outside the device callbacks.
 use super::session::Session;
 use super::*;
-use std::cell::Cell;
 fn close(current: &mut Option<(Session, u64)>) -> Result<(), String> {
     match current.take() {
         Some((player, _)) => player.close(),
@@ -78,15 +77,12 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                 if !REQUEST_SEQ.is_current(id) {
                     continue;
                 }
-                let retired = Cell::new(false);
                 let result = (|| {
                     if let Some(error) = cleanup_fault.take() {
                         return Err(error);
                     }
                     close(&mut current)?;
-                    let player = Session::open(&path, &options, || {
-                        REQUEST_SEQ.admit(id).inspect_err(|_| retired.set(true))
-                    })?;
+                    let player = Session::open(&path, &options, || REQUEST_SEQ.admit(id))?;
                     if let Err(message) = REQUEST_SEQ.admit(id) {
                         if let Err(error) = player.close() {
                             warning(&app, id, error);
@@ -107,15 +103,14 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                     Ok(())
                 })();
                 if let Err(message) = result {
-                    if REQUEST_SEQ.is_current(id) {
-                        fail(&app, id, message);
-                    } else if retired.get()
-                        && message != RETIRED
-                        && message != format!("Cannot start DoP: {RETIRED}")
-                    {
-                        // A normal retirement is quiet; a combined restoration
-                        // failure from the held native open must remain visible.
-                        warning(&app, id, message);
+                    if let Some(event) = open_error_event(&REQUEST_SEQ, id, &message) {
+                        let _ = app.emit(
+                            event,
+                            Failure {
+                                request_id: id,
+                                message,
+                            },
+                        );
                     }
                 }
             }
@@ -164,3 +159,19 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
     }
     let _ = cleanup(&app, &mut current);
 }
+
+/// Select the event without allowing an obsolete owner's failure to replace
+/// the successor's playback status.
+fn open_error_event(intent: &PlaybackIntent, owner: u64, message: &str) -> Option<&'static str> {
+    if intent.is_current(owner) {
+        Some("playback://error")
+    } else if message != RETIRED && message != format!("Cannot start DoP: {RETIRED}") {
+        Some("playback://cleanup-error")
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/playback/engine.rs"]
+mod tests;
