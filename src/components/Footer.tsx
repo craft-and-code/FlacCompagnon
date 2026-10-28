@@ -7,6 +7,8 @@
 
 import type { FileAnalysis } from "../types";
 import type { NowPlaying } from "./usePlayback";
+import { PlaybackOutputControls } from "./PlaybackOutputControls";
+import type { usePlaybackOutput } from "./usePlaybackOutput";
 import { FooterStats } from "./FooterStats";
 import { PlaybackSeekBar } from "./PlaybackSeekBar";
 import { PlaybackTransport } from "./PlaybackTransport";
@@ -22,6 +24,8 @@ export interface FooterProps {
   muted: boolean;
   canGoPrevious: boolean;
   canGoNext: boolean;
+  canStart: boolean;
+  output: ReturnType<typeof usePlaybackOutput>;
   onPrevious: () => void;
   onTogglePause: () => void;
   onNext: () => void;
@@ -40,6 +44,8 @@ export function Footer({
   muted,
   canGoPrevious,
   canGoNext,
+  canStart,
+  output,
   onPrevious,
   onTogglePause,
   onNext,
@@ -48,7 +54,13 @@ export function Footer({
   onVolumeChange,
 }: FooterProps) {
   const playingFile = nowPlaying ? files.find((f) => f.path === nowPlaying.path) : undefined;
-  const duration = playingFile ? playingFile.duration_secs : null;
+  const opening = nowPlaying != null && !nowPlaying.transport;
+  const transport = nowPlaying?.transport ?? null;
+  const duration = opening
+    ? null
+    : transport?.mode === "dop"
+      ? transport.duration_secs
+      : (playingFile?.duration_secs ?? null);
 
   return (
     <div className="footer">
@@ -56,7 +68,9 @@ export function Footer({
       <PlaybackTransport
         canGoPrevious={canGoPrevious}
         canGoNext={canGoNext}
-        playing={nowPlaying != null && !paused}
+        playing={nowPlaying != null && !paused && !opening}
+        opening={opening}
+        disabled={nowPlaying == null && !canStart}
         onPrevious={onPrevious}
         onTogglePause={onTogglePause}
         onNext={onNext}
@@ -66,9 +80,20 @@ export function Footer({
         duration={duration}
         volume={volume}
         muted={muted}
+        volumeDisabled={transport?.mode === "dop"}
         onSeek={onSeek}
         onToggleMute={onToggleMute}
         onVolumeChange={onVolumeChange}
+      />
+      <PlaybackOutputControls
+        settings={output.settings}
+        devices={output.devices}
+        loading={output.loading}
+        onChange={output.setSettings}
+        onRefresh={output.refresh}
+        opening={opening}
+        paused={paused}
+        transport={transport}
       />
     </div>
   );

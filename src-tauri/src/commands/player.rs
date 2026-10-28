@@ -1,75 +1,53 @@
-//! Start/stop/pause/seek the preview player, and its volume.
-//!
-//! Play and stop are queued before scheduling a blocking worker so a delayed
-//! play cannot arrive after a newer stop. Waiting for playback, pause, resume,
-//! or seek happens off the async runtime after the command is queued for its exact request. Volume and mute are a pair of plain
-//! atomics the output callback reads directly (see `playback::set_volume`'s
-//! doc comment) — nothing to wait on, so those two stay synchronous.
-
+//! IPC performs only synchronous enqueueing so a later Stop cannot overtake
+//! an async Play task before its native intent has even been captured.
+use crate::playback;
 use std::path::PathBuf;
 
-use crate::playback;
-
-/// Play `path` (a file already listed in the results table) through the
-/// system's default audio output. Stops whatever was playing first.
-///
-/// Returns a request id the frontend matches against `playback://finished`,
-/// `playback://level` and `playback://position` events, so a stale
-/// notification from a track that was already superseded can be ignored.
+/// Queue one preview. Started/error events identify its native open result.
 #[tauri::command]
-pub async fn play_track(path: String) -> Result<u64, String> {
-    let request = playback::request_play(PathBuf::from(path))?;
-    tauri::async_runtime::spawn_blocking(move || request.wait())
-        .await
-        .map_err(|e| e.to_string())?
+pub fn play_track(path: String, output: Option<playback::OutputSettings>) -> Result<u64, String> {
+    playback::request_play(PathBuf::from(path), output.unwrap_or_default())
 }
-
-/// Stop the currently playing track, if any.
+/// Retire current and pending playback; native cleanup is asynchronous.
 #[tauri::command]
 pub fn stop_playback() -> Result<(), String> {
     playback::stop()
 }
-
-/// Pause the currently playing track in place — the footer's play/pause
-/// button, as opposed to a row's play button (which stops outright, see
-/// `stop_playback`).
+/// Queue pause for the exact displayed request.
 #[tauri::command]
-pub async fn pause_playback(request_id: u64) -> Result<(), String> {
-    let request = playback::request_pause(request_id)?;
-    tauri::async_runtime::spawn_blocking(move || request.wait())
-        .await
-        .map_err(|e| e.to_string())?
+pub fn pause_playback(request_id: u64) -> Result<(), String> {
+    playback::request_pause(request_id)
 }
-
-/// Resume a track paused with [`pause_playback`].
+/// Queue resume for the exact displayed request.
 #[tauri::command]
-pub async fn resume_playback(request_id: u64) -> Result<(), String> {
-    let request = playback::request_resume(request_id)?;
-    tauri::async_runtime::spawn_blocking(move || request.wait())
-        .await
-        .map_err(|e| e.to_string())?
+pub fn resume_playback(request_id: u64) -> Result<(), String> {
+    playback::request_resume(request_id)
 }
-
-/// Move the currently playing track's playhead, in seconds from its start —
-/// the footer's seek bar, dragged or clicked.
+/// Queue a bounded seek for the exact displayed request.
 #[tauri::command]
-pub async fn seek_playback(request_id: u64, seconds: f64) -> Result<(), String> {
-    let request = playback::request_seek(request_id, seconds)?;
-    tauri::async_runtime::spawn_blocking(move || request.wait())
-        .await
-        .map_err(|e| e.to_string())?
+pub fn seek_playback(request_id: u64, seconds: f64) -> Result<(), String> {
+    playback::request_seek(request_id, seconds)
 }
-
-/// Set the playback volume (0.0–1.0, clamped). Synchronous: this is a plain
-/// atomic store, never blocks, and cannot fail.
+/// Retain the independent PCM volume; it is never applied to DoP.
 #[tauri::command]
 pub fn set_volume(volume: f32) {
     playback::set_volume(volume);
 }
-
-/// Mute or unmute without discarding the volume level underneath — see
-/// `playback::set_muted`'s doc comment.
+/// Queue an independent native mute.
 #[tauri::command]
-pub fn set_muted(muted: bool) {
-    playback::set_muted(muted);
+pub fn set_muted(muted: bool) -> Result<(), String> {
+    playback::set_muted(muted)
+}
+/// Inventory only. Enumeration does not certify DoP support or open a DAC.
+#[tauri::command]
+pub async fn playback_devices() -> Result<Vec<playback::Device>, String> {
+    tauri::async_runtime::spawn_blocking(playback::devices)
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+/// Read native gain after a WebView reload without resetting its retained value.
+#[tauri::command]
+pub fn playback_gain() -> playback::GainSettings {
+    playback::gain_state()
 }

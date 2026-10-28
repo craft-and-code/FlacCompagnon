@@ -11,9 +11,10 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 [[package]]
 name = "aede-audio"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=1850e14b778bc909120ba19d6da3f6ac0a552a18#1850e14b778bc909120ba19d6da3f6ac0a552a18"
+source = "git+https://github.com/craft-and-code/aede?rev=b99eecc7ad51fa9035a6f12768b35a7dd4e7c8fe#b99eecc7ad51fa9035a6f12768b35a7dd4e7c8fe"
 dependencies = [
  "aede-dsp",
+ "alsa 0.11.0 (git+https://github.com/craft-and-code/aede?rev=b99eecc7ad51fa9035a6f12768b35a7dd4e7c8fe)",
  "ape-decoder",
  "audiopus",
  "audiopus_sys",
@@ -27,7 +28,7 @@ dependencies = [
 [[package]]
 name = "aede-dsp"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=1850e14b778bc909120ba19d6da3f6ac0a552a18#1850e14b778bc909120ba19d6da3f6ac0a552a18"
+source = "git+https://github.com/craft-and-code/aede?rev=b99eecc7ad51fa9035a6f12768b35a7dd4e7c8fe#b99eecc7ad51fa9035a6f12768b35a7dd4e7c8fe"
 dependencies = [
  "biquad",
  "rubato",
@@ -79,6 +80,17 @@ name = "alsa"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "812947049edcd670a82cd5c73c3661d2e58468577ba8489de58e1a73c04cbd5d"
+dependencies = [
+ "alsa-sys",
+ "bitflags 2.13.0",
+ "cfg-if",
+ "libc",
+]
+
+[[package]]
+name = "alsa"
+version = "0.11.0"
+source = "git+https://github.com/craft-and-code/aede?rev=b99eecc7ad51fa9035a6f12768b35a7dd4e7c8fe#b99eecc7ad51fa9035a6f12768b35a7dd4e7c8fe"
 dependencies = [
  "alsa-sys",
  "bitflags 2.13.0",
@@ -859,7 +871,7 @@ version = "0.18.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6f02e8d0327b42d3e2e4ab2119af397344eb9fc54a34bf0ddeaa1277af8681f1"
 dependencies = [
- "alsa",
+ "alsa 0.11.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "block2",
  "coreaudio-rs",
  "dasp_sample",

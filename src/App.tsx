@@ -32,6 +32,7 @@ import {
 import { useConvertPanel } from "./components/useConvertPanel";
 import { useExports } from "./components/useExports";
 import { useNativeDrop } from "./components/useNativeDrop";
+import { usePlaybackOutput } from "./components/usePlaybackOutput";
 import { usePlayback } from "./components/usePlayback";
 import { usePlaybackQueue } from "./components/usePlaybackQueue";
 import { useSelection, type SelectionModifiers } from "./components/useSelection";
@@ -306,7 +307,13 @@ export function App() {
   // exhausted. Whichever applies is decided once, when Play starts a session
   // (`usePlayback`'s `activeQueue`) — changing the selection while a track is
   // already playing has no effect on that session, only on the next one.
-  const playback = usePlayback(displayedPaths, selection.selectedPaths, showToast);
+  const playbackOutput = usePlaybackOutput(showToast);
+  const playback = usePlayback(
+    displayedPaths,
+    selection.selectedPaths,
+    showToast,
+    playbackOutput.settings,
+  );
   useTagPrefetch(orderedPaths, cache.fetchMissing);
 
   // The conversion panel's own session — entirely separate from `analysis`
@@ -360,6 +367,7 @@ export function App() {
     activeQueue: playback.activeQueue,
     play: playback.play,
     togglePause: playback.togglePause,
+    stop: playback.stop,
     stepQueue: playback.stepQueue,
   });
 
@@ -661,6 +669,8 @@ export function App() {
                 muted={playback.muted}
                 canGoPrevious={playbackQueue.canGoPrevious}
                 canGoNext={playbackQueue.canGoNext}
+                canStart={playbackQueue.canStart}
+                output={playbackOutput}
                 onPrevious={playbackQueue.onPrevious}
                 onTogglePause={playbackQueue.onPlayPause}
                 onNext={playbackQueue.onNext}

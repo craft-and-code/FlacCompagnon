@@ -1,0 +1,65 @@
+//! Explicit desired output and observations from an opened native session.
+use serde::{Deserialize, Serialize};
+
+/// Preview mode; DoP never silently falls back to converted PCM.
+#[derive(Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum OutputMode {
+    #[default]
+    Pcm,
+    Dop,
+}
+/// Settings captured for one Play. Device IDs do not establish DoP support.
+#[derive(Clone, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct OutputSettings {
+    pub mode: OutputMode,
+    pub device_id: Option<String>,
+    pub dop_compatible: bool,
+}
+impl OutputSettings {
+    pub(super) fn dop_device(&self) -> Result<&str, String> {
+        if !self.dop_compatible {
+            return Err("Confirm that the selected DAC supports DoP before playback.".into());
+        }
+        self.device_id
+            .as_deref()
+            .filter(|id| {
+                !id.is_empty()
+                    && id.len() <= 4096
+                    && id.trim() == *id
+                    && !id.chars().any(char::is_control)
+            })
+            .ok_or_else(|| "Select an explicit DoP-compatible DAC before playback.".into())
+    }
+}
+/// Actual transport, emitted only after the native player has opened.
+#[derive(Clone, Serialize)]
+#[serde(tag = "mode", rename_all = "lowercase")]
+pub enum Transport {
+    Pcm,
+    Dop {
+        source_rate: u32,
+        carrier_rate: u32,
+        source_channels: usize,
+        duration_secs: f64,
+    },
+}
+/// Native endpoint inventory; presence alone does not certify DoP capability.
+#[derive(Clone, Serialize)]
+pub struct Device {
+    pub id: String,
+    pub name: String,
+}
+pub(super) fn devices() -> Result<Vec<Device>, String> {
+    aede_audio::dop::output::devices().map(|devices| {
+        devices
+            .into_iter()
+            .map(|(id, name)| Device { id, name })
+            .collect()
+    })
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/playback/options.rs"]
+mod tests;

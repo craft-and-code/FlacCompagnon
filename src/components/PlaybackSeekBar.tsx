@@ -38,6 +38,7 @@ export interface PlaybackSeekBarProps {
   duration: number | null;
   volume: number;
   muted: boolean;
+  volumeDisabled?: boolean;
   onSeek: (seconds: number) => void;
   onToggleMute: () => void;
   onVolumeChange: (v: number) => void;
@@ -63,6 +64,7 @@ export function PlaybackSeekBar({
   duration,
   volume,
   muted,
+  volumeDisabled = false,
   onSeek,
   onToggleMute,
   onVolumeChange,
@@ -92,7 +94,8 @@ export function PlaybackSeekBar({
       const track = trackRef.current;
       if (!track || duration == null || duration <= 0) return;
       const rect = track.getBoundingClientRect();
-      const frac = rect.width > 0 ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0;
+      const frac =
+        rect.width > 0 ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0;
       onSeek(frac * duration);
     },
     [duration, onSeek],
@@ -103,7 +106,8 @@ export function PlaybackSeekBar({
       const track = volumeTrackRef.current;
       if (!track) return;
       const rect = track.getBoundingClientRect();
-      const frac = rect.width > 0 ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0;
+      const frac =
+        rect.width > 0 ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0;
       onVolumeChange(frac);
     },
     [onVolumeChange],
@@ -139,48 +143,50 @@ export function PlaybackSeekBar({
     <div className="playback-seekbar">
       <div className="playback-volume">
         <IconButton
-          icon={volumeIcon(volumePct, muted)}
+          icon={volumeIcon(volumeDisabled ? 100 : volumePct, muted)}
           title={muted ? "Unmute" : "Mute"}
           onClick={onToggleMute}
         />
-        <div className="playback-volume-slider">
-          <div
-            ref={volumeTrackRef}
-            className="playback-track volume-track"
-            role="slider"
-            tabIndex={0}
-            aria-label="Volume"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={volumePct}
-            onMouseDown={(ev) => {
-              // Grabbing the slider while muted unmutes, same as most media
-              // players: reaching for the volume control is a request to
-              // hear something again, not a request to silently move a
-              // slider that stays silenced. Without this, adjusting volume
-              // after a mute felt broken twice over — muted still ignoring
-              // the new level *and* the bar not visibly moving (the
-              // `volumePct` fix above).
-              if (muted) onToggleMute();
-              volumeDragging.current = true;
-              volumeFromClientX(ev.clientX);
-            }}
-            onKeyDown={(ev) => {
-              if (ev.key === "ArrowRight" || ev.key === "ArrowUp") {
-                ev.preventDefault();
+        {!volumeDisabled && (
+          <div className="playback-volume-slider">
+            <div
+              ref={volumeTrackRef}
+              className="playback-track volume-track"
+              role="slider"
+              tabIndex={0}
+              aria-label="Volume"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={volumePct}
+              onMouseDown={(ev) => {
+                // Grabbing the slider while muted unmutes, same as most media
+                // players: reaching for the volume control is a request to
+                // hear something again, not a request to silently move a
+                // slider that stays silenced. Without this, adjusting volume
+                // after a mute felt broken twice over — muted still ignoring
+                // the new level *and* the bar not visibly moving (the
+                // `volumePct` fix above).
                 if (muted) onToggleMute();
-                onVolumeChange(Math.min(1, volume + 0.05));
-              } else if (ev.key === "ArrowLeft" || ev.key === "ArrowDown") {
-                ev.preventDefault();
-                if (muted) onToggleMute();
-                onVolumeChange(Math.max(0, volume - 0.05));
-              }
-            }}
-          >
-            <div className="playback-track-fill" style={{ width: `${volumePct}%` }} />
-            <div className="playback-track-head" style={{ left: `${volumePct}%` }} />
+                volumeDragging.current = true;
+                volumeFromClientX(ev.clientX);
+              }}
+              onKeyDown={(ev) => {
+                if (ev.key === "ArrowRight" || ev.key === "ArrowUp") {
+                  ev.preventDefault();
+                  if (muted) onToggleMute();
+                  onVolumeChange(Math.min(1, volume + 0.05));
+                } else if (ev.key === "ArrowLeft" || ev.key === "ArrowDown") {
+                  ev.preventDefault();
+                  if (muted) onToggleMute();
+                  onVolumeChange(Math.max(0, volume - 0.05));
+                }
+              }}
+            >
+              <div className="playback-track-fill" style={{ width: `${volumePct}%` }} />
+              <div className="playback-track-head" style={{ left: `${volumePct}%` }} />
+            </div>
           </div>
-        </div>
+        )}
       </div>
       <span className="playback-time">{fmtDuration(position)}</span>
       <div

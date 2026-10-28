@@ -413,3 +413,32 @@ export interface PlaybackFailure {
   request_id: number;
   message: string;
 }
+
+// Desired settings are captured per track; actual output arrives in Started.
+export interface PlaybackOutputSettings {
+  mode: "pcm" | "dop";
+  device_id: string | null;
+  dop_compatible: boolean;
+}
+export interface PlaybackDevice {
+  id: string;
+  name: string;
+}
+export type PlaybackTransport =
+  | { mode: "pcm" }
+  | {
+      mode: "dop";
+      source_rate: number;
+      carrier_rate: number;
+      source_channels: number;
+      duration_secs: number;
+    };
+export interface PlaybackStarted {
+  request_id: number;
+  transport: PlaybackTransport;
+}
+
+export interface PlaybackGain {
+  volume: number;
+  muted: boolean;
+}

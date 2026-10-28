@@ -12,6 +12,9 @@ import type {
   FolderReport,
   LookupCandidate,
   LookupRelease,
+  PlaybackGain,
+  PlaybackOutputSettings,
+  PlaybackDevice,
   PlaylistEntry,
   PlaylistFormat,
   Relocation,
@@ -119,7 +122,10 @@ export const listAddableTags = (path: string) =>
 // match the `playback://finished` event to the track that was actually
 // still playing when it fired (a fast stop+replay could otherwise let a
 // stale "finished" from the previous track trigger auto-advance).
-export const playTrack = (path: string) => invoke<number>("play_track", { path });
+export const playTrack = (path: string, output?: PlaybackOutputSettings) =>
+  invoke<number>("play_track", { path, output });
+export const playbackGain = () => invoke<PlaybackGain>("playback_gain");
+export const playbackDevices = () => invoke<PlaybackDevice[]>("playback_devices");
 
 export const stopPlayback = () => invoke("stop_playback");
 

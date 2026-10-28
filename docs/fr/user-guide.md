@@ -72,6 +72,10 @@ La barre inférieure est le lecteur. Cliquez sur le bouton lecture d’une ligne
 
 La file de lecture est fixée au lancement : plusieurs pistes sélectionnées jouent dans l’ordre affiché ; une seule sélection démarre à cette piste puis poursuit la liste ; aucune sélection démarre en haut de la liste. Modifier la sélection pendant la lecture ne change pas la file en cours. Les boutons précédent et suivant suivent cette file. Le curseur permet de régler le volume ; la barre de progression permet de se déplacer dans le morceau.
 
+Une piste en cours d’ouverture affiche un indicateur et peut être annulée avec son bouton ou le bouton principal. La barre ne démarre que des pistes visibles dans le filtre courant. Après rechargement de la WebView, la lecture s’arrête et le volume/mute natif conservé est réaffiché correctement.
+
+**Playback output** utilise **PCM (DSD converted)** par défaut. Pour du DSF/DFF non compressé DSD64/128 mono/stéréo, choisissez **Original DSD (DoP)**, sélectionnez un DAC compatible et confirmez sa prise en charge du DoP. La présence dans la liste des périphériques ne prouve pas cette compatibilité. Le DoP contourne le volume logiciel : réglez le niveau matériel du DAC avant Play. Mute, pause et déplacement restent disponibles. Les autres sources et routes indisponibles produisent une erreur explicite, sans repli PCM silencieux. Les réglages s’appliquent à la piste suivante ; le statut décrit le transport réellement ouvert. La qualification des DAC et plateformes natives reste distincte des tests logiciels.
+
 Cette écoute est particulièrement utile après une alerte : repérez le passage indiqué par l’analyse, puis comparez-le à ce que vous entendez réellement.
 
 ## Rechercher dans une bibliothèque

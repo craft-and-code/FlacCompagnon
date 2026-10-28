@@ -28,6 +28,7 @@ export interface ResultRowProps {
   /// actually renders here.
   columns: ColumnDef[];
   playing: boolean;
+  dop?: boolean;
   /// Set together with `playing` — identifies which `playback://level` events
   /// belong to this row's track (see `LiveEqualizerBars`).
   playingRequestId: number | null;
@@ -88,6 +89,7 @@ export function ResultRow({
   tag,
   columns,
   playing,
+  dop = false,
   playingRequestId,
   selected,
   dragging,
@@ -157,7 +159,7 @@ export function ResultRow({
     <td className="thumb">
       <button
         className={playing ? "play-btn playing" : "play-btn"}
-        title={playing ? "Stop" : "Play"}
+        title={playing ? (playingRequestId == null ? "Cancel opening" : "Stop") : "Play"}
         onMouseDown={stop}
         onClick={(ev) => {
           stop(ev);
@@ -172,13 +174,21 @@ export function ResultRow({
           </span>
         )}
         <span className="play-overlay">
-          {playing && playingRequestId != null ? (
+          {playing ? (
             <>
               {/* Shown while playing; swapped for the stop icon on hover
                   (see .play-btn.playing:hover in ResultRow.css) so the row
                   reads "now playing" at rest and "click to stop" on hover. */}
               <span className="play-overlay-idle">
-                <LiveEqualizerBars requestId={playingRequestId} />
+                {playingRequestId == null ? (
+                  <span className="spinner" aria-label="Opening audio" />
+                ) : dop ? (
+                  <span className="playback-dsd-badge" title="Original DSD via DoP; no PCM meter">
+                    DSD
+                  </span>
+                ) : (
+                  <LiveEqualizerBars requestId={playingRequestId} />
+                )}
               </span>
               <span className="play-overlay-hover">
                 <Square size={13} fill="currentColor" stroke="none" />

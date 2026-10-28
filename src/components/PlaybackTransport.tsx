@@ -2,7 +2,7 @@
 // presentation of `usePlayback`'s state — App.tsx supplies the callbacks and
 // decides what "previous"/"next" mean (the table's current display order).
 
-import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { Pause, Play, Square, SkipBack, SkipForward } from "lucide-react";
 import { IconButton } from "./IconButton";
 import "./PlaybackTransport.css";
 
@@ -16,6 +16,8 @@ export interface PlaybackTransportProps {
   /// when nothing is loaded and while paused, so the button shows a Play
   /// glyph in either case.
   playing: boolean;
+  opening?: boolean;
+  disabled?: boolean;
   /// Never disabled: with nothing loaded it starts the appropriate first
   /// track (see `usePlaybackQueue`'s `onPlayPause`) rather than doing
   /// nothing — the footer only renders once there's at least one file, so
@@ -29,6 +31,8 @@ export function PlaybackTransport({
   canGoPrevious,
   canGoNext,
   playing,
+  opening = false,
+  disabled = false,
   onPrevious,
   onTogglePause,
   onNext,
@@ -43,13 +47,16 @@ export function PlaybackTransport({
       />
       <IconButton
         icon={
-          playing ? (
+          opening ? (
+            <Square size={13} strokeWidth={1} fill="currentColor" />
+          ) : playing ? (
             <Pause size={13} strokeWidth={1} fill="currentColor" />
           ) : (
             <Play size={13} strokeWidth={1} fill="currentColor" />
           )
         }
-        title={playing ? "Pause" : "Play"}
+        title={opening ? "Cancel opening" : playing ? "Pause" : "Play"}
+        disabled={disabled}
         onClick={onTogglePause}
         className="playback-transport-playpause"
       />

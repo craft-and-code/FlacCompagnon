@@ -1,3 +1,4 @@
+import type { NowPlaying } from "./usePlayback";
 // The results table coordinates columns, selection and manual reorder.
 // useTableWindow bounds rendering independently of the complete file list.
 
@@ -38,7 +39,7 @@ export interface ResultsTableProps {
   /// every file in `App.tsx`, so showing one of these columns for the first
   /// time doesn't trigger a new read.
   tags: Map<string, TagSet | null>;
-  nowPlaying: { path: string; requestId: number } | null;
+  nowPlaying: NowPlaying | null;
   selectedPaths: string[];
   /// The parent's filtered/sorted list, shared with the playback queue.
   displayedFiles: FileAnalysis[];
@@ -268,7 +269,12 @@ export function ResultsTable({
                   tag={tags.get(f.path) ?? null}
                   columns={middleColumns}
                   playing={nowPlaying?.path === f.path}
-                  playingRequestId={nowPlaying?.path === f.path ? nowPlaying.requestId : null}
+                  dop={nowPlaying?.path === f.path && nowPlaying.transport?.mode === "dop"}
+                  playingRequestId={
+                    nowPlaying?.path === f.path && nowPlaying.transport
+                      ? nowPlaying.requestId
+                      : null
+                  }
                   selected={selected.has(f.path)}
                   dragging={dragging.has(f.path)}
                   dropEdge={

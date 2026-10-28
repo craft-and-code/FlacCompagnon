@@ -1,0 +1,34 @@
+.playback-output-controls {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+}
+.playback-output-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.playback-output-controls select {
+  max-width: 260px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  padding: 3px 5px;
+}
+.playback-output-controls .btn {
+  padding: 3px 7px;
+  font-size: inherit;
+}
+.playback-output-note {
+  color: var(--muted);
+}
+.playback-output-status {
+  margin-left: auto;
+  color: var(--muted);
+}

@@ -44,3 +44,6 @@ keyring = { version = "4.2", default-features = false, features = ["v1"] }
 # need real files on disk (`gather_targets` asks the filesystem what exists).
 # Same version core already uses, so this adds no new crate to the lockfile.
 tempfile = "3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+aede-audio = { workspace = true, features = ["dop-alsa"] }

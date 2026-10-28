@@ -86,6 +86,8 @@ pub fn run() {
             commands::credentials::delete_discogs_token,
             commands::credentials::migrate_discogs_token,
             commands::player::play_track,
+            commands::player::playback_devices,
+            commands::player::playback_gain,
             commands::player::stop_playback,
             commands::player::pause_playback,
             commands::player::resume_playback,

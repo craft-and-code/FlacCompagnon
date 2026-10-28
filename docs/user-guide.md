@@ -72,6 +72,10 @@ The bottom bar is the player. Click a row’s play button, or select tracks and 
 
 The playback queue is captured when playback starts: several selected tracks play in display order; one selected track starts there and continues down the list; no selection starts at the top. Changing the selection while playing does not change that queue. Previous and next follow the captured queue. Use the slider for volume and the progress bar to move through the track.
 
+A row being opened shows a loading indicator and can be cancelled with its button or the main transport button. The footer starts only tracks visible through the current filter. A WebView reload stops playback and restores the retained native volume/mute instead of showing an inaccurate unmuted slider.
+
+**Playback output** defaults to **PCM (DSD converted)**. For uncompressed DSF/DFF DSD64/128 mono/stereo, choose **Original DSD (DoP)**, select a compatible DAC and confirm its DoP support. Device enumeration is not proof of compatibility. DoP bypasses software volume: set the DAC level before Play. Mute, pause and seek remain available. Other sources and unavailable routes fail explicitly; there is no silent PCM fallback. Settings apply to the next track; the status names the transport actually opened. Native DAC/platform qualification remains separate from software tests.
+
 Listening is particularly useful after a finding: locate the section an analysis highlights, then compare it with what you actually hear.
 
 ## Search a library

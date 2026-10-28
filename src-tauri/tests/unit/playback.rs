@@ -1,4 +1,5 @@
 use super::*;
+use aede_audio::output::MinimalPlayer;
 
 #[test]
 fn queued_play_cannot_become_current_after_a_later_stop() {
@@ -31,10 +32,10 @@ fn a_delayed_stop_does_not_destroy_a_newer_play_request() {
     let delayed_stop = intent.next();
     let next = intent.next();
     let mut current = Some(("successor stream", next));
-    clear_current(&mut current, &intent, delayed_stop);
+    clear_current(&mut current, &intent, delayed_stop, |_| Ok(())).unwrap();
     assert_eq!(current, Some(("successor stream", next)));
     let current_stop = intent.next();
-    clear_current(&mut current, &intent, current_stop);
+    clear_current(&mut current, &intent, current_stop, |_| Ok(())).unwrap();
     assert!(current.is_none());
 }
 #[test]
@@ -67,31 +68,22 @@ fn queued_controls_keep_their_owner_before_the_blocking_wait_is_scheduled() {
     let intent = PlaybackIntent(AtomicU64::new(0));
     let (sender, commands) = mpsc::channel();
     let owner = intent.next();
-    let request = enqueue_control(&sender, &intent, owner, |reply| {
-        Cmd::Seek(owner, 12., reply)
-    })
-    .unwrap();
-    // A newer Play is accepted before a blocking waiter or the control thread runs.
+    enqueue_control(&sender, &intent, owner, || Cmd::Seek(owner, 12.)).unwrap();
     let next = intent.next();
     let mut current = Some((0., next));
-    let Cmd::Seek(captured, seconds, reply) = commands.recv().unwrap() else {
+    let Cmd::Seek(captured, seconds) = commands.recv().unwrap() else {
         panic!("wrong queued control")
     };
     assert_eq!(captured, owner);
-    reply
-        .send(control_current(
-            &mut current,
-            &intent,
-            captured,
-            |position| {
-                *position = seconds;
-                Ok(())
-            },
-        ))
-        .unwrap();
-    assert!(request.wait().is_err());
+    assert!(
+        control_current(&mut current, &intent, captured, |position| {
+            *position = seconds;
+            Ok(())
+        })
+        .is_err()
+    );
     assert_eq!(current, Some((0., next)));
-    assert!(enqueue_control(&sender, &intent, owner, |reply| Cmd::Pause(owner, reply)).is_err());
+    assert!(enqueue_control(&sender, &intent, owner, || Cmd::Pause(owner)).is_err());
     assert!(commands.try_recv().is_err());
 }
 
@@ -130,4 +122,48 @@ fn native_owner_replacement_after_a_real_header_stops_before_device_open() {
         "Playback request was superseded."
     );
     assert_eq!(checks.get(), 2);
+}
+
+#[test]
+fn stop_propagates_cleanup_failure_and_never_retires_a_successor() {
+    let intent = PlaybackIntent(AtomicU64::new(0));
+    let owner = intent.next();
+    let mut current = Some(("native route", owner));
+    let old_stop = intent.next();
+    let next = intent.next();
+    current.as_mut().unwrap().1 = next;
+    clear_current(&mut current, &intent, old_stop, |_| {
+        panic!("successor closed")
+    })
+    .unwrap();
+    assert_eq!(current, Some(("native route", next)));
+    let stop = intent.next();
+    assert_eq!(
+        clear_current(&mut current, &intent, stop, |_| Err(
+            "DAC restoration failed".into()
+        )),
+        Err("DAC restoration failed".into())
+    );
+    assert!(current.is_none());
+}
+#[test]
+fn dop_cannot_send_a_pcm_source_to_a_native_endpoint() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("not-dsd.wav");
+    std::fs::write(&path, b"RIFFnot a DSD source").unwrap();
+    #[cfg(target_os = "macos")]
+    let id = "coreaudio:does-not-open";
+    #[cfg(target_os = "windows")]
+    let id = "wasapi:does-not-open";
+    #[cfg(target_os = "linux")]
+    let id = "alsa:does-not-open";
+    let options: OutputSettings = serde_json::from_value(
+        serde_json::json!({"mode":"dop","device_id":id,"dop_compatible":true}),
+    )
+    .unwrap();
+    let error = session::Session::open(&path, &options, || Ok(()))
+        .err()
+        .expect("PCM must be refused");
+    assert!(error.starts_with("Cannot start DoP:"));
+    assert_eq!(std::fs::read(path).unwrap(), b"RIFFnot a DSD source");
 }
