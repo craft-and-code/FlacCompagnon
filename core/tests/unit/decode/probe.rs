@@ -53,6 +53,8 @@ fn cancellation_during_codec_packet_read_never_publishes_retired_pcm() {
         "native-aac/stereo48.m4a",
         "native-alac/mono16.m4a",
         "native-alac/stereo24.m4a",
+        "native-alac/surround16-layout.m4a",
+        "native-opus/opus-family1-8.opus",
     ] {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures")
@@ -81,6 +83,12 @@ fn native_alac_analysis_retains_the_codec_clock_precision_and_duration() {
     for (name, rate, channels, bits, frames) in [
         ("mono16", 44100, 1, 16, 10001u32),
         ("stereo24", 96000, 2, 24, 48013),
+        ("layout3-16", 48000, 3, 16, 10001),
+        ("layout4-16", 48000, 4, 16, 10001),
+        ("layout5-16", 48000, 5, 16, 10001),
+        ("surround16-layout", 48000, 6, 16, 10001),
+        ("layout7-16", 48000, 7, 16, 10001),
+        ("layout8-16", 48000, 8, 16, 10001),
     ] {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/native-alac")

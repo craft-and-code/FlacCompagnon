@@ -63,7 +63,18 @@ fn cancellation_stops_before_opening_the_source() {
 
 #[test]
 fn shared_native_opus_feeds_analysis_and_spectrograms_without_ffmpeg() {
-    for (name, channels, frames) in [("opus-mono.opus", 1, 12037), ("opus-stereo.opus", 2, 48013)] {
+    for (name, channels, frames) in [
+        ("opus-mono.opus", 1, 12037),
+        ("opus-stereo.opus", 2, 48013),
+        ("opus-family1-1.opus", 1, 12037),
+        ("opus-family1-2.opus", 2, 12037),
+        ("opus-family1-3.opus", 3, 12037),
+        ("opus-family1-4.opus", 4, 12037),
+        ("opus-family1-5.opus", 5, 12037),
+        ("opus-family1-6.opus", 6, 12037),
+        ("opus-family1-7.opus", 7, 12037),
+        ("opus-family1-8.opus", 8, 12037),
+    ] {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/native-opus")
             .join(name);
@@ -91,6 +102,41 @@ fn shared_native_opus_feeds_analysis_and_spectrograms_without_ffmpeg() {
             calls.get() > 5
         })
         .is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+}
+
+#[test]
+fn explicit_alac_surround_spectrograms_use_native_pcm_without_ffmpeg() {
+    for (name, channels) in [
+        ("layout3-16", 3),
+        ("layout4-16", 4),
+        ("layout5-16", 5),
+        ("surround16-layout", 6),
+        ("layout7-16", 7),
+        ("layout8-16", 8),
+    ] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/native-alac")
+            .join(format!("{name}.m4a"));
+        let before = std::fs::read(&path).unwrap();
+        let (data, info) = analyze_file(
+            &path,
+            &AnalysisOptions {
+                width: 80,
+                height: 65,
+                fft_size: Some(512),
+                ..Default::default()
+            },
+            None,
+            &|| false,
+        )
+        .unwrap();
+        assert_eq!(data.signal().frames, 10001);
+        assert_eq!(
+            (info.sample_rate, info.channels, info.bits),
+            (48000, channels, Some(16))
+        );
         assert_eq!(std::fs::read(&path).unwrap(), before);
     }
 }
