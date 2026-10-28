@@ -5,6 +5,7 @@ use crate::{ClippingInfo, FileAnalysis};
 
 fn sample_file() -> FileAnalysis {
     FileAnalysis {
+        decoder_provenance: None,
         analyses_run: None,
         path: "/music/a.flac".into(),
         file_name: "a.flac".into(),
@@ -707,4 +708,30 @@ fn json_rejects_unrelated_files() {
         )
         .unwrap_err();
     assert!(err2.contains("wasn't exported by FlacCompagnon"));
+}
+
+#[test]
+fn old_decoder_rows_stay_readable_while_current_rows_keep_their_provenance() {
+    let mut file = sample_file();
+    file.format = "WavPack".into();
+    file.codec = Some("WavPack".into());
+    file.declared_bits = None;
+    let mut report = FolderReport {
+        root: "/music".into(),
+        files: vec![file],
+        has_flac: false,
+    };
+    let old = build_json(&report).unwrap();
+    assert!(!old.contains("decoder_provenance"));
+    let restored = parse_json(&old).unwrap();
+    assert_eq!(restored.files[0].integrated_lufs, Some(-23.));
+    assert!(!restored.files[0].decoder_is_current());
+    assert_eq!(build_json(&restored).unwrap(), old);
+    report.files[0].decoder_provenance = Some(crate::provenance::DECODER_PROVENANCE.into());
+    let current = build_json(&report).unwrap();
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&current).unwrap()["version"],
+        1
+    );
+    assert!(parse_json(&current).unwrap().files[0].decoder_is_current());
 }

@@ -68,6 +68,10 @@ impl ClippingInfo {
 /// The complete analysis result for one file.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileAnalysis {
+    /// Decoder generation used for these measurements. Missing in legacy reports;
+    /// it gates automatic reuse without changing their readability or source date.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decoder_provenance: Option<String>,
     /// Explicit measurement coverage for a partial result. `None` means a
     /// complete legacy/default analysis, including in reports written before this field existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]

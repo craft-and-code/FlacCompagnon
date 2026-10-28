@@ -82,7 +82,10 @@ pub(crate) fn matches(file: &FileAnalysis, path: &Path) -> bool {
 }
 
 pub(crate) fn matches_requested(file: &FileAnalysis, path: &Path, args: &Args) -> bool {
-    if !matches(file, path) || !file.covers_selection(args.selection()) {
+    if !matches(file, path)
+        || !file.decoder_is_current()
+        || !file.covers_selection(args.selection())
+    {
         return false;
     }
     let requires_md5 = args.verify_flac_md5
@@ -183,3 +186,7 @@ pub(crate) fn snapshot_changed(dest: &Path, report: &core::FolderReport) -> Resu
 pub(crate) fn path_key(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/reports.rs"]
+mod tests;

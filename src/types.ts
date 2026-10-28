@@ -102,6 +102,8 @@ export interface DiscontinuityAnalysis {
 }
 
 export interface FileAnalysis {
+  // Missing on legacy reports; affected decoder results need a fresh analysis.
+  decoder_provenance?: string | null;
   // Missing/null means a complete legacy or desktop analysis.
   analyses_run?: string[] | null;
   path: string;

@@ -39,6 +39,7 @@ pub(super) fn skeleton(path: &Path, fingerprints: bool) -> FileAnalysis {
     });
 
     FileAnalysis {
+        decoder_provenance: Some(crate::provenance::DECODER_PROVENANCE.into()),
         analyses_run: None,
         path: path.to_string_lossy().to_string(),
         file_name: path

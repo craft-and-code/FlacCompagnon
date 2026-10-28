@@ -11,7 +11,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 [[package]]
 name = "aede-audio"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=ca97b2a2e0eecc027414bacf08ef19e2bd15de73#ca97b2a2e0eecc027414bacf08ef19e2bd15de73"
+source = "git+https://github.com/craft-and-code/aede?rev=1850e14b778bc909120ba19d6da3f6ac0a552a18#1850e14b778bc909120ba19d6da3f6ac0a552a18"
 dependencies = [
  "aede-dsp",
  "ape-decoder",
@@ -27,7 +27,7 @@ dependencies = [
 [[package]]
 name = "aede-dsp"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=ca97b2a2e0eecc027414bacf08ef19e2bd15de73#ca97b2a2e0eecc027414bacf08ef19e2bd15de73"
+source = "git+https://github.com/craft-and-code/aede?rev=1850e14b778bc909120ba19d6da3f6ac0a552a18#1850e14b778bc909120ba19d6da3f6ac0a552a18"
 dependencies = [
  "biquad",
  "rubato",

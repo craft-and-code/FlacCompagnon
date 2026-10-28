@@ -64,7 +64,7 @@ Quand la liste et les réglages vous conviennent, sélectionnez **Convert** et c
 
 ## Générer des spectrogrammes PNG
 
-**Generate spectrograms** produit des PNG en Rust. **Spectrograms → Size** propose **Standard (1200 × 627)** et **Large (1800 × 940)**. **Color** offre **Green** (défaut), **Blue**, **Amber** et **Violet**. Ces choix sont mémorisés ; le bouton démarre la génération. FFmpeg sert uniquement au décodage DSD. Consultez [Spectrogrammes PNG natifs](spectrograms.md).
+**Generate spectrograms** produit des PNG en Rust. **Spectrograms → Size** propose **Standard (1200 × 627)** et **Large (1800 × 940)**. **Color** offre **Green** (défaut), **Blue**, **Amber** et **Violet**. Ces choix sont mémorisés ; le bouton démarre la génération. Le profil DSF/DFF non compressé DSD64/128 mono/stéréo est décodé nativement ; les autres profils DSD applicables conservent le décodage FFmpeg optionnel. Consultez [Spectrogrammes PNG natifs](spectrograms.md).
 
 ## Écouter une piste
 
@@ -89,3 +89,5 @@ Pour les traitements automatisés, consultez aussi [Utiliser la CLI](cli.md). El
 Les rapports importés doivent être des fichiers ordinaires de 64 Mio au maximum. Les exports de rapports, playlists et images remplacent leur destination de façon atomique et refusent les liens symboliques.
 
 Si des pistes sont introuvables, utilisez le contrôle de présence, puis le bouton de dossier **Locate** qui apparaît, pour chercher dans un autre dossier. La recherche compare les noms de fichiers et les suffixes de dossiers, pas les empreintes audio : les correspondances à égalité restent introuvables. Réanalysez les fichiers retrouvés avant de vous fier à leurs anciennes mesures.
+
+Les rapports enregistrent la révision du décodeur utilisée pour les mesures. Les anciens rapports restent lisibles ; leur réutilisation automatique par le CLI demande une nouvelle analyse des WavPack flottants et ALAC multicanaux concernés par une correction du décodeur. Speex conserve les trames codées de remplissage : ses enchaînements exacts à l’échantillon ne sont pas qualifiés.

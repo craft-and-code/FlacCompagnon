@@ -16,7 +16,7 @@ authors = ["FlacCompagnon contributors"]
 
 [workspace.dependencies]
 # One immutable shared source for decode-only analysis and minimal App playback.
-aede-audio = { git = "https://github.com/craft-and-code/aede", rev = "ca97b2a2e0eecc027414bacf08ef19e2bd15de73", default-features = false }
+aede-audio = { git = "https://github.com/craft-and-code/aede", rev = "1850e14b778bc909120ba19d6da3f6ac0a552a18", default-features = false }
 
 [profile.release]
 opt-level = 3

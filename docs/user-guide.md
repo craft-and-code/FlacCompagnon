@@ -64,7 +64,7 @@ When the list and settings are right, select **Convert** and choose a destinatio
 
 ## Generate PNG spectrograms
 
-Select **Generate spectrograms** for native Rust PNGs. In **Spectrograms → Size**, choose **Standard (1200 × 627)** or **Large (1800 × 940)**. **Color** offers **Green** (default), **Blue**, **Amber** and **Violet**. Choices survive restarts; generation starts with the button. FFmpeg is only needed for DSD decoding. See [Native PNG spectrograms](spectrograms.md).
+Select **Generate spectrograms** for native Rust PNGs. In **Spectrograms → Size**, choose **Standard (1200 × 627)** or **Large (1800 × 940)**. **Color** offers **Green** (default), **Blue**, **Amber** and **Violet**. Choices survive restarts; generation starts with the button. The admitted uncompressed DSF/DFF DSD64/128 mono/stereo profile decodes natively; other applicable DSD profiles retain optional FFmpeg decoding. See [Native PNG spectrograms](spectrograms.md).
 
 ## Listen to a track
 
@@ -85,6 +85,8 @@ Enter several words to keep tracks containing each word in one piece of informat
 Use **Save…** to save a report. The JSON keeps analysis results and the displayed track order; you can drop it back into FlacCompagnon later without running the analysis again.
 
 For automated use, see [Using the CLI](cli.md). It provides the same analyses from a terminal and can write the same JSON format.
+
+Reports record the decoder provenance used for their measurements. Older reports remain readable; automatic CLI reuse requires fresh analysis for affected floating WavPack or multichannel ALAC rows after a decoder correction. Speex retains coded frame padding and is not qualified for sample-exact gapless joins.
 
 Imported reports must be regular files no larger than 64 MiB. Report, playlist and artwork exports replace their destination atomically and reject symbolic links.
 
