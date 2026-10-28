@@ -8,13 +8,25 @@ fn close(current: &mut Option<(Session, u64)>) -> Result<(), String> {
     }
 }
 fn fail(app: &AppHandle, owner: u64, message: String) {
-    let _ = app.emit(
-        "playback://error",
-        Failure {
-            request_id: owner,
-            message,
-        },
-    );
+    report_failure(&REQUEST_SEQ, owner, message, |event, failure| {
+        let _ = app.emit(event, failure);
+    });
+}
+fn report_failure(
+    intent: &PlaybackIntent,
+    owner: u64,
+    message: String,
+    report: impl FnOnce(&str, Failure),
+) {
+    if let Some(event) = error_event(intent, owner, &message) {
+        report(
+            event,
+            Failure {
+                request_id: owner,
+                message,
+            },
+        );
+    }
 }
 fn warning(app: &AppHandle, owner: u64, message: String) {
     let _ = app.emit(
@@ -37,9 +49,19 @@ fn control(
     owner: u64,
     work: impl FnOnce(&mut Session) -> Result<(), String>,
 ) {
-    match control_current(current, &REQUEST_SEQ, owner, work) {
-        Err(message) if REQUEST_SEQ.is_current(owner) => fail(app, owner, message),
-        _ => {}
+    control_with(current, &REQUEST_SEQ, owner, work, |event, failure| {
+        let _ = app.emit(event, failure);
+    });
+}
+fn control_with<P>(
+    current: &mut Option<(P, u64)>,
+    intent: &PlaybackIntent,
+    owner: u64,
+    work: impl FnOnce(&mut P) -> Result<(), String>,
+    report: impl FnOnce(&str, Failure),
+) {
+    if let Err(message) = control_current(current, intent, owner, work) {
+        report_failure(intent, owner, message, report);
     }
 }
 pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
@@ -103,15 +125,7 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                     Ok(())
                 })();
                 if let Err(message) = result {
-                    if let Some(event) = open_error_event(&REQUEST_SEQ, id, &message) {
-                        let _ = app.emit(
-                            event,
-                            Failure {
-                                request_id: id,
-                                message,
-                            },
-                        );
-                    }
+                    fail(&app, id, message);
                 }
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -162,7 +176,7 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
 
 /// Select the event without allowing an obsolete owner's failure to replace
 /// the successor's playback status.
-fn open_error_event(intent: &PlaybackIntent, owner: u64, message: &str) -> Option<&'static str> {
+fn error_event(intent: &PlaybackIntent, owner: u64, message: &str) -> Option<&'static str> {
     if intent.is_current(owner) {
         Some("playback://error")
     } else if message != RETIRED && message != format!("Cannot start DoP: {RETIRED}") {
