@@ -119,3 +119,7 @@ CRC failures, malformed inputs and cancellation cannot publish completed signal 
 ## Native Opus multistream follow-up
 
 The aligned shared source also decodes RFC 7845 family one with one through eight speakers using the explicitly approved owned FFI over the same static libopus. No FC codec implementation, dependency, subprocess or runtime download is added. Original distinct-speaker tones exercise each output position, exact counted duration, cancellation, full analysis and native spectrogram input with no FFmpeg argument. Chained/unknown-length input and unidentified/ambisonic mappings retain explicit boundaries. Source verification does not rebuild the App or qualify native Windows/Linux or physical output.
+
+## Reviewed raw DSD and portability source
+
+The locked shared-audio revision includes the reviewed original-bit DSD reader, optional DoP backends and native decoder corrections, including refusal of Musepack leading silence that leaves no playable samples. Its Linux ALSA dependency retains the shared hardware-observation methods within the same Git source. The exact development anchor is recorded in Cargo.toml/Cargo.lock and matches Phémios. FlacCompagnon's preview continues to use the existing listening PCM path; dependency alignment does not enable DoP controls in the App. Native platform execution, DAC acceptance and compatible stable publication remain separate from source-only verification.
