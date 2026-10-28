@@ -8,6 +8,8 @@ Vous pouvez déposer un fichier audio ou un dossier entier. Les sous-dossiers so
 
 L’analyse ne modifie jamais vos fichiers. Les écritures sur le disque demandent une action claire de votre part : enregistrer des tags ou une image, renommer ou renuméroter une piste, convertir, générer des spectrogrammes ou enregistrer un rapport.
 
+WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`), Ogg Speex (`.spx`) et les profils APE admis peuvent aussi être importés, lus et mesurés sans FFmpeg. Les mesures du signal et les spectrogrammes utilisent le PCM décodé. La profondeur entière effective, le verdict global d’authenticité et le MD5 audio FLAC sont indisponibles pour ces profils et affichés par un tiret ; les empreintes MD5/CRC32 du fichier identifient toujours ses octets d’origine. Toutes les variantes de ces codecs ne sont pas prises en charge.
+
 ## Analyser des fichiers par glisser-déposer
 
 1. Ouvrez FlacCompagnon.

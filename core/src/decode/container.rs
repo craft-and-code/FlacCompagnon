@@ -30,6 +30,15 @@ pub fn detect_container(path: &Path) -> Option<&'static str> {
     // so every check below is bounds-safe on a file of any length.
     let at = |pos: usize, tag: &[u8]| head.get(pos..pos + tag.len()) == Some(tag);
 
+    if at(0, b"wvpk") {
+        return Some("WavPack");
+    }
+    if at(0, b"MPCK") || at(0, b"MP+") {
+        return Some("Musepack");
+    }
+    if at(0, b"MAC ") {
+        return Some("APE");
+    }
     if at(0, b"fLaC") {
         return Some("FLAC");
     }
@@ -55,6 +64,13 @@ pub fn detect_container(path: &Path) -> Option<&'static str> {
         return Some("MP4");
     }
     if at(0, b"ID3") {
+        if super::additional::probe_info(path)
+            .ok()
+            .flatten()
+            .is_some_and(|info| info.format == "APE")
+        {
+            return Some("APE");
+        }
         return Some("MP3");
     }
     // Frame-sync patterns, checked last: they are only two bytes, so a longer
@@ -92,7 +108,10 @@ pub fn ext_canonical(path: &Path) -> Option<&'static str> {
         // doesn't know returns `None`, and `flag_container_mismatch` treats
         // that as "unrecognized" and overwrites the label with the bare
         // detected container, which would throw the codec name away again.
-        Some("ogg" | "oga" | "opus") => Some("OGG"),
+        Some("ogg" | "oga" | "opus" | "spx") => Some("OGG"),
+        Some("wv") => Some("WavPack"),
+        Some("mpc" | "mp+" | "mpp") => Some("Musepack"),
+        Some("ape") => Some("APE"),
         Some("mp3") => Some("MP3"),
         Some("aac") => Some("AAC"),
         Some("dsf") => Some("DSF"),

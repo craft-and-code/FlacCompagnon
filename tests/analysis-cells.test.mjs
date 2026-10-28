@@ -265,3 +265,18 @@ test("discontinuity counts sort numerically and leave missing reports last", () 
     assert.deepEqual(names("desc"), ["ten", "two", "zero", "old"]);
   }
 });
+
+
+test("native additional-codec coverage exposes signal results without fabricated authenticity", () => {
+  const file = { analyses_run: ["spectrum", "stereo", "clipping", "loudness"],
+    declared_bits: 16, real_bit_depth: null, cutoff_hz: 18000,
+    cutoff_ratio: 0.82, sample_rate: 44100,
+    clipping: { clipped: false, peak_dbfs: -6, true_peak_dbtp: -5.8 },
+    integrated_lufs: -14, detections: { summary: "Not analyzed", detail: "Original integer checks are unavailable for this codec profile." } };
+  assert.match(render("detections", file), /unavailable/);
+  assert.match(render("realBits", file), />—</);
+  assert.match(render("quality", file), />—</);
+  assert.match(render("md5", file), />—</);
+  assert.doesNotMatch(render("loudness", file), />—</);
+  assert.doesNotMatch(render("cutoff", file), />—</);
+});

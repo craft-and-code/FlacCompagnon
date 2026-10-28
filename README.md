@@ -45,6 +45,8 @@ The **File** column supports Mp3tag/Finder-style inline renaming: click a row to
 
 Renaming never replaces an existing destination, including when two requests choose the same name at the same time.
 
+WavPack, Musepack, Ogg Speex and admitted APE profiles also use the shared native decoder for import, playback, spectrograms and applicable PCM signal measurements. Effective original integer depth, the complete authenticity verdict and FLAC audio MD5 remain unavailable through this normalized-PCM adapter. See [shared format support and measurement limits](docs/shared-audio.md#imported-additional-formats-and-applicable-analyses).
+
 ### 2. File fingerprints (MD5 + CRC32)
 
 Every analyzed file also gets the **MD5 and CRC32 of its bytes** — tags and cover art included — computed in one read alongside its size and modification time. Two hidden-by-default columns, **File MD5** and **File CRC32**, show them; both are in the CSV and JSON reports, and both are searchable, so pasting a CRC32 out of an `.sfv` finds its file.

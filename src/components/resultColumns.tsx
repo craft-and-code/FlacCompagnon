@@ -415,6 +415,8 @@ export const ALL_COLUMNS: ColumnDef[] = columns.map((column) => {
   return {
     ...column,
     render: (file, tag) => analysis && !analysisWasRun(file, analysis)
-      ? <td className="c-muted">—</td> : column.render(file, tag),
+      ? <td className="c-muted" title={analysis === "authenticity"
+        ? file.detections?.detail : "Not available for this file or not requested."}>—</td>
+      : column.render(file, tag),
   };
 });

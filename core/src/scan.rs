@@ -8,16 +8,11 @@ use crate::types::{AnalysisError, FileAnalysis, FolderReport, ScanOptions};
 /// Audio file extensions FlacCompagnon will attempt to *analyze* — which is
 /// not the same as the ones it can currently decode.
 ///
-/// `.opus` is listed even though there is no Opus decoder yet (see
-/// [`crate::decode`]). Leaving it out was worse, not safer: `.ogg` and `.oga`
-/// are here, an Ogg stream can just as well carry Opus, so the same audio was
-/// accepted under one name and silently refused at the drop under another. A
-/// listed file that fails with "Opus decoding is not supported yet" tells the
-/// user what is going on; a file that vanishes on drop tells them the app is
-/// broken. The day a decoder is wired in, this entry needs no change.
+/// Preview and spectral readers share this admission with the App/CLI. Actual
+/// decoding still validates the source signature and its supported profile.
 pub const SUPPORTED_EXTENSIONS: &[&str] = &[
     "flac", "wav", "wave", "aif", "aiff", "aifc", "alac", "m4a", "mp4", "caf", "ogg", "oga",
-    "opus", "mp3", "aac", "dsf", "dff",
+    "opus", "mp3", "aac", "dsf", "dff", "wv", "mpc", "mp+", "mpp", "spx", "ape",
 ];
 
 /// Folder names used for generated spectrograms. Files inside one are skipped

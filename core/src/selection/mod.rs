@@ -124,6 +124,15 @@ impl AnalysisSelection {
         self.0 & ((1 << AnalysisKind::FlacMd5 as u16) - 1) != 0
     }
 
+    pub(crate) fn normalized_pcm(self) -> Self {
+        // This adapter exposes f32 only. Original integer precision and a full
+        // authenticity verdict cannot be certified from reconstructed floats.
+        let unsupported = (1 << AnalysisKind::Authenticity as u16)
+            | (1 << AnalysisKind::BitDepth as u16)
+            | (1 << AnalysisKind::FlacMd5 as u16);
+        Self(self.0 & !unsupported)
+    }
+
     pub(crate) fn dsd_pcm(self) -> Self {
         // DSD authenticity uses the spectrum only. Integer padding, codec
         // grids and PCM discontinuity heuristics do not apply after filtering.

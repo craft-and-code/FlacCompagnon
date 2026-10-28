@@ -8,6 +8,8 @@ You can drop one audio file or a whole folder. Subfolders are scanned, and files
 
 Analysis never changes your files. Writing to disk always requires a clear action: saving tags or artwork, renaming or renumbering a track, converting, generating spectrograms or saving a report.
 
+WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`), Ogg Speex (`.spx`) and admitted APE files can also be imported, played and measured without FFmpeg. Signal measurements and spectrograms use decoded PCM. Effective integer depth, the complete authenticity verdict and FLAC audio MD5 are unavailable for these profiles and appear as a dash; file MD5/CRC32 still identify the original file bytes. Not every codec profile is supported.
+
 ## Analyze files by drag and drop
 
 1. Open FlacCompagnon.

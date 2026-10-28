@@ -15,6 +15,7 @@
 //! back with [`FileAnalysis::error`] set and best-effort defaults elsewhere, so
 //! one bad file never aborts a batch.
 
+mod additional;
 mod dsd;
 mod measurements;
 mod record;
@@ -59,7 +60,7 @@ pub fn analyze_file(path: &Path, opts: &ScanOptions) -> FileAnalysis {
 }
 
 /// Analyze a file, allowing the expensive codec sweeps to stop between alignments.
-/// Native DSD checks cancellation during progressive decoding. Other initial
+/// Native DSD/additional readers check cancellation during progressive decoding. Other initial
 /// decodes and whole-file fingerprint reads do not yet support interruption.
 pub fn analyze_file_cancellable(
     path: &Path,
@@ -92,12 +93,14 @@ fn analyze_selected_cancellable(
         .unwrap_or_default();
 
     let dsd_input = decode::has_dsd_signature(path);
-    let cancelled_dsd = dsd_input && selection.audio() && cancelled();
+    let native = additional::probe(path, selection, dsd_input);
+    let cancelled_source =
+        (dsd_input || !matches!(&native, Ok(None))) && selection.audio() && cancelled();
     let mut result = skeleton(
         path,
-        selection.enabled(Kind::Fingerprints) && !cancelled_dsd,
+        selection.enabled(Kind::Fingerprints) && !cancelled_source,
     );
-    if cancelled_dsd {
+    if cancelled_source {
         result.error = Some("decode error: cancelled".into());
         flag_container_mismatch(path, &mut result, false);
         result.restrict_to(selection);
@@ -126,6 +129,20 @@ fn analyze_selected_cancellable(
         flag_container_mismatch(path, &mut result, false);
         result.restrict_to(selection);
         return result;
+    }
+
+    match native {
+        Ok(Some(source)) => {
+            additional::analyze(source, &mut result, selection, cancelled);
+            flag_container_mismatch(path, &mut result, false);
+            return result;
+        }
+        Err(error) => {
+            result.error = Some(crate::AnalysisError::Decode(error.to_string()).to_string());
+            result.restrict_to(selection);
+            return result;
+        }
+        Ok(None) => {}
     }
 
     let is_flac = ext == "flac";
