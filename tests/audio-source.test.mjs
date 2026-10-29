@@ -18,6 +18,7 @@ import {
   resolveStableRelease,
   pinnedManifest,
   prepareAudioSource,
+  verifyLockedAudioSource,
 } from "../scripts/audio-source.mjs";
 
 const old = "a".repeat(40),
@@ -31,6 +32,34 @@ const metadata = {
 };
 const manifest = `[workspace.dependencies]\naede-audio = { git = "${repository}", rev = "${old}", default-features = false }\n`;
 const fetcher = async () => ({ ok: true, json: async () => metadata });
+
+test("a native launch works without a published release and never rewrites its pinned source", async () =>
+  fixture(({ root }) => {
+    const locked = ["aede-audio", "aede-dsp"]
+      .map(
+        (name) =>
+          `[[package]]\nname = "${name}"\nversion = "0.7.5"\nsource = "git+${repository}?rev=${old}#${old}"\n`,
+      )
+      .join("\n");
+    writeFileSync(join(root, "Cargo.lock"), locked);
+    assert.deepEqual(verifyLockedAudioSource({ root, log: () => {} }), { revision: old });
+    assert.equal(readFileSync(join(root, "Cargo.toml"), "utf8"), manifest);
+    assert.equal(readFileSync(join(root, "Cargo.lock"), "utf8"), locked);
+    writeFileSync(join(root, "Cargo.lock"), locked.replaceAll("\n", "\r\n"));
+    assert.deepEqual(verifyLockedAudioSource({ root, log: () => {} }), { revision: old });
+    for (const changed of [
+      locked.replaceAll(`#${old}`, `#${revision}`),
+      locked.replace(`name = "aede-dsp"`, 'name = "other"'),
+      locked + locked,
+      locked.replaceAll(
+        `git+${repository}?rev=${old}#${old}`,
+        "registry+https://github.com/rust-lang/crates.io-index",
+      ),
+    ]) {
+      writeFileSync(join(root, "Cargo.lock"), changed);
+      assert.throws(() => verifyLockedAudioSource({ root, log: () => {} }), /Cargo.lock must lock/);
+    }
+  }));
 
 async function fixture(work) {
   const root = mkdtempSync(join(tmpdir(), "stable-audio-"));

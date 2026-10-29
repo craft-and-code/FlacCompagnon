@@ -18,7 +18,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "audio:prepare": "node scripts/audio-source.mjs",
-    "build:cli": "node scripts/audio-source.mjs && cargo build --release --locked -p flaccompagnon-cli"
+    "build:cli": "node scripts/audio-source.mjs --locked && cargo build --release --locked -p flaccompagnon-cli"
   },
   "dependencies": {
     "@tauri-apps/api": "~2.12.1",

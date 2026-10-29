@@ -7,8 +7,8 @@
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
-    "beforeDevCommand": "node scripts/audio-source.mjs && npm run dev",
-    "beforeBuildCommand": "node scripts/audio-source.mjs && npm run build"
+    "beforeDevCommand": "node scripts/audio-source.mjs --locked && npm run dev",
+    "beforeBuildCommand": "node scripts/audio-source.mjs --locked && npm run build"
   },
   "app": {
     "windows": [

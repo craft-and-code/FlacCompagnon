@@ -1,4 +1,4 @@
-// Build-time stable-source selection. Runtime playback never performs this update.
+// Builds verify the checked-in source. Updating to a stable release is explicit.
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
@@ -169,6 +169,26 @@ export function pinnedManifest(manifest, revision) {
   );
 }
 
+/** Verify the shared source without network access or changing either Cargo file. */
+export function verifyLockedAudioSource({ root, log = console.log }) {
+  const manifest = readFileSync(join(root, "Cargo.toml"), "utf8");
+  const revision = manifest.match(/^aede-audio\s*=\s*\{[^\n}]*\brev\s*=\s*"([0-9a-f]{40})"/m)?.[1];
+  pinnedManifest(manifest, revision);
+  const lock = readFileSync(join(root, "Cargo.lock"), "utf8").replaceAll("\r\n", "\n");
+  const expected = `git+${repository}?rev=${revision}#${revision}`;
+  for (const name of ["aede-audio", "aede-dsp"]) {
+    const entries = lock
+      .split("[[package]]")
+      .filter((entry) => new RegExp(`^name = "${name}"$`, "m").test(entry));
+    if (entries.length !== 1 || !entries[0].includes(`source = "${expected}"`))
+      throw new Error(
+        `Cargo.lock must lock ${name} to the workspace Aède revision. Review the dependency update first.`,
+      );
+  }
+  log(`[audio] Using locked Aède source ${revision} (no release lookup).`);
+  return { revision };
+}
+
 /** Prepare dependencies only, never compile an App. Failure cannot silently retain an older source. */
 export async function prepareAudioSource({
   root,
@@ -240,6 +260,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
           process.env.GITHUB_OUTPUT,
           `release=${JSON.stringify(release)}\nrevision=${release.revision}\n`,
         );
+    } else if (args.length === 1 && args[0] === "--locked") {
+      verifyLockedAudioSource({ root: resolve(import.meta.dirname, "..") });
     } else if (args.length === 0) {
       const root = resolve(import.meta.dirname, "..");
       const release = process.env.AEDE_AUDIO_RELEASE
@@ -250,7 +272,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
         release,
         engine: JSON.parse(readFileSync(join(root, "package.json"), "utf8")).name === "phemios",
       });
-    } else throw new Error("Usage: node scripts/audio-source.mjs [--resolve]");
+    } else throw new Error("Usage: node scripts/audio-source.mjs [--locked | --resolve]");
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

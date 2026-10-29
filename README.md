@@ -337,18 +337,18 @@ npm ci
 ### 2. Run in development
 
 ```bash
-npm run tauri dev
+npm run tauri -- dev -- --locked
 ```
 
 ### 3. Build a release bundle
 
 ```bash
-npm run tauri build
+npm run tauri -- build -- --locked
 ```
 
 The installer/app bundle is written to `target/release/bundle/`.
 
-Native dev/build commands automatically prepare the latest published stable Aède audio foundation before compiling. This requires network access; all platforms in a GitHub run share one selected SHA. See [shared audio preparation](docs/shared-audio.md) for source tracing and the required first stable Aède release containing the shared crates.
+Native dev/build commands verify the Aède revision checked into `Cargo.toml` and `Cargo.lock`; they do not look up a release or update dependencies. CI, documentation and release builds use this same reviewed source. Cached dependencies allow offline compilation with Cargo's `--offline` flag. No sibling Aède or Phémios checkout is required. Updating shared audio is a separate, explicit `npm run audio:prepare` operation; review and commit the resulting dependency changes after validation. See [shared audio preparation](docs/shared-audio.md).
 
 Build the standalone command separately with `npm run build:cli`. The binary is `target/release/flaccompagnon` (or `.exe` on Windows).
 
