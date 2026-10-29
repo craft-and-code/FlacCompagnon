@@ -1,0 +1,48 @@
+.play-button,
+.phemios-play-button {
+  position: relative;
+  flex: none;
+  width: var(--play-control-size);
+  height: var(--play-control-size);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--button-background, var(--accent));
+  color: var(--button-color, var(--accent-text));
+  padding: 0;
+  border: 1px solid var(--button-border, var(--accent));
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.phemios-play-button > svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 19px;
+  height: 19px;
+}
+.phemios-play-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.phemios-play-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.play-button:hover:not(:disabled),
+.phemios-play-button:hover:not(:disabled) {
+  background: var(--button-hover-background, var(--surface-raised));
+  color: var(--button-hover-color, var(--accent));
+  border-color: var(--button-hover-border, var(--accent));
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-button,
+  .phemios-play-button {
+    transition: none;
+  }
+}

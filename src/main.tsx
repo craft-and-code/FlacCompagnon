@@ -1,14 +1,9 @@
-// Entry point: mount the app. Everything else lives in App and its components.
-
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-
-import "./theme.css";
-import "./shared.css";
+// Mount the desktop UI; native window visibility is managed by App.
+import { render } from "solid-js/web";
 import { App } from "./App";
+import "./shared.css";
+import "./theme.css";
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const root = document.getElementById("root");
+if (!root) throw new Error("Application root is missing.");
+render(() => <App />, root);

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTypeScript } from "./load-typescript.mjs";
+import { loadSolid } from "./solid-build.mjs";
 
-const { dispatchMenuAction } = await loadTypeScript(
-  new URL("../src/components/menuActions.ts", import.meta.url),
+const { dispatchMenuAction } = await loadSolid(
+  'export { dispatchMenuAction } from "./src/components/menuActions";',
 );
 const { dispatchGlobalShortcut } = await loadTypeScript(
   new URL("../src/components/globalShortcut.ts", import.meta.url),
@@ -35,6 +36,10 @@ const nativeActions = [
   "spectrogram_color_blue",
   "spectrogram_color_amber",
   "spectrogram_color_violet",
+  "spectrogram_color_blue_amber",
+  "spectrogram_color_violet_amber",
+  "spectrogram_color_blue_violet_amber",
+  "spectrogram_color_legacy_intensity",
 ];
 
 test("a native Reset cannot clear the listing while the toolbar is unavailable", () => {
@@ -66,6 +71,10 @@ test("conversion blocks every routed native action until the app becomes availab
     "blue",
     "amber",
     "violet",
+    "blue_amber",
+    "violet_amber",
+    "blue_violet_amber",
+    "legacy_intensity",
   ]);
   dispatchMenuAction("unknown", actions, true);
   assert.equal(calls.length, nativeActions.length);

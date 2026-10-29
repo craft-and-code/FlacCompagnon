@@ -1,18 +1,17 @@
+import { Button } from "@phemios/ui";
+import { createMemo } from "solid-js";
 // The conversion panel: imports audio files/folders independently of the
 // main results table and re-encodes them to another format. Mirrors
 // TagPanel's shape on purpose (same width/radius/close button, a drop target
 // where the cover sits) since the two are meant to read as siblings — one
 // panel per side of the results table.
-
-import { X } from "lucide-react";
-
-import type { ConvertFormat, ConvertSource, FlacEffort } from "../types";
+import { X } from "lucide-solid";
 import { baseName } from "../format";
-import "./ConvertPanel.css";
+import type { ConvertFormat, ConvertSource, FlacEffort } from "../types";
 import { ConvertDropzone } from "./ConvertDropzone";
+import "./ConvertPanel.css";
 import { ConvertSettingsFields } from "./ConvertSettingsFields";
 import { IconButton } from "./IconButton";
-
 export interface ConvertPanelProps {
   /// Imported files. Only `path` is used here — `base` exists so the batch
   /// can reproduce each file's folder at the destination (see types.ts).
@@ -50,103 +49,75 @@ export interface ConvertPanelProps {
   onConvert: () => void;
   onCancel: () => void;
 }
-
-export function ConvertPanel({
-  targets,
-  selected,
-  format,
-  bitrateKbps,
-  flacEffort,
-  preserveModtime,
-  copyOthers,
-  importing,
-  busy,
-  cancelling,
-  progressLabel,
-  dragOver,
-  mainSelectionCount,
-  onClose,
-  onSetFormat,
-  onSetBitrateKbps,
-  onSetFlacEffort,
-  onSetPreserveModtime,
-  onSetCopyOthers,
-  onRemoveTarget,
-  onClearTargets,
-  onToggleSelected,
-  onAddSelected,
-  onConvert,
-  onCancel,
-}: ConvertPanelProps) {
+export function ConvertPanel(props: ConvertPanelProps) {
   // No count in the label itself — the count is shown once, in the info bar
   // under the drop zone (see .convert-info-bar below), not duplicated here.
-  const convertLabel = selected.size > 0 ? "Convert selected" : "Convert";
-  const convertDisabled = targets.length === 0;
-  const infoText =
-    targets.length === 0
+  const convertLabel = createMemo(() => (props.selected.size > 0 ? "Convert selected" : "Convert"));
+  const convertDisabled = createMemo(() => props.targets.length === 0);
+  const infoText = createMemo(() =>
+    props.targets.length === 0
       ? "No tracks imported yet"
-      : selected.size > 0
-        ? `${selected.size} of ${targets.length} selected`
-        : `${targets.length} track${targets.length === 1 ? "" : "s"} imported`;
-
+      : props.selected.size > 0
+        ? `${props.selected.size} of ${props.targets.length} selected`
+        : `${props.targets.length} track${props.targets.length === 1 ? "" : "s"} imported`,
+  );
   return (
-    <aside className="convert-panel">
-      <div className="convert-panel-head">
+    <aside class="convert-panel">
+      <div class="convert-panel-head">
         <h2>Convert</h2>
         <IconButton
           icon={<X size={14} strokeWidth={1.8} />}
           title="Close"
           variant="close"
-          className="convert-panel-close"
-          onClick={onClose}
+          class="convert-panel-close"
+          onClick={props.onClose}
         />
       </div>
 
       <ConvertDropzone
-        dragOver={dragOver}
-        importing={importing}
-        busy={busy}
-        progressLabel={progressLabel}
-        itemCount={targets.length}
+        dragOver={props.dragOver}
+        importing={props.importing}
+        busy={props.busy}
+        progressLabel={props.progressLabel}
+        itemCount={props.targets.length}
       />
 
       {/* Same slot/styling as TagPanel's .tag-cover-info band under the
-          cover — carries the imported/selected count that used to live in
-          the Convert button's own label, plus the only way to pull the main
-          table's selection into this panel without a drag. */}
-      <div className="convert-info-bar">
-        <span>{infoText}</span>
-        {mainSelectionCount > 0 && (
-          <button type="button" className="convert-info-action" onClick={onAddSelected}>
-            Add {mainSelectionCount} selected
+                cover — carries the imported/selected count that used to live in
+                the Convert button's own label, plus the only way to pull the main
+                table's selection into this panel without a drag. */}
+      <div class="convert-info-bar">
+        <span>{infoText()}</span>
+        {props.mainSelectionCount > 0 && (
+          <button type="button" class="convert-info-action" onClick={props.onAddSelected}>
+            Add {props.mainSelectionCount} selected
           </button>
         )}
       </div>
 
-      <div className="convert-panel-body">
+      <div class="convert-panel-body">
         <ConvertSettingsFields
-          format={format}
-          bitrateKbps={bitrateKbps}
-          flacEffort={flacEffort}
-          preserveModtime={preserveModtime}
-          copyOthers={copyOthers}
-          busy={busy}
-          onSetFormat={onSetFormat}
-          onSetBitrateKbps={onSetBitrateKbps}
-          onSetFlacEffort={onSetFlacEffort}
-          onSetPreserveModtime={onSetPreserveModtime}
-          onSetCopyOthers={onSetCopyOthers}
+          format={props.format}
+          bitrateKbps={props.bitrateKbps}
+          flacEffort={props.flacEffort}
+          preserveModtime={props.preserveModtime}
+          copyOthers={props.copyOthers}
+          busy={props.busy}
+          onSetFormat={props.onSetFormat}
+          onSetBitrateKbps={props.onSetBitrateKbps}
+          onSetFlacEffort={props.onSetFlacEffort}
+          onSetPreserveModtime={props.onSetPreserveModtime}
+          onSetCopyOthers={props.onSetCopyOthers}
         />
 
-        {targets.length > 0 && (
-          <ul className="convert-item-list">
-            {targets.map(({ path }) => (
+        {props.targets.length > 0 && (
+          <ul class="convert-item-list">
+            {props.targets.map(({ path }) => (
               <li
-                key={path}
-                className={selected.has(path) ? "convert-item selected" : "convert-item"}
-                onClick={() => onToggleSelected(path)}
+                class={props.selected.has(path) ? "convert-item selected" : "convert-item"}
+                onClick={() => props.onToggleSelected(path)}
               >
-                <span className="convert-item-name" title={path}>
+                <span class="convert-item-name" title={path}>
                   {baseName(path)}
                 </span>
                 <IconButton
@@ -155,7 +126,7 @@ export function ConvertPanel({
                   variant="close"
                   onClick={(ev) => {
                     ev.stopPropagation();
-                    onRemoveTarget(path);
+                    props.onRemoveTarget(path);
                   }}
                 />
               </li>
@@ -170,27 +141,33 @@ export function ConvertPanel({
             "Extended tags" on the other side of the table. Below three
             entries it isn't worth the row — removing them one by one with
             each line's own × is quicker than reading a new control. */}
-        {targets.length > 2 && (
-          <button className="link-btn" type="button" onClick={onClearTargets}>
-            Clear the list <span className="link-btn-count">({targets.length})</span>
+        {props.targets.length > 2 && (
+          <button class="link-btn" type="button" onClick={props.onClearTargets}>
+            Clear the list <span class="link-btn-count">({props.targets.length})</span>
           </button>
         )}
       </div>
 
-      <div className="convert-panel-actions">
-        {busy ? (
-          <button className="btn btn-ghost" disabled={cancelling} onClick={onCancel}>
-            {cancelling ? "Cancelling…" : "Cancel"}
-          </button>
-        ) : (
-          <button
-            className="btn"
-            disabled={convertDisabled}
-            title={convertDisabled ? "Drop audio files or folders above first" : undefined}
-            onClick={onConvert}
+      <div class="convert-panel-actions">
+        {props.busy ? (
+          <Button
+            class="btn btn-ghost"
+            disabled={props.cancelling}
+            onClick={props.onCancel}
+            tone="ghost"
           >
-            {convertLabel}
-          </button>
+            {props.cancelling ? "Cancelling…" : "Cancel"}
+          </Button>
+        ) : (
+          <Button
+            class="btn"
+            disabled={convertDisabled()}
+            title={convertDisabled() ? "Drop audio files or folders above first" : undefined}
+            onClick={props.onConvert}
+            tone="primary"
+          >
+            {convertLabel()}
+          </Button>
         )}
       </div>
     </aside>

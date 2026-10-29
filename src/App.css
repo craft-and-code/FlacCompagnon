@@ -3,15 +3,14 @@
    than a dedicated component. */
 
 #app {
+  --app-section-gap: 16px;
+  --app-pane-gap: 12px;
+  --app-sidebar-width: 272px;
   display: flex;
   flex-direction: column;
   height: 100vh;
-  /* Top padding much smaller than the other sides: the window has a normal
-     OS title bar above it already (no overlay/hiddenInset titlebar, so no
-     traffic lights to clear), so the extra ~18px here was just dead space
-     stacking on top of it rather than serving any layout purpose. */
-  padding: 6px 22px 18px;
-  gap: 16px;
+  padding: var(--app-section-gap);
+  gap: var(--app-section-gap);
 }
 
 /* --- Main row: tag panel (left) + dropzone/results/progress column --- */
@@ -19,7 +18,7 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 16px;
+  gap: var(--app-pane-gap);
 }
 .main-col {
   flex: 1;
@@ -76,7 +75,7 @@
   /* Deliberately its own value, not one of the --radius-* tiers: a floating
      one-line message reads better slightly rounder than a control but well
      short of a full pill, and it isn't a sibling of any other container. */
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   font-size: 13px;
   box-shadow: 0 8px 30px var(--shadow);
   max-width: 80%;

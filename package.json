@@ -21,21 +21,22 @@
     "build:cli": "node scripts/audio-source.mjs --locked && cargo build --release --locked -p flaccompagnon-cli"
   },
   "dependencies": {
+    "@phemios/ui": "file:vendor/phemios-ui",
     "@tauri-apps/api": "~2.12.1",
     "@tauri-apps/plugin-dialog": "^2",
-    "lucide-react": "^0.400.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "lucide-solid": "1.61.0",
+    "solid-js": "1.9.17"
   },
   "devDependencies": {
+    "@babel/core": "^7.29.7",
     "@tauri-apps/cli": "^2",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "^4.3.4",
+    "babel-preset-solid": "^1.9.16",
+    "jsdom": "^27.4.0",
     "marked": "17.0.4",
     "prettier": "3.9.0",
     "richtypo": "^8.0.0",
     "typescript": "^5.6.0",
-    "vite": "^6.4.5"
+    "vite": "^6.4.5",
+    "vite-plugin-solid": "2.11.14"
   }
 }

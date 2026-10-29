@@ -2,9 +2,18 @@
 // owner while one Play is pending, with a terminal event taking precedence.
 import type { PlaybackFailure, PlaybackFinished, PlaybackStarted } from "../types";
 export type PlaybackEvent =
-  | { kind: "started"; payload: PlaybackStarted }
-  | { kind: "finished"; payload: PlaybackFinished }
-  | { kind: "error"; payload: PlaybackFailure };
+  | {
+      kind: "started";
+      payload: PlaybackStarted;
+    }
+  | {
+      kind: "finished";
+      payload: PlaybackFinished;
+    }
+  | {
+      kind: "error";
+      payload: PlaybackFailure;
+    };
 export class PendingPlaybackEvents {
   private owner: number | null = null;
   private started: PlaybackEvent | null = null;
@@ -38,7 +47,10 @@ export class PlaybackReadiness {
   private ready = false;
   private failure: unknown;
   private generation = 0;
-  private waiters: Array<{ resolve: () => void; reject: (reason: unknown) => void }> = [];
+  private waiters: Array<{
+    resolve: () => void;
+    reject: (reason: unknown) => void;
+  }> = [];
   connect(work: Promise<unknown>) {
     const generation = ++this.generation;
     this.ready = false;

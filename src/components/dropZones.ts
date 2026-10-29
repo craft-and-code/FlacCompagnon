@@ -16,7 +16,6 @@
 // whichever of them is under it, using the browser's own hit-testing (which
 // already accounts for stacking, overflow, transforms and `pointer-events` —
 // all things hand-rolled rectangle maths gets wrong).
-
 /// The kinds of drop target, in the order a point is resolved against them —
 /// which is to say, not at all: they never overlap, so the first hit wins.
 export type DropZoneKind =
@@ -29,15 +28,16 @@ export type DropZoneKind =
   /// The conversion panel's own drop target. Imports for conversion without
   /// touching the results table.
   | "convert";
-
 const ATTR = "data-drop-zone";
-
 /// Spread onto the element that *is* the drop target — the painted box, not
 /// a wrapper around it, or the hit area won't match what the user sees.
-export function dropZone(kind: DropZoneKind): { "data-drop-zone": DropZoneKind } {
-  return { [ATTR]: kind } as { "data-drop-zone": DropZoneKind };
+export function dropZone(kind: DropZoneKind): {
+  "data-drop-zone": DropZoneKind;
+} {
+  return { [ATTR]: kind } as {
+    "data-drop-zone": DropZoneKind;
+  };
 }
-
 /// Which drop zone, if any, sits under a point given in CSS pixels.
 /// `closest` rather than an equality check, because the point usually lands
 /// on something *inside* the zone (a table row, the cover image, a label).
@@ -47,7 +47,6 @@ export function dropZoneAt(cssX: number, cssY: number): DropZoneKind | null {
   const kind = zone?.getAttribute(ATTR);
   return kind === "cover" || kind === "list" || kind === "convert" ? kind : null;
 }
-
 /// Whether a point in CSS pixels is inside the webview at all. Used to work
 /// out which unit an incoming drop position is in — see `useNativeDrop`.
 export function isInsideViewport(cssX: number, cssY: number): boolean {

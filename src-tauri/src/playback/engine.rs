@@ -1,6 +1,7 @@
 //! Serial native ownership and event delivery, outside the device callbacks.
 use super::session::Session;
 use super::*;
+use crate::media_controls::{self, State};
 fn close(current: &mut Option<(Session, u64)>) -> Result<(), String> {
     match current.take() {
         Some((player, _)) => player.close(),
@@ -8,6 +9,7 @@ fn close(current: &mut Option<(Session, u64)>) -> Result<(), String> {
     }
 }
 fn fail(app: &AppHandle, owner: u64, message: String) {
+    media_controls::publish(app, owner, State::Stopped, None);
     report_failure(&REQUEST_SEQ, owner, message, |event, failure| {
         let _ = app.emit(event, failure);
     });
@@ -39,6 +41,7 @@ fn warning(app: &AppHandle, owner: u64, message: String) {
 }
 fn cleanup(app: &AppHandle, current: &mut Option<(Session, u64)>) -> Option<String> {
     let owner = current.as_ref().map(|(_, id)| *id).unwrap_or(0);
+    media_controls::publish(app, owner, State::Stopped, None);
     close(current)
         .err()
         .inspect(|message| warning(app, owner, message.clone()))
@@ -71,6 +74,7 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
     loop {
         match rx.recv_timeout(EMIT_INTERVAL) {
             Ok(Cmd::Stop(stop)) => {
+                media_controls::publish(&app, stop, State::Stopped, None);
                 let owner = current.as_ref().map(|(_, id)| *id).unwrap_or(0);
                 if let Err(message) =
                     clear_current(&mut current, &REQUEST_SEQ, stop, Session::close)
@@ -86,10 +90,12 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
             }
             Ok(Cmd::Pause(owner)) => control(&mut current, &app, owner, |p| {
                 p.pause();
+                media_controls::publish(&app, owner, State::Paused, None);
                 Ok(())
             }),
             Ok(Cmd::Resume(owner)) => control(&mut current, &app, owner, |p| {
                 p.resume();
+                media_controls::publish(&app, owner, State::Playing, None);
                 Ok(())
             }),
             Ok(Cmd::Seek(owner, seconds)) => control(&mut current, &app, owner, |p| {
@@ -121,6 +127,13 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                         },
                     );
                     player.resume();
+                    media_controls::publish(
+                        &app,
+                        id,
+                        State::Playing,
+                        path.file_stem()
+                            .map(|name| name.to_string_lossy().into_owned()),
+                    );
                     current = Some((player, id));
                     Ok(())
                 })();
@@ -162,6 +175,7 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                 }
                 fail(&app, owner, message);
             } else if snapshot.finished {
+                media_controls::publish(&app, owner, State::Stopped, None);
                 match close(&mut current) {
                     Ok(()) => {
                         let _ = app.emit("playback://finished", Finished { request_id: owner });

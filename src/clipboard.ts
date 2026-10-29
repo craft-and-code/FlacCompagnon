@@ -15,7 +15,7 @@
 /// refuses.
 ///
 /// The fallback reaches into the DOM directly, which the rest of the frontend
-/// does not do — but this is not state React could have rendered: the browser
+/// does not do — but this is not state Solid could have rendered: the browser
 /// only copies from a real selection in a real focused element, and the
 /// element exists for the duration of one synchronous call.
 export async function copyText(text: string): Promise<boolean> {

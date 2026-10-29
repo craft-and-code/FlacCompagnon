@@ -1,17 +1,25 @@
 // Backend operations cannot be aborted from the webview. Superseding a
 // request must still discard both its result and any delayed failure.
-
 export type RequestResult<T> = (
-  { status: "success"; value: T } | { status: "error"; error: unknown } | { status: "superseded" }
-) & { isCurrent: () => boolean };
-
+  | {
+      status: "success";
+      value: T;
+    }
+  | {
+      status: "error";
+      error: unknown;
+    }
+  | {
+      status: "superseded";
+    }
+) & {
+  isCurrent: () => boolean;
+};
 export class LatestRequest {
   private current: symbol | null = null;
-
   cancel(): void {
     this.current = null;
   }
-
   async run<T>(task: (isCurrent: () => boolean) => Promise<T>): Promise<RequestResult<T>> {
     const request = Symbol();
     this.current = request;

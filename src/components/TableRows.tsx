@@ -1,0 +1,123 @@
+import { For, createMemo } from "solid-js";
+import { ResultRow } from "./ResultRow";
+import type { ResultsTableProps } from "./ResultsTable";
+import type { ColumnDef } from "./resultColumns";
+import type { useRowDrag } from "./useRowDrag";
+
+type Props = Pick<
+  ResultsTableProps,
+  | "displayedFiles"
+  | "covers"
+  | "tags"
+  | "nowPlaying"
+  | "selectedPaths"
+  | "sort"
+  | "editingPath"
+  | "renameBusy"
+  | "missing"
+  | "onSelectRow"
+  | "onStartRename"
+  | "onCancelRename"
+  | "onSubmitRename"
+  | "onReveal"
+  | "onTogglePlay"
+  | "onDelete"
+> & {
+  indices: number[];
+  offsets: number[];
+  columns: ColumnDef[];
+  totalColumns: number;
+  drag: ReturnType<typeof useRowDrag>;
+};
+const RENAME_CLICK_GAP_MS = 500;
+
+/** Path-keyed rows preserve an active editor when selection, tags or the viewport change. */
+export function TableRows(props: Props) {
+  const selected = createMemo(() => new Set(props.selectedPaths));
+  const dragging = createMemo(
+    () => new Set(props.drag.dragState.active ? props.drag.dragState.paths : []),
+  );
+  const positions = createMemo(
+    () => new Map(props.displayedFiles.map((file, index) => [file.path, index])),
+  );
+  const paths = createMemo(() =>
+    props.indices
+      .map((index) => props.displayedFiles[index]?.path)
+      .filter((path): path is string => path != null),
+  );
+  let lastNameClick: { path: string; time: number } | null = null;
+
+  return (
+    <For each={paths()}>
+      {(path, position) => {
+        const index = () => positions().get(path) ?? 0;
+        // `paths` and `positions` derive from the same complete list; For retires removed paths.
+        const file = () => props.displayedFiles[index()]!;
+        const gap = () => {
+          const before = position() === 0 ? 0 : props.offsets[props.indices[position() - 1] + 1];
+          return Math.max(0, props.offsets[index()] - before);
+        };
+        return (
+          <>
+            {gap() > 0 && (
+              <tr class="table-spacer" aria-hidden="true">
+                <td colSpan={props.totalColumns} style={{ height: `${gap()}px` }} />
+              </tr>
+            )}
+            <ResultRow
+              file={file()}
+              rowIndex={index() + 2}
+              cover={props.covers.get(path)}
+              tag={props.tags.get(path) ?? null}
+              columns={props.columns}
+              playing={props.nowPlaying?.path === path}
+              dop={props.nowPlaying?.path === path && props.nowPlaying.transport?.mode === "dop"}
+              playingRequestId={
+                props.nowPlaying?.path === path && props.nowPlaying.transport
+                  ? props.nowPlaying.requestId
+                  : null
+              }
+              selected={selected().has(path)}
+              dragging={dragging().has(path)}
+              dropEdge={
+                props.drag.dragState.dropTarget?.path === path
+                  ? props.drag.dragState.dropTarget.before
+                    ? "before"
+                    : "after"
+                  : null
+              }
+              editing={props.editingPath === path}
+              renameBusy={props.renameBusy}
+              missing={props.missing.has(path)}
+              onReveal={() => props.onReveal(path)}
+              onTogglePlay={() => props.onTogglePlay(path)}
+              onDelete={() => props.onDelete(path, selected().has(path))}
+              onCancelRename={props.onCancelRename}
+              onSubmitRename={(name) => props.onSubmitRename(path, name)}
+              onMouseDown={(event) => {
+                if (!props.sort) props.drag.onRowMouseDown(path, event);
+              }}
+              onRowClick={(event) => {
+                if (props.drag.consumeClickSuppression()) return;
+                const clickedName = (event.target as HTMLElement).closest(".fname") != null;
+                const second =
+                  lastNameClick?.path === path &&
+                  event.timeStamp - lastNameClick.time > RENAME_CLICK_GAP_MS;
+                lastNameClick = clickedName ? { path, time: event.timeStamp } : null;
+                if (
+                  clickedName &&
+                  selected().has(path) &&
+                  props.selectedPaths.length === 1 &&
+                  second &&
+                  props.editingPath !== path
+                ) {
+                  props.onStartRename(path);
+                } else props.onSelectRow(path, event);
+              }}
+            />
+          </>
+        );
+      }}
+    </For>
+  );
+}

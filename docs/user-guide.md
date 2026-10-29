@@ -24,6 +24,8 @@ Each row represents one track. Visible columns can show the format, sample rate,
 
 To rename a track, select its row, then click its name again. **Enter** applies the new name while keeping the extension; **Escape** cancels. Renaming never replaces an existing destination.
 
+The toolbar trash button removes the selected tracks from the list and clears the selection. With nothing selected, it clears the whole list. After removing a selection, another click clears the remaining list. These actions never delete the audio files from disk.
+
 To understand a column, open its article in [Analyses](index.md). Every article explains what the measurement observes and its limitations.
 
 ## Edit tags and artwork
@@ -38,7 +40,7 @@ Artwork follows the role chosen in the list beneath the cover, such as _Front co
 - use the export button below the image to extract it next to the audio files;
 - use the trash button to stage its deletion.
 
-Local and embedded artwork is limited to 12 MiB and 64 megapixels. Resize an oversized image before adding it.
+Local, downloaded and embedded artwork is limited to 16 MiB (about 16.78 MB) and 64 megapixels. This byte budget covers the maximum size of a FLAC picture block. Resize an oversized image before adding it. An unavailable embedded preview does not prevent editing the file's text tags or remove its original picture data.
 
 Image headers must provide valid dimensions. Classic TIFF is supported; BigTIFF, TIFF files with SubIFDs and BMP files wrapping JPEG/PNG are refused. This checks image geometry without decoding the complete raster.
 
@@ -62,9 +64,15 @@ Choose the output format, then the options available for it. Lossy formats expos
 
 When the list and settings are right, select **Convert** and choose a destination folder. FlacCompagnon leaves the analysis list intact: conversion does not erase or replace the originals. Choose an empty folder for a new conversion: existing output files are preserved, duplicate output names are rejected and symbolic links cannot redirect output outside the chosen folder. **Also copy other files** also preserves existing outputs and skips the output folder when it is inside the source folder.
 
+## Playback shortcuts
+
+Use **Space** for play/pause, **Ctrl/Cmd + Right** for the next track and **Ctrl/Cmd + Left** for the previous track while the window is active. Text fields, buttons and sliders retain their own keyboard behavior. Key repeat does not skip through tracks.
+
+Hardware media keys use the operating system’s media session, including while FlacCompagnon is in the background. They follow the same queue and track boundaries as the transport buttons. The operating system decides which active media application receives them.
+
 ## Generate PNG spectrograms
 
-Select **Generate spectrograms** for native Rust PNGs. In **Spectrograms → Size**, choose **Standard (1200 × 627)** or **Large (1800 × 940)**. **Color** offers **Green** (default), **Blue**, **Amber** and **Violet**. Choices survive restarts; generation starts with the button. The admitted uncompressed DSF/DFF DSD64/128 mono/stereo profile decodes natively; other applicable DSD profiles retain optional FFmpeg decoding. See [Native PNG spectrograms](spectrograms.md).
+Select **Generate spectrograms** for native Rust PNGs. In **Spectrograms → Size**, choose **Standard (1200 × 627)** or **Large (1800 × 940)**. **Color** offers single-hue Green (default), Blue, Amber and Violet; two-hue Blue/Amber and Violet/Amber; three-hue Blue/Violet/Amber; and the historical Violet/Red/Yellow FFmpeg intensity palette. Choices survive restarts; generation starts with the button. The admitted uncompressed DSF/DFF DSD64/128 mono/stereo profile decodes natively; other applicable DSD profiles retain optional FFmpeg decoding. The legacy choice preserves the old palette’s hues, while spectral levels, FFT and layout remain native Rust: it does not make old/new images numerically interchangeable. See [Native PNG spectrograms](spectrograms.md).
 
 ## Listen to a track
 

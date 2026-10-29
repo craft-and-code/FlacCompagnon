@@ -1,12 +1,10 @@
 // Pure reductions from "the tags of every file in the selection" down to what
-// the panel shows. No React, no DOM — a selection of N files collapses to one
+// the panel shows. No Solid, no DOM — a selection of N files collapses to one
 // value per field plus a "they disagree" flag, which is the whole model the
 // panel is built on.
-
 import type { CoverArt, FieldEdit, TagSet } from "../types";
 import type { TagFieldValue } from "./TagField";
 import { TAG_TEXT_FIELDS, type TagTextField } from "./tagLayout";
-
 /// One value per field: the shared value when every file agrees, otherwise
 /// empty and flagged `mixed`. Empty-and-mixed matters — it's what lets a field
 /// the user never touched stay `Unset` on save instead of overwriting the
@@ -20,18 +18,15 @@ export function fieldValues(tagSets: TagSet[]): Record<TagTextField, TagFieldVal
   }
   return out;
 }
-
 /// Tri-state compilation flag: true/false when every file agrees, `null` when
 /// they don't (rendered as an indeterminate checkbox).
 export function compilationValue(tagSets: TagSet[]): boolean | null {
   const values = new Set(tagSets.map((t) => t.compilation));
   return values.size === 1 ? [...values][0] : null;
 }
-
 function sameCover(a: CoverArt, b: CoverArt): boolean {
   return a.mime === b.mime && a.data_base64 === b.data_base64;
 }
-
 /// Every distinct cover across the selection, deduped by content rather than
 /// by file — so ten tracks of one album yield one cover, not ten.
 export function distinctCovers(tagSets: TagSet[], pictureType: string): CoverArt[] {
@@ -43,13 +38,11 @@ export function distinctCovers(tagSets: TagSet[], pictureType: string): CoverArt
   }
   return out;
 }
-
 export interface ExtendedRow {
   key: string;
   value: string;
   mixed: boolean;
 }
-
 /// Everything lofty read that isn't one of the panel's own fields (ISRC, BPM,
 /// ReplayGain, custom frames, ...). A key absent from some files counts as an
 /// empty value for those, same convention as the known fields — so "present
@@ -66,14 +59,16 @@ export function extendedRows(tagSets: TagSet[]): ExtendedRow[] {
   rows.sort((a, b) => a.key.localeCompare(b.key));
   return rows;
 }
-
 /// Overlays a sparse `{ key: FieldEdit }` draft onto the selection's base
 /// extended rows — what the extended-tags pop-in shows while edits are
 /// staged but not yet pushed up to the panel's own buffer. `Clear` drops the
 /// row, `Set` upserts one with `mixed: false` (an edit resolves any
 /// disagreement by definition), `Unset` shouldn't appear in a sparse map but
 /// is a no-op if it does, same as everywhere else `FieldEdit` is read.
-export function applyExtraEdits(rows: ExtendedRow[], edits: Record<string, FieldEdit>): ExtendedRow[] {
+export function applyExtraEdits(
+  rows: ExtendedRow[],
+  edits: Record<string, FieldEdit>,
+): ExtendedRow[] {
   const out = rows
     .filter((r) => edits[r.key] !== "Clear")
     .map((r) => {
@@ -89,7 +84,6 @@ export function applyExtraEdits(rows: ExtendedRow[], edits: Record<string, Field
   out.sort((a, b) => a.key.localeCompare(b.key));
   return out;
 }
-
 /// A MusicBrainz Release ID every tagged file agrees on (the normal case for a
 /// whole album ripped together), letting the online lookup skip the fuzzy text
 /// search and jump straight to that release — the shortcut Picard takes.

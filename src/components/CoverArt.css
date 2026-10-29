@@ -52,7 +52,7 @@
   align-items: center;
   justify-content: center;
   background: var(--drop-veil);
-  color: #fff;
+  color: var(--on-image);
   pointer-events: none;
 }
 /* No icon sizing here any more: what the overlay shows is a `DropHint`,
@@ -66,8 +66,8 @@
   height: 26px;
   border-radius: 50%;
   border: none;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
+  background: var(--image-veil);
+  color: var(--on-image);
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
@@ -76,7 +76,7 @@
   justify-content: center;
 }
 .tag-cover-nav:hover {
-  background: rgba(0, 0, 0, 0.75);
+  background: var(--image-veil-hover);
 }
 .tag-cover-prev {
   left: 6px;

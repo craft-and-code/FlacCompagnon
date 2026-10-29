@@ -1,0 +1,48 @@
+.phemios-icon-button {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.phemios-icon-button.phemios-icon-row {
+  width: var(--row-action-size);
+  height: var(--row-action-size);
+  border: 0;
+  background: transparent;
+}
+.phemios-icon-button.phemios-icon-compact {
+  width: var(--icon-control-size, 20px);
+  height: var(--icon-control-size, 20px);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+}
+.phemios-icon-button:hover:not(:disabled) {
+  color: var(--accent);
+}
+.phemios-icon-close:hover:not(:disabled),
+.phemios-icon-danger:hover:not(:disabled),
+.phemios-icon-danger-persistent {
+  color: var(--error);
+}
+.phemios-icon-danger:hover:not(:disabled),
+.phemios-icon-danger-persistent:hover:not(:disabled) {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+}
+.phemios-icon-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.phemios-icon-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}

@@ -1,45 +1,61 @@
-import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Ref, RefObject } from "react";
+import { Accessor, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import type { MutableRef } from "../handles";
+import { bindHandle } from "../handles";
 import { nearestRowScroll, rowOffsets, tableWindow, windowIndices } from "./tableWindow";
-
 export interface TableScrollHandle {
   scrollToPath: (path: string) => void;
 }
-
-/// Only the viewport's rows enter React/the DOM. The data remains complete in
+/// Only the viewport's rows enter Solid/the DOM. The data remains complete in
 /// the owner, including offscreen selections and playback/export ordering.
 export function useTableWindow(
-  paths: string[],
-  resetKey: string,
-  editingPath: string | null,
-  tableRef: RefObject<HTMLTableElement | null>,
-  scrollRef?: Ref<TableScrollHandle>,
+  paths: Accessor<string[]>,
+  resetKey: Accessor<string>,
+  editingPath: Accessor<string | null>,
+  tableRef: Accessor<MutableRef<HTMLTableElement | null>>,
+  scrollRef: Accessor<MutableRef<TableScrollHandle | null> | undefined>,
 ) {
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const heights = useRef(new Map<string, number>());
-  const requestedPath = useRef<string | null>(null);
-  const [revision, setRevision] = useState(0);
-  const [viewport, setViewport] = useState({ key: resetKey, top: 0, height: 600 });
-  const offsets = useMemo(() => rowOffsets(paths, heights.current), [paths, revision]);
+  const viewportRef = { current: null } as {
+    current: HTMLDivElement | null;
+  };
+  const heights = { current: new Map<string, number>() };
+  const requestedPath = { current: null } as {
+    current: (string | null) | null;
+  };
+  const [revision, setRevision] = createSignal(0);
+  const [viewport, setViewport] = createSignal({ key: resetKey(), top: 0, height: 600 });
+  const offsets = createMemo(() => {
+    revision();
+    return rowOffsets(paths(), heights.current);
+  });
   // Apply a new filter and its scroll position in the same paint, never a
   // frame showing the new shorter list at the old (possibly huge) offset.
-  const range = tableWindow(offsets, viewport.key === resetKey ? viewport.top : 0, viewport.height);
-  const indices = windowIndices(range.start, range.end, editingPath ? paths.indexOf(editingPath) : -1);
-
+  const range = createMemo(() =>
+    tableWindow(offsets(), viewport().key === resetKey() ? viewport().top : 0, viewport().height),
+  );
+  const indices = createMemo(() =>
+    windowIndices(
+      range().start,
+      range().end,
+      editingPath() ? paths().indexOf(editingPath() ?? "") : -1,
+    ),
+  );
   const readViewport = () => {
     const el = viewportRef.current;
     if (!el) return;
-    const height = Math.max(1, el.clientHeight - (tableRef.current?.tHead?.offsetHeight ?? 0));
-    setViewport(prev => prev.key === resetKey && prev.top === el.scrollTop && prev.height === height
-      ? prev : { key: resetKey, top: el.scrollTop, height });
+    const height = Math.max(1, el.clientHeight - (tableRef().current?.tHead?.offsetHeight ?? 0));
+    setViewport((prev) =>
+      prev.key === resetKey() && prev.top === el.scrollTop && prev.height === height
+        ? prev
+        : { key: resetKey(), top: el.scrollTop, height },
+    );
   };
-
-  useLayoutEffect(() => {
+  createEffect(() => {
+    indices();
     const el = viewportRef.current;
-    const table = tableRef.current;
+    const table = tableRef().current;
     if (!el || !table) return;
-    if (viewport.key !== resetKey) requestedPath.current = null;
-    if (viewport.key !== resetKey || viewport.top !== range.top) el.scrollTop = range.top;
+    if (viewport().key !== resetKey()) requestedPath.current = null;
+    if (viewport().key !== resetKey() || viewport().top !== range().top) el.scrollTop = range().top;
     readViewport();
     const measure = () => {
       let changed = false;
@@ -51,37 +67,61 @@ export function useTableWindow(
           changed = true;
         }
       }
-      if (changed) setRevision(value => value + 1);
+      if (changed) setRevision((value) => value + 1);
       return changed;
     };
     const changed = measure();
     // The first jump uses estimates for unseen rows. Once mounted, finish
     // against actual heights so a wrapped keyboard target is fully visible.
     if (!changed && requestedPath.current) {
-      const index = paths.indexOf(requestedPath.current);
+      const index = paths().indexOf(requestedPath.current);
       requestedPath.current = null;
-      if (index >= 0) el.scrollTop = nearestRowScroll(
-        offsets[index], offsets[index + 1], el.scrollTop, viewport.height,
-      );
+      if (index >= 0)
+        el.scrollTop = nearestRowScroll(
+          offsets()[index],
+          offsets()[index + 1],
+          el.scrollTop,
+          viewport().height,
+        );
       readViewport();
     }
-    const observer = new ResizeObserver(() => { readViewport(); measure(); });
+    const observer = new ResizeObserver(() => {
+      readViewport();
+      measure();
+    });
     observer.observe(el);
     for (const row of table.tBodies[0]?.rows ?? []) if (row.dataset.path) observer.observe(row);
-    return () => observer.disconnect();
+    onCleanup(() => observer.disconnect());
   });
-
-  useImperativeHandle(scrollRef, () => ({
-    scrollToPath(path) {
-      const el = viewportRef.current;
-      const index = paths.indexOf(path);
-      if (!el || index < 0) return;
-      const top = nearestRowScroll(offsets[index], offsets[index + 1], el.scrollTop, viewport.height);
-      requestedPath.current = top === el.scrollTop ? null : path;
-      el.scrollTop = top;
-      readViewport();
+  bindHandle(
+    scrollRef(),
+    (() => ({
+      scrollToPath(path: string) {
+        const el = viewportRef.current;
+        const index = paths().indexOf(path);
+        if (!el || index < 0) return;
+        const top = nearestRowScroll(
+          offsets()[index],
+          offsets()[index + 1],
+          el.scrollTop,
+          viewport().height,
+        );
+        requestedPath.current = top === el.scrollTop ? null : path;
+        el.scrollTop = top;
+        readViewport();
+      },
+    }))(),
+  );
+  return {
+    viewportRef,
+    get onScroll() {
+      return readViewport;
     },
-  }));
-
-  return { viewportRef, onScroll: readViewport, indices, offsets };
+    get indices() {
+      return indices();
+    },
+    get offsets() {
+      return offsets();
+    },
+  };
 }

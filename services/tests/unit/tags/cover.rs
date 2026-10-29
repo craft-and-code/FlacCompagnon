@@ -216,6 +216,26 @@ fn a_cover_larger_than_the_limit_is_rejected_before_encoding() {
 }
 
 #[test]
+fn a_cover_above_twelve_mib_remains_previewable_within_the_flac_block_budget() {
+    let mut bytes = tiny_png(4000, 4000);
+    bytes.resize(16_510_678, 0);
+    let mut tag = Tag::new(lofty::tag::TagType::VorbisComments);
+    tag.push_picture(
+        Picture::unchecked(bytes.clone())
+            .mime_type(MimeType::Png)
+            .build(),
+    );
+    let (pictures, warnings) = extract_all(&tag, "large embedded picture");
+    assert!(warnings.is_empty());
+    let picture = pictures
+        .first()
+        .expect("a legal-size FLAC picture remains available");
+    assert_eq!(picture.size_bytes, bytes.len());
+    assert_eq!((picture.width, picture.height), (4000, 4000));
+    assert_eq!(B64.decode(&picture.data_base64).unwrap(), bytes);
+}
+
+#[test]
 fn an_image_with_excessive_pixel_dimensions_is_rejected() {
     assert!(cover_from_bytes(tiny_png(100_000, 100_000), "huge dimensions").is_err());
 }
@@ -253,7 +273,68 @@ fn oversized_embedded_cover_dimensions_are_rejected_before_base64_encoding() {
             .mime_type(MimeType::Png)
             .build(),
     );
-    assert!(extract_all(&tag, "embedded cover").is_err());
+    let (pictures, warnings) = extract_all(&tag, "embedded cover");
+    assert!(pictures.is_empty());
+    assert_eq!(warnings.len(), 1);
+}
+
+fn unpreviewable_cover_fixture() -> (tempfile::TempPath, Vec<u8>) {
+    use lofty::{
+        config::WriteOptions,
+        file::TaggedFileExt,
+        tag::{ItemKey, TagExt},
+    };
+    let path = synth_wav();
+    let tagged = lofty::read_from_path(&path).unwrap();
+    let mut tag = Tag::new(tagged.primary_tag_type());
+    tag.insert_text(ItemKey::TrackTitle, "Original title".into());
+    // Keep the tag readable within Lofty's own allocation budget; its image
+    // dimensions still exceed our independent 64-megapixel preview budget.
+    let picture = tiny_png(100_000, 100_000);
+    tag.push_picture(
+        Picture::unchecked(picture.clone())
+            .mime_type(MimeType::Png)
+            .build(),
+    );
+    tag.save_to_path(&path, WriteOptions::default()).unwrap();
+    (path, picture)
+}
+
+#[test]
+fn oversized_cover_dimensions_do_not_hide_text_tags_or_change_artwork_on_text_edit() {
+    use lofty::{file::TaggedFileExt, tag::ItemKey};
+    let (path, picture) = unpreviewable_cover_fixture();
+    let read = read_tags(&path).expect("a blocked artwork preview must not hide text tags");
+    assert_eq!(read.title.as_deref(), Some("Original title"));
+    assert!(read.pictures.is_empty());
+    assert!(!read.picture_warnings.is_empty());
+    write_tags(
+        &path,
+        &TagEdits {
+            title: super::super::FieldEdit::Set("Edited title".into()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let reread = lofty::read_from_path(&path).unwrap();
+    let tag = reread.primary_tag().unwrap();
+    assert_eq!(tag.get_string(ItemKey::TrackTitle), Some("Edited title"));
+    assert_eq!(tag.pictures()[0].data(), picture);
+    let samples = hound::WavReader::open(&path)
+        .unwrap()
+        .into_samples::<i16>()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(samples, vec![0; 2000]);
+}
+
+#[test]
+fn copying_tags_cannot_silently_drop_an_unpreviewable_picture() {
+    let (source, _) = unpreviewable_cover_fixture();
+    let destination = synth_wav();
+    let before = std::fs::read(&destination).unwrap();
+    assert!(copy_tags(&source, &destination).is_err());
+    assert_eq!(std::fs::read(destination).unwrap(), before);
 }
 
 #[test]

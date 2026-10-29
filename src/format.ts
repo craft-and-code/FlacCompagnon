@@ -12,8 +12,29 @@ import type { CoverArt, Detections, FileAnalysis, FlacMd5Status, TagSet } from "
 /// `core/src/scan.rs` — the backend decides what it can actually decode, this
 /// copy only exists so a drop can be refused without a round trip.
 const AUDIO_EXTS = [
-  "flac", "wav", "wave", "aif", "aiff", "aifc", "alac", "m4a", "mp4", "caf",
-  "ogg", "oga", "opus", "mp3", "aac", "dsf", "dff", "wv", "mpc", "mp+", "mpp", "spx", "ape",
+  "flac",
+  "wav",
+  "wave",
+  "aif",
+  "aiff",
+  "aifc",
+  "alac",
+  "m4a",
+  "mp4",
+  "caf",
+  "ogg",
+  "oga",
+  "opus",
+  "mp3",
+  "aac",
+  "dsf",
+  "dff",
+  "wv",
+  "mpc",
+  "mp+",
+  "mpp",
+  "spx",
+  "ape",
 ];
 
 /// Image extensions a dropped cover may have — see [`isImagePath`].
@@ -170,19 +191,28 @@ export function pictureTypeLabel(raw: string): string {
 /// whole track are the mono-compatibility concern.
 const PHASE_RISK_CORRELATION = -0.2;
 
-export function stereoStatus(f: FileAnalysis): "mono" | "unknown" | "dual-mono" | "polarity" | "phase-risk" | "stereo" | "multi" {
+export function stereoStatus(
+  f: FileAnalysis,
+): "mono" | "unknown" | "dual-mono" | "polarity" | "phase-risk" | "stereo" | "multi" {
   if (f.channels === 1) return "mono";
   if (f.fake_stereo == null) return "unknown";
   if (f.fake_stereo) return "dual-mono";
   if (f.channels > 2) return "multi";
   if (f.phase_inverted) return "polarity";
-  if (f.phase_correlation != null && f.phase_correlation <= PHASE_RISK_CORRELATION) return "phase-risk";
+  if (f.phase_correlation != null && f.phase_correlation <= PHASE_RISK_CORRELATION)
+    return "phase-risk";
   return "stereo";
 }
 
 export function stereoLabel(f: FileAnalysis): string {
   const status = stereoStatus(f);
-  return status === "unknown" ? "—" : status === "polarity" ? "polarity?" : status === "phase-risk" ? "phase risk" : status;
+  return status === "unknown"
+    ? "—"
+    : status === "polarity"
+      ? "polarity?"
+      : status === "phase-risk"
+        ? "phase risk"
+        : status;
 }
 
 /// Shared display and search wording; 0.0 dB reflects display precision only.
@@ -208,9 +238,14 @@ export function dcOffsetPercent(value: number, signed = false): string {
 }
 
 /// Both phase columns rank the lowest eligible local correlation, not its magnitude.
-export function localPhaseMinimum(phase: FileAnalysis["local_phase"], mode: "local" | "bands"): number | null {
-  const summaries = mode === "local" ? [phase?.broadband] : phase?.bands.map((band) => band.summary) ?? [];
-  const values = summaries.map((summary) => summary?.minimum_correlation)
+export function localPhaseMinimum(
+  phase: FileAnalysis["local_phase"],
+  mode: "local" | "bands",
+): number | null {
+  const summaries =
+    mode === "local" ? [phase?.broadband] : (phase?.bands.map((band) => band.summary) ?? []);
+  const values = summaries
+    .map((summary) => summary?.minimum_correlation)
     .filter((value): value is number => value != null && Number.isFinite(value));
   return values.length ? Math.min(...values) : null;
 }
@@ -220,8 +255,15 @@ export function phaseCorrelationLabel(value: number): string {
 }
 
 /// Shared availability for loudness maximum cells, numeric sorting and search.
-export function loudnessPeakValue(peak: { lufs: number; start_secs: number } | null | undefined): number | null {
-  return peak && Number.isFinite(peak.lufs) && Number.isFinite(peak.start_secs) && peak.start_secs >= 0 ? peak.lufs : null;
+export function loudnessPeakValue(
+  peak: { lufs: number; start_secs: number } | null | undefined,
+): number | null {
+  return peak &&
+    Number.isFinite(peak.lufs) &&
+    Number.isFinite(peak.start_secs) &&
+    peak.start_secs >= 0
+    ? peak.lufs
+    : null;
 }
 
 /// The table already identifies the metric in its header; cells need only the count.
@@ -391,7 +433,11 @@ export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null): string[]
       : "",
     f.discontinuities?.clicks.count ? `${f.discontinuities.clicks.count} impulses` : "",
     f.discontinuities?.dropouts.count ? `${f.discontinuities.dropouts.count} dropouts` : "",
-    analysisWasRun(f, "clipping") ? (f.clipping.clipped ? `${f.clipping.clip_events} clip events clipping` : "no clipping") : "",
+    analysisWasRun(f, "clipping")
+      ? f.clipping.clipped
+        ? `${f.clipping.clip_events} clip events clipping`
+        : "no clipping"
+      : "",
     Number.isFinite(f.clipping.true_peak_dbtp)
       ? `${f.clipping.true_peak_dbtp.toFixed(1)} dbtp true peak`
       : "",

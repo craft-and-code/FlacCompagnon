@@ -1,10 +1,9 @@
 .playback-output-controls {
-  flex-basis: 100%;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
-  padding-top: 7px;
+  padding: 8px 0;
   border-top: 1px solid var(--border);
   font-size: 11px;
 }
@@ -20,6 +19,12 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-xs);
   padding: 3px 5px;
+}
+/* Compact selects use their own border for focus instead of the offset page outline. */
+.playback-output-controls select:focus {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--accent);
 }
 .playback-output-controls .btn {
   padding: 3px 7px;

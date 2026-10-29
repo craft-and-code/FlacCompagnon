@@ -1,0 +1,37 @@
+# SolidJS interface and Phémios components
+
+FlacCompagnon uses SolidJS, TypeScript and Vite. The Rust workspace, typed IPC wrappers and payloads retain their existing contracts. Application ownership lives in `createAppState`; list/cache projections, selection confirmations, table shortcuts, report actions and conversion playback coordination each have a separate controller. `AppView` owns the desktop layout. Optional panels remain lazy-loaded.
+
+Controllers expose live getters or Solid accessors. Keep props reactive rather than destructuring their current values; use memos for derived values, and cleanup for native listeners, observers and timers. Lifecycle code uses Solid owners directly; there is no React compatibility layer. Atomic path/report changes use `batch` so selection pruning cannot run halfway through a rename. The virtual table keys rows by file path, keeps the edited path mounted outside the visible range, and gives the filename editor its own lifetime.
+
+## Shared source
+
+Phémios owns `packages/ui/`. Its application imports the canonical Button and PlayButton, and its Storybook documents the same package at **Shared UI → Companions**. The package also includes compact icon actions, detection/quality badges and native-drop invitations. All controls are presentation-only: the host owns accounts, native events, writes and playback.
+
+FlacCompagnon consumes `@phemios/ui` from the tracked `vendor/phemios-ui/` source snapshot. This allows a fresh checkout or CI build without a sibling repository, network import or running Storybook. `vendor/phemios-ui.provenance.json` records every source hash and the Phémios base revision. The package sources now come from the committed canonical Phémios revision recorded in that manifest; this is a source snapshot, not a published npm release.
+
+After reviewing a canonical change, explicitly synchronize it:
+
+```bash
+node scripts/sync-phemios-ui.mjs /path/to/phemios
+node scripts/sync-phemios-ui.mjs --check
+npm ci
+npm test
+npm run build
+```
+
+Both repositories must retain the shared source changes when committing this migration. Further UI changes belong in the canonical Phémios package, followed by snapshot synchronization; do not edit the vendor copy independently. Local application styles only add placement and semantic aliases. Button colors expose per-instance or scoped CSS parameters for background, text, border and each hover counterpart; the Storybook color controls demonstrate both the canonical and blue host palettes.
+
+## Appearance
+
+Shared Phémios controls retain their structure and states. `src/theme.css` applies FlacCompagnon's website identity: the same `#0d0e13` background, blue `#4b82f0` accent and matching surfaces/text. Detection colours remain independent of the brand accent. OS colour preferences and the retired local `theme` value do not select another palette. The theme button and its controller have been removed.
+
+## Verification and boundaries
+
+`npm test` covers existing analysis, state, native routing and playback regressions plus actual Solid DOM tests for native import/report routing, separate conversion/cover targets, tag saves and discard confirmation, subscription cleanup and a persistent rename draft among 10,000 files. Additional DOM cases preserve column-menu keyboard focus, saved DAC selection during refresh, and bitrate selection across lossy formats. Playback tests now use real Solid owners/signals with controlled native events and IPC. The browser table fixture remains available through `node tests/build-table-performance.mjs`.
+
+Source/build and controlled browser checks do not prove real OS drop delivery, installed-App menus, hardware audio output or acceptance on other operating systems. Those remain native acceptance checks. No Rust audio/analysis algorithm changes are part of this migration.
+
+Embedded artwork that exceeds the bounded preview budget no longer makes a file's text tags unavailable. The tag panel reports omitted previews, and sparse text edits retain the original picture data. Tag copying still refuses an incomplete picture set rather than silently dropping artwork.
+
+The Aède dependency includes the shared minimal player's recoverable CPAL `Xrun` correction, with regressions for continued queue consumption and fatal-device retirement. Standard native builds use the committed shared source directly; see [shared audio](shared-audio.md#recoverable-output-notifications). Native acceptance on macOS confirms advancing playback on two original Laibach FLACs and a 16-bit export, plus pause/resume and next-track handling. These checks run muted and do not constitute a listening assessment. The footer row has equal clearance above and below; its controls remain centered with the output options expanded and at the minimum content width.

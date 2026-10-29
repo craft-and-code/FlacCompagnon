@@ -1,0 +1,29 @@
+.phemios-status {
+  --status-colour: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--status-colour);
+  background: color-mix(in srgb, var(--status-colour) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--status-colour) 32%, transparent);
+}
+.phemios-status-clean {
+  --status-colour: var(--success);
+}
+.phemios-status-upscaled {
+  --status-colour: var(--warning);
+}
+.phemios-status-upsampled {
+  --status-colour: var(--caution);
+}
+.phemios-status-transcoded,
+.phemios-status-error {
+  --status-colour: var(--error);
+}
+.phemios-status-quality {
+  --status-colour: var(--quality);
+}

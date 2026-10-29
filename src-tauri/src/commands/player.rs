@@ -51,3 +51,8 @@ pub async fn playback_devices() -> Result<Vec<playback::Device>, String> {
 pub fn playback_gain() -> playback::GainSettings {
     playback::gain_state()
 }
+/// Availability of the optional OS media-key bridge.
+#[tauri::command]
+pub async fn media_controls_status(app: tauri::AppHandle) -> Result<(), String> {
+    crate::media_controls::status(app).await
+}

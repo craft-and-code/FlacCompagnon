@@ -34,6 +34,10 @@ enum Cmd {
 static SENDER: OnceLock<mpsc::Sender<Cmd>> = OnceLock::new();
 static REQUEST_SEQ: PlaybackIntent = PlaybackIntent(AtomicU64::new(0));
 static GAIN: OnceLock<gain::PreviewGain> = OnceLock::new();
+/// Prevent retired audio-owner notifications from reclaiming the OS media session.
+pub(crate) fn is_current_request(owner: u64) -> bool {
+    REQUEST_SEQ.is_current(owner)
+}
 fn gain() -> Arc<Gain> {
     native_gain().pcm()
 }

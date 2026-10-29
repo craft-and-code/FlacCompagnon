@@ -9,8 +9,9 @@ use super::dimensions::{self, ImageHeader};
 use super::CoverArt;
 
 /// Maximum encoded image size accepted from disk, a lookup, or a tag edit.
-/// The same 12 MiB limit bounds the bytes sent to the webview in every path.
-pub const MAX_COVER_BYTES: usize = 12 * 1024 * 1024;
+/// Covers the complete 24-bit FLAC metadata-block range (RFC 9639 §8.8),
+/// while keeping every webview/import path bounded independently of image dimensions.
+pub const MAX_COVER_BYTES: usize = 16 * 1024 * 1024;
 
 /// Build a [`CoverArt`] from raw image bytes, from wherever they came from —
 /// shared by [`read_cover_file`] (a dropped image) and the online lookup's
@@ -78,10 +79,7 @@ pub(super) fn decode_cover(data_base64: &str, label: &str) -> Result<Vec<u8>, Ta
     // Check before decoding: base64 adds at most four bytes per three input
     // bytes, so a rejected edit does not allocate a second huge buffer.
     if data_base64.len() > MAX_COVER_BYTES.div_ceil(3) * 4 {
-        return Err(TagError::Cover(
-            label.to_string(),
-            "image exceeds the 12 MiB limit".to_string(),
-        ));
+        return Err(cover_size_error(label));
     }
     let bytes = B64
         .decode(data_base64)
@@ -92,12 +90,19 @@ pub(super) fn decode_cover(data_base64: &str, label: &str) -> Result<Vec<u8>, Ta
 
 pub(super) fn validate_cover_size(size: usize, label: &str) -> Result<(), TagError> {
     if size > MAX_COVER_BYTES {
-        return Err(TagError::Cover(
-            label.to_string(),
-            "image exceeds the 12 MiB limit".to_string(),
-        ));
+        return Err(cover_size_error(label));
     }
     Ok(())
+}
+
+fn cover_size_error(label: &str) -> TagError {
+    TagError::Cover(
+        label.to_string(),
+        format!(
+            "image exceeds the {} MiB limit",
+            MAX_COVER_BYTES / (1024 * 1024)
+        ),
+    )
 }
 
 pub(super) fn inspect_image(bytes: &[u8], label: &str) -> Result<ImageHeader, TagError> {

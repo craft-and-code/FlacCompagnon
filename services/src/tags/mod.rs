@@ -118,6 +118,10 @@ pub struct TagSet {
     pub extra: Vec<(String, String)>,
     /// Every embedded picture, including pictures with different roles.
     pub pictures: Vec<CoverArt>,
+    /// Embedded pictures omitted from the bounded webview preview. Text edits
+    /// preserve these original pictures unless their role is explicitly replaced.
+    #[serde(default)]
+    pub picture_warnings: Vec<String>,
     /// The MusicBrainz Release ID, if this file already carries one (e.g.
     /// tagged previously by Picard, or by a ripper that writes it). Lets the
     /// "Search online" button skip straight to that exact release instead of
@@ -267,7 +271,7 @@ pub fn read_tags(path: &Path) -> Result<TagSet, TagError> {
         }
     }
 
-    out.pictures = cover::extract_all(tag, &path.display().to_string())?;
+    (out.pictures, out.picture_warnings) = cover::extract_all(tag, "embedded picture");
 
     Ok(out)
 }
@@ -364,6 +368,16 @@ pub fn write_tags(path: &Path, edits: &TagEdits) -> Result<(), TagError> {
 /// about a file's provenance.
 pub fn copy_tags(src: &Path, dest: &Path) -> Result<(), TagError> {
     let tags = read_tags(src)?;
+    // A missing preview must never silently discard the source's artwork in a copy.
+    if !tags.picture_warnings.is_empty() {
+        return Err(TagError::Cover(
+            src.display().to_string(),
+            format!(
+                "cannot copy all embedded pictures: {}",
+                tags.picture_warnings.join("; ")
+            ),
+        ));
+    }
 
     // `Set` for a value that is there, `Unset` for one that is not: `Clear`
     // would be wrong even though `dest` starts bare, since it would mean

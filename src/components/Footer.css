@@ -6,11 +6,19 @@
 .footer {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 18px;
-  padding: 8px 14px;
+  flex-direction: column;
+  padding: 0 14px;
   background: var(--bg-elev);
   border: 1px solid var(--border);
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+/* This row owns both clearances to the horizontal separators. Output options
+   below it must not contribute an extra flex-line gap to only its bottom edge. */
+.footer-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding: 12px 0;
 }

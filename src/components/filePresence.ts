@@ -1,28 +1,23 @@
 // Filesystem checks may finish after a different report or a newer refresh.
 // Keep both the result and its notifications tied to the request that owns it.
-
 export interface FilePresenceSnapshot {
   missing: Set<string>;
   checking: boolean;
 }
-
 export class FilePresence {
   private missing = new Set<string>();
   private request: symbol | null = null;
-
   constructor(
     private read: (paths: string[]) => Promise<string[]>,
     private publish: (snapshot: FilePresenceSnapshot) => void,
     private onReappeared: (paths: string[]) => void,
     private onError: (error: unknown) => void,
   ) {}
-
   reset(): void {
     this.request = null;
     this.missing = new Set();
     this.publish({ missing: this.missing, checking: false });
   }
-
   async check(
     paths: string[],
     onChecked?: (missing: Set<string>) => void,
@@ -52,7 +47,6 @@ export class FilePresence {
     }
   }
 }
-
 // Every path contributes to identity; equal length/first path does not mean
 // that two imported reports describe the same files. Order is immaterial.
 export function filePresenceKey(paths: string[]): string {

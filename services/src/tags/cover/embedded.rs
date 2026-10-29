@@ -41,22 +41,24 @@ fn parse_picture_type(s: &str) -> PictureType {
     }
 }
 
-/// Read every embedded picture so the role selector can show each one.
-pub(crate) fn extract_all(tag: &Tag, label: &str) -> Result<Vec<CoverArt>, TagError> {
-    tag.pictures()
-        .iter()
-        .map(|picture| {
-            let info = inspect_image(picture.data(), label)?;
-            Ok(CoverArt {
+/// Read bounded previews without making optional artwork a prerequisite for text tags.
+pub(crate) fn extract_all(tag: &Tag, label: &str) -> (Vec<CoverArt>, Vec<String>) {
+    let mut pictures = Vec::new();
+    let mut warnings = Vec::new();
+    for picture in tag.pictures() {
+        match inspect_image(picture.data(), label) {
+            Ok(info) => pictures.push(CoverArt {
                 mime: info.mime.to_string(),
                 width: info.width,
                 height: info.height,
                 size_bytes: picture.data().len(),
                 picture_type: format!("{:?}", picture.pic_type()),
                 data_base64: B64.encode(picture.data()),
-            })
-        })
-        .collect()
+            }),
+            Err(error) => warnings.push(format!("{:?}: {error}", picture.pic_type())),
+        }
+    }
+    (pictures, warnings)
 }
 
 /// Apply sparse picture edits to `tag` in place. `label` identifies the file in a

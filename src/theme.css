@@ -1,151 +1,52 @@
-/* ---------------------------------------------------------------------------
-   Theming: default follows the OS (prefers-color-scheme). A data-theme
-   attribute on <html> overrides it (Auto / Light / Dark toggle).
+@import "@phemios/ui/tokens.css";
 
-   Imported once, from main.tsx — every component relies on these custom
-   properties, so this (plus shared.css) is the only CSS not co-located with
-   a single component.
---------------------------------------------------------------------------- */
-
-/* Light palette (default). */
+/* Shared Phémios controls use FlacCompagnon's website identity in this host. */
 :root {
-  --bg: #f4f6f9;
-  --bg-elev: #ffffff;
-  --bg-elev2: #eef1f6;
-  --border: #d9dee7;
-  --text: #1b1f27;
-  --muted: #616a7d;
-  --accent: #3a6fd8;
-  --accent-2: #2f5cc0;
-  --accent-contrast: #ffffff;
-  --ok: #12a06a;
-  --bad: #dc2626;
-  --warn: #b7790c;
-  --mid: #c56a1a; /* medium severity (clipping) */
-  /* One colour per detection, in increasing order of severity:
-     amber (the container lies about bit depth) -> orange (it lies about the
-     sample rate) -> red (the audio itself was destroyed by a lossy codec). */
-  --clean: #12a06a;
-  --upscaled: #b7790c;
-  --upsampled: #c56a1a;
-  --transcoded: #dc2626;
-  --shadow: rgba(20, 30, 50, 0.14);
-  --row-hover: #e4eaf5;
-  /* How dark a drop target goes while something is being dragged over it —
-     the cover box and the conversion panel's drop zone share this, so the two
-     can't drift apart. Deliberately not redefined per palette: it's a wash of
-     black over whatever is underneath, and it has to read as *darker* in both
-     (a light-mode-only value would invert in dark mode and lighten instead).
-     The icon and label on top go white, so contrast holds either way. */
-  --drop-veil: color-mix(in srgb, black 35%, transparent);
-  color-scheme: light;
-}
-
-/* Dark palette. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    --bg: #0d0e13; /* matches the marketing site's dark background (site/styles.css) */
-    --bg-elev: #1c1f28;
-    --bg-elev2: #232734;
-    --border: #2c3140;
-    --text: #e6e8ee;
-    --muted: #8b93a7;
-    --accent: #5b8def;
-    --accent-2: #3a6fd8;
-    --accent-contrast: #ffffff;
-    --ok: #3ecf8e;
-    --bad: #ef5b6a;
-    --warn: #f0b849;
-    --mid: #e08b3b;
-    --clean: #3ecf8e;
-    --upscaled: #f0b849;
-    --upsampled: #e08b3b;
-    --transcoded: #ef5b6a;
-    --shadow: rgba(0, 0, 0, 0.5);
-    --row-hover: #2d3342;
-    color-scheme: dark;
-  }
-}
-
-/* Manual overrides. */
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-:root[data-theme="dark"] {
-  --bg: #0d0e13; /* matches the marketing site's dark background (site/styles.css) */
-  --bg-elev: #1c1f28;
-  --bg-elev2: #232734;
+  --background: #0d0e13;
+  --surface: #151823;
+  --surface-raised: #171a24;
   --border: #2c3140;
   --text: #e6e8ee;
-  --muted: #8b93a7;
-  --accent: #5b8def;
-  --accent-2: #3a6fd8;
-  --accent-contrast: #ffffff;
-  --ok: #3ecf8e;
-  --bad: #ef5b6a;
-  --warn: #f0b849;
-  --mid: #e08b3b;
-  --clean: #3ecf8e;
-  --upscaled: #f0b849;
-  --upsampled: #e08b3b;
-  --transcoded: #ef5b6a;
-  --shadow: rgba(0, 0, 0, 0.5);
-  --row-hover: #2d3342;
-  color-scheme: dark;
-}
-
-:root {
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
+  --muted: #aab2c5;
+  --accent: #4b82f0;
+  --accent-text: #fff;
+  font-family: var(--font-ui);
   color: var(--text);
-
-  /* Corner-radius scale, independent of theme (light/dark only touch colour).
-     Four tiers:
-       lg   — major content-area containers (tag panel, dropzone, results
-              table, progress bar shell) — interchangeable siblings in the
-              same layout slot, so they must match each other exactly. Equal
-              to `md` (8px) rather than a step above it: the maintainer found
-              10px next to the toolbar's 8px buttons/inputs made the whole
-              app read as slightly inconsistent, and unlike `card` below,
-              nothing about these containers actually calls for standing a
-              tier apart from the controls that sit right next to them.
-       card — dialogs/pop-ins (`.modal-card`) and card-like overlays. Kept a
-              step above `lg`/`md`: modals float above the whole window
-              rather than sitting in the same row as a button, so there's no
-              adjacent control for them to match, and the extra 2px reads as
-              "this is a distinct layer" rather than an inconsistency.
-       md   — anything you click into or type into (buttons, text inputs,
-              selects, list rows inside a dialog). The topbar's search field
-              is `md` too, matched to the toolbar buttons right next to it in
-              the same row — not `lg`, even though it also matches the tag
-              panel's *width*: the row it visually sits in wins over a panel
-              that only appears once a row is selected.
-       sm   — small in-row controls (icon buttons, detection/quality tags).
-       xs   — tiny inline elements (row thumbnails, the cover-role select).
-     Nesting a `--radius-*` element inside a bigger one isn't just "pick a
-     smaller number": for concentric-looking corners, inner = outer - gap
-     (the padding between them) — e.g. a --radius-lg (8px) panel with 14px
-     padding wants a ~0px inner radius right at that padding's edge to stay
-     concentric, but a control sitting well clear of the actual curve (as
-     ours mostly do) just needs *a* smaller tier, not that exact subtraction.
-     A flush-against-the-edge exception that DOES use this exact subtraction:
-     `.tag-panel-close`'s `top` sits `--radius-lg` in from the panel's edge so
-     its square bounding box doesn't poke into the curve — keep it in sync
-     with this value if it changes again. Its `right` was nudged a couple px
-     tighter than that same formula on the maintainer's own visual call, so
-     don't "fix" it back to matching `top` without checking first.
-     https://douglasmoura.dev/how-to-calculate-the-border-radius-of-nested-elements */
-  --radius-lg: 8px;
-  --radius-card: 10px;
-  --radius-md: 8px;
-  --radius-sm: 6px;
-  --radius-xs: 4px;
+  font-synthesis: none;
+  --bg: var(--background);
+  --bg-elev: var(--surface);
+  --bg-elev2: var(--surface-raised);
+  --accent-2: var(--accent);
+  --accent-contrast: var(--accent-text);
+  --ok: var(--success);
+  --bad: var(--error);
+  --warn: var(--warning);
+  --mid: var(--caution);
+  --clean: var(--success);
+  --upscaled: var(--warning);
+  --upsampled: var(--caution);
+  --transcoded: var(--error);
+  --shadow: var(--overlay-shadow);
+  --row-hover: var(--surface-raised);
+  --drop-veil: var(--image-veil);
 }
-
+body {
+  font-size: 14px;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+input[type="checkbox"],
+input[type="range"] {
+  accent-color: var(--accent);
+}
 * {
   box-sizing: border-box;
 }

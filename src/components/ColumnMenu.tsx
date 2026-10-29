@@ -1,3 +1,4 @@
+import { For, Show, createEffect, on, onCleanup } from "solid-js";
 // Right-click menu on the results table's header: check/uncheck a column to
 // show or hide it — see useColumnPrefs.ts for how the choice is computed and
 // persisted. Reordering itself lives outside this menu entirely: press and
@@ -10,55 +11,67 @@
 // panel) rather than centered like Modal.tsx: this is a small, transient
 // picker dismissed by clicking anywhere else, not a dialog read top to
 // bottom.
-
-import { useEffect } from "react";
-
-import type { ColumnDef, ColumnKey } from "./resultColumns";
 import "./ColumnMenu.css";
-
+import type { ColumnDef, ColumnKey } from "./resultColumns";
 export interface ColumnMenuProps {
   open: boolean;
   /// Viewport coordinates from the triggering `contextmenu` event.
   x: number;
   y: number;
-  rows: { col: ColumnDef; visible: boolean }[];
+  rows: {
+    col: ColumnDef;
+    visible: boolean;
+  }[];
   onToggle: (key: ColumnKey) => void;
   onClose: () => void;
 }
-
-export function ColumnMenu({ open, x, y, rows, onToggle, onClose }: ColumnMenuProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
+export function ColumnMenu(props: ColumnMenuProps) {
+  createEffect(
+    on(
+      () => [props.open, props.onClose],
+      () => {
+        if (!props.open) return;
+        const onKeyDown = (ev: KeyboardEvent) => {
+          if (ev.key === "Escape") props.onClose();
+        };
+        document.addEventListener("keydown", onKeyDown);
+        onCleanup(() => document.removeEventListener("keydown", onKeyDown));
+      },
+    ),
+  );
   return (
-    <div
-      className="column-menu-backdrop"
-      onClick={onClose}
-      onContextMenu={(ev) => {
-        // A second right-click anywhere else closes this one instead of
-        // stacking a new browser context menu on top of it.
-        ev.preventDefault();
-        onClose();
-      }}
-    >
-      <div className="column-menu" style={{ left: x, top: y }} onClick={(ev) => ev.stopPropagation()}>
-        {rows.map(({ col, visible }) => (
-          <div className="column-menu-row" key={col.key}>
-            <label className="column-menu-check">
-              <input type="checkbox" checked={visible} onChange={() => onToggle(col.key)} />
-              {col.label}
-            </label>
-          </div>
-        ))}
+    <Show when={props.open}>
+      <div
+        class="column-menu-backdrop"
+        onClick={props.onClose}
+        onContextMenu={(ev) => {
+          // A second right-click anywhere else closes this one instead of
+          // stacking a new browser context menu on top of it.
+          ev.preventDefault();
+          props.onClose();
+        }}
+      >
+        <div
+          class="column-menu"
+          style={{ left: `${props.x}px`, top: `${props.y}px` }}
+          onClick={(ev) => ev.stopPropagation()}
+        >
+          <For each={props.rows.map((row) => row.col)}>
+            {(col) => (
+              <div class="column-menu-row">
+                <label class="column-menu-check">
+                  <input
+                    type="checkbox"
+                    checked={props.rows.find((row) => row.col.key === col.key)?.visible ?? false}
+                    onInput={() => props.onToggle(col.key)}
+                  />
+                  {col.label}
+                </label>
+              </div>
+            )}
+          </For>
+        </div>
       </div>
-    </div>
+    </Show>
   );
 }

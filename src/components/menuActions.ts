@@ -1,8 +1,7 @@
 // Native menu events use the same availability gate as the toolbar. The OS
 // menu can still emit an action while the corresponding webview control is disabled.
-
-import type { SpectrogramSize, SpectrogramColor } from "../types";
-
+import type { SpectrogramColor, SpectrogramSize } from "../types";
+import { isSpectrogramColor } from "../spectrogramColors";
 export interface MenuActions {
   exportM3u: () => void;
   exportM3uExtended: () => void;
@@ -12,9 +11,13 @@ export interface MenuActions {
   setSpectrogramSize: (size: SpectrogramSize) => void;
   setSpectrogramColor: (color: SpectrogramColor) => void;
 }
-
 export function dispatchMenuAction(action: string, actions: MenuActions, enabled: boolean): void {
   if (!enabled) return;
+  if (action.startsWith("spectrogram_color_")) {
+    const color = action.slice("spectrogram_color_".length);
+    if (isSpectrogramColor(color)) actions.setSpectrogramColor(color);
+    return;
+  }
   switch (action) {
     case "export_m3u":
       actions.exportM3u();
@@ -30,12 +33,6 @@ export function dispatchMenuAction(action: string, actions: MenuActions, enabled
       break;
     case "reset":
       actions.reset();
-      break;
-    case "spectrogram_color_green":
-    case "spectrogram_color_blue":
-    case "spectrogram_color_amber":
-    case "spectrogram_color_violet":
-      actions.setSpectrogramColor(action.slice("spectrogram_color_".length) as SpectrogramColor);
       break;
     case "spectrogram_size_small":
       actions.setSpectrogramSize("half");

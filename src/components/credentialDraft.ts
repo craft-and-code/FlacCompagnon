@@ -1,5 +1,4 @@
 import type { DraftRevision } from "./draftRevision";
-
 // Native credential writes may wait for an unlock prompt. Clear only the
 // submitted draft so text entered during that wait remains available.
 export async function finishCredentialDraft(

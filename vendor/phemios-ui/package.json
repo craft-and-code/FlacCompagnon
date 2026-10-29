@@ -1,0 +1,25 @@
+{
+  "name": "@phemios/ui",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./index.ts",
+    "./tokens.css": "./tokens.css",
+    "./controls.css": "./controls.css"
+  },
+  "files": [
+    "*.ts",
+    "*.tsx",
+    "*.css",
+    "README.md",
+    "LICENSE"
+  ],
+  "peerDependencies": {
+    "solid-js": "^1.9.17",
+    "lucide-solid": "^1.61.0"
+  },
+  "sideEffects": [
+    "*.css"
+  ]
+}

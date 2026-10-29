@@ -1,7 +1,6 @@
+import { Accessor, createEffect, createSignal, mergeProps, on } from "solid-js";
 // App owns one credential session even while the tag panel is closed. The
-// backend exposes presence only; the OS credential value never enters React.
-
-import { useCallback, useEffect, useState } from "react";
+// backend exposes presence only; the OS credential value never enters Solid.
 import * as api from "../api";
 import {
   DiscogsCredentialController,
@@ -9,32 +8,42 @@ import {
   type DiscogsCredentialSnapshot,
 } from "./discogsCredential";
 import { useLatest } from "./useLatest";
-
 export interface DiscogsCredential extends DiscogsCredentialSnapshot {
   readyForLookup: () => Promise<boolean>;
   save: (token: string) => Promise<boolean>;
   forget: () => Promise<boolean>;
   retry: () => Promise<boolean>;
 }
-
-export function useDiscogsCredential(onError: (message: string) => void): DiscogsCredential {
-  const [snapshot, setSnapshot] = useState(initialDiscogsCredential);
-  const notify = useLatest(onError);
-  const [controller] = useState(
-    () =>
+export function useDiscogsCredential(
+  onError: Accessor<(message: string) => void>,
+): DiscogsCredential {
+  const [snapshot, setSnapshot] = createSignal(initialDiscogsCredential());
+  const notify = useLatest(() => onError());
+  const [controller] = createSignal(
+    (() =>
       new DiscogsCredentialController(
         api,
         () => localStorage,
         setSnapshot,
         (message) => notify.current(message),
-      ),
+      ))(),
   );
-  useEffect(() => {
-    void controller.initialize();
-  }, [controller]);
-  const readyForLookup = useCallback(() => controller.readyForLookup(), [controller]);
-  const save = useCallback((token: string) => controller.save(token), [controller]);
-  const forget = useCallback(() => controller.forget(), [controller]);
-  const retry = useCallback(() => controller.retry(), [controller]);
-  return { ...snapshot, readyForLookup, save, forget, retry };
+  createEffect(
+    on(
+      () => [controller()],
+      () => {
+        void controller().initialize();
+      },
+    ),
+  );
+  const readyForLookup = () => controller().readyForLookup();
+  const save = (token: string) => controller().save(token);
+  const forget = () => controller().forget();
+  const retry = () => controller().retry();
+  return mergeProps(snapshot, {
+    readyForLookup,
+    save,
+    forget,
+    retry,
+  });
 }

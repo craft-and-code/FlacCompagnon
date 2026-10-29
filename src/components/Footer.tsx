@@ -1,19 +1,18 @@
+import { createMemo } from "solid-js";
 // A footer bar grafted directly onto the bottom of the results table — see
 // Footer.css and ResultsTable.css's `.table-wrap` for the flat-seam styling
 // that makes the two read as one piece. Rendered as the table's own next
 // sibling inside `.results` (App.tsx), not elsewhere, so it only ever
 // spans the table's width, not the tag panel beside it, and shares its
 // `hasResults` condition — nothing to summarize or play before then.
-
 import type { FileAnalysis } from "../types";
-import type { NowPlaying } from "./usePlayback";
-import { PlaybackOutputControls } from "./PlaybackOutputControls";
-import type { usePlaybackOutput } from "./usePlaybackOutput";
+import "./Footer.css";
 import { FooterStats } from "./FooterStats";
+import { PlaybackOutputControls } from "./PlaybackOutputControls";
 import { PlaybackSeekBar } from "./PlaybackSeekBar";
 import { PlaybackTransport } from "./PlaybackTransport";
-import "./Footer.css";
-
+import type { NowPlaying } from "./usePlayback";
+import type { usePlaybackOutput } from "./usePlaybackOutput";
 export interface FooterProps {
   files: FileAnalysis[];
   selectedPaths: string[];
@@ -33,67 +32,51 @@ export interface FooterProps {
   onToggleMute: () => void;
   onVolumeChange: (v: number) => void;
 }
-
-export function Footer({
-  files,
-  selectedPaths,
-  nowPlaying,
-  paused,
-  position,
-  volume,
-  muted,
-  canGoPrevious,
-  canGoNext,
-  canStart,
-  output,
-  onPrevious,
-  onTogglePause,
-  onNext,
-  onSeek,
-  onToggleMute,
-  onVolumeChange,
-}: FooterProps) {
-  const playingFile = nowPlaying ? files.find((f) => f.path === nowPlaying.path) : undefined;
-  const opening = nowPlaying != null && !nowPlaying.transport;
-  const transport = nowPlaying?.transport ?? null;
-  const duration = opening
-    ? null
-    : transport?.mode === "dop"
-      ? transport.duration_secs
-      : (playingFile?.duration_secs ?? null);
-
+export function Footer(props: FooterProps) {
+  const playingFile = createMemo(() =>
+    props.nowPlaying ? props.files.find((f) => f.path === props.nowPlaying?.path) : undefined,
+  );
+  const opening = createMemo(() => props.nowPlaying != null && !props.nowPlaying.transport);
+  const transport = createMemo(() => props.nowPlaying?.transport ?? null);
+  const duration = createMemo(() => {
+    const current = transport();
+    if (opening()) return null;
+    return current?.mode === "dop" ? current.duration_secs : (playingFile()?.duration_secs ?? null);
+  });
   return (
-    <div className="footer">
-      <FooterStats files={files} selectedPaths={selectedPaths} />
-      <PlaybackTransport
-        canGoPrevious={canGoPrevious}
-        canGoNext={canGoNext}
-        playing={nowPlaying != null && !paused && !opening}
-        opening={opening}
-        disabled={nowPlaying == null && !canStart}
-        onPrevious={onPrevious}
-        onTogglePause={onTogglePause}
-        onNext={onNext}
-      />
-      <PlaybackSeekBar
-        position={position}
-        duration={duration}
-        volume={volume}
-        muted={muted}
-        volumeDisabled={transport?.mode === "dop"}
-        onSeek={onSeek}
-        onToggleMute={onToggleMute}
-        onVolumeChange={onVolumeChange}
-      />
+    <div class="footer">
+      <div class="footer-main">
+        <FooterStats files={props.files} selectedPaths={props.selectedPaths} />
+        <PlaybackTransport
+          canGoPrevious={props.canGoPrevious}
+          canGoNext={props.canGoNext}
+          playing={props.nowPlaying != null && !props.paused && !opening()}
+          opening={opening()}
+          disabled={props.nowPlaying == null && !props.canStart}
+          onPrevious={props.onPrevious}
+          onTogglePause={props.onTogglePause}
+          onNext={props.onNext}
+        />
+        <PlaybackSeekBar
+          position={props.position}
+          duration={duration()}
+          volume={props.volume}
+          muted={props.muted}
+          volumeDisabled={transport()?.mode === "dop"}
+          onSeek={props.onSeek}
+          onToggleMute={props.onToggleMute}
+          onVolumeChange={props.onVolumeChange}
+        />
+      </div>
       <PlaybackOutputControls
-        settings={output.settings}
-        devices={output.devices}
-        loading={output.loading}
-        onChange={output.setSettings}
-        onRefresh={output.refresh}
-        opening={opening}
-        paused={paused}
-        transport={transport}
+        settings={props.output.settings}
+        devices={props.output.devices}
+        loading={props.output.loading}
+        onChange={props.output.setSettings}
+        onRefresh={props.output.refresh}
+        opening={opening()}
+        paused={props.paused}
+        transport={transport()}
       />
     </div>
   );

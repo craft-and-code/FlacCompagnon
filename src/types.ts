@@ -189,9 +189,7 @@ export interface SpectroSummary {
 }
 
 export type SpectrogramSize = "half" | "full";
-export type SpectrogramColor = "green" | "blue" | "amber" | "violet";
-
-export type Theme = "auto" | "light" | "dark";
+export type { SpectrogramColor } from "./spectrogramColors";
 
 // --- Tags (editor panel + thumbnail column) ----------------------------------
 
@@ -222,6 +220,8 @@ export interface TagSet {
   compilation: boolean;
   extra: [string, string][];
   pictures: CoverArt[];
+  // Preview failures do not make the text tags unreadable or remove original artwork.
+  picture_warnings: string[];
   // MusicBrainz Release ID already in the file's tags (e.g. from Picard), if
   // any — lets "Search online" skip straight to that exact release.
   musicbrainz_release_id: string | null;
@@ -420,6 +420,9 @@ export interface PlaybackOutputSettings {
   device_id: string | null;
   dop_compatible: boolean;
 }
+
+/** Native OS transport commands; mirrored by media_controls::MediaAction. */
+export type MediaAction = "play" | "pause" | "toggle" | "previous" | "next" | "stop";
 export interface PlaybackDevice {
   id: string;
   name: string;

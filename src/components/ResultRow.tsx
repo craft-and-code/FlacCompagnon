@@ -1,19 +1,17 @@
+import { For, createMemo } from "solid-js";
+import { FilenameCell } from "./FilenameCell";
 // One row of the results table.
 //
 // The thumbnail is `undefined` until its tags load in the background, which
 // renders the same placeholder as "no cover at all" — so the row appears
 // immediately and fills in later without needing a distinct loading state.
-
-import { Fragment, useEffect, useRef, useState } from "react";
-import { GripVertical, Music, Play, Search, Square, Trash2, Unlink } from "lucide-react";
-
+import { GripVertical, Music, Play, Search, Square, Trash2 } from "lucide-solid";
+import { coverDataUrl } from "../format";
 import type { CoverArt, FileAnalysis, TagSet } from "../types";
-import { coverDataUrl, splitStem } from "../format";
 import { IconButton } from "./IconButton";
 import { LiveEqualizerBars } from "./LiveEqualizerBars";
 import type { ColumnDef } from "./resultColumns";
 import "./ResultRow.css";
-
 export interface ResultRowProps {
   file: FileAnalysis;
   rowIndex: number;
@@ -64,16 +62,14 @@ export interface ResultRowProps {
   /// cells looked undraggable even though the row could still be picked up
   /// from them. A dedicated handle removes the ambiguity: it's the only
   /// place the cursor changes, and the only place a drag can start.
-  onMouseDown: (ev: React.MouseEvent) => void;
-  onRowClick: (ev: React.MouseEvent) => void;
+  onMouseDown: (ev: MouseEvent) => void;
+  onRowClick: (ev: MouseEvent) => void;
 }
-
 /// Row buttons must not also start a drag or change the selection, so they
 /// swallow both events before they reach the row.
-function stop(ev: React.MouseEvent) {
+function stop(ev: MouseEvent) {
   ev.stopPropagation();
 }
-
 function rowClass(selected: boolean, dragging: boolean, dropEdge: "before" | "after" | null) {
   const parts: string[] = [];
   if (selected) parts.push("selected");
@@ -81,59 +77,21 @@ function rowClass(selected: boolean, dragging: boolean, dropEdge: "before" | "af
   if (dropEdge) parts.push(dropEdge === "before" ? "drop-before" : "drop-after");
   return parts.join(" ");
 }
-
-export function ResultRow({
-  file: f,
-  rowIndex,
-  cover,
-  tag,
-  columns,
-  playing,
-  dop = false,
-  playingRequestId,
-  selected,
-  dragging,
-  dropEdge,
-  editing,
-  renameBusy,
-  missing,
-  onReveal,
-  onTogglePlay,
-  onDelete,
-  onCancelRename,
-  onSubmitRename,
-  onMouseDown,
-  onRowClick,
-}: ResultRowProps) {
-  const url = cover ? coverDataUrl(cover) : null;
-
-  const [draftName, setDraftName] = useState("");
-  const nameInputRef = useRef<HTMLInputElement>(null);
-  // Re-seeds from the current name (not just once on mount) every time
-  // editing turns on, and focuses + selects it so typing immediately
-  // replaces the whole stem — the extension after it stays plain text,
-  // never part of the selection or the value submitted.
-  useEffect(() => {
-    if (!editing) return;
-    setDraftName(splitStem(f.file_name).stem);
-    nameInputRef.current?.focus();
-    nameInputRef.current?.select();
-  }, [editing, f.file_name]);
-
+export function ResultRow(props: ResultRowProps) {
+  const url = createMemo(() => (props.cover ? coverDataUrl(props.cover) : null));
   // The only place the row can be picked up — see `onMouseDown`'s doc
   // comment above for why this replaced a whole-row grab cursor. Not an
   // `IconButton`: it has no click of its own (only a drag), so it skips that
   // component's hover background/click-target box and just changes the
   // cursor, kept as narrow as the glyph itself so this column doesn't widen
   // the table next to the other 32px icon columns.
-  const dragHandleCell = (
-    <td className="drag-handle" onMouseDown={onMouseDown}>
+  const dragHandleCell = () => (
+    <td class="drag-handle" onMouseDown={props.onMouseDown}>
       <GripVertical size={11} strokeWidth={1.6} aria-hidden="true" />
     </td>
   );
-
-  const revealCell = (
-    <td className="reveal">
+  const revealCell = () => (
+    <td class="reveal">
       <IconButton
         // Lucide's Search glyph isn't vertically balanced within its own
         // 24×24 box: the magnifying glass's circle (the icon's actual visual
@@ -144,53 +102,54 @@ export function ResultRow({
         // reads as sitting slightly high. Same class of fix as the play
         // button's own icon nudge (PlaybackTransport.tsx): nudge the glyph,
         // not the box.
-        icon={<Search size={14} strokeWidth={1.8} className="reveal-icon" />}
+        icon={<Search size={14} strokeWidth={1.8} class="reveal-icon" />}
         title="Reveal in file browser"
         onMouseDown={stop}
         onClick={(ev) => {
           stop(ev);
-          onReveal();
+          props.onReveal();
         }}
       />
     </td>
   );
-
-  const thumbCell = (
-    <td className="thumb">
+  const thumbCell = () => (
+    <td class="thumb">
       <button
-        className={playing ? "play-btn playing" : "play-btn"}
-        title={playing ? (playingRequestId == null ? "Cancel opening" : "Stop") : "Play"}
+        class={props.playing ? "play-btn playing" : "play-btn"}
+        title={
+          props.playing ? (props.playingRequestId == null ? "Cancel opening" : "Stop") : "Play"
+        }
         onMouseDown={stop}
         onClick={(ev) => {
           stop(ev);
-          onTogglePlay();
+          props.onTogglePlay();
         }}
       >
-        {url ? (
-          <img className="thumb-img" src={url} alt="" />
+        {url() ? (
+          <img class="thumb-img" src={url() ?? undefined} alt="" />
         ) : (
-          <span className="thumb-img thumb-placeholder">
+          <span class="thumb-img thumb-placeholder">
             <Music size={14} strokeWidth={1.4} />
           </span>
         )}
-        <span className="play-overlay">
-          {playing ? (
+        <span class="play-overlay">
+          {props.playing ? (
             <>
               {/* Shown while playing; swapped for the stop icon on hover
-                  (see .play-btn.playing:hover in ResultRow.css) so the row
-                  reads "now playing" at rest and "click to stop" on hover. */}
-              <span className="play-overlay-idle">
-                {playingRequestId == null ? (
-                  <span className="spinner" aria-label="Opening audio" />
-                ) : dop ? (
-                  <span className="playback-dsd-badge" title="Original DSD via DoP; no PCM meter">
+              (see .play-btn.playing:hover in ResultRow.css) so the row
+              reads "now playing" at rest and "click to stop" on hover. */}
+              <span class="play-overlay-idle">
+                {props.playingRequestId == null ? (
+                  <span class="spinner" aria-label="Opening audio" />
+                ) : (props.dop ?? false) ? (
+                  <span class="playback-dsd-badge" title="Original DSD via DoP; no PCM meter">
                     DSD
                   </span>
                 ) : (
-                  <LiveEqualizerBars requestId={playingRequestId} />
+                  <LiveEqualizerBars requestId={props.playingRequestId} />
                 )}
               </span>
-              <span className="play-overlay-hover">
+              <span class="play-overlay-hover">
                 <Square size={13} fill="currentColor" stroke="none" />
               </span>
             </>
@@ -201,53 +160,8 @@ export function ResultRow({
       </button>
     </td>
   );
-
-  const { ext } = splitStem(f.file_name);
-  // Mouse events inside the field are stopped the same way the row's own
-  // buttons already are (`stop`, above) — without it, clicking to place the
-  // caret would also arm `onRowMouseDown`'s drag session, and dragging to
-  // select text inside the field would try to reorder rows instead.
-  const nameCell = editing ? (
-    <td className="fname fname-editing">
-      <input
-        ref={nameInputRef}
-        type="text"
-        className="fname-input"
-        value={draftName}
-        readOnly={renameBusy}
-        onMouseDown={stop}
-        onClick={stop}
-        onChange={(ev) => setDraftName(ev.target.value)}
-        onKeyDown={(ev) => {
-          if (ev.key === "Escape") {
-            ev.preventDefault();
-            onCancelRename();
-          } else if (ev.key === "Enter") {
-            ev.preventDefault();
-            onSubmitRename(draftName);
-          }
-        }}
-        onBlur={onCancelRename}
-      />
-      {ext && <span className="fname-ext">{ext}</span>}
-    </td>
-  ) : (
-    // A missing file gets a broken-link glyph and a struck-through name — the
-    // one visual idiom that already means "this is gone" without a legend.
-    // The legend exists anyway, once, in the summary strip above the table
-    // ("N missing"), because a struck-through row on its own still leaves
-    // *why* to guesswork.
-    <td
-      className={missing ? "fname fname-missing has-tip" : "fname has-tip"}
-      title={missing ? `Not found: ${f.path}` : f.path}
-    >
-      {missing && <Unlink className="fname-missing-icon" size={12} strokeWidth={1.8} />}
-      {f.file_name}
-    </td>
-  );
-
-  const deleteCell = (
-    <td className="rowdel">
+  const deleteCell = () => (
+    <td class="rowdel">
       <IconButton
         icon={<Trash2 size={14} strokeWidth={1.6} />}
         title="Remove this row"
@@ -255,48 +169,38 @@ export function ResultRow({
         onMouseDown={stop}
         onClick={(ev) => {
           stop(ev);
-          onDelete();
+          props.onDelete();
         }}
       />
     </td>
   );
 
-  if (f.error) {
-    // drag handle, then reveal + thumbnail + name precede, delete trails.
-    return (
-      <tr
-        data-path={f.path}
-        aria-rowindex={rowIndex}
-        className={rowClass(selected, dragging, dropEdge)}
-        onClick={onRowClick}
-      >
-        {dragHandleCell}
-        {revealCell}
-        <td className="thumb" />
-        {nameCell}
-        <td colSpan={columns.length} className="c-bad">
-          Error: {f.error}
-        </td>
-        {deleteCell}
-      </tr>
-    );
-  }
-
   return (
     <tr
-      data-path={f.path}
-      aria-rowindex={rowIndex}
-      className={rowClass(selected, dragging, dropEdge)}
-      onClick={onRowClick}
+      data-path={props.file.path}
+      aria-rowindex={props.rowIndex}
+      class={rowClass(props.selected, props.dragging, props.dropEdge)}
+      onClick={props.onRowClick}
     >
-      {dragHandleCell}
-      {revealCell}
-      {thumbCell}
-      {nameCell}
-      {columns.map((col) => (
-        <Fragment key={col.key}>{col.render(f, tag)}</Fragment>
-      ))}
-      {deleteCell}
+      {dragHandleCell()}
+      {revealCell()}
+      {props.file.error ? <td class="thumb" /> : thumbCell()}
+      <FilenameCell
+        file={props.file}
+        editing={props.editing}
+        busy={props.renameBusy}
+        missing={props.missing}
+        onCancel={props.onCancelRename}
+        onSubmit={props.onSubmitRename}
+      />
+      {props.file.error ? (
+        <td colSpan={props.columns.length} class="c-bad">
+          Error: {props.file.error}
+        </td>
+      ) : (
+        <For each={props.columns}>{(col) => <>{col.render(props.file, props.tag)}</>}</For>
+      )}
+      {deleteCell()}
     </tr>
   );
 }

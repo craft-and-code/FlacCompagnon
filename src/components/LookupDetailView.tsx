@@ -1,14 +1,13 @@
+import { Button } from "@phemios/ui";
+import { createMemo } from "solid-js";
 // Lookup pop-in, detail step: the chosen release's cover, metadata and track
 // list. Picking a track is only offered for a single-file selection — with
 // several files there's no way to know which track goes with which file, so
 // only the album-level fields can be applied.
-
-import { ChevronLeft } from "lucide-react";
-
-import type { LookupRelease } from "../types";
+import { ChevronLeft } from "lucide-solid";
 import { coverDataUrl } from "../format";
+import type { LookupRelease } from "../types";
 import "./LookupDetailView.css";
-
 export interface LookupDetailViewProps {
   release: LookupRelease;
   selectionCount: number;
@@ -21,78 +20,74 @@ export interface LookupDetailViewProps {
   onBack: () => void;
   onApply: () => void;
 }
-
-export function LookupDetailView({
-  release,
-  selectionCount,
-  matchedByExistingId,
-  selectedTrackIndex,
-  onSelectTrack,
-  onBack,
-  onApply,
-}: LookupDetailViewProps) {
-  const singleFile = selectionCount === 1;
-  const coverUrl = release.cover ? coverDataUrl(release.cover) : null;
-
+export function LookupDetailView(props: LookupDetailViewProps) {
+  const singleFile = createMemo(() => props.selectionCount === 1);
+  const coverUrl = createMemo(() =>
+    props.release.cover ? coverDataUrl(props.release.cover) : null,
+  );
   return (
-    <div className="lookup-view">
-      <button className="btn btn-ghost lookup-back-btn" type="button" onClick={onBack}>
+    <div class="lookup-view">
+      <Button
+        class="btn btn-ghost lookup-back-btn"
+        type="button"
+        onClick={props.onBack}
+        tone="ghost"
+      >
         <ChevronLeft size={14} strokeWidth={2} />
         Back to results
-      </button>
+      </Button>
 
-      <div className="lookup-detail-body">
-        <div className="lookup-detail-head">
-          {coverUrl ? (
-            <img className="lookup-detail-cover" src={coverUrl} alt="" />
+      <div class="lookup-detail-body">
+        <div class="lookup-detail-head">
+          {coverUrl() ? (
+            <img class="lookup-detail-cover" src={coverUrl() ?? undefined} alt="" />
           ) : (
-            <div className="lookup-detail-cover" />
+            <div class="lookup-detail-cover" />
           )}
-          <div className="lookup-detail-meta">
-            <p className="lookup-detail-title">{release.title}</p>
-            <p className="lookup-detail-artist">
-              {release.artist}
-              {release.year ? ` · ${release.year}` : ""}
+          <div class="lookup-detail-meta">
+            <p class="lookup-detail-title">{props.release.title}</p>
+            <p class="lookup-detail-artist">
+              {props.release.artist}
+              {props.release.year ? ` · ${props.release.year}` : ""}
             </p>
           </div>
         </div>
 
-        {matchedByExistingId && (
-          <p className="lookup-note lookup-note-match">
+        {props.matchedByExistingId && (
+          <p class="lookup-note lookup-note-match">
             Matched via the MusicBrainz ID already in this file's tags — no search needed.
           </p>
         )}
 
-        <p className="lookup-note">
-          {singleFile
+        <p class="lookup-note">
+          {singleFile()
             ? "Click a track to also fill in its title and track number — or just apply the album info below."
-            : `${selectionCount} files selected — only album, album artist, year and cover will be applied. Select a single file to also match track titles.`}
+            : `${props.selectionCount} files selected — only album, album artist, year and cover will be applied. Select a single file to also match track titles.`}
         </p>
 
-        {release.tracks.length === 0 ? (
-          <p className="lookup-note">No track list available.</p>
+        {props.release.tracks.length === 0 ? (
+          <p class="lookup-note">No track list available.</p>
         ) : (
-          <div className="lookup-tracklist">
-            {release.tracks.map((t, i) => (
+          <div class="lookup-tracklist">
+            {props.release.tracks.map((t, i) => (
               <button
                 type="button"
-                className={selectedTrackIndex === i ? "lookup-track selected" : "lookup-track"}
-                key={`${t.position}:${i}`}
-                disabled={!singleFile}
-                onClick={() => onSelectTrack(selectedTrackIndex === i ? null : i)}
+                class={props.selectedTrackIndex === i ? "lookup-track selected" : "lookup-track"}
+                disabled={!singleFile()}
+                onClick={() => props.onSelectTrack(props.selectedTrackIndex === i ? null : i)}
               >
-                <span className="lookup-track-pos">{t.position}</span>
-                <span className="lookup-track-title">{t.title}</span>
+                <span class="lookup-track-pos">{t.position}</span>
+                <span class="lookup-track-title">{t.title}</span>
               </button>
             ))}
           </div>
         )}
       </div>
 
-      <div className="lookup-detail-actions">
-        <button className="btn" type="button" onClick={onApply}>
+      <div class="lookup-detail-actions">
+        <Button class="btn" type="button" onClick={props.onApply} tone="primary">
           Apply to tag panel
-        </button>
+        </Button>
       </div>
     </div>
   );

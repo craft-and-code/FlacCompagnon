@@ -41,6 +41,7 @@ mod commands;
 mod credentials;
 mod ffmpeg;
 mod lookup;
+mod media_controls;
 mod menu;
 mod playback;
 mod spectrogram;
@@ -55,9 +56,11 @@ pub fn run() {
             // it has to be started before any `play_track` can arrive.
             playback::init(app.handle().clone());
             menu::build(app)?;
+            media_controls::init(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::player::media_controls_status,
             commands::analysis::analyze_paths,
             commands::batch::cancel_task,
             commands::convert::convert_files,

@@ -300,7 +300,9 @@ fn embedded_and_staged_images_share_the_same_pixel_limit() {
                 .mime_type(MimeType::Png)
                 .build(),
         );
-        assert!(extract_all(&tag, "embedded").is_err());
+        let (pictures, warnings) = extract_all(&tag, "embedded");
+        assert!(pictures.is_empty());
+        assert_eq!(warnings.len(), 1);
         let edit = CoverEdit::Set {
             mime: "image/png".into(),
             data_base64: STANDARD.encode(&bytes),

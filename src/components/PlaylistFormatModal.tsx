@@ -1,19 +1,20 @@
+import { Button } from "@phemios/ui";
+import { createSignal } from "solid-js";
 // Playlist format chooser, shown before the native save dialog: the OS dialog
 // can't host the Simple/Extended choice itself, so it's asked here first.
-
-import { useState } from "react";
-
 import type { PlaylistFormat } from "../types";
 import { Modal } from "./Modal";
 import "./PlaylistFormatModal.css";
-
 export interface PlaylistFormatModalProps {
   open: boolean;
   onClose: () => void;
   onConfirm: (format: PlaylistFormat) => void;
 }
-
-const OPTIONS: { value: PlaylistFormat; label: string; hint: string }[] = [
+const OPTIONS: {
+  value: PlaylistFormat;
+  label: string;
+  hint: string;
+}[] = [
   {
     value: "Extended",
     label: "Extended M3U",
@@ -25,44 +26,43 @@ const OPTIONS: { value: PlaylistFormat; label: string; hint: string }[] = [
     hint: "File paths only — understood by every player.",
   },
 ];
-
-export function PlaylistFormatModal({ open, onClose, onConfirm }: PlaylistFormatModalProps) {
-  const [format, setFormat] = useState<PlaylistFormat>("Extended");
-
+export function PlaylistFormatModal(props: PlaylistFormatModalProps) {
+  const [format, setFormat] = createSignal<PlaylistFormat>("Extended");
   return (
     <Modal
-      open={open}
-      onClose={onClose}
+      open={props.open}
+      onClose={props.onClose}
       innerClassName="modal-card playlist-format-inner"
       title="Export playlist"
     >
-      <div className="playlist-format-options">
+      <div class="playlist-format-options">
         {OPTIONS.map((opt) => (
           <label
-            className={format === opt.value ? "playlist-format-option selected" : "playlist-format-option"}
-            key={opt.value}
+            class={
+              format() === opt.value ? "playlist-format-option selected" : "playlist-format-option"
+            }
           >
             <input
               type="radio"
               name="playlist-format"
               value={opt.value}
-              checked={format === opt.value}
-              onChange={() => setFormat(opt.value)}
+              checked={format() === opt.value}
+              onInput={() => setFormat(opt.value)}
             />
             <span>
               <strong>{opt.label}</strong>
-              <small className="muted">{opt.hint}</small>
+              <small class="muted">{opt.hint}</small>
             </span>
           </label>
         ))}
       </div>
-      <div className="playlist-format-actions">
-        <button className="btn btn-ghost" type="button" onClick={onClose}>
+      <div class="playlist-format-actions">
+        <Button class="btn btn-ghost" type="button" onClick={props.onClose} tone="ghost">
           Cancel
-        </button>
-        <button className="btn" type="button" onClick={() => onConfirm(format)}>
+        </Button>
+        <Button class="btn" type="button" onClick={() => props.onConfirm(format())} tone="primary">
           Export…
-        </button>
+        </Button>
       </div>
     </Modal>
   );

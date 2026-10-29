@@ -1,3 +1,4 @@
+import { createMemo } from "solid-js";
 // The footer's left section: total duration + size of every imported file,
 // and the same pair for the current selection once there is one — same "· N"
 // separator pattern as ResultsSummary uses above the table, without the word
@@ -7,16 +8,13 @@
 // filter only ever changes what's *drawn*, so summing what it hides would
 // make the total silently shrink while typing, which isn't what "total
 // imported" means.
-
-import type { FileAnalysis } from "../types";
 import { fmtDurationLong, fmtSize } from "../format";
+import type { FileAnalysis } from "../types";
 import "./FooterStats.css";
-
 export interface FooterStatsProps {
   files: FileAnalysis[];
   selectedPaths: string[];
 }
-
 function totals(files: FileAnalysis[]) {
   let duration = 0;
   let size = 0;
@@ -26,20 +24,21 @@ function totals(files: FileAnalysis[]) {
   }
   return { duration, size };
 }
-
-export function FooterStats({ files, selectedPaths }: FooterStatsProps) {
-  const all = totals(files);
-  const selectedSet = new Set(selectedPaths);
-  const selected = selectedSet.size > 0 ? totals(files.filter((f) => selectedSet.has(f.path))) : null;
-
+export function FooterStats(props: FooterStatsProps) {
+  const all = createMemo(() => totals(props.files));
+  const selectedSet = createMemo(() => new Set(props.selectedPaths));
+  const selected = createMemo(() =>
+    selectedSet().size > 0 ? totals(props.files.filter((f) => selectedSet().has(f.path))) : null,
+  );
   return (
-    <div className="footer-stats">
+    <div class="footer-stats">
       <span>
-        {fmtDurationLong(all.duration)} · {fmtSize(all.size)}
+        {fmtDurationLong(all().duration)} · {fmtSize(all().size)}
       </span>
-      {selected && (
-        <span className="footer-stats-selected">
-          · {selectedSet.size} · {fmtDurationLong(selected.duration)} · {fmtSize(selected.size)}
+      {selected() && (
+        <span class="footer-stats-selected">
+          · {selectedSet().size} · {fmtDurationLong(selected()?.duration ?? 0)} ·{" "}
+          {fmtSize(selected()?.size ?? 0)}
         </span>
       )}
     </div>

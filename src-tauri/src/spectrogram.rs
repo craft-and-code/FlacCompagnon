@@ -24,9 +24,9 @@ impl SpectrogramSize {
     }
 }
 
-/// Monochrome palette selected in the native menu.
+/// Level palette selected in the native menu; persisted monochrome names stay valid.
 #[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum SpectrogramColor {
     /// Shared green default in FlacCompagnon and Aède.
     #[default]
@@ -37,6 +37,14 @@ pub enum SpectrogramColor {
     Amber,
     /// Violet levels.
     Violet,
+    /// Two hues: blue and amber.
+    BlueAmber,
+    /// Two hues: violet and amber.
+    VioletAmber,
+    /// Three hues: blue, violet and amber.
+    BlueVioletAmber,
+    /// Historical FFmpeg intensity hues with native spectral measurements.
+    LegacyIntensity,
 }
 
 impl SpectrogramColor {
@@ -46,6 +54,12 @@ impl SpectrogramColor {
             Self::Blue => Palette::blue(),
             Self::Amber => Palette::amber(),
             Self::Violet => Palette::violet(),
+            Self::BlueAmber => Palette::two_tone([40, 80, 180], [246, 196, 105]),
+            Self::VioletAmber => Palette::two_tone([100, 50, 160], [246, 196, 105]),
+            Self::BlueVioletAmber => {
+                Palette::three_tone([40, 80, 180], [170, 75, 190], [246, 196, 105])
+            }
+            Self::LegacyIntensity => Palette::legacy_intensity(),
         }
     }
 }

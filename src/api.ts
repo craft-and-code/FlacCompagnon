@@ -12,16 +12,16 @@ import type {
   FolderReport,
   LookupCandidate,
   LookupRelease,
+  PlaybackDevice,
   PlaybackGain,
   PlaybackOutputSettings,
-  PlaybackDevice,
   PlaylistEntry,
   PlaylistFormat,
   Relocation,
   RenameResult,
   SpectroSummary,
-  SpectrogramSize,
   SpectrogramColor,
+  SpectrogramSize,
   TagEdits,
   TagReadResult,
   TagWriteSummary,
@@ -126,6 +126,7 @@ export const playTrack = (path: string, output?: PlaybackOutputSettings) =>
   invoke<number>("play_track", { path, output });
 export const playbackGain = () => invoke<PlaybackGain>("playback_gain");
 export const playbackDevices = () => invoke<PlaybackDevice[]>("playback_devices");
+export const mediaControlsStatus = () => invoke<void>("media_controls_status");
 
 export const stopPlayback = () => invoke("stop_playback");
 

@@ -30,7 +30,7 @@ case has 10,000 paths, 5,000 selected paths, one warmup and ten measured
 iterations. It checks that both versions produce the same order and reports
 their mean durations. One local run measured 201.8 ms before and 0.79 ms after
 replacing repeated array membership scans with sets. These numbers describe
-the reorder logic alone; they exclude React rendering, native drag events,
+the reorder logic alone; they exclude Solid rendering, native drag events,
 audio reads and IPC, and do not predict desktop interaction latency.
 
 For browser performance and interaction checks, run
@@ -59,9 +59,17 @@ visible`, with the search at its preferred 272px width. At 1152px it must still
 report one row, with a narrower search. At 950px the commands may wrap, with
 all controls still visible and no horizontal overflow. Button padding and
 height must retain the shared `.btn` styles at every width.
-Check the search input and clear button, and cycle Auto/Light/Dark to verify the
-theme button remains accessible. At widths below the desktop minimum, the
-action group may also wrap its buttons rather than hide commands.
+Check the search input and clear button. The Phémios palette is fixed, including
+when the OS or an old stored preference requests light mode. At widths below
+the desktop minimum, actions may wrap without hiding commands.
+
+`solid-ui.test.mjs` mounts the real App and virtual table with Solid's browser
+runtime and a controlled DOM/native bridge. It covers import/report routing,
+conversion and artwork drop targets, tag saves and discard confirmation,
+subscription cleanup and a persistent rename editor among 10,000 paths.
+`playback.test.mjs` also uses real Solid owners and signals; it retains all
+native event/acknowledgement, cancellation, DoP and retained-gain scenarios.
+These controlled checks do not establish OS file-drop or physical audio acceptance.
 
 Native file drops and audio playback require the desktop app; the fixture
 intentionally does not simulate their backend.

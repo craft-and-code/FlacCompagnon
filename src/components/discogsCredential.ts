@@ -1,10 +1,7 @@
 // Startup removes the legacy browser credential before migrating it. A failed
 // migration retains only a session copy for retry; snapshots never expose it.
-
 import type { DiscogsCredentialStatus } from "../types";
-
 export const LEGACY_DISCOGS_TOKEN_KEY = "flaccompagnon.discogsToken";
-
 export interface DiscogsCredentialSnapshot {
   configured: boolean;
   ready: boolean;
@@ -13,16 +10,13 @@ export interface DiscogsCredentialSnapshot {
   recoveryPending: boolean;
   legacyCleanupPending: boolean;
 }
-
 export interface DiscogsCredentialBackend {
   getDiscogsCredentialStatus(): Promise<DiscogsCredentialStatus>;
   saveDiscogsToken(token: string): Promise<DiscogsCredentialStatus>;
   deleteDiscogsToken(): Promise<DiscogsCredentialStatus>;
   migrateDiscogsToken(token: string): Promise<DiscogsCredentialStatus>;
 }
-
 type LegacyStorage = Pick<Storage, "getItem" | "removeItem">;
-
 export function initialDiscogsCredential(): DiscogsCredentialSnapshot {
   return {
     configured: false,
@@ -33,40 +27,34 @@ export function initialDiscogsCredential(): DiscogsCredentialSnapshot {
     legacyCleanupPending: false,
   };
 }
-
 function vaultError(action: string): string {
   // Native error text can include request details. Keep secrets out of UI
   // errors while still explaining the action and how to retry a locked store.
   return `Could not ${action} the Discogs token in system credential storage. Unlock the store or make it available, then retry.`;
 }
-
 export class DiscogsCredentialController {
   private state = initialDiscogsCredential();
   private recoveryToken: string | null = null;
   private initialization: Promise<boolean> | null = null;
   private mutation: Promise<boolean> | null = null;
   private forgetting = false;
-
   constructor(
     private backend: DiscogsCredentialBackend,
     private storage: () => LegacyStorage,
     private publish: (state: DiscogsCredentialSnapshot) => void,
     private onError: (message: string) => void,
   ) {}
-
   initialize(): Promise<boolean> {
     // StrictMode replays startup effects. Both callers must share the same
     // removal/migration rather than racing two writes against the vault.
     this.initialization ??= this.reconcile();
     return this.initialization;
   }
-
   async readyForLookup(): Promise<boolean> {
     await this.initialize();
     if (this.mutation) await this.mutation;
     return this.state.configured;
   }
-
   save(token: string): Promise<boolean> {
     const trimmed = token.trim();
     if (!trimmed) return Promise.resolve(false);
@@ -90,15 +78,12 @@ export class DiscogsCredentialController {
       return saved;
     });
   }
-
   forget(): Promise<boolean> {
     return this.change(() => this.forgetToken());
   }
-
   retry(): Promise<boolean> {
     return this.change(() => (this.forgetting ? this.forgetToken() : this.reconcile()));
   }
-
   private async change(action: () => Promise<boolean>): Promise<boolean> {
     await this.initialize();
     // Credential writes are exclusive: an older save/delete response must
@@ -112,7 +97,6 @@ export class DiscogsCredentialController {
       if (this.mutation === pending) this.mutation = null;
     }
   }
-
   private async reconcile(): Promise<boolean> {
     const errors: string[] = [];
     this.start();
@@ -136,7 +120,6 @@ export class DiscogsCredentialController {
     this.finish(configured, errors);
     return configured;
   }
-
   private async forgetToken(): Promise<boolean> {
     const errors: string[] = [];
     this.start();
@@ -162,7 +145,6 @@ export class DiscogsCredentialController {
     this.finish(configured, errors);
     return forgotten;
   }
-
   private readLegacy(errors: string[]): void {
     try {
       const storage = this.storage();
@@ -180,7 +162,6 @@ export class DiscogsCredentialController {
       );
     }
   }
-
   private removeLegacy(errors: string[]): void {
     try {
       this.storage().removeItem(LEGACY_DISCOGS_TOKEN_KEY);
@@ -192,12 +173,10 @@ export class DiscogsCredentialController {
       );
     }
   }
-
   private start(): void {
     this.state = { ...this.state, busy: true, error: null };
     this.publish(this.state);
   }
-
   private finish(configured: boolean, errors: string[]): void {
     this.state = {
       ...this.state,

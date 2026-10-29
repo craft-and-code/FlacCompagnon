@@ -1,0 +1,32 @@
+/* Canonical Phémios palette. Consumers share one identity, independent of OS appearance. */
+:root {
+  --font-ui: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --background: #111213;
+  --surface: #1a1c1d;
+  --surface-raised: #242627;
+  --accent-text: #17191a;
+  --text: #f1f0eb;
+  --accent: #d8f36a;
+  --muted: #a4a6a7;
+  --border: #303234;
+  --error: #d47777;
+  --success: #8ccead;
+  --warning: #e3c074;
+  --caution: #e5a06b;
+  --quality: #e9c96a;
+  --on-image: #fff;
+  --image-veil: rgb(0 0 0 / 55%);
+  --image-veil-hover: rgb(0 0 0 / 75%);
+  --overlay-shadow: rgb(0 0 0 / 50%);
+  --radius-lg: 10px;
+  --radius-card: 12px;
+  --radius-md: 7px;
+  --radius-sm: 5px;
+  --radius-xs: 3px;
+  --form-control-height: 38px;
+  --control-gap: 8px;
+  --row-action-size: 30px;
+  --row-action-icon-size: 18px;
+  --play-control-size: 38px;
+  color-scheme: dark;
+}

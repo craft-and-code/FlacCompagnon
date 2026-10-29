@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { build } from "esbuild";
+import { buildSolid as build, importBundle } from "./solid-build.mjs";
 import { loadTypeScript } from "./load-typescript.mjs";
 
 const { DiscogsCredentialController, LEGACY_DISCOGS_TOKEN_KEY } = await loadTypeScript(
@@ -396,8 +396,8 @@ const bundled = await build({
     contents: `export * from "./src/api";
     export { calls } from "@tauri-apps/api/core";
     export { DiscogsCredentialSettings } from "./src/components/DiscogsCredentialSettings";
-    export { createElement } from "react";
-    export { renderToStaticMarkup } from "react-dom/server";`,
+    export { createComponent as createElement } from "solid-js";
+    import { renderToString } from "solid-js/web"; export const renderToStaticMarkup = view => renderToString(() => view);`,
     resolveDir: process.cwd(),
   },
   bundle: true,

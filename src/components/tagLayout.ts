@@ -5,7 +5,6 @@
 // `TAG_TEXT_FIELDS` in TypeScript — which meant adding a tag meant editing
 // both, and the two silently drifting was a real possibility. The panel now
 // renders from this list alone.
-
 export const TAG_TEXT_FIELDS = [
   "title",
   "artist",
@@ -20,9 +19,7 @@ export const TAG_TEXT_FIELDS = [
   "disc_total",
   "comment",
 ] as const;
-
 export type TagTextField = (typeof TAG_TEXT_FIELDS)[number];
-
 /// One full-width field, with a "multiple values" badge when the selection
 /// disagrees.
 interface TextEntry {
@@ -32,22 +29,26 @@ interface TextEntry {
   /// Rendered as a `<textarea>` rather than an `<input>`.
   multiline?: boolean;
 }
-
 /// Two half-width fields side by side. Too narrow for a badge, so a mixed
 /// value shows a compact "≠" placeholder instead.
 interface NarrowRow {
   kind: "narrow-row";
-  items: { field: TagTextField; label: string; numeric?: boolean }[];
+  items: {
+    field: TagTextField;
+    label: string;
+    numeric?: boolean;
+  }[];
 }
-
 /// Two half-width "n / total" pairs side by side (Track 3/12, Disc 1/2).
 interface FractionRow {
   kind: "fraction-row";
-  items: { label: string; field: TagTextField; totalField: TagTextField }[];
+  items: {
+    label: string;
+    field: TagTextField;
+    totalField: TagTextField;
+  }[];
 }
-
 export type TagLayoutEntry = TextEntry | NarrowRow | FractionRow;
-
 export const TAG_LAYOUT: TagLayoutEntry[] = [
   { kind: "text", field: "title", label: "Title" },
   { kind: "text", field: "artist", label: "Artist" },

@@ -1,0 +1,642 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+import { loadSolid } from "./solid-build.mjs";
+
+const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
+  url: "http://localhost",
+  pretendToBeVisual: true,
+});
+for (const key of [
+  "window",
+  "document",
+  "HTMLElement",
+  "Element",
+  "Node",
+  "MouseEvent",
+  "KeyboardEvent",
+  "Event",
+  "InputEvent",
+  "localStorage",
+])
+  globalThis[key] = dom.window[key];
+globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window);
+globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window);
+globalThis.ResizeObserver = class {
+  observe() {}
+  disconnect() {}
+};
+globalThis.CSS = { escape: (value) => value };
+const root = document.getElementById("root");
+Object.defineProperty(dom.window.HTMLElement.prototype, "clientHeight", {
+  get() {
+    return this.classList.contains("table-wrap") ? 600 : 36;
+  },
+});
+dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
+  const zone = this.dataset.dropZone;
+  const left = zone === "cover" ? 110 : zone === "convert" ? 220 : 0;
+  return {
+    x: left,
+    y: 0,
+    left,
+    top: 0,
+    right: left + 100,
+    bottom: zone ? 100 : 36,
+    width: 100,
+    height: zone ? 100 : 36,
+  };
+};
+document.elementFromPoint = (x) =>
+  document.querySelector(
+    `[data-drop-zone="${x >= 220 ? "convert" : x >= 110 ? "cover" : "list"}"]`,
+  );
+const calls = [],
+  listeners = new Map();
+let dropHandler, files, nextCover, saveResult;
+const tag = {
+  title: "Original title",
+  artist: "Example Artist",
+  album: "Example Album",
+  album_artist: null,
+  composer: null,
+  year: null,
+  track: null,
+  track_total: null,
+  disc: null,
+  disc_total: null,
+  genre: null,
+  comment: null,
+  compilation: false,
+  pictures: [],
+  extra: [],
+};
+const native = {
+  async invoke(command, args) {
+    calls.push([command, args]);
+    switch (command) {
+      case "analyze_paths":
+      case "load_report":
+        return { root: "/fixture", files, has_flac: true };
+      case "read_tags_batch":
+        return args.paths.map((path) => ({
+          path,
+          tags: { ...tag, compilation: path.endsWith("-1.flac") },
+        }));
+      case "write_tags_batch":
+        return { total: args.paths.length, written: args.paths.length, failed: 0 };
+      case "discogs_credential_status":
+        return { configured: false };
+      case "playback_gain":
+        return { volume: 1, muted: false };
+      case "missing_paths":
+      case "playback_devices":
+      case "list_addable_tags":
+        return [];
+      case "list_convert_sources":
+        return args.targets.map((path) => ({
+          path,
+          file_name: "Track.flac",
+          format: "FLAC",
+          duration_secs: 180,
+          sample_rate: 44100,
+          channels: 2,
+          bit_depth: 16,
+          size_bytes: 20000000,
+        }));
+      case "rename_file":
+        return { path: `/fixture/${args.newStem}.flac`, file_name: `${args.newStem}.flac` };
+      case "read_cover_image":
+        return nextCover;
+      case "play_track":
+        return 42;
+      default:
+        return undefined;
+    }
+  },
+  async save() {
+    return saveResult ?? null;
+  },
+  async listen(name, callback) {
+    const set = listeners.get(name) ?? new Set();
+    set.add(callback);
+    listeners.set(name, set);
+    return () => set.delete(callback);
+  },
+  async drop(callback) {
+    dropHandler = callback;
+    return () => {
+      if (dropHandler === callback) dropHandler = undefined;
+    };
+  },
+};
+globalThis.__flacSolidNative = native;
+const actual = await loadSolid(
+  'export * from "./tests/solid-ui-fixture";',
+  {
+    plugins: [
+      {
+        name: "controlled-native",
+        setup(builder) {
+          builder.onResolve({ filter: /^@tauri-apps\// }, (args) => ({
+            path: args.path,
+            namespace: "native",
+          }));
+          builder.onLoad({ filter: /.*/, namespace: "native" }, ({ path }) => ({
+            loader: "js",
+            contents: path.endsWith("/core")
+              ? "export const invoke = (...args) => globalThis.__flacSolidNative.invoke(...args);"
+              : path.endsWith("/event")
+                ? "export const listen = (...args) => globalThis.__flacSolidNative.listen(...args); export async function emit() {}"
+                : path.endsWith("/webview")
+                  ? "export const getCurrentWebview = () => ({onDragDropEvent: callback => globalThis.__flacSolidNative.drop(callback)});"
+                  : path.endsWith("/window")
+                    ? "export const getCurrentWindow = () => ({show: async () => {}, setFocus: async () => {}});"
+                    : "export const open = async () => null; export const save = () => globalThis.__flacSolidNative.save();",
+          }));
+        },
+      },
+    ],
+  },
+  "dom",
+);
+const tick = async () => {
+  for (let i = 0; i < 8; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+};
+function click(element, modifiers = {}) {
+  assert.ok(element, "control exists");
+  element.dispatchEvent(new MouseEvent("click", { bubbles: true, ...modifiers }));
+}
+function input(element, value) {
+  element.value = value;
+  element.dispatchEvent(new InputEvent("input", { bubbles: true }));
+}
+function button(text) {
+  return [...root.querySelectorAll("button")].find(
+    (element) => element.textContent.trim() === text || element.getAttribute("aria-label") === text,
+  );
+}
+async function appFixture() {
+  calls.length = 0;
+  saveResult = null;
+  files = actual.fixtureFiles(3);
+  localStorage.clear();
+  localStorage.setItem("theme", "light");
+  const dispose = actual.mountApp(root);
+  await tick();
+  return dispose;
+}
+async function drop(paths, x = 30) {
+  assert.ok(dropHandler, "native drop listener is installed");
+  dropHandler({ payload: { type: "drop", position: { x, y: 30 }, paths } });
+  await tick();
+}
+
+test("Solid startup preserves native drop, report loading and the single palette", async () => {
+  const dispose = await appFixture();
+  try {
+    assert.match(root.textContent, /Drop a folder/);
+    assert.equal(root.querySelector('[title*="Switch theme"]'), null);
+    assert.equal(calls.filter(([name]) => name === "stop_playback").length, 1);
+    await drop(["/fixture/report.json"]);
+    assert.equal(calls.filter(([name]) => name === "load_report").length, 1);
+    assert.equal(calls.filter(([name]) => name === "analyze_paths").length, 0);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 3);
+    assert.match(root.textContent, /3 files/);
+    assert.ok(root.querySelector(".phemios-play-button"));
+  } finally {
+    dispose();
+    await tick();
+  }
+  assert.equal(dropHandler, undefined);
+  assert.equal(
+    [...listeners.values()].reduce((total, set) => total + set.size, 0),
+    0,
+  );
+});
+
+test("the toolbar trash action stays visible and clears only the loaded listing", async () => {
+  const dispose = await appFixture();
+  try {
+    const trash = () => button("Clear the list");
+    assert.ok(trash(), "the empty toolbar keeps its trash action");
+    assert.equal(trash().disabled, true);
+    assert.equal(button("Reset"), undefined);
+    assert.ok(trash().classList.contains("phemios-icon-button"));
+    assert.equal(trash().nextElementSibling.className, "topbar-actions");
+    assert.equal(trash().previousElementSibling.className, "topbar-gap");
+    await drop(["/fixture"]);
+    assert.equal(trash().disabled, false);
+    click(trash());
+    await tick();
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 0);
+    assert.match(root.textContent, /Drop a folder/);
+    assert.equal(trash().disabled, true);
+    assert.equal(
+      calls.some(([name]) => /delete|remove/.test(name)),
+      false,
+    );
+  } finally {
+    dispose();
+  }
+});
+
+for (const { indices, nativeMenu } of [
+  { indices: [1], nativeMenu: false },
+  { indices: [0, 2], nativeMenu: false },
+  { indices: [0, 2], nativeMenu: true },
+]) {
+  test(`${nativeMenu ? "native Reset" : "toolbar trash"} removes ${indices.length} selected rows, leaves no successor selected, then clears the remainder`, async () => {
+    const dispose = await appFixture();
+    try {
+      await drop(["/fixture"]);
+      const trash = button("Clear the list");
+      click(root.querySelector(".play-btn"));
+      await tick();
+      const stopCount = () => calls.filter(([name]) => name === "stop_playback").length;
+      const initialStops = stopCount();
+      for (const index of indices) {
+        click(root.querySelectorAll("tr[data-path] .fname")[index], { metaKey: true });
+      }
+      await tick();
+      const selectionLabel = trash.title;
+      const remove = () => {
+        if (nativeMenu) {
+          for (const listener of listeners.get("menu://action") ?? [])
+            listener({ payload: "reset" });
+        } else click(trash);
+      };
+      remove();
+      await tick();
+      assert.deepEqual(
+        [...root.querySelectorAll("tr[data-path]")].map((row) => row.dataset.path),
+        files.filter((_, index) => !indices.includes(index)).map((file) => file.path),
+      );
+      assert.equal(root.querySelector("tr.selected"), null);
+      assert.equal(root.querySelector(".tag-panel"), null);
+      assert.equal(button("Deselect all").disabled, true);
+      assert.equal(trash.title, "Clear the list");
+      assert.equal(
+        selectionLabel,
+        `Remove ${indices.length} selected track${indices.length === 1 ? "" : "s"} from the list`,
+      );
+      assert.equal(stopCount(), initialStops + (indices.includes(0) ? 1 : 0));
+      assert.equal(root.querySelectorAll(".play-btn.playing").length, indices.includes(0) ? 0 : 1);
+      remove();
+      await tick();
+      assert.equal(root.querySelectorAll("tr[data-path]").length, 0);
+      assert.equal(trash.disabled, true);
+      assert.equal(
+        calls.some(([name]) => /delete|remove|write|save/.test(name)),
+        false,
+      );
+    } finally {
+      dispose();
+      await tick();
+    }
+  });
+}
+
+test("a blocked cover preview keeps text tags editable and explains their preservation", async () => {
+  tag.picture_warnings = ["CoverFront: image exceeds the 16 MiB limit"];
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector("tr[data-path] .fname"));
+    await tick();
+    assert.match(root.querySelector(".tag-picture-warnings").textContent, /16 MiB limit/);
+    assert.match(root.querySelector(".tag-picture-warnings").textContent, /pictures are preserved/);
+    assert.doesNotMatch(root.textContent, /Tags aren't available/);
+    const title = [...root.querySelectorAll(".tag-field")]
+      .find((field) => field.textContent.includes("Title"))
+      ?.querySelector("input");
+    assert.equal(title.value, "Original title");
+    input(title, "Changed title");
+    click(button("Save"));
+    await tick();
+    const write = calls.find(([name]) => name === "write_tags_batch");
+    assert.equal(write[1].edits.title.Set, "Changed title");
+    assert.deepEqual(write[1].edits.pictures, []);
+  } finally {
+    dispose();
+    delete tag.picture_warnings;
+  }
+});
+
+test("selection, mixed checkbox, tag drafts and discard confirmation remain reactive", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector("tr[data-path] .fname"));
+    await tick();
+    const title = [...root.querySelectorAll(".tag-field")]
+      .find((field) => field.textContent.includes("Title"))
+      ?.querySelector("input");
+    assert.ok(title);
+    assert.equal(title.value, "Original title");
+    input(title, "New title");
+    click(button("Save"));
+    await tick();
+    const write = calls.find(([name]) => name === "write_tags_batch");
+    assert.deepEqual(write[1].paths, [files[0].path]);
+    assert.deepEqual(write[1].edits.title, { Set: "New title" });
+    const currentTitle = [...root.querySelectorAll(".tag-field")]
+      .find((field) => field.textContent.includes("Title"))
+      .querySelector("input");
+    input(currentTitle, "Unsaved");
+    click(root.querySelectorAll("tr[data-path] .fname")[1]);
+    await tick();
+    assert.match(root.querySelector(".cover-modal").textContent, /Discard/);
+    click(button("Cancel"));
+    await tick();
+    assert.equal(currentTitle.value, "Unsaved");
+    assert.equal(root.querySelector("tr.selected").dataset.path, files[0].path);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("native conversion and cover drops keep their separate targets", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector('[title="Convert files…"]'));
+    await tick();
+    await drop(["/fixture/another.flac"], 250);
+    assert.equal(calls.filter(([name]) => name === "analyze_paths").length, 1);
+    assert.equal(calls.filter(([name]) => name === "list_convert_sources").length, 1);
+    click(root.querySelector("tr[data-path] .fname"));
+    await tick();
+    nextCover = {
+      mime: "image/png",
+      data_base64: "AA==",
+      size_bytes: 2,
+      width: 1,
+      height: 1,
+      picture_type: "CoverFront",
+    };
+    await drop(["/fixture/cover.png"], 150);
+    assert.equal(calls.filter(([name]) => name === "read_cover_image").length, 1);
+    assert.equal(calls.filter(([name]) => name === "analyze_paths").length, 1);
+    assert.ok(root.querySelector(".tag-cover-frame img"));
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("ten thousand path-keyed rows stay bounded and keep an editor through cache and scroll changes", async () => {
+  localStorage.clear();
+  const fixture = actual.mountTable(root);
+  try {
+    await tick();
+    assert.ok(root.querySelectorAll("tr[data-path]").length <= 60);
+    const path = fixture.files[1].path;
+    fixture.update({ selectedPaths: [path], editingPath: path });
+    await tick();
+    const editor = root.querySelector(".fname-input");
+    assert.ok(editor);
+    input(editor, "Kept draft");
+    fixture.update({ tags: new Map([[path, tag]]), covers: new Map() });
+    await tick();
+    assert.equal(root.querySelector(".fname-input"), editor);
+    assert.equal(editor.value, "Kept draft");
+    fixture.scrollRef.current.scrollToPath(fixture.files.at(-1).path);
+    await tick();
+    assert.ok(root.querySelectorAll("tr[data-path]").length <= 60);
+    assert.equal(root.querySelector(".fname-input"), editor);
+    fixture.update({ displayedFiles: [], filterKey: "none" });
+    await tick();
+    assert.match(root.textContent, /No files match/);
+    fixture.update({ displayedFiles: fixture.files, filterKey: "" });
+    await tick();
+    assert.equal(root.querySelector("tr[data-path]").dataset.path, fixture.files[0].path);
+  } finally {
+    fixture.dispose();
+  }
+});
+
+test("bulk selection keeps mixed compilation state and serializes only the explicit change", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector('[title="Select all tracks"]'));
+    await tick();
+    const checkbox = root.querySelector(".tag-field-checkbox input");
+    assert.ok(checkbox);
+    assert.equal(checkbox.indeterminate, true);
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    assert.equal(checkbox.indeterminate, false);
+    click(button("Save"));
+    await tick();
+    const write = calls.find(([name]) => name === "write_tags_batch");
+    assert.equal(write[1].paths.length, 3);
+    assert.equal(write[1].edits.compilation, true);
+    assert.equal(write[1].edits.title, "Unset");
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("a completed rename preserves the selected identity and its tag panel", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    const name = root.querySelector("tr[data-path] .fname");
+    for (const time of [1000, 2000]) {
+      const event = new MouseEvent("click", { bubbles: true });
+      Object.defineProperty(event, "timeStamp", { value: time });
+      name.dispatchEvent(event);
+      await tick();
+    }
+    const editor = root.querySelector(".fname-input");
+    assert.ok(editor);
+    input(editor, "Renamed");
+    editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await tick();
+    assert.equal(root.querySelector("tr.selected").dataset.path, "/fixture/Renamed.flac");
+    assert.ok(root.querySelector(".tag-panel"));
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("an artwork read from a retired selection cannot stage a cover on its successor", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector("tr[data-path] .fname"));
+    await tick();
+    let finish;
+    nextCover = new Promise((resolve) => {
+      finish = resolve;
+    });
+    await drop(["/fixture/cover.png"], 150);
+    click(root.querySelectorAll("tr[data-path] .fname")[1]);
+    await tick();
+    finish({
+      mime: "image/png",
+      data_base64: "AA==",
+      size_bytes: 2,
+      width: 1,
+      height: 1,
+      picture_type: "CoverFront",
+    });
+    await tick();
+    assert.equal(root.querySelector("tr.selected").dataset.path, files[1].path);
+    assert.equal(root.querySelector(".tag-cover-frame img"), null);
+    assert.equal(button("Save").disabled, true);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("a native export captures manual order before the destination picker yields", async () => {
+  let dispose, reorder;
+  const before = actual.fixtureFiles(3).reverse();
+  const controller = actual.createRoot((cleanup) => {
+    dispose = cleanup;
+    const [order, setOrder] = actual.createSignal(before);
+    reorder = setOrder;
+    return actual.useExports({
+      report: { root: "/fixture", files: before, has_flac: true },
+      get orderedFiles() {
+        return order();
+      },
+      targets: ["/fixture"],
+      busy: false,
+      tags: new Map(),
+      onToast() {},
+    });
+  });
+  let choose;
+  saveResult = new Promise((resolve) => {
+    choose = resolve;
+  });
+  calls.length = 0;
+  try {
+    const pending = controller.exportReport("json");
+    reorder([...before].reverse());
+    choose("/fixture/report.json");
+    await pending;
+    const saved = calls.find(([name]) => name === "save_report_json");
+    assert.deepEqual(
+      saved[1].report.files.map((file) => file.path),
+      before.map((file) => file.path),
+    );
+  } finally {
+    dispose();
+    saveResult = null;
+  }
+});
+
+test("toggling a column retains the menu checkbox and its keyboard focus", async () => {
+  const fixture = actual.mountTable(root, actual.fixtureFiles(3));
+  try {
+    root
+      .querySelector("thead")
+      .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 10, clientY: 10 }));
+    await tick();
+    const checkbox = root.querySelector(".column-menu input");
+    assert.ok(checkbox);
+    checkbox.focus();
+    checkbox.checked = !checkbox.checked;
+    checkbox.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    await tick();
+    assert.equal(root.querySelector(".column-menu input"), checkbox);
+    assert.equal(document.activeElement, checkbox);
+  } finally {
+    fixture.dispose();
+  }
+});
+
+test("refreshing DAC choices retains the saved device when it becomes available", async () => {
+  const fixture = actual.mountOutput(root);
+  try {
+    const select = root.querySelector('select[aria-label="DoP DAC"]');
+    assert.equal(select.value, "saved-dac");
+    fixture.update([
+      { id: "other-dac", name: "Other DAC" },
+      { id: "saved-dac", name: "Saved DAC" },
+    ]);
+    await tick();
+    assert.equal(select.value, "saved-dac");
+  } finally {
+    fixture.dispose();
+  }
+});
+
+test("changing lossy conversion formats retains an available bitrate selection", async () => {
+  const fixture = actual.mountConversionSettings(root);
+  try {
+    const select = [...root.querySelectorAll("select")].find((element) =>
+      element.querySelector('option[value="auto"]'),
+    );
+    assert.equal(select.value, "192");
+    fixture.update("mp3");
+    await tick();
+    assert.equal(select.value, "192");
+  } finally {
+    fixture.dispose();
+  }
+});
+
+test("keyboard and background media commands share playback while editors keep their shortcuts", async () => {
+  const dispose = await appFixture();
+  const key = (target, value, extra = {}) =>
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", { key: value, bubbles: true, cancelable: true, ...extra }),
+    );
+  const emit = (name, payload) => {
+    for (const listener of listeners.get(name) ?? []) listener({ payload });
+  };
+  const plays = () => calls.filter(([name]) => name === "play_track");
+  try {
+    await drop(["/fixture"]);
+    key(root, " ");
+    await tick();
+    assert.equal(plays().length, 1);
+    assert.equal(plays()[0][1].path, files[0].path);
+    emit("playback://started", { request_id: 42, transport: { mode: "pcm" } });
+    key(root, " ");
+    await tick();
+    assert.equal(calls.filter(([name]) => name === "pause_playback").length, 1);
+    emit("media://action", "pause");
+    await tick();
+    assert.equal(calls.filter(([name]) => name === "pause_playback").length, 1);
+    emit("media://action", "play");
+    await tick();
+    assert.equal(calls.filter(([name]) => name === "resume_playback").length, 1);
+    key(root, "MediaPlayPause");
+    emit("media://action", "toggle");
+    await tick();
+    assert.equal(
+      calls.filter(([name]) => name === "pause_playback").length,
+      2,
+      "native events are not duplicated by DOM media keys",
+    );
+    key(root, "ArrowRight", { ctrlKey: true });
+    await tick();
+    assert.equal(plays().at(-1)[1].path, files[1].path);
+    emit("playback://started", { request_id: 42, transport: { mode: "pcm" } });
+    key(root, "ArrowLeft", { metaKey: true });
+    await tick();
+    assert.equal(plays().at(-1)[1].path, files[0].path);
+    const before = plays().length;
+    key(root.querySelector('input[placeholder="Filter…"]'), " ");
+    key(button("Select all tracks"), " ");
+    key(root, " ", { repeat: true });
+    emit("media://action", "quit");
+    await tick();
+    assert.equal(plays().length, before);
+  } finally {
+    dispose();
+    await tick();
+  }
+  assert.equal((listeners.get("media://action") ?? new Set()).size, 0);
+});

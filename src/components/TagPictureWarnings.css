@@ -1,0 +1,8 @@
+.tag-picture-warnings {
+  color: var(--warn);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.tag-picture-warnings p {
+  margin: 0 0 8px;
+}

@@ -1,8 +1,9 @@
 .topbar {
+  font-size: 13px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--app-pane-gap);
   flex-wrap: wrap;
 }
 .topbar-actions {
@@ -28,7 +29,7 @@
      before the input had a chance to shrink. */
   flex: 1 1 120px;
   min-width: 120px;
-  max-width: 272px;
+  max-width: var(--app-sidebar-width);
 }
 .topbar-search-icon {
   position: absolute;
@@ -40,6 +41,7 @@
 }
 .topbar-search input {
   width: 100%;
+  height: var(--form-control-height);
   min-width: 0;
   background: var(--bg-elev2);
   border: 1px solid var(--border);
@@ -109,7 +111,8 @@
      had, so the pair reads taller than the field and the other toolbar
      buttons beside it. Shed those 2px here so pill height (30 + 1 + 1)
      lands back on the same 32px everything else uses. */
-  height: 30px;
+  --icon-control-size: calc(var(--form-control-height) - 2px);
+  height: calc(var(--form-control-height) - 2px);
   border-radius: 0;
 }
 /* A divider after every button except the last — not `:first-child` alone —
@@ -139,14 +142,13 @@
    -sm, for the same reason .btn/inputs use it: these are clickable controls,
    not small in-row icons. */
 .topbar-toolbtn {
-  width: 32px;
-  height: 32px;
+  --icon-control-size: var(--form-control-height);
+  width: var(--form-control-height);
+  height: var(--form-control-height);
   border-radius: var(--radius-md);
 }
 
-/* Sets the presence-check button apart from the export/convert buttons on its
-   left. Those act on the audio; this one only re-reads the listing, and
-   without a gap it reads as one more export. */
+/* Presence checks and clearing the list each form their own action group. */
 .topbar-gap {
   width: 10px;
   flex: none;

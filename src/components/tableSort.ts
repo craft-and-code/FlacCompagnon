@@ -1,6 +1,6 @@
 // Column sorting for the results table's headers.
 //
-// Pure logic, no React. The sort state itself lives in App.tsx, not
+// Pure logic, no Solid. The sort state itself lives in App.tsx, not
 // ResultsTable — Play/Previous/Next (usePlaybackQueue) and the natural
 // end-of-track auto-advance (usePlayback) both need to walk the same order
 // the table is actually showing, not a copy of it only ResultsTable knows
@@ -9,10 +9,14 @@
 // values for a given column. No column is sorted by default — see
 // `nextSort`: the third click on a column (or never clicking one at all)
 // means the natural/drag order, which is what the table opens in.
-
+import {
+  dcOffsetMagnitude,
+  detectionLabels,
+  localPhaseMinimum,
+  loudnessPeakValue,
+  stereoLabel,
+} from "../format";
 import type { FileAnalysis } from "../types";
-import { dcOffsetMagnitude, detectionLabels, localPhaseMinimum, loudnessPeakValue, stereoLabel } from "../format";
-
 export type SortColumn =
   | "file"
   | "format"
@@ -46,14 +50,11 @@ export type SortColumn =
   | "shortTerm"
   | "lra"
   | "md5";
-
 export type SortDirection = "asc" | "desc";
-
 export interface SortState {
   column: SortColumn;
   direction: SortDirection;
 }
-
 /// Not alphabetical on the state name (that would put "Error" before "Match"
 /// for no good reason) — worst first, so sorting the MD5 column surfaces the
 /// files worth looking at.
@@ -72,7 +73,6 @@ function md5Rank(m: FileAnalysis["flac_md5"]): number | null {
       return 4;
   }
 }
-
 /// The value to sort `col` by. For a column whose cell only *formats* a
 /// number (Rate, Size, Clipping's event count, …) this is that raw number, so
 /// "20 events" sorts after "9 events" instead of before it as plain text
@@ -160,23 +160,23 @@ function sortValue(f: FileAnalysis, col: SortColumn): string | number | null {
       return md5Rank(f.flac_md5);
   }
 }
-
 function compare(a: FileAnalysis, b: FileAnalysis, col: SortColumn, dir: SortDirection): number {
   const va = sortValue(a, col);
   const vb = sortValue(b, col);
   if (va == null && vb == null) return 0;
   if (va == null) return 1;
   if (vb == null) return -1;
-  const cmp = typeof va === "string" && typeof vb === "string" ? va.localeCompare(vb) : (va as number) - (vb as number);
+  const cmp =
+    typeof va === "string" && typeof vb === "string"
+      ? va.localeCompare(vb)
+      : (va as number) - (vb as number);
   return dir === "asc" ? cmp : -cmp;
 }
-
 /// A new, sorted array — `files` itself is never mutated, since callers
 /// (`ResultsTable`) also rely on it for the natural/manual order underneath.
 export function sortFiles(files: FileAnalysis[], sort: SortState): FileAnalysis[] {
   return [...files].sort((a, b) => compare(a, b, sort.column, sort.direction));
 }
-
 /// The next state a header click moves to: ascending, then descending, then
 /// back to no sort at all (`null`, i.e. the natural/drag order) — a third
 /// click on the same column, or a first click on a different one, resets to

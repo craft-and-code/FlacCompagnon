@@ -9,9 +9,7 @@
 // meaning, same "start at the top going down, at the bottom going up" when
 // nothing is highlighted yet. A pop-in that behaves differently from the list
 // behind it is a pop-in you have to re-learn.
-
 import { useGlobalShortcut } from "./useGlobalShortcut";
-
 export interface UseExtendedTagsKeyboardArgs {
   /// The rows currently on screen, in display order.
   keys: string[];
@@ -27,38 +25,29 @@ export interface UseExtendedTagsKeyboardArgs {
   /// behind it would be the wrong answer to an unambiguous gesture.
   enabled: boolean;
 }
-
-export function useExtendedTagsKeyboard({
-  keys,
-  selectedKey,
-  onSelect,
-  onRemove,
-  enabled,
-}: UseExtendedTagsKeyboardArgs) {
+export function useExtendedTagsKeyboard(props: UseExtendedTagsKeyboardArgs) {
   useGlobalShortcut(
-    (ev) => {
+    () => (ev) => {
       if (ev.key === "Delete" || ev.key === "Backspace") {
-        if (selectedKey == null) return;
+        if (props.selectedKey == null) return;
         ev.preventDefault();
-        onRemove();
+        props.onRemove();
         return;
       }
       if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
-      if (keys.length === 0) return;
+      if (props.keys.length === 0) return;
       ev.preventDefault();
-
       const down = ev.key === "ArrowDown";
-      const from = selectedKey == null ? -1 : keys.indexOf(selectedKey);
+      const from = props.selectedKey == null ? -1 : props.keys.indexOf(props.selectedKey);
       const next =
         from === -1
           ? down
             ? 0
-            : keys.length - 1
-          : Math.min(keys.length - 1, Math.max(0, from + (down ? 1 : -1)));
-      const key = keys[next];
-      if (key == null || key === selectedKey) return;
-      onSelect(key);
-
+            : props.keys.length - 1
+          : Math.min(props.keys.length - 1, Math.max(0, from + (down ? 1 : -1)));
+      const key = props.keys[next];
+      if (key == null || key === props.selectedKey) return;
+      props.onSelect(key);
       // Keep the row visible: the list scrolls on its own, and a highlight
       // that walks off the bottom edge is a highlight the user has lost track
       // of. `block: "nearest"` only scrolls when the row is actually out of
@@ -68,6 +57,6 @@ export function useExtendedTagsKeyboard({
         .querySelector(`.ext-row[data-key="${CSS.escape(key)}"]`)
         ?.scrollIntoView({ block: "nearest" });
     },
-    { enabled, insideModal: true },
+    () => ({ enabled: props.enabled, insideModal: true }),
   );
 }

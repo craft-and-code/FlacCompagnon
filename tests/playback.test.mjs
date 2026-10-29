@@ -242,7 +242,7 @@ test("footer callbacks cancel an opening track and cannot start an empty filtere
   assert.deepEqual(calls.at(-1), ["pause"]);
   f.unmount();
 });
-test("StrictMode effect retirement cannot revive a pending Play", async () => {
+test("disposing a Solid owner cannot revive its pending Play after remount", async () => {
   const listenerGate = deferred();
   const f = await playbackFixture({ listenerGate });
   const retired = f.view.play("a.flac");

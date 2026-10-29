@@ -75,6 +75,79 @@ impl Palette {
             .collect();
         Self { stops }
     }
+    /// Two caller-selected hues between the usual dark and light endpoints.
+    pub fn two_tone(low: Color, high: Color) -> Self {
+        Self::accent_ramp(&[low, high])
+    }
+    /// Three caller-selected hues between the usual dark and light endpoints.
+    pub fn three_tone(low: Color, middle: Color, high: Color) -> Self {
+        Self::accent_ramp(&[low, middle, high])
+    }
+    fn accent_ramp(accents: &[Color]) -> Self {
+        let mut stops = vec![ColorStop {
+            position: 0.0,
+            color: [17, 18, 19],
+        }];
+        stops.extend(accents.iter().enumerate().map(|(index, &color)| ColorStop {
+            position: 0.2 + 0.6 * index as f64 / accents.len().saturating_sub(1).max(1) as f64,
+            color,
+        }));
+        stops.push(ColorStop {
+            position: 1.0,
+            color: [241, 240, 235],
+        });
+        Self { stops }
+    }
+    /// Visual continuity with the old FFmpeg intensity palette; spectral levels stay native.
+    pub fn legacy_intensity() -> Self {
+        // Measured from FFmpeg's own legend at 1/32 intervals. The generated PNG,
+        // command and interpolation tolerance are retained in tests/fixtures/README.md.
+        let colors = [
+            [0, 1, 0],
+            [0, 1, 18],
+            [0, 1, 36],
+            [0, 1, 56],
+            [0, 0, 75],
+            [15, 1, 86],
+            [36, 1, 95],
+            [56, 1, 103],
+            [77, 0, 112],
+            [96, 1, 121],
+            [114, 0, 121],
+            [128, 1, 108],
+            [141, 0, 94],
+            [156, 0, 81],
+            [169, 0, 67],
+            [182, 1, 54],
+            [195, 0, 40],
+            [209, 0, 29],
+            [222, 0, 15],
+            [236, 0, 2],
+            [242, 29, 0],
+            [245, 66, 0],
+            [249, 104, 0],
+            [252, 141, 0],
+            [254, 175, 0],
+            [253, 202, 0],
+            [254, 215, 32],
+            [254, 228, 69],
+            [254, 242, 106],
+            [254, 254, 142],
+            [254, 255, 178],
+            [254, 255, 216],
+            [254, 255, 251],
+        ];
+        Self {
+            stops: colors
+                .into_iter()
+                .enumerate()
+                .map(|(index, color)| ColorStop {
+                    position: index as f64 / 32.0,
+                    color,
+                })
+                .collect(),
+        }
+    }
     pub(crate) fn validate(&self) -> Result<(), Error> {
         if !(2..=256).contains(&self.stops.len())
             || self.stops.first().is_none_or(|s| s.position != 0.0)
@@ -111,3 +184,7 @@ impl Default for Palette {
         Self::green()
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/palette.rs"]
+mod tests;

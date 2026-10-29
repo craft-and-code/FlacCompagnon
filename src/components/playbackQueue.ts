@@ -25,7 +25,6 @@ export function effectiveQueue(orderedPaths: string[], selectedPaths: string[]):
   }
   return orderedPaths;
 }
-
 // A selection retained by the table can be hidden by its search filter.
 // It must never become a hidden starting track for the displayed queue.
 export function firstPlayablePath(

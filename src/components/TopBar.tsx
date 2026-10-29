@@ -1,25 +1,23 @@
+import { Button } from "@phemios/ui";
+import { createSignal } from "solid-js";
 // The action bar. Buttons report upwards; only the search input's text is
 // local so it stays responsive while the parent filters a large table.
-
-import { startTransition, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   CheckSquare,
-  ListMusic,
   FolderSearch,
+  ListMusic,
   ListOrdered,
   RefreshCw,
   Repeat,
   Save,
   Search,
   Square,
+  Trash2,
   X,
-} from "lucide-react";
-
+} from "lucide-solid";
 import { IconButton } from "./IconButton";
-import { useTheme } from "./useTheme";
 import "./TopBar.css";
-
 export interface TopBarProps {
   busy: boolean;
   hasReport: boolean;
@@ -30,8 +28,7 @@ export interface TopBarProps {
   /// touches playback, selection, drag order or exports, which all keep
   /// working off the full list.
   onSearchChange: (query: string) => void;
-  /// Size of the current selection — the renumber button only makes sense
-  /// (and only enables) once there are at least two tracks to order.
+  /// The trash action targets this selection; renumbering needs at least two tracks.
   selectedCount: number;
   /// Selecting, deselecting or inverting can each discard an unsaved tag edit
   /// the same way clicking a different row does, so App.tsx routes all three
@@ -69,53 +66,30 @@ export interface TopBarProps {
   canUpdateReport: boolean;
   onUpdateReport: () => void;
 }
-
-export function TopBar({
-  busy,
-  hasReport,
-  canGenerateSpectrograms,
-  onSearchChange,
-  selectedCount,
-  onSelectAll,
-  onDeselectAll,
-  onInvertSelection,
-  renumberBusy,
-  onRenumberTracks,
-  onPick,
-  onSave,
-  onExportPlaylist,
-  onGenerateSpectrograms,
-  onReset,
-  onOpenConvert,
-  onRefreshPresence,
-  checkingPresence,
-  missingCount,
-  onRelocateMissing,
-  canUpdateReport,
-  onUpdateReport,
-}: TopBarProps) {
-  const theme = useTheme();
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const [searchText, setSearchText] = useState("");
-
+export function TopBar(props: TopBarProps) {
+  const searchInputRef = { current: null } as {
+    current: HTMLInputElement | null;
+  };
+  const [searchText, setSearchText] = createSignal("");
   // The input can repaint before a large results table is filtered or restored.
   // Its own text stays urgent; only the parent-owned filter is deferred.
   const changeSearch = (value: string) => {
     setSearchText(value);
-    startTransition(() => onSearchChange(value));
+    (() => props.onSearchChange(value))();
   };
-
   return (
-    <header className="topbar">
-      <div className="topbar-search">
-        <Search className="topbar-search-icon" size={14} strokeWidth={1.8} aria-hidden="true" />
+    <header class="topbar">
+      <div class="topbar-search">
+        <Search class="topbar-search-icon" size={14} strokeWidth={1.8} aria-hidden="true" />
         <input
-          ref={searchInputRef}
+          ref={(element) => {
+            searchInputRef.current = element;
+          }}
           type="text"
           placeholder="Filter…"
-          value={searchText}
-          disabled={!hasReport}
-          onChange={(ev) => changeSearch(ev.target.value)}
+          value={searchText()}
+          disabled={!props.hasReport}
+          onInput={(ev) => changeSearch(ev.target.value)}
         />
         {/* Only rendered once there's something to clear, and even then only
             revealed on hover (see .topbar-search:hover in TopBar.css) — a
@@ -123,12 +97,12 @@ export function TopBar({
             this isn't: it just resets the display filter. Refocusing the
             field afterwards (rather than leaving focus on the now-vanished
             button) means typing a new query doesn't need an extra click. */}
-        {searchText && (
+        {searchText() && (
           <IconButton
             icon={<X size={12} strokeWidth={2} />}
             title="Clear filter"
             variant="close"
-            className="topbar-search-clear"
+            class="topbar-search-clear"
             onClick={() => {
               changeSearch("");
               searchInputRef.current?.focus();
@@ -137,121 +111,122 @@ export function TopBar({
         )}
       </div>
       {/* Sized to match .topbar-search's height rather than the standard
-          20×20 .icon-btn box (see .topbar-toolbtn in TopBar.css) — the same
-          fix the renumber button below already needed: ListOrdered's small
-          "1 2 3" glyphs read as noise at the standard size, and once one
-          button in this row was bumped up, leaving these two at the smaller
-          size would look like an oversight rather than a choice. */}
-      <div className="topbar-selection-actions">
+                20×20 .icon-btn box (see .topbar-toolbtn in TopBar.css) — the same
+                fix the renumber button below already needed: ListOrdered's small
+                "1 2 3" glyphs read as noise at the standard size, and once one
+                button in this row was bumped up, leaving these two at the smaller
+                size would look like an oversight rather than a choice. */}
+      <div class="topbar-selection-actions">
         <IconButton
           icon={<CheckSquare size={17} strokeWidth={1.7} />}
           title="Select all tracks"
-          className="topbar-toolbtn"
-          disabled={busy || !hasReport}
-          onClick={onSelectAll}
+          class="topbar-toolbtn"
+          disabled={props.busy || !props.hasReport}
+          onClick={props.onSelectAll}
         />
         <IconButton
           icon={<Square size={17} strokeWidth={1.7} />}
           title="Deselect all"
-          className="topbar-toolbtn"
-          disabled={busy || selectedCount === 0}
-          onClick={onDeselectAll}
+          class="topbar-toolbtn"
+          disabled={props.busy || props.selectedCount === 0}
+          onClick={props.onDeselectAll}
         />
         <IconButton
           icon={<ArrowLeftRight size={16} strokeWidth={1.7} />}
           title="Invert selection"
-          className="topbar-toolbtn"
-          disabled={busy || !hasReport}
-          onClick={onInvertSelection}
+          class="topbar-toolbtn"
+          disabled={props.busy || !props.hasReport}
+          onClick={props.onInvertSelection}
         />
       </div>
       <IconButton
         icon={<ListOrdered size={20} strokeWidth={1.6} />}
         title={
-          selectedCount < 2
+          props.selectedCount < 2
             ? "Select at least two tracks to renumber"
-            : `Renumber ${selectedCount} selected tracks 1–${selectedCount}`
+            : `Renumber ${props.selectedCount} selected tracks 1–${props.selectedCount}`
         }
-        className="topbar-toolbtn"
-        disabled={busy || renumberBusy || selectedCount < 2}
-        onClick={onRenumberTracks}
+        class="topbar-toolbtn"
+        disabled={props.busy || props.renumberBusy || props.selectedCount < 2}
+        onClick={props.onRenumberTracks}
       />
       <IconButton
         icon={<ListMusic size={19} strokeWidth={1.6} />}
         title="Export playlist…"
-        className="topbar-toolbtn"
-        disabled={busy || !hasReport}
-        onClick={onExportPlaylist}
+        class="topbar-toolbtn"
+        disabled={props.busy || !props.hasReport}
+        onClick={props.onExportPlaylist}
       />
       <IconButton
         icon={<Repeat size={17} strokeWidth={1.7} />}
         title="Convert files…"
-        className="topbar-toolbtn"
-        disabled={busy}
-        onClick={onOpenConvert}
+        class="topbar-toolbtn"
+        disabled={props.busy}
+        onClick={props.onOpenConvert}
       />
-      <span className="topbar-gap" />
+      <span class="topbar-gap" />
       <IconButton
         icon={
           <RefreshCw
             size={16}
             strokeWidth={1.7}
-            className={checkingPresence ? "topbar-spinning" : undefined}
+            class={props.checkingPresence ? "topbar-spinning" : undefined}
           />
         }
         title="Check that every listed file is still on disk"
-        className="topbar-toolbtn"
-        disabled={busy || !hasReport || checkingPresence}
-        onClick={onRefreshPresence}
+        class="topbar-toolbtn"
+        disabled={props.busy || !props.hasReport || props.checkingPresence}
+        onClick={props.onRefreshPresence}
       />
       {/* Both only make sense once something is actually wrong or reloadable,
-          so they stay out of the way otherwise rather than sitting greyed out
-          — the bar is already dense. */}
-      {missingCount > 0 && (
+                so they stay out of the way otherwise rather than sitting greyed out
+                — the bar is already dense. */}
+      {props.missingCount > 0 && (
         <IconButton
           icon={<FolderSearch size={16} strokeWidth={1.7} />}
-          title={`Locate the ${missingCount} missing file${missingCount === 1 ? "" : "s"} in another folder`}
-          className="topbar-toolbtn"
-          disabled={busy}
-          onClick={onRelocateMissing}
+          title={`Locate the ${props.missingCount} missing file${props.missingCount === 1 ? "" : "s"} in another folder`}
+          class="topbar-toolbtn"
+          disabled={props.busy}
+          onClick={props.onRelocateMissing}
         />
       )}
-      {canUpdateReport && (
+      {props.canUpdateReport && (
         <IconButton
           icon={<Save size={16} strokeWidth={1.7} />}
           title="Write the current listing back over the report it was loaded from"
-          className="topbar-toolbtn"
-          disabled={busy}
-          onClick={onUpdateReport}
+          class="topbar-toolbtn"
+          disabled={props.busy}
+          onClick={props.onUpdateReport}
         />
       )}
-      <div className="topbar-actions">
-        <button className="btn" disabled={busy} onClick={onPick}>
+      <span class="topbar-gap" aria-hidden="true" />
+      <IconButton
+        icon={<Trash2 size={17} strokeWidth={1.7} />}
+        title={
+          props.selectedCount > 0
+            ? `Remove ${props.selectedCount} selected track${props.selectedCount === 1 ? "" : "s"} from the list`
+            : "Clear the list"
+        }
+        class="topbar-toolbtn"
+        variant="danger"
+        disabled={props.busy || !props.hasReport}
+        onClick={props.onReset}
+      />
+      <div class="topbar-actions">
+        <Button disabled={props.busy} onClick={props.onPick} tone="primary">
           Add titles…
-        </button>
-        <button className="btn btn-secondary" disabled={busy || !hasReport} onClick={onSave}>
+        </Button>
+        <Button disabled={props.busy || !props.hasReport} onClick={props.onSave} tone="secondary">
           Save…
-        </button>
-        <button
-          className="btn btn-secondary"
-          disabled={busy || !canGenerateSpectrograms}
+        </Button>
+        <Button
+          disabled={props.busy || !props.canGenerateSpectrograms}
           title="Generate lossless PNG spectrograms"
-          onClick={onGenerateSpectrograms}
+          onClick={props.onGenerateSpectrograms}
+          tone="secondary"
         >
           Generate spectrograms
-        </button>
-        {!busy && hasReport && (
-          <button className="btn btn-ghost" onClick={onReset}>
-            Reset
-          </button>
-        )}
-        <button
-          className="btn btn-ghost"
-          title="Switch theme (Auto / Light / Dark)"
-          onClick={theme.cycle}
-        >
-          {theme.label}
-        </button>
+        </Button>
       </div>
     </header>
   );

@@ -1,0 +1,25 @@
+{
+  "source": "https://github.com/craft-and-code/phemios",
+  "sourceDirectory": "packages/ui",
+  "version": "0.1.0",
+  "baseRevision": "2cd422d3269690559e08173facba54c1c1356f4c",
+  "delivery": "Reviewed Phémios source snapshot; base revision and per-file hashes recorded; not published to npm.",
+  "sha256": {
+    "Button.css": "d177fd9973539b86b27494f406460f4461850161ea5f97abc5042727e1071086",
+    "Button.tsx": "961dbe03e3ebf6aad677c3282e1aa514e817c9a5568ebf587352878481a770ee",
+    "controls.css": "0453a33bed13ccaaa43df7d4378846750219d38c408428387bf7b9e6fcdda7b5",
+    "DropHint.css": "ea8e7eb90eeb7cfc02365d870f1c67b1fa27b68622b359ba4238fd34a865767f",
+    "DropHint.tsx": "55fa11e8633fd0e20b55abf05fb531aac8ef71e31e9e2f273a878c45982d6d70",
+    "IconButton.css": "4fe41b812f43d4aff0625cd7ea57a0e3d1de695a1636bf0d4a2b0bb363877e5d",
+    "IconButton.tsx": "7a0f7e5e7f08e46c0b116ac601d6cc7e5d81e25f62745c6fe4e8c8083bcd0429",
+    "index.ts": "4d2327c71c8772e0650e3a4f193ac0b7a564250c3856ed6582349ea332fad98b",
+    "LICENSE": "8176a2d99ea79ce746f5adbe4e4f8dee977a68f2d8431ccd3a1ee964f6cd1157",
+    "package.json": "fda758ac92feeea455cb953bff5f160fd5f4c0988ad8346489adf6c3c93b3d74",
+    "PlayButton.css": "c14b6291343fd5b9a3f6db7a24ca901d49f7c58be718ecfd9f283f1d445e9c74",
+    "PlayButton.tsx": "e4cac488d286dba9beac134922ae9aaeee9f8087af928ef13e7a295729e020d3",
+    "README.md": "a00a31f80c9977ff2e06fae5b4ea806c9726da9aae55ec6f87419dbba592ff44",
+    "StatusBadge.css": "88729c55ae5ecd0d410bae1f2f91853e453d4aa5b0f39347c8a1aa7c02825640",
+    "StatusBadge.tsx": "7f256266c0b08e913b05a900ad85eae2c3eb8b9cbb2896428c944ad49d20d245",
+    "tokens.css": "e622199785f7b9f12afa8e0c7139224728f2308f48cd24ab955adae94cad8660"
+  }
+}

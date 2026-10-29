@@ -1,3 +1,4 @@
+import { createMemo } from "solid-js";
 // The extended-tags pop-in's "+" list: the curated set of common tags for
 // the selection's format (fetched from the backend — lofty has no
 // full-enumeration API, so the list is hand-picked on the Rust side).
@@ -11,13 +12,10 @@
 // not offering it. Picking an item only ever chooses a *key* — ExtendedTagsModal
 // opens the resulting row in edit mode for the value, exactly like a
 // freshly-started rename.
-
-import { X } from "lucide-react";
-
-import { IconButton } from "./IconButton";
+import { X } from "lucide-solid";
 import type { AddableTag } from "../types";
 import "./AddTagPicker.css";
-
+import { IconButton } from "./IconButton";
 export interface AddTagPickerProps {
   addable: AddableTag[];
   loading: boolean;
@@ -32,35 +30,27 @@ export interface AddTagPickerProps {
   /// step you are committed to.
   onClose: () => void;
 }
-
-export function AddTagPicker({
-  addable,
-  loading,
-  existingKeys,
-  onPick,
-  onClose,
-}: AddTagPickerProps) {
-  const options = addable.filter((t) => !existingKeys.has(t.key));
-
+export function AddTagPicker(props: AddTagPickerProps) {
+  const options = createMemo(() => props.addable.filter((t) => !props.existingKeys.has(t.key)));
   return (
-    <div className="add-tag-picker">
-      <div className="add-tag-head">
-        <span className="add-tag-title">Add a tag</span>
+    <div class="add-tag-picker">
+      <div class="add-tag-head">
+        <span class="add-tag-title">Add a tag</span>
         <IconButton
           icon={<X size={13} strokeWidth={1.8} />}
           title="Close without adding"
-          onClick={onClose}
+          onClick={props.onClose}
         />
       </div>
-      {loading ? (
-        <p className="add-tag-status">Loading…</p>
-      ) : options.length === 0 ? (
-        <p className="add-tag-status">No more common tags to add.</p>
+      {props.loading ? (
+        <p class="add-tag-status">Loading…</p>
+      ) : options().length === 0 ? (
+        <p class="add-tag-status">No more common tags to add.</p>
       ) : (
-        <ul className="add-tag-list">
-          {options.map((t) => (
-            <li key={t.key}>
-              <button type="button" onClick={() => onPick(t.key, t.label)}>
+        <ul class="add-tag-list">
+          {options().map((t) => (
+            <li>
+              <button type="button" onClick={() => props.onPick(t.key, t.label)}>
                 {t.label}
               </button>
             </li>

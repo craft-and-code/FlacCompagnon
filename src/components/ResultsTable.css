@@ -184,8 +184,8 @@ tbody tr.pressing {
   background: var(--bg-elev);
   transform: translateY(-3px) scale(1.012);
   box-shadow:
-    0 10px 22px rgba(0, 0, 0, 0.35),
-    0 3px 8px rgba(0, 0, 0, 0.28);
+    0 10px 22px var(--shadow),
+    0 3px 8px var(--shadow);
   transition:
     transform 0.1s ease,
     box-shadow 0.1s ease;
@@ -222,8 +222,8 @@ tbody tr.drop-after td {
   border-radius: var(--radius-md);
   overflow: hidden;
   box-shadow:
-    0 14px 30px rgba(0, 0, 0, 0.4),
-    0 4px 10px rgba(0, 0, 0, 0.3);
+    0 14px 30px var(--shadow),
+    0 4px 10px var(--shadow);
 }
 .row-drag-ghost table {
   margin: 0;
@@ -237,7 +237,7 @@ tbody tr.drop-after td {
 .row-drag-more {
   padding: 4px 10px;
   font-size: 12px;
-  color: var(--text-muted, #888);
+  color: var(--muted);
   text-align: center;
   background: var(--bg-elev);
 }

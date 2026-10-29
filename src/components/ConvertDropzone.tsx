@@ -1,18 +1,16 @@
+import { createMemo } from "solid-js";
 // The conversion panel's drop target — sits where the tag panel's cover art
 // does, full-bleed at the top of the panel, but takes audio files/folders
 // instead of a single image. Purely presentational: drag state, the imported
 // count and the busy animation are all handed in.
-
 // `FileAudio`, not `Upload` — `Upload` is already CoverArt.tsx's icon for
 // *extracting* a cover to disk; reusing it here for the opposite direction
 // (dropping audio files in) reads as the wrong action once both are visible
 // side by side.
-import { ArrowDownToLine, FileAudio } from "lucide-react";
-
+import { ArrowDownToLine, FileAudio } from "lucide-solid";
+import "./ConvertDropzone.css";
 import { DropHint } from "./DropHint";
 import { dropZone } from "./dropZones";
-import "./ConvertDropzone.css";
-
 export interface ConvertDropzoneProps {
   /// A file is being dragged over this box specifically (not just the
   /// window) — see useNativeDrop's `overConvert`.
@@ -27,30 +25,24 @@ export interface ConvertDropzoneProps {
   progressLabel: string;
   itemCount: number;
 }
-
-export function ConvertDropzone({
-  dragOver,
-  importing,
-  busy,
-  progressLabel,
-  itemCount,
-}: ConvertDropzoneProps) {
-  const frameClass = dragOver ? "convert-drop-frame drag-over" : "convert-drop-frame";
-
+export function ConvertDropzone(props: ConvertDropzoneProps) {
+  const frameClass = createMemo(() =>
+    props.dragOver ? "convert-drop-frame drag-over" : "convert-drop-frame",
+  );
   return (
-    <div className={frameClass} {...dropZone("convert")}>
+    <div class={frameClass()} {...dropZone("convert")}>
       {/* Checked before `busy`: the two can't overlap (the app is frozen for
-          the length of a conversion, so nothing can be dropped then), and
-          importing is the shorter-lived of the two. */}
-      {importing ? (
+              the length of a conversion, so nothing can be dropped then), and
+              importing is the shorter-lived of the two. */}
+      {props.importing ? (
         <>
-          <span className="spinner" />
-          <p className="convert-drop-text">Looking for audio files…</p>
+          <span class="spinner" />
+          <p class="convert-drop-text">Looking for audio files…</p>
         </>
-      ) : busy ? (
+      ) : props.busy ? (
         <>
-          <span className="spinner" />
-          <p className="convert-drop-text">{progressLabel}</p>
+          <span class="spinner" />
+          <p class="convert-drop-text">{props.progressLabel}</p>
         </>
       ) : (
         /* Same icon swap as the main dropzone: at rest it names what the box
@@ -58,14 +50,14 @@ export function ConvertDropzone({
            shared `DropHint` so the cover box on the other side of the table
            stays identical in size, colour and spacing. */
         <DropHint
-          icon={dragOver ? ArrowDownToLine : FileAudio}
-          tone={dragOver ? "over" : "rest"}
+          icon={props.dragOver ? ArrowDownToLine : FileAudio}
+          tone={props.dragOver ? "over" : "rest"}
           label={
-            dragOver
+            props.dragOver
               ? "Release to import"
-              : itemCount === 0
+              : props.itemCount === 0
                 ? "Drop audio files or folders to convert"
-                : `${itemCount} track${itemCount === 1 ? "" : "s"} imported — drop more anytime`
+                : `${props.itemCount} track${props.itemCount === 1 ? "" : "s"} imported — drop more anytime`
           }
         />
       )}

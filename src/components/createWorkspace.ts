@@ -1,0 +1,156 @@
+import { createEffect, createMemo, createSignal, on } from "solid-js";
+// Application root: owns the state several features share, and wires the
+// pieces together. Anything with real logic of its own lives in a hook or a
+// component under src/components — this file should stay readable as a
+// description of the app's shape.
+import { fileSearchFields, matchesSearch } from "../format";
+import { nextSort, sortFiles, type SortColumn, type SortState } from "./tableSort";
+import { useAnalysis } from "./useAnalysis";
+import { useMissingFiles } from "./useMissingFiles";
+import { useSelection } from "./useSelection";
+import { useTagCache, useTagPrefetch } from "./useTagCache";
+import { useToast } from "./useToast";
+/** Own the complete list, its display projection and its path-qualified caches. */
+export function createWorkspace(toastState: ReturnType<typeof useToast>) {
+  const [searchQuery, setSearchQuery] = createSignal("");
+  const cache = useTagCache();
+  // Selection and caches follow the file list: a row that no longer exists
+  // can't stay selected, and a cleared list drops its cached tags entirely.
+  const [presentPaths, setPresentPaths] = createSignal<Set<string>>(new Set());
+  const onFilesChanged = (present: Set<string>) => {
+    setPresentPaths(present);
+    if (present.size === 0) cache.clear();
+  };
+  const analysis = useAnalysis({
+    get onToast() {
+      return toastState.showToast;
+    },
+    onFilesChanged,
+  });
+  const orderedPaths = createMemo(() => analysis.orderedFiles.map((f) => f.path));
+  createEffect(
+    on(
+      () => [orderedPaths(), cache.retain],
+      () => {
+        cache.retain(new Set(orderedPaths()));
+      },
+    ),
+  );
+  // Whether the listed files are still on disk. Frontend-only and never
+  // exported — see useMissingFiles.ts for why it stays out of `FileAnalysis`.
+  const presence = useMissingFiles({
+    get paths() {
+      return orderedPaths();
+    },
+    get fromReport() {
+      return analysis.loadedFromReport;
+    },
+    // Reappearing files need fresh metadata rather than the cached failed read.
+    onReappeared: cache.invalidate,
+    get onToast() {
+      return toastState.showToast;
+    },
+  });
+  // Search box in the top bar: a pure display filter over the table. The
+  // selection, drag-reorder and every export read from
+  // `analysis.orderedFiles`/`orderedPaths` directly and never learn this
+  // filter exists, so hiding a row here can't drop it from a CSV/JSON/M3U
+  // export. Playback is the one exception — see `displayedPaths` below.
+  //
+  // Matches against the row data and the embedded tags already held by the
+  // shared cache, not just the file name — so "24-bit", "transcoded", an
+  // artist, album or catalogue number all filter the list. A multiword query
+  // must occur together within one value; words from unrelated tags must not
+  // combine into a false match.
+  const hasSearchQuery = createMemo(() => searchQuery().trim().length > 0);
+  const visiblePaths = createMemo(() => {
+    if (!hasSearchQuery()) return null;
+    const matches = new Set<string>();
+    for (const f of analysis.orderedFiles) {
+      if (matchesSearch(fileSearchFields(f, cache.tags.get(f.path)), searchQuery())) {
+        matches.add(f.path);
+      }
+    }
+    return matches;
+  });
+  // Column sorting (ResultsTable's headers) — state lives here, not in
+  // ResultsTable, for the same reason `displayedPaths` below exists: nothing
+  // sorted by default (`null` = the natural/drag order the table opens in).
+  const [sort, setSort] = createSignal<SortState | null>(null);
+  const onSortChange = (column: SortColumn) => {
+    setSort((s) => nextSort(s, column));
+  };
+  // What the table is actually showing right now — filtered by the search
+  // box, then sorted if a column sort is active. Unlike `visiblePaths`
+  // above, this *does* drive playback: the footer's Play button starting
+  // "the wrong track" (the first one in import order, not the first one on
+  // screen) is confusing in a way dropping a hidden row from a CSV export
+  // never would be, so Play/Previous/Next (usePlaybackQueue) and the natural
+  // end-of-track auto-advance (usePlayback) both walk this list instead of
+  // the raw `orderedPaths`. Exports and drag-reorder are unaffected — they
+  // never read this.
+  const displayedFiles = createMemo(() => {
+    const paths = visiblePaths();
+    const ordering = sort();
+    const filtered =
+      paths == null
+        ? analysis.orderedFiles
+        : analysis.orderedFiles.filter((f) => paths.has(f.path));
+    return ordering ? sortFiles(filtered, ordering) : filtered;
+  });
+  const displayedPaths = createMemo(() => displayedFiles().map((f) => f.path));
+  const selection = useSelection(() => orderedPaths());
+  createEffect(
+    on(
+      () => [presentPaths(), selection.pruneSelection],
+      () => {
+        selection.pruneSelection(presentPaths());
+      },
+    ),
+  );
+  useTagPrefetch(
+    () => orderedPaths(),
+    () => cache.fetchMissing,
+  );
+  const hasResults = createMemo(() => analysis.report != null && analysis.orderedFiles.length > 0);
+  // Memoized, not just computed: this array feeds the tag panel's derived
+  // state (distinct covers, extended rows), and a fresh identity on every
+  // render would keep resetting the cover carousel to the first image.
+  const selectedTagSets = createMemo(() => cache.tagSetsFor(selection.selectedPaths));
+  // Every distinct format in the selection, for the extended-tags pop-in's
+  // format indicator — extended tags (and what its "+" picker can offer)
+  // depend on the format, the same reason Mp3tag shows it too.
+  const selectedFormats = createMemo(() => {
+    const paths = new Set(selection.selectedPaths);
+    const formats = new Set(
+      analysis.orderedFiles.filter((f) => paths.has(f.path)).map((f) => f.format),
+    );
+    return [...formats];
+  });
+  // `selection.selectedPaths` is in click order (see useSelection's doc
+  // comment), not display order — renumbering has to follow the table's
+  // order instead, or the assigned track numbers wouldn't match what the
+  // user sees top to bottom.
+  const selectedPathSet = createMemo(() => new Set(selection.selectedPaths));
+  const orderedSelectedPaths = createMemo(() =>
+    analysis.orderedFiles.filter((f) => selectedPathSet().has(f.path)).map((f) => f.path),
+  );
+  return {
+    searchQuery,
+    setSearchQuery,
+    cache,
+    analysis,
+    orderedPaths,
+    presence,
+    visiblePaths,
+    sort,
+    onSortChange,
+    displayedFiles,
+    displayedPaths,
+    selection,
+    hasResults,
+    selectedTagSets,
+    selectedFormats,
+    orderedSelectedPaths,
+  };
+}

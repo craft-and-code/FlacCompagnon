@@ -1,16 +1,15 @@
-// Show feedback while an optional panel's code and stylesheet are loading.
-import { Suspense, type ReactNode } from "react";
-
-export function DeferredPanel({ children }: { children: ReactNode }) {
+import type { JSX } from "solid-js";
+import { Suspense } from "solid-js";
+export function DeferredPanel(props: { children: JSX.Element }) {
   return (
     <Suspense
       fallback={
         <div role="status">
-          <span className="spinner" /> Loading…
+          <span class="spinner" /> Loading…
         </div>
       }
     >
-      {children}
+      {props.children}
     </Suspense>
   );
 }

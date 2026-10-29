@@ -1,0 +1,243 @@
+import { lazy } from "solid-js";
+// Application root: owns the state several features share, and wires the
+// pieces together. Anything with real logic of its own lives in a hook or a
+// component under src/components — this file should stay readable as a
+// description of the app's shape.
+import * as api from "../api";
+import "../App.css";
+import { commonDir } from "../format";
+import { ConfirmDialog } from "./ConfirmDialog";
+import type { createAppState } from "./createAppState";
+import { DeferredPanel } from "./DeferredPanel";
+import { Dropzone } from "./Dropzone";
+import { Footer } from "./Footer";
+import { DropGuard, Progress } from "./Progress";
+import { ResultsSummary } from "./ResultsSummary";
+import { ResultsTable } from "./ResultsTable";
+import { TopBar } from "./TopBar";
+// These panels are absent from the initial screen; load their code and CSS
+// only when needed, without delaying window reveal or native event listeners.
+const TagPanel = lazy(() => import("./TagPanel").then((m) => ({ default: m.TagPanel })));
+const ConvertPanel = lazy(() =>
+  import("./ConvertPanel").then((m) => ({ default: m.ConvertPanel })),
+);
+const PlaylistFormatModal = lazy(() =>
+  import("./PlaylistFormatModal").then((m) => ({ default: m.PlaylistFormatModal })),
+);
+/** Desktop layout reads the live session without owning backend state. */
+export function AppView(props: { app: ReturnType<typeof createAppState> }) {
+  return (
+    <div id="app">
+      <TopBar
+        busy={props.app.appBusy()}
+        hasReport={props.app.hasResults()}
+        canGenerateSpectrograms={props.app.analysis.targets.length > 0}
+        onSearchChange={props.app.setSearchQuery}
+        selectedCount={props.app.selection.selectedPaths.length}
+        onSelectAll={props.app.guardedSelectAll}
+        onDeselectAll={props.app.guardedDeselectAll}
+        onInvertSelection={props.app.guardedInvertSelection}
+        renumberBusy={props.app.renumberTracks.busy}
+        onRenumberTracks={() => props.app.setRenumberConfirmOpen(true)}
+        onPick={() => void props.app.pickFolder()}
+        onSave={() => void props.app.exports.saveReport()}
+        onExportPlaylist={() => props.app.setPlaylistModalOpen(true)}
+        onGenerateSpectrograms={() =>
+          void props.app.analysis.generateSpectrograms(
+            props.app.spectrogram.size,
+            props.app.spectrogram.color,
+          )
+        }
+        onReset={props.app.menuActions().reset}
+        onOpenConvert={props.app.convert.togglePanel}
+        onRefreshPresence={() => void props.app.presence.refresh()}
+        checkingPresence={props.app.presence.checking}
+        missingCount={props.app.presence.missing.size}
+        onRelocateMissing={() => void props.app.relocateMissing()}
+        canUpdateReport={props.app.analysis.reportPath != null}
+        onUpdateReport={() => void props.app.updateLoadedReport()}
+      />
+
+      <div class="main-row">
+        {props.app.selection.selectedPaths.length > 0 && (
+          <DeferredPanel>
+            <TagPanel
+              handleRef={props.app.tagPanelRef}
+              selectedPaths={props.app.selection.selectedPaths}
+              tagSets={props.app.selectedTagSets()}
+              formats={props.app.selectedFormats()}
+              coverDragOver={props.app.drop.overCover}
+              discogsCredential={props.app.discogsCredential}
+              onClose={props.app.guardedDeselectAll}
+              onSaved={props.app.cache.invalidate}
+              onToast={props.app.toastState.showToast}
+            />
+          </DeferredPanel>
+        )}
+
+        <div class="main-col">
+          {!props.app.hasResults() && !props.app.analysis.busy && (
+            <Dropzone dragOver={props.app.drop.overList} />
+          )}
+
+          {props.app.hasResults() &&
+            (!props.app.analysis.busy || props.app.analysis.keepResultsWhileBusy) &&
+            props.app.analysis.report && (
+              <section class="results">
+                <ResultsSummary
+                  report={props.app.analysis.report}
+                  rootPath={commonDir(props.app.analysis.report.files.map((f) => f.path))}
+                  selectedCount={props.app.selection.selectedPaths.length}
+                  visibleCount={props.app.visiblePaths()?.size ?? null}
+                  missing={props.app.presence.missing}
+                  onToast={props.app.toastState.showToast}
+                />
+                <ResultsTable
+                  scrollRef={props.app.resultsTableRef}
+                  filterKey={props.app.searchQuery()}
+                  files={props.app.analysis.orderedFiles}
+                  covers={props.app.cache.covers}
+                  tags={props.app.cache.tags}
+                  nowPlaying={props.app.playback.nowPlaying}
+                  selectedPaths={props.app.selection.selectedPaths}
+                  displayedFiles={props.app.displayedFiles()}
+                  sort={props.app.sort()}
+                  onSortChange={props.app.onSortChange}
+                  editingPath={props.app.editingPath()}
+                  renameBusy={props.app.renameFileState.busy}
+                  missing={props.app.presence.missing}
+                  onSelectRow={props.app.guardedSelectRow}
+                  onStartRename={props.app.guardedStartRename}
+                  onCancelRename={props.app.cancelRename}
+                  onSubmitRename={props.app.submitRename}
+                  onReorder={props.app.analysis.setDisplayOrder}
+                  onReveal={(p) =>
+                    api
+                      .revealInFolder(p)
+                      .catch((e) => props.app.toastState.showToast(String(e), "error"))
+                  }
+                  onTogglePlay={props.app.playback.togglePlay}
+                  onDelete={props.app.deleteRow}
+                />
+                <Footer
+                  files={props.app.analysis.orderedFiles}
+                  selectedPaths={props.app.selection.selectedPaths}
+                  nowPlaying={props.app.playback.nowPlaying}
+                  paused={props.app.playback.paused}
+                  position={props.app.playback.position}
+                  volume={props.app.playback.volume}
+                  muted={props.app.playback.muted}
+                  canGoPrevious={props.app.playbackQueue.canGoPrevious}
+                  canGoNext={props.app.playbackQueue.canGoNext}
+                  canStart={props.app.playbackQueue.canStart}
+                  output={props.app.playbackOutput}
+                  onPrevious={props.app.playbackQueue.onPrevious}
+                  onTogglePause={props.app.playbackQueue.onPlayPause}
+                  onNext={props.app.playbackQueue.onNext}
+                  onSeek={props.app.playback.seek}
+                  onToggleMute={props.app.playback.toggleMute}
+                  onVolumeChange={props.app.playback.setVolume}
+                />
+              </section>
+            )}
+
+          {props.app.analysis.busy && (
+            <Progress
+              label={props.app.analysis.progressLabel}
+              percent={props.app.analysis.progressPercent}
+              cancelDisabled={props.app.analysis.cancelling}
+              onCancel={() => void props.app.analysis.cancelTask()}
+            />
+          )}
+        </div>
+
+        {props.app.convert.open && (
+          <DeferredPanel>
+            <ConvertPanel
+              targets={props.app.convert.targets}
+              selected={props.app.convert.selected}
+              format={props.app.convert.format}
+              bitrateKbps={props.app.convert.bitrateKbps}
+              flacEffort={props.app.convert.flacEffort}
+              preserveModtime={props.app.convert.preserveModtime}
+              copyOthers={props.app.convert.copyOthers}
+              importing={props.app.convert.importing}
+              busy={props.app.convert.busy}
+              cancelling={props.app.convert.cancelling}
+              progressLabel={props.app.convert.progressLabel}
+              dragOver={props.app.drop.overConvert}
+              mainSelectionCount={props.app.selection.selectedPaths.length}
+              onClose={props.app.convert.closePanel}
+              onSetFormat={props.app.convert.setFormat}
+              onSetBitrateKbps={props.app.convert.setBitrateKbps}
+              onSetFlacEffort={props.app.convert.setFlacEffort}
+              onSetPreserveModtime={props.app.convert.setPreserveModtime}
+              onSetCopyOthers={props.app.convert.setCopyOthers}
+              onRemoveTarget={props.app.convert.removeTarget}
+              onClearTargets={props.app.convert.clearTargets}
+              onToggleSelected={props.app.convert.toggleSelected}
+              onAddSelected={() =>
+                void props.app.convert.addTargets(props.app.selection.selectedPaths)
+              }
+              onConvert={() => void props.app.convert.convert()}
+              onCancel={() => void props.app.convert.cancel()}
+            />
+          </DeferredPanel>
+        )}
+      </div>
+
+      {/* Blocks every control app-wide while a conversion runs — "the whole
+            app should freeze" was explicit in the request, so this is a plain
+            click-blocking overlay rather than threading a `disabled` prop
+            through the toolbar, the table and the footer individually. Sits
+            below the conversion panel itself (see z-index in App.css), which
+            stays interactive for its own Cancel button. */}
+      {props.app.convert.busy && <div class="app-freeze-overlay" />}
+
+      {props.app.drop.blocked && (
+        <DropGuard
+          message={
+            props.app.convert.busy
+              ? "Conversion in progress — please wait before dropping files"
+              : "Analysis in progress — please wait before dropping files"
+          }
+        />
+      )}
+
+      {props.app.playlistModalOpen() && (
+        <DeferredPanel>
+          <PlaylistFormatModal
+            open={props.app.playlistModalOpen()}
+            onClose={() => props.app.setPlaylistModalOpen(false)}
+            onConfirm={props.app.onPlaylistConfirm}
+          />
+        </DeferredPanel>
+      )}
+
+      <ConfirmDialog
+        open={props.app.pendingAction() != null}
+        title="Discard changes?"
+        message="This track has unsaved tag changes. Selecting another one will discard them."
+        confirmLabel="Discard"
+        danger
+        onConfirm={props.app.confirmPendingAction}
+        onCancel={() => props.app.setPendingAction(null)}
+      />
+
+      <ConfirmDialog
+        open={props.app.renumberConfirmOpen()}
+        title="Renumber tracks?"
+        message={`Sets Track to 1–${props.app.orderedSelectedPaths().length} and Track Total to ${props.app.orderedSelectedPaths().length} for the ${props.app.orderedSelectedPaths().length} selected tracks, in the order shown in the table — overwriting any existing values.`}
+        confirmLabel="Renumber"
+        onConfirm={props.app.confirmRenumber}
+        onCancel={() => props.app.setRenumberConfirmOpen(false)}
+      />
+
+      {props.app.toastState.toast && (
+        <div class={`toast ${props.app.toastState.toast.kind}`}>
+          {props.app.toastState.toast.msg}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -12,10 +12,30 @@ const SIZES: &[(&str, &str, &str)] = &[
     ("spectrogram_size_full", "full", "Large (1800 × 940)"),
 ];
 const COLORS: &[(&str, &str, &str)] = &[
-    ("spectrogram_color_green", "green", "Green"),
-    ("spectrogram_color_blue", "blue", "Blue"),
-    ("spectrogram_color_amber", "amber", "Amber"),
-    ("spectrogram_color_violet", "violet", "Violet"),
+    ("spectrogram_color_green", "green", "Green (1 color)"),
+    ("spectrogram_color_blue", "blue", "Blue (1 color)"),
+    ("spectrogram_color_amber", "amber", "Amber (1 color)"),
+    ("spectrogram_color_violet", "violet", "Violet (1 color)"),
+    (
+        "spectrogram_color_blue_amber",
+        "blue_amber",
+        "Blue / Amber (2 colors)",
+    ),
+    (
+        "spectrogram_color_violet_amber",
+        "violet_amber",
+        "Violet / Amber (2 colors)",
+    ),
+    (
+        "spectrogram_color_blue_violet_amber",
+        "blue_violet_amber",
+        "Blue / Violet / Amber (3 colors)",
+    ),
+    (
+        "spectrogram_color_legacy_intensity",
+        "legacy_intensity",
+        "Violet / Red / Yellow (legacy FFmpeg)",
+    ),
 ];
 
 pub(super) fn is_action(id: &str) -> bool {

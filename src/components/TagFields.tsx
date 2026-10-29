@@ -1,13 +1,11 @@
+import { Button } from "@phemios/ui";
 // The tag panel's editable fields, rendered from `TAG_LAYOUT` rather than
 // from hand-written markup — adding a tag is a one-line change there.
-
-import { Search } from "lucide-react";
-
+import { Search } from "lucide-solid";
 import type { TagFieldValue } from "./TagField";
 import { TagField, TagFractionField } from "./TagField";
-import { TAG_LAYOUT, type TagTextField } from "./tagLayout";
 import "./TagFields.css";
-
+import { TAG_LAYOUT, type TagTextField } from "./tagLayout";
 export interface TagFieldsProps {
   values: Record<TagTextField, TagFieldValue>;
   onFieldChange: (field: TagTextField, value: string) => void;
@@ -18,88 +16,75 @@ export interface TagFieldsProps {
   onOpenExtended: () => void;
   onOpenLookup: () => void;
 }
-
-export function TagFields({
-  values,
-  onFieldChange,
-  compilation,
-  onCompilationChange,
-  extendedCount,
-  onOpenExtended,
-  onOpenLookup,
-}: TagFieldsProps) {
+export function TagFields(props: TagFieldsProps) {
   return (
-    <div className="tag-fields">
-      {TAG_LAYOUT.map((entry, i) => {
+    <div class="tag-fields">
+      {TAG_LAYOUT.map((entry) => {
         if (entry.kind === "text") {
           return (
             <TagField
-              key={entry.field}
               label={entry.label}
               multiline={entry.multiline}
-              {...values[entry.field]}
-              onChange={(v) => onFieldChange(entry.field, v)}
+              {...props.values[entry.field]}
+              onChange={(v) => props.onFieldChange(entry.field, v)}
             />
           );
         }
         if (entry.kind === "narrow-row") {
           return (
-            <div className="tag-field-row" key={`narrow-${i}`}>
+            <div class="tag-field-row">
               {entry.items.map((item) => (
                 <TagField
-                  key={item.field}
                   label={item.label}
                   numeric={item.numeric}
                   narrow
-                  {...values[item.field]}
-                  onChange={(v) => onFieldChange(item.field, v)}
+                  {...props.values[item.field]}
+                  onChange={(v) => props.onFieldChange(item.field, v)}
                 />
               ))}
             </div>
           );
         }
         return (
-          <div className="tag-field-row" key={`fraction-${i}`}>
+          <div class="tag-field-row">
             {entry.items.map((item) => (
               <TagFractionField
-                key={item.field}
                 label={item.label}
-                main={values[item.field]}
-                total={values[item.totalField]}
-                onMainChange={(v) => onFieldChange(item.field, v)}
-                onTotalChange={(v) => onFieldChange(item.totalField, v)}
+                main={props.values[item.field]}
+                total={props.values[item.totalField]}
+                onMainChange={(v) => props.onFieldChange(item.field, v)}
+                onTotalChange={(v) => props.onFieldChange(item.totalField, v)}
               />
             ))}
           </div>
         );
       })}
 
-      <label className="tag-field-checkbox">
+      <label class="tag-field-checkbox">
         <input
           type="checkbox"
-          checked={compilation === true}
-          ref={(el) => {
-            if (el) el.indeterminate = compilation === null;
-          }}
-          onChange={(ev) => onCompilationChange(ev.target.checked)}
+          checked={props.compilation === true}
+          prop:indeterminate={props.compilation === null}
+          onInput={(ev) => props.onCompilationChange(ev.target.checked)}
         />
         <span>Compilation</span>
       </label>
 
-      {extendedCount > 0 && (
-        <button className="link-btn" type="button" onClick={onOpenExtended}>
-          Extended tags <span className="link-btn-count">({extendedCount})</span>
+      {props.extendedCount > 0 && (
+        <button class="link-btn" type="button" onClick={props.onOpenExtended}>
+          Extended tags <span class="link-btn-count">({props.extendedCount})</span>
         </button>
       )}
 
-      <button
-        className="btn btn-secondary tag-lookup-btn"
+      <Button
+        class="btn btn-secondary tag-lookup-btn"
         type="button"
-        onClick={onOpenLookup}
+        onClick={props.onOpenLookup}
+        tone="secondary"
       >
-        <Search className="tag-lookup-icon" size={15} strokeWidth={1.7} />
+        <Search class="tag-lookup-icon" size={15} strokeWidth={1.7} />
         Search online…
-      </button>
+      </Button>
     </div>
   );
 }

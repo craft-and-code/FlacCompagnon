@@ -1,0 +1,85 @@
+.phemios-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--control-gap);
+  min-height: var(--form-control-height);
+  padding: 8px 14px;
+  border: 1px solid var(--button-border, var(--border));
+  border-radius: var(--radius-md);
+  background: var(--button-background, var(--surface));
+  color: var(--button-color, var(--text));
+  font: inherit;
+  font-weight: 400;
+  vertical-align: middle;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.phemios-button-with-icon {
+  padding-inline-start: 10px;
+}
+.phemios-button > svg,
+.phemios-button > .phemios-button-spinner {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+.phemios-button > span:not(.spinner) {
+  line-height: 1.2;
+}
+.phemios-button:hover:not(:disabled) {
+  background: var(--button-hover-background, var(--surface-raised));
+  color: var(--button-hover-color, var(--accent));
+  border-color: var(--button-hover-border, var(--border));
+}
+.phemios-button.phemios-button-primary {
+  background: var(--button-background, var(--accent));
+  color: var(--button-color, var(--accent-text));
+  border-color: var(--button-border, var(--accent));
+}
+.phemios-button.phemios-button-primary:hover:not(:disabled) {
+  background: var(--button-hover-background, var(--surface-raised));
+  color: var(--button-hover-color, var(--accent));
+  border-color: var(--button-hover-border, var(--accent));
+}
+.phemios-button.phemios-button-ghost {
+  background: var(--button-background, transparent);
+  color: var(--button-color, var(--muted));
+}
+.phemios-button.phemios-button-danger {
+  color: var(--button-color, var(--error));
+  border-color: var(--button-border, var(--error));
+}
+.phemios-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.phemios-button-primary:disabled {
+  opacity: 0.65;
+}
+.phemios-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.phemios-button-spinner {
+  border: 2px solid var(--border);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: phemios-spin 0.8s linear infinite;
+}
+@keyframes phemios-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phemios-button {
+    transition: none;
+  }
+  .phemios-button-spinner {
+    animation: none;
+  }
+}

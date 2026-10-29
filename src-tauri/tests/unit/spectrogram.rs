@@ -110,3 +110,22 @@ fn cancellation_and_decode_failure_preserve_an_existing_png() {
     .is_err());
     assert_eq!(std::fs::read(&output).unwrap(), b"previous PNG");
 }
+
+#[test]
+fn persisted_palette_names_include_monochrome_multicolor_and_legacy_choices() {
+    for (value, expected) in [
+        ("green", SpectrogramColor::Green),
+        ("blue", SpectrogramColor::Blue),
+        ("amber", SpectrogramColor::Amber),
+        ("violet", SpectrogramColor::Violet),
+        ("blue_amber", SpectrogramColor::BlueAmber),
+        ("violet_amber", SpectrogramColor::VioletAmber),
+        ("blue_violet_amber", SpectrogramColor::BlueVioletAmber),
+        ("legacy_intensity", SpectrogramColor::LegacyIntensity),
+    ] {
+        let decoded: SpectrogramColor = serde_json::from_str(&format!("\"{value}\"")).unwrap();
+        assert_eq!(decoded, expected);
+        assert!(decoded.palette().stops.len() >= 2);
+    }
+    assert!(serde_json::from_str::<SpectrogramColor>("\"unknown\"").is_err());
+}

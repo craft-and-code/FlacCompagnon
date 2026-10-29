@@ -3,48 +3,5 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-}
-
-/* Bigger than the standard 20×20 .icon-btn box and circular, like a media
-   player's own play/pause — the one control in the footer meant to stand out
-   a little, but only a little: a solid accent-filled disc read as too heavy
-   next to the plain prev/next icons either side of it, so the circle is a
-   soft tint instead of a solid fill, with the icon itself in the accent
-   colour rather than white-on-blue. Compound selectors
-   (`.icon-btn.playback-transport-playpause`, not just the class alone) so
-   this reliably beats `.icon-btn`'s own hover/disabled rules regardless of
-   CSS import order. */
-.icon-btn.playback-transport-playpause {
-  position: relative;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent);
-}
-/* The flex `align-items`/`justify-content` centering this button relies on
-   everywhere else (`.icon-btn`) splits the 28px box minus the 13px icon into
-   two 7.5px margins — not representable as a whole device pixel at 1x
-   scaling, so one side rounds up and the other down and the icon reads as
-   shifted toward one corner. `position: absolute` + `translate(-50%, -50%)`
-   centers using the icon's own precise (possibly fractional) box size
-   instead of a margin that has to round, which is exact regardless of pixel
-   ratio. Scoped to this button only: it's the one control big enough, and
-   with a small enough icon inside it, for half a pixel to actually be
-   visible. */
-.icon-btn.playback-transport-playpause svg {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-}
-.icon-btn.playback-transport-playpause:hover {
-  background: color-mix(in srgb, var(--accent) 26%, transparent);
-  color: var(--accent);
-}
-.icon-btn.playback-transport-playpause:disabled {
-  background: var(--bg-elev2);
-  color: var(--muted);
-  opacity: 1;
+  gap: var(--control-gap);
 }

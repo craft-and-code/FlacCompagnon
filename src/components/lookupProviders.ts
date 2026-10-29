@@ -1,39 +1,35 @@
 import type { LookupCandidate, LookupRelease, LookupSource } from "../types";
-
 interface LookupProviders {
   lookupMusicbrainz(query: string): Promise<LookupCandidate[]>;
   lookupDiscogs(query: string): Promise<LookupCandidate[]>;
   lookupMusicbrainzDetail(id: string): Promise<LookupRelease>;
   lookupDiscogsDetail(id: string): Promise<LookupRelease>;
 }
-
 interface LookupSearchResult {
   candidates: LookupCandidate[];
   errors: string[];
 }
-
 interface LookupSearchProgress extends LookupSearchResult {
   musicbrainzFinished: boolean;
 }
-
 interface LookupProgressListener {
   isCurrent: () => boolean;
   publish: (progress: LookupSearchProgress) => void;
 }
-
 export function lookupCandidateKey(candidate: Pick<LookupCandidate, "source" | "id">): string {
   return `${candidate.source}:${candidate.id}`;
 }
-
 export function lookupSearchStatus(
   result: LookupSearchResult,
   complete: boolean,
-): { msg: string; kind: "info" | "error" } {
+): {
+  msg: string;
+  kind: "info" | "error";
+} {
   if (result.candidates.length) return { msg: "", kind: "info" };
   if (result.errors.length) return { msg: result.errors.join(" · "), kind: "error" };
   return { msg: complete ? "No results." : "No results yet.", kind: "info" };
 }
-
 // Initialization/migration must settle before Discogs reads the vault. A
 // missing or locked vault still permits independent MusicBrainz requests.
 // Publish completed providers immediately: a native unlock prompt can remain
@@ -75,7 +71,6 @@ export async function searchLookupProviders(
   await Promise.all([musicbrainz, discogs]);
   return snapshot();
 }
-
 export async function lookupCandidateDetail(
   candidate: LookupCandidate,
   readyForLookup: () => Promise<boolean>,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { build } from "esbuild";
+import { buildSolid as build, importBundle } from "./solid-build.mjs";
 
 // Exercise the actual table definition, rendering and sorting together.
 const { outputFiles } = await build({
@@ -10,14 +10,20 @@ const { outputFiles } = await build({
       export { reconcile } from "./src/components/useColumnPrefs";
       export { SPECTROGRAM_SIZE_STORAGE_KEY, readSpectrogramSize, writeSpectrogramSize, readSpectrogramColor } from "./src/components/useSpectrogramSettings";
       export { LookupModal } from "./src/components/LookupModal";
-      export { createElement } from "react";
-      export { renderToStaticMarkup } from "react-dom/server";`,
+      export { createComponent as createElement } from "solid-js";
+      import { renderToString } from "solid-js/web"; export const renderToStaticMarkup = view => renderToString(() => view);`,
     resolveDir: process.cwd(),
   },
-  bundle: true, write: false, platform: "node", format: "esm", jsx: "automatic",
+  bundle: true,
+  write: false,
+  platform: "node",
+  format: "esm",
+  jsx: "automatic",
   loader: { ".css": "empty" },
   // React's server renderer uses node built-ins via require.
-  banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(process.cwd() + "/package.json");' },
+  banner: {
+    js: 'import { createRequire } from "node:module"; const require = createRequire(process.cwd() + "/package.json");',
+  },
 });
 const {
   ALL_COLUMNS,
@@ -30,15 +36,18 @@ const {
   writeSpectrogramSize,
   LookupModal,
   createElement,
-} = await import(
-  `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`
-);
-const render = (key, file) => renderToStaticMarkup(ALL_COLUMNS.find((c) => c.key === key).render(file, null));
+} = await importBundle(outputFiles[0].text);
+const render = (key, file) =>
+  renderToStaticMarkup(ALL_COLUMNS.find((c) => c.key === key).render(file, null));
 
 test("partial reports show unrequested measurements as unavailable", () => {
-  const file = { analyses_run: ["bit-depth"], real_bit_depth: 16,
-    clipping: { clipped: false }, detections: { summary: "Clean" },
-    discontinuities: { clicks: { count: 0, events: [] } } };
+  const file = {
+    analyses_run: ["bit-depth"],
+    real_bit_depth: 16,
+    clipping: { clipped: false },
+    detections: { summary: "Clean" },
+    discontinuities: { clicks: { count: 0, events: [] } },
+  };
   for (const key of ["clipping", "clicks", "detections", "truePeak", "loudness"]) {
     assert.match(render(key, file), />—</);
   }
@@ -48,7 +57,10 @@ test("partial reports show unrequested measurements as unavailable", () => {
 test("columns after the FLAC MD5 signature start hidden without overriding a saved choice", () => {
   const signature = ALL_COLUMNS.findIndex((column) => column.key === "md5");
   const later = ALL_COLUMNS.slice(signature + 1);
-  assert.deepEqual(later.map((column) => column.key), ["fileMd5", "fileCrc32"]);
+  assert.deepEqual(
+    later.map((column) => column.key),
+    ["fileMd5", "fileCrc32"],
+  );
   assert.ok(later.every((column) => !column.defaultVisible));
 
   const fresh = reconcile({ order: [], hidden: [] });
@@ -68,19 +80,37 @@ test("disabled local storage does not crash the online lookup panel", () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
-    get() { throw new Error("storage disabled"); },
+    get() {
+      throw new Error("storage disabled");
+    },
   });
   try {
-    assert.equal(renderToStaticMarkup(createElement(LookupModal, {
-      open: false, onClose() {}, selectedPaths: [], existingReleaseId: null,
-      prefill: { artist: "", album: "" }, onApply() {}, onToast() {},
-      discogsCredential: {
-        configured: false, ready: true, busy: false, error: "Storage unavailable",
-        recoveryPending: false, legacyCleanupPending: true,
-        readyForLookup: async () => false, save: async () => false,
-        forget: async () => false, retry: async () => false,
-      },
-    })), "");
+    assert.equal(
+      renderToStaticMarkup(
+        createElement(LookupModal, {
+          open: false,
+          onClose() {},
+          selectedPaths: [],
+          existingReleaseId: null,
+          prefill: { artist: "", album: "" },
+          onApply() {},
+          onToast() {},
+          discogsCredential: {
+            configured: false,
+            ready: true,
+            busy: false,
+            error: "Storage unavailable",
+            recoveryPending: false,
+            legacyCleanupPending: true,
+            readyForLookup: async () => false,
+            save: async () => false,
+            forget: async () => false,
+            retry: async () => false,
+          },
+        }),
+      ),
+      "",
+    );
   } finally {
     if (previous) Object.defineProperty(globalThis, "localStorage", previous);
     else delete globalThis.localStorage;
@@ -98,16 +128,30 @@ test("spectrogram size accepts only supported values and persists the menu choic
   assert.deepEqual(writes, [[SPECTROGRAM_SIZE_STORAGE_KEY, "full"]]);
 });
 
-test("spectrogram colors accept the four palettes and default to green", () => {
-  for (const color of ["green", "blue", "amber", "violet"]) assert.equal(readSpectrogramColor(color), color);
-  for (const value of [null, "", "rainbow", "GREEN"]) assert.equal(readSpectrogramColor(value), "green");
+test("spectrogram colors preserve monochrome preferences and accept two/three-hue choices", () => {
+  for (const color of [
+    "green",
+    "blue",
+    "amber",
+    "violet",
+    "blue_amber",
+    "violet_amber",
+    "blue_violet_amber",
+    "legacy_intensity",
+  ])
+    assert.equal(readSpectrogramColor(color), color);
+  for (const value of [null, "", "rainbow", "GREEN"])
+    assert.equal(readSpectrogramColor(value), "green");
 });
 
 test("loudness maxima are inserted after LUFS even with existing preferences, then stay movable", () => {
   const keys = ALL_COLUMNS.map((c) => c.key);
   const at = keys.indexOf("loudness");
   assert.deepEqual(keys.slice(at, at + 4), ["loudness", "momentary", "shortTerm", "lra"]);
-  const old = [...keys.filter((key) => !["momentary", "shortTerm", "loudness"].includes(key)), "loudness"];
+  const old = [
+    ...keys.filter((key) => !["momentary", "shortTerm", "loudness"].includes(key)),
+    "loudness",
+  ];
   const state = reconcile({ order: old, hidden: ["lra"] });
   assert.deepEqual(state.order, [...old, "momentary", "shortTerm"]);
   assert.equal(state.hidden.has("momentary"), false);
@@ -121,9 +165,24 @@ test("loudness maxima are inserted after LUFS even with existing preferences, th
 test("loudness maxima show numeric LUFS and window locations with independent availability", () => {
   const files = [
     { file_name: "old" },
-    { file_name: "quiet", loudness_peaks: { momentary: { lufs: -80, start_secs: 0.5 }, short_term: null } },
-    { file_name: "loud", loudness_peaks: { momentary: { lufs: -10, start_secs: 1 }, short_term: { lufs: -17, start_secs: 2 } } },
-    { file_name: "zero", loudness_peaks: { momentary: { lufs: 0, start_secs: 0 }, short_term: { lufs: 0, start_secs: 0 } } },
+    {
+      file_name: "quiet",
+      loudness_peaks: { momentary: { lufs: -80, start_secs: 0.5 }, short_term: null },
+    },
+    {
+      file_name: "loud",
+      loudness_peaks: {
+        momentary: { lufs: -10, start_secs: 1 },
+        short_term: { lufs: -17, start_secs: 2 },
+      },
+    },
+    {
+      file_name: "zero",
+      loudness_peaks: {
+        momentary: { lufs: 0, start_secs: 0 },
+        short_term: { lufs: 0, start_secs: 0 },
+      },
+    },
   ];
   for (const column of ["momentary", "shortTerm"]) {
     assert.match(render(column, files[0]), />—</);
@@ -134,7 +193,8 @@ test("loudness maxima show numeric LUFS and window locations with independent av
   assert.match(render("momentary", files[1]), /ungated/);
   assert.match(render("shortTerm", files[1]), />—</);
   assert.match(render("shortTerm", files[2]), /2\.000–5\.000 s/);
-  const names = (column, direction) => sortFiles(files, { column, direction }).map((f) => f.file_name);
+  const names = (column, direction) =>
+    sortFiles(files, { column, direction }).map((f) => f.file_name);
   assert.deepEqual(names("momentary", "asc"), ["quiet", "loud", "zero", "old"]);
   assert.deepEqual(names("momentary", "desc"), ["zero", "loud", "quiet", "old"]);
   assert.deepEqual(names("shortTerm", "asc"), ["loud", "zero", "old", "quiet"]);
@@ -142,9 +202,19 @@ test("loudness maxima show numeric LUFS and window locations with independent av
 });
 
 test("local and band phase expose distinct signed minima, locations and coverage", () => {
-  const summary = (minimum) => ({ correlation: 0.4, minimum_correlation: minimum, minimum_start_secs: 2.5, opposed_fraction: 0.25, eligible_windows: 12 });
-  const phase = (local, band) => ({ window_secs: 16384 / 48000, hop_secs: 8192 / 48000, analyzed_windows: 15,
-    broadband: summary(local), bands: [
+  const summary = (minimum) => ({
+    correlation: 0.4,
+    minimum_correlation: minimum,
+    minimum_start_secs: 2.5,
+    opposed_fraction: 0.25,
+    eligible_windows: 12,
+  });
+  const phase = (local, band) => ({
+    window_secs: 16384 / 48000,
+    hop_secs: 8192 / 48000,
+    analyzed_windows: 15,
+    broadband: summary(local),
+    bands: [
       { low_hz: 20, high_hz: 200, summary: null },
       { low_hz: 6000, high_hz: 20000, summary: summary(band) },
     ],
@@ -155,10 +225,26 @@ test("local and band phase expose distinct signed minima, locations and coverage
     { file_name: "band opposition", sample_rate: 48000, local_phase: phase(0.6, -1) },
     { file_name: "zero", sample_rate: 48000, local_phase: phase(0, 0) },
   ];
-  const names = (column, direction) => sortFiles(files, { column, direction }).map((f) => f.file_name);
-  assert.deepEqual(names("localPhase", "asc"), ["local opposition", "zero", "band opposition", "old"]);
-  assert.deepEqual(names("bandPhase", "asc"), ["band opposition", "local opposition", "zero", "old"]);
-  assert.deepEqual(names("bandPhase", "desc"), ["zero", "local opposition", "band opposition", "old"]);
+  const names = (column, direction) =>
+    sortFiles(files, { column, direction }).map((f) => f.file_name);
+  assert.deepEqual(names("localPhase", "asc"), [
+    "local opposition",
+    "zero",
+    "band opposition",
+    "old",
+  ]);
+  assert.deepEqual(names("bandPhase", "asc"), [
+    "band opposition",
+    "local opposition",
+    "zero",
+    "old",
+  ]);
+  assert.deepEqual(names("bandPhase", "desc"), [
+    "zero",
+    "local opposition",
+    "band opposition",
+    "old",
+  ]);
   assert.match(render("localPhase", files[1]), />-0\.900</);
   assert.match(render("localPhase", files[1]), /at 2\.500 s/);
   assert.match(render("localPhase", files[1]), /25\.0% of 12 eligible windows/);
@@ -171,7 +257,10 @@ test("local and band phase expose distinct signed minima, locations and coverage
     assert.match(render(key, files[0]), />—</);
     assert.match(render(key, { local_phase: phase(NaN, NaN) }), />—</);
   }
-  assert.doesNotMatch(render("localPhase", { sample_rate: 48000, local_phase: phase(-1e-10, 0) }), /-0\.000/);
+  assert.doesNotMatch(
+    render("localPhase", { sample_rate: 48000, local_phase: phase(-1e-10, 0) }),
+    /-0\.000/,
+  );
 });
 
 test("DC means retain channel signs while the column sorts absolute magnitudes", () => {
@@ -181,7 +270,8 @@ test("DC means retain channel signs while the column sorts absolute magnitudes",
     { file_name: "large", dc_offset: { channel_means: [-0.1], max_abs: 0.1 } },
     { file_name: "zero", dc_offset: { channel_means: [0, 0], max_abs: 0 } },
   ];
-  const names = (direction) => sortFiles(files, { column: "dcOffset", direction }).map((f) => f.file_name);
+  const names = (direction) =>
+    sortFiles(files, { column: "dcOffset", direction }).map((f) => f.file_name);
   assert.deepEqual(names("asc"), ["zero", "small", "large", "old"]);
   assert.deepEqual(names("desc"), ["large", "small", "zero", "old"]);
   assert.equal(ALL_COLUMNS.find((c) => c.key === "dcOffset").label, "DC (%)");
@@ -190,7 +280,10 @@ test("DC means retain channel signs while the column sorts absolute magnitudes",
   assert.match(render("dcOffset", files[1]), /Ch 2: -0\.200%/);
   assert.match(render("dcOffset", files[3]), />0\.000</);
   assert.match(render("dcOffset", files[0]), />—</);
-  assert.doesNotMatch(render("dcOffset", { dc_offset: { channel_means: [-1e-10], max_abs: 1e-10 } }), /-0\.000/);
+  assert.doesNotMatch(
+    render("dcOffset", { dc_offset: { channel_means: [-1e-10], max_abs: 1e-10 } }),
+    /-0\.000/,
+  );
 });
 
 test("balance sorts from left to right, with absent results last in both directions", () => {
@@ -202,7 +295,8 @@ test("balance sorts from left to right, with absent results last in both directi
     { file_name: "right only", stereo_balance: { state: "LeftSilent" } },
     { file_name: "equal", stereo_balance: { state: "Measured", right_minus_left_db: 0 } },
   ];
-  const names = (direction) => sortFiles(files, { column: "balance", direction }).map((f) => f.file_name);
+  const names = (direction) =>
+    sortFiles(files, { column: "balance", direction }).map((f) => f.file_name);
   assert.deepEqual(names("asc"), ["left only", "left", "equal", "right", "right only", "old"]);
   assert.deepEqual(names("desc"), ["right only", "right", "equal", "left", "left only", "old"]);
   assert.match(render("balance", files[2]), />R silent</);
@@ -212,19 +306,44 @@ test("balance sorts from left to right, with absent results last in both directi
 test("HF stereo shows the high-band ratio and sorts missing readings last", () => {
   const files = [
     { file_name: "old" },
-    { file_name: "wide", high_frequency_stereo: { side_to_mid_db: -8, reference_side_to_mid_db: -4, narrowed_block_fraction: 0, narrowed: false } },
-    { file_name: "narrow", high_frequency_stereo: { side_to_mid_db: -31.3, reference_side_to_mid_db: -4, narrowed_block_fraction: 0.8, narrowed: true } },
+    {
+      file_name: "wide",
+      high_frequency_stereo: {
+        side_to_mid_db: -8,
+        reference_side_to_mid_db: -4,
+        narrowed_block_fraction: 0,
+        narrowed: false,
+      },
+    },
+    {
+      file_name: "narrow",
+      high_frequency_stereo: {
+        side_to_mid_db: -31.3,
+        reference_side_to_mid_db: -4,
+        narrowed_block_fraction: 0.8,
+        narrowed: true,
+      },
+    },
   ];
-  const names = (direction) => sortFiles(files, { column: "hfStereo", direction }).map((f) => f.file_name);
+  const names = (direction) =>
+    sortFiles(files, { column: "hfStereo", direction }).map((f) => f.file_name);
   assert.deepEqual(names("asc"), ["narrow", "wide", "old"]);
   assert.deepEqual(names("desc"), ["wide", "narrow", "old"]);
   assert.match(render("hfStereo", files[2]), />-31\.3 dB</);
   assert.match(render("hfStereo", files[2]), /intensity stereo/);
   assert.match(render("hfStereo", files[2]), /6–20 kHz/);
   assert.match(render("hfStereo", files[2]), /Experimental/);
-  assert.match(render("hfStereo", { high_frequency_stereo: {
-    side_to_mid_db: -120, reference_side_to_mid_db: -120, narrowed_block_fraction: 0, narrowed: false,
-  } }), /reporting floor/);
+  assert.match(
+    render("hfStereo", {
+      high_frequency_stereo: {
+        side_to_mid_db: -120,
+        reference_side_to_mid_db: -120,
+        narrowed_block_fraction: 0,
+        narrowed: false,
+      },
+    }),
+    /reporting floor/,
+  );
   assert.match(render("hfStereo", files[0]), />—</);
 });
 
@@ -234,7 +353,10 @@ test("short LRA readings are visibly approximate and explained", () => {
   assert.doesNotMatch(render("lra", { loudness_range_lu: 10, duration_secs: 60 }), /≈|Under 60 s/);
   assert.match(render("lra", { duration_secs: 60 }), />—</);
   assert.match(render("loudness", { integrated_lufs: -23, duration_secs: 5 }), />-23\.0</);
-  assert.doesNotMatch(render("loudness", { integrated_lufs: -23, duration_secs: 5 }), />-23\.0 LUFS</);
+  assert.doesNotMatch(
+    render("loudness", { integrated_lufs: -23, duration_secs: 5 }),
+    />-23\.0 LUFS</,
+  );
   assert.doesNotMatch(render("loudness", { integrated_lufs: -23, duration_secs: 5 }), /≈/);
 });
 
@@ -266,13 +388,21 @@ test("discontinuity counts sort numerically and leave missing reports last", () 
   }
 });
 
-
 test("native additional-codec coverage exposes signal results without fabricated authenticity", () => {
-  const file = { analyses_run: ["spectrum", "stereo", "clipping", "loudness"],
-    declared_bits: 16, real_bit_depth: null, cutoff_hz: 18000,
-    cutoff_ratio: 0.82, sample_rate: 44100,
+  const file = {
+    analyses_run: ["spectrum", "stereo", "clipping", "loudness"],
+    declared_bits: 16,
+    real_bit_depth: null,
+    cutoff_hz: 18000,
+    cutoff_ratio: 0.82,
+    sample_rate: 44100,
     clipping: { clipped: false, peak_dbfs: -6, true_peak_dbtp: -5.8 },
-    integrated_lufs: -14, detections: { summary: "Not analyzed", detail: "Original integer checks are unavailable for this codec profile." } };
+    integrated_lufs: -14,
+    detections: {
+      summary: "Not analyzed",
+      detail: "Original integer checks are unavailable for this codec profile.",
+    },
+  };
   assert.match(render("detections", file), /unavailable/);
   assert.match(render("realBits", file), />—</);
   assert.match(render("quality", file), />—</);

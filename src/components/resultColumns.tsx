@@ -1,3 +1,4 @@
+import type { JSX } from "solid-js";
 // Definitions for the results table's toggleable, reorderable columns —
 // everything shown/hidden and reordered via the header's right-click menu
 // (ColumnMenu.tsx, state in useColumnPrefs.ts).
@@ -20,30 +21,34 @@
 // sortable yet: `tableSort.ts` only ever compares `FileAnalysis` values, and
 // wiring the tags map through the sort path is a bigger change than adding a
 // column — left for later if it turns out to matter in practice.
-
-import type { ReactNode } from "react";
+import {
+  analysisWasRun,
+  fmtBitrate,
+  fmtCutoff,
+  fmtDuration,
+  fmtModified,
+  fmtSize,
+} from "../format";
 import type { FileAnalysis, TagSet } from "../types";
-import type { SortColumn } from "./tableSort";
-import { HighFrequencyStereoCell } from "./HighFrequencyStereoCell";
-import { DiscontinuityCell } from "./DiscontinuityCell";
 import { DcOffsetCell } from "./DcOffsetCell";
+import { DiscontinuityCell } from "./DiscontinuityCell";
+import { HighFrequencyStereoCell } from "./HighFrequencyStereoCell";
 import { LocalPhaseCell } from "./LocalPhaseCell";
 import { LoudnessPeakCell } from "./LoudnessPeakCell";
-import { analysisWasRun, fmtBitrate, fmtCutoff, fmtDuration, fmtModified, fmtSize } from "../format";
 import {
   ClippingCell,
   DetectionsCell,
   DynamicRangeCell,
-  LoudnessCell,
   FileHashCell,
+  LoudnessCell,
   Md5Cell,
   QualityBadgeCell,
   RealBitsCell,
-  StereoCell,
   StereoBalanceCell,
+  StereoCell,
   TruePeakCell,
 } from "./ResultCells";
-
+import type { SortColumn } from "./tableSort";
 export type ColumnKey =
   | "format"
   | "quality"
@@ -83,7 +88,6 @@ export type ColumnKey =
   | "genre"
   | "encoder"
   | "md5";
-
 export interface ColumnDef {
   key: ColumnKey;
   label: string;
@@ -103,15 +107,13 @@ export interface ColumnDef {
   /// Renders this column's `<td>` for one row. `tag` is `null` until that
   /// file's tags have loaded (or it has none/failed to read) — same
   /// "placeholder first, fill in later" contract as the thumbnail column.
-  render: (f: FileAnalysis, tag: TagSet | null) => ReactNode;
+  render: (f: FileAnalysis, tag: TagSet | null) => JSX.Element;
 }
-
 /// A plain text tag field, muted when absent — the shape every tag-derived
 /// column below shares.
-function tagCell(value: string | null | undefined): ReactNode {
-  return <td className={value ? undefined : "c-muted"}>{value || "—"}</td>;
+function tagCell(value: string | null | undefined): JSX.Element {
+  return <td class={value ? undefined : "c-muted"}>{value || "—"}</td>;
 }
-
 const columns: ColumnDef[] = [
   {
     key: "format",
@@ -121,7 +123,7 @@ const columns: ColumnDef[] = [
     render: (f) =>
       f.ext_mismatch ? (
         <td
-          className="c-bad has-tip"
+          class="c-bad has-tip"
           title={`Real container is ${f.format}, which does not match the file extension`}
         >
           {f.format}
@@ -143,7 +145,7 @@ const columns: ColumnDef[] = [
     label: "Codec",
     sort: "codec",
     defaultVisible: false,
-    render: (f) => <td className={f.codec ? undefined : "c-muted"}>{f.codec ?? "—"}</td>,
+    render: (f) => <td class={f.codec ? undefined : "c-muted"}>{f.codec ?? "—"}</td>,
   },
   {
     key: "rate",
@@ -172,7 +174,7 @@ const columns: ColumnDef[] = [
     sort: "bitrate",
     defaultVisible: false,
     render: (f) => (
-      <td className={f.bitrate_kbps ? undefined : "c-muted"}>{fmtBitrate(f.bitrate_kbps)}</td>
+      <td class={f.bitrate_kbps ? undefined : "c-muted"}>{fmtBitrate(f.bitrate_kbps)}</td>
     ),
   },
   {
@@ -188,7 +190,7 @@ const columns: ColumnDef[] = [
     sort: "modified",
     defaultVisible: false,
     render: (f) => (
-      <td className={f.modified_unix ? undefined : "c-muted"}>{fmtModified(f.modified_unix)}</td>
+      <td class={f.modified_unix ? undefined : "c-muted"}>{fmtModified(f.modified_unix)}</td>
     ),
   },
   {
@@ -197,7 +199,7 @@ const columns: ColumnDef[] = [
     sort: "size",
     defaultVisible: true,
     render: (f) => (
-      <td className="size has-tip" title={`${f.size_bytes.toLocaleString()} bytes`}>
+      <td class="size has-tip" title={`${f.size_bytes.toLocaleString()} bytes`}>
         {fmtSize(f.size_bytes)}
       </td>
     ),
@@ -321,7 +323,9 @@ const columns: ColumnDef[] = [
     label: "LRA",
     sort: "lra",
     defaultVisible: true,
-    render: (f) => <LoudnessCell value={f.loudness_range_lu} mode="range" duration={f.duration_secs} />,
+    render: (f) => (
+      <LoudnessCell value={f.loudness_range_lu} mode="range" duration={f.duration_secs} />
+    ),
   },
   {
     key: "dynamics",
@@ -400,23 +404,48 @@ const columns: ColumnDef[] = [
     render: (f) => <FileHashCell hash={f.file_crc32} />,
   },
 ];
-
 const measurementNames: Partial<Record<ColumnKey, string>> = {
-  quality: "authenticity", detections: "authenticity", cutoff: "spectrum",
-  realBits: "bit-depth", stereo: "stereo", balance: "stereo",
-  localPhase: "phase", bandPhase: "phase", hfStereo: "hf-stereo", dcOffset: "dc-offset",
-  clipping: "clipping", truePeak: "clipping", dynamics: "dynamics",
-  loudness: "loudness", momentary: "loudness", shortTerm: "loudness", lra: "loudness",
-  clicks: "clicks", dropouts: "dropouts", md5: "flac-md5", fileMd5: "fingerprints", fileCrc32: "fingerprints",
+  quality: "authenticity",
+  detections: "authenticity",
+  cutoff: "spectrum",
+  realBits: "bit-depth",
+  stereo: "stereo",
+  balance: "stereo",
+  localPhase: "phase",
+  bandPhase: "phase",
+  hfStereo: "hf-stereo",
+  dcOffset: "dc-offset",
+  clipping: "clipping",
+  truePeak: "clipping",
+  dynamics: "dynamics",
+  loudness: "loudness",
+  momentary: "loudness",
+  shortTerm: "loudness",
+  lra: "loudness",
+  clicks: "clicks",
+  dropouts: "dropouts",
+  md5: "flac-md5",
+  fileMd5: "fingerprints",
+  fileCrc32: "fingerprints",
 };
-
 export const ALL_COLUMNS: ColumnDef[] = columns.map((column) => {
   const analysis = measurementNames[column.key];
   return {
     ...column,
-    render: (file, tag) => analysis && !analysisWasRun(file, analysis)
-      ? <td className="c-muted" title={analysis === "authenticity"
-        ? file.detections?.detail : "Not available for this file or not requested."}>—</td>
-      : column.render(file, tag),
+    render: (file, tag) =>
+      analysis && !analysisWasRun(file, analysis) ? (
+        <td
+          class="c-muted"
+          title={
+            analysis === "authenticity"
+              ? file.detections?.detail
+              : "Not available for this file or not requested."
+          }
+        >
+          —
+        </td>
+      ) : (
+        column.render(file, tag)
+      ),
   };
 });

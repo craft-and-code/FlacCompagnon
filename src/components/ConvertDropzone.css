@@ -36,7 +36,7 @@
    its own children — there's nothing to cover, unlike artwork. */
 .convert-drop-frame.drag-over {
   background-image: linear-gradient(var(--drop-veil), var(--drop-veil));
-  color: #fff;
+  color: var(--on-image);
 }
 /* Only the spinner states still use this: the idle and drag prompts moved to
    the shared `DropHint`, which owns their type scale so the cover box on the

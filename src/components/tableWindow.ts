@@ -10,7 +10,6 @@ export function rowOffsets(
     offsets.push(offsets[offsets.length - 1] + (heights.get(path) ?? estimate));
   return offsets;
 }
-
 function rowAt(offsets: readonly number[], position: number) {
   let lo = 0;
   let hi = offsets.length - 1;
@@ -21,10 +20,9 @@ function rowAt(offsets: readonly number[], position: number) {
   }
   return Math.min(lo, Math.max(0, offsets.length - 2));
 }
-
 /// Rows covering the viewport plus enough runway for a fast wheel or trackpad
 /// scroll. The table still mounts a bounded window, while its existing rows
-/// remain under the viewport until React receives the next scroll position.
+/// remain under the viewport until Solid receives the next scroll position.
 export function tableWindow(
   offsets: readonly number[],
   scrollTop: number,
@@ -40,7 +38,6 @@ export function tableWindow(
     top,
   };
 }
-
 /// Keep an active rename mounted without rendering every intervening row.
 export function windowIndices(start: number, end: number, pinned: number) {
   const indices = Array.from({ length: end - start }, (_, i) => start + i);
@@ -48,7 +45,6 @@ export function windowIndices(start: number, end: number, pinned: number) {
   if (pinned >= end && pinned >= 0) indices.push(pinned);
   return indices;
 }
-
 /// Reveal a keyboard target with the smallest scroll, using its measured size.
 export function nearestRowScroll(top: number, bottom: number, scrollTop: number, height: number) {
   if (top < scrollTop || bottom - top > height) return top;

@@ -17,6 +17,11 @@ The **Spectrograms** menu contains **Size** and **Color** submenus:
 - **Large (1800 × 940)** retains the existing detailed plot.
 - **Green** is the shared default for FlacCompagnon and Aède. **Blue**, **Amber**
   and **Violet** are other monochrome ramps with the same fixed level scale.
+- **Blue / Amber** and **Violet / Amber** use two hues.
+- **Blue / Violet / Amber** uses three hues. **Violet / Red / Yellow (legacy FFmpeg)**
+  restores the former `intensity` hues, verified against an independently generated
+  FFmpeg legend. Spectral levels, channel aggregation and geometry remain native
+  Rust, so this palette does not make old/new PNGs numerically interchangeable.
 
 Choices survive restarts. Selecting a menu item changes the preference; it does
 not generate or overwrite images until **Generate spectrograms** is selected.
@@ -53,6 +58,11 @@ measured cutoff/time markers; the app does not draw a guessed cutoff line.
 `flaccompagnon-core::spectrogram` re-exports it and supplies the read-only file
 adapter. Aède uses this same tagged crate through its existing core dependency.
 The host chooses the signature, labels, colors, dimensions and annotations.
+
+Rust callers can pass their own RGB colors to `Palette::monochrome(accent)`,
+`Palette::two_tone(low, high)` or `Palette::three_tone(low, middle, high)`.
+These are continuous level gradients with dark/light endpoints. `Palette { stops }`
+supports arbitrary ordered positions; malformed stops are rejected before rendering.
 
 For a reproducible render through the desktop application's Rust service:
 

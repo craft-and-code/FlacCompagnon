@@ -23,7 +23,7 @@ src-tauri/                The Tauri v2 desktop app wrapping `core` and `services
   src/lookup/             Online tag lookup, one file per provider.
   src/menu.rs             Native menu bar.
   src/playback.rs         Command/event adapter over aede-audio's minimal player.
-src/                      Frontend: React + TypeScript, built by Vite.
+src/                      Frontend: SolidJS + TypeScript, built by Vite.
 index.html                App shell only — see "index.html" below.
 site/                     The GitHub Pages marketing site (unrelated to the app build).
 ```
@@ -32,7 +32,7 @@ The split is deliberate: analysis and report types belong in `core`, while editi
 
 ## Factor out shared behaviour, not just shared lines
 
-**The second time the same behaviour appears, it becomes one component, one hook, or one function — used by both call sites.** This applies across the whole repo (React components, hooks, `format.ts` helpers, `shared.css` rules, Rust modules) and it is not primarily about file length or typing less. It is about correctness: two copies of the same behaviour are two things that can disagree, and they will, because a fix applied to one is a fix the other never receives.
+**The second time the same behaviour appears, it becomes one component, one hook, or one function — used by both call sites.** This applies across the whole repo (SolidJS components, hooks, `format.ts` helpers, `shared.css` rules, Rust modules) and it is not primarily about file length or typing less. It is about correctness: two copies of the same behaviour are two things that can disagree, and they will, because a fix applied to one is a fix the other never receives.
 
 This rule was written after a real bug. Three drop targets — the cover box, the results list, the conversion panel — each hit-tested incoming drop positions with their own copy of the same rectangle arithmetic. The shared coordinate conversion underneath them was wrong, but the two left-hand, wide targets absorbed the error and kept working, so only the right-hand one appeared broken. Several rounds of debugging went into the one panel that looked at fault, because the duplication hid that the defect was common to all three. One `dropZones.ts` later, there is a single declaration site, a single lookup, and no arithmetic at all. **Duplication doesn't just cost maintenance; it hides where a bug actually lives.**
 
@@ -56,31 +56,31 @@ What this rule is _not_: an instruction to unify things that merely look alike t
 
 ### State
 
-- Local state stays in the component that uses it (`useState`).
-- Shared state is lifted to the nearest common parent and passed down as props. No global mutable singletons.
+- Local state stays in the component that uses it (`createSignal`).
+- Shared state is lifted to the nearest common owner and passed down as reactive props or accessors. Do not destructure reactive props or snapshot controller getters. No global mutable singletons.
 - Server/backend state (analysis results, tags, covers) is fetched through `src/api.ts` and cached in the owning component, never fetched ad hoc from a leaf component.
 
 ### Boundaries
 
 - **All Tauri `invoke` calls live in `src/api.ts`.** A component never calls `invoke` directly — it calls a typed wrapper. This keeps the backend surface in one reviewable place and makes the payload types match `src/types.ts`.
 - **All Rust payload types are mirrored in `src/types.ts`.** When a `serde` struct changes on the Rust side, update `types.ts` in the same change.
-- Pure formatting helpers (durations, sizes, labels) live in `src/format.ts` and stay free of DOM and React.
+- Pure formatting helpers (durations, sizes, labels) live in `src/format.ts` and stay free of DOM and SolidJS.
 
 ### Rendering
 
-- Let React render. Do not reach into the DOM to patch what a re-render would already produce (no `innerHTML`, no `outerHTML`, no manual `classList` toggling for state that props already describe).
-- `useRef` is for genuine DOM measurement — element geometry, hit-testing, focus — not for bypassing the render cycle.
-- Lists get a stable `key` (the file path), never the array index.
+- Let SolidJS render. Do not reach into the DOM to patch what reactive props already describe (no `innerHTML`, no `outerHTML`, no manual `classList` toggling for state that props already describe).
+- DOM refs are for genuine measurement — element geometry, hit-testing, focus — not for bypassing the render cycle.
+- Lists with state use Solid `<For>` with stable identity (the file path for virtual rows); never recreate their components on every update.
 
 ### Styling
 
 - **One component, one CSS file.** `ComponentName.tsx` owns `ComponentName.css`, imported as a side effect at the top of the component (`import "./ComponentName.css";`) — the same "one module, one responsibility" rule as the rest of this file, applied to styles: a component's look lives next to the markup that uses it, not in a shared monolith where an edit to one component's styles risks another's.
-- **Rules used by more than one component go in `src/shared.css`** (buttons, status colours, the spinner, the `.modal-card` shell — anything that would otherwise be copy-pasted and drift out of sync between components). `src/theme.css` holds the CSS custom properties (light/dark palettes) and the base reset; both are imported once, from `main.tsx`, ahead of every component's own stylesheet.
+- **Rules used by more than one component go in `src/shared.css`** (buttons, status colours, the spinner, the `.modal-card` shell — anything that would otherwise be copy-pasted and drift out of sync between components). `src/theme.css` holds the local semantic aliases over the single Phémios palette and the base reset; both are imported once, from `main.tsx`, ahead of every component's own stylesheet.
 - Before adding a new rule, check `shared.css` first — a class only one component currently uses but that conceptually belongs to the design system (another button variant, another status colour) belongs there, not re-declared locally.
 - CSS classes are global (no CSS Modules), same as before the split: nothing stops one component's file from defining a selector another component's markup also matches. Name classes after the component that owns them (`tag-cover-*`, `lookup-*`) to keep collisions unlikely, and do not rely on import order for specificity.
 - **Corner radius comes from the `--radius-*` scale in `theme.css`** (`--radius-lg`/`card`/`md`/`sm`/`xs`), not a hand-picked number — a one-off value is how a panel, a button and an input each end up with a subtly different curve nobody chose on purpose. Pick the tier by role, not by component: `--radius-lg` for a major content-area container (interchangeable siblings like the tag panel, dropzone, results table and progress bar shell must use the _same_ one, since one replaces another in the same layout slot), `--radius-card` for dialogs/pop-ins, `--radius-md` for anything clickable or typeable (buttons, text inputs, selects, rows inside a dialog), `--radius-sm` for small in-row controls (icon buttons, tags), `--radius-xs` for tiny inline elements. A pill (`border-radius: 50%` of the height) or a circle are a different shape language, not a missing tier — leave those as their own literal value.
 - A nested rounded element should almost never reuse its container's exact radius unless it sits flush against it with no gap (an overlay with `inset: 0`, an image filling its frame edge-to-edge) — then it must match exactly, or the two curves visibly disagree at the edge. Otherwise it should be a smaller tier. The precise relationship, for when it matters enough to compute rather than just picking the next tier down: `inner radius = outer radius − the gap between them`, clamped to `0` once the gap is bigger than the outer radius. (Source: [How to calculate the border-radius of nested elements](https://douglasmoura.dev/how-to-calculate-the-border-radius-of-nested-elements).)
-- **Colour comes from the `--*` custom properties in `theme.css`, never a hand-picked hex/rgb.** Status colours especially: `--ok`/`--bad`/`--warn`/ `--mid` (and the per-detection `--clean`/`--upscaled`/`--upsampled`/ `--transcoded`) each mean one specific thing across the whole app — reusing `--bad` for a _different_ kind of warning, or introducing a fresh red because `--bad` "felt slightly off" in that one spot, breaks the mapping a user has already learned from the rest of the app. Both palettes (light/ dark) live behind the same variable name specifically so a component never has to think about which one is active.
+- **Colour comes from the `--*` custom properties in `theme.css`, never a hand-picked hex/rgb.** Status colours especially: `--ok`/`--bad`/`--warn`/ `--mid` (and the per-detection `--clean`/`--upscaled`/`--upsampled`/ `--transcoded`) each mean one specific thing across the whole app — reusing `--bad` for a _different_ kind of warning, or introducing a fresh red because `--bad` "felt slightly off" in that one spot, breaks the mapping a user has already learned from the rest of the app. Shared controls live in Phémios `packages/ui`; FlacCompagnon consumes the checked source snapshot in `vendor/phemios-ui` and applies its website's dark background and blue accent through `theme.css`. There is no OS-dependent or manual theme switch.
 - **A control's size matches the rendered box of whatever it sits next to, not an arbitrary number.** The default icon button is 20×20 (`.icon-btn`, IconButton.css) — the size to reach for first. When a control genuinely needs to be bigger (it stands alone rather than repeating down a list, or its glyph is too small to read at 20px), size it to match a specific neighbour's _rendered_ box — e.g. `.topbar-toolbtn` is 32×32 because that's `.topbar-search`'s own input box (13px text + 7px padding + 1px border each side), not a round number picked by eye. Wrapping same-height controls into a bordered pill (`.topbar-selection-actions`, `.ext-plusminus`) adds that pill's own border on top of each child's box — shrink the children by the border width so the group doesn't end up reading taller than its neighbours.
 - **An icon centred on a colour-filled background must land exactly on both axes**, not just close. Flex centering (`align-items`/`justify-content: center`, the default via `.icon-btn`) splits the box size minus the icon size into two margins; when that remainder is odd (a 28px circle with a 13px icon splits 15px into 7.5px each side), the two margins can't both round to the same whole pixel and the icon reads as shifted toward one corner — invisible on a transparent background, obvious on a filled or coloured one, where there's nothing else to draw the eye away from the asymmetry. Either keep the box and icon sizes the same parity (both even, so the split is a whole number), or centre with `position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%)` instead, which centres on the icon's actual — possibly fractional — size rather than a margin that has to round. See `.icon-btn.playback-transport-playpause` in PlaybackTransport.css for the pattern.
 
@@ -147,7 +147,7 @@ An AI assistant working on this repo has read a huge amount of public code durin
 
 ## Behaviour to preserve
 
-Changes to the frontend must not break these, which are easy to lose in a refactor because they live outside the normal React tree:
+Changes to the frontend must not break these, which are easy to lose in a refactor because they live outside the normal SolidJS tree:
 
 - **Native OS file drop** (`onDragDropEvent`) — dropping audio files, folders, a saved `.json` report, or an image onto the cover box, or audio files/ folders onto the conversion panel's own drop zone (`useNativeDrop`'s `convertPanelRef`/`overConvert`, routed to `ConvertPanel` rather than the results table).
 - **Native menu bar** (built in `src-tauri/src/menu.rs`) — emits `menu://action` events the frontend routes to the same functions the toolbar buttons call. On macOS the app menu must keep its Hide/Hide Others/Show All items, or Cmd+H silently stops working (there is no item for the shortcut to bind to).
