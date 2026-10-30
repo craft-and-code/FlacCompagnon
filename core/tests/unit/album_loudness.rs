@@ -46,6 +46,20 @@ fn album_evidence_roundtrips_once_and_expires_when_any_member_changes() {
         restored.files[0].album_loudness,
         report.files[0].album_loudness
     );
+    let mut foreign =
+        crate::report::parse_json(&crate::report::build_json(&report).unwrap()).unwrap();
+    let aliases = [r"C:\album\01.wav", r"C:\album\02.wav"];
+    for (row, path) in foreign.files.iter_mut().zip(aliases) {
+        row.path = path.into();
+    }
+    foreign.files[0].album_loudness.as_mut().unwrap()["source_paths"] = serde_json::json!(aliases);
+    assert!(
+        crate::report::build_csv(&foreign)
+            .lines()
+            .skip(1)
+            .all(|row| !row.ends_with(',')),
+        "foreign absolute path spellings remain displayable without native path resolution"
+    );
     let before = restored.files[0].album_loudness.clone();
     let mut files = restored.files;
     wave(&b, 0.5);

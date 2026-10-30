@@ -173,9 +173,13 @@ pub fn build_csv(report: &FolderReport) -> String {
         row.push(csv_text(f.file_crc32.as_deref().unwrap_or_default()));
         if album_column {
             row.push(
-                std::path::absolute(&f.path)
-                    .ok()
-                    .and_then(|p| album_values.get(&p))
+                album_values
+                    .get(std::path::Path::new(&f.path))
+                    .or_else(|| {
+                        std::path::absolute(&f.path)
+                            .ok()
+                            .and_then(|p| album_values.get(&p))
+                    })
                     .map(|v| format!("{v:.1}"))
                     .unwrap_or_default(),
             );
