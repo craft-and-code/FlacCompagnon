@@ -150,12 +150,20 @@ Speex was withdrawn from the shared native reader before this alignment. `.spx` 
 
 ## Shared DSP preview profiles
 
-The reviewed shared source is pinned to `b1238cf55988447499047c369d330565a0d28fa6` in Cargo manifests/lockfile. These commits are local until explicitly published.
+The reviewed shared source is pinned to `94cee6bf14460ea102d5cf664733055e935bd643` in Cargo manifests/lockfile. These commits are local until explicitly published.
 
 Preview accepts one optional opaque Aède JSON profile through `OutputSettings::profile_json`. Parsing, bounds, version migration, preamp/tone/headroom, resampling, equalizer, convolution, crossfeed, final protection and causal-tail handling belong to `aede-audio::playback`, not to this App. The Rust preview adapter supplies source identity and current analysis evidence, and `MinimalPlayer::open_profile_admitted` uses the same session as Aède's CLI. Its local volume is applied once before protection; native mute remains immediate. The default without a profile preserves the existing volume/mute preview.
 
 The shared `ProfileEditor` comes from the canonical Phémios UI snapshot. It accepts a complete document, validates it through one native operation and applies it to subsequent tracks. Native validation supplies the neutral template, so defaults/filter rules are not copied into this App. Settings persist using the existing local preview-output storage. Source analyses, spectrograms, waveforms and reports always use original decoded samples, independently of preview effects.
 
-Track normalization requires current source metadata, compatible decoder provenance and requested loudness coverage. Peak evidence is used only when clipping/true-peak analysis was requested. Stale or missing normalization evidence is refused; incomplete peak evidence falls back to the shared conservative reserve. Current reports do not supply complete album integrated loudness, so album normalization is explicitly refused instead of inventing an average from track LUFS. DoP rejects requested PCM operations before opening a device; it never silently falls back to PCM.
+Track normalization requires current source metadata, compatible decoder provenance and requested loudness coverage. Peak evidence is used only when clipping/true-peak analysis was requested. Stale or missing normalization evidence is refused; incomplete peak evidence falls back to the shared conservative reserve. Album normalization now measures the entire playback selection captured at Play using Aède’s shared programme reader/cache. Users select all album members before starting; no metadata guess or directory scan opens extra files. The same gated LUFS and maximum programme peak determine every member’s gain, rather than averaging report LUFS or adapting gain separately per track. DoP rejects requested PCM operations before opening a device; it never silently falls back to PCM.
 
 The full source-only gate passed on 2026-10-30: Rust/decoder tests, Clippy/Rustdoc, frontend tests, TypeScript, Markdown and native command checks. Native adapter cargo check also passed without producing an App. No App, frontend bundle, packaged CLI or embedded engine is rebuilt by this work.
+
+### Measured album preparation
+
+`OutputSettings::album_programme` is a transient snapshot of the frozen playback queue; it is never persisted as a guessed album or reconstructed from later filters. The control thread owns one `ProgrammeCache`. The first album start progressively decodes original listening PCM before opening output. The existing opening/Stop/Next request ownership cancels obsolete preparation. Later members reuse only the same ordered programme with unchanged precise file identities. The existing track-analysis path remains unchanged; album preparation does not require prior track reports and never writes tags, source files or analysis results.
+
+The active PCM session retains immutable programme evidence. Source changes in any member invalidate reuse and are refused before playback/seek can retain the old gain. Failed/truncated decoding, missing members, cancellation and silence never produce a partial or invented album measurement. All DSP and measurement/gain rules belong to Aède; this adapter only captures selection and renderer ownership.
+
+The measured-album integration passed the complete source-only gate and locked native cargo check on 2026-10-30, including the frozen-selection and shared gain/evidence regressions. No App or embedded engine was rebuilt.
