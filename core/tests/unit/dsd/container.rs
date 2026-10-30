@@ -151,7 +151,11 @@ fn large_valid_dff_property_extensions_do_not_hide_sound_parameters() {
         form.extend(chunk(b"FVER", &0x0105_0000u32.to_be_bytes()));
         form.extend(chunk(b"JUNK", &vec![0; 20_000]));
         form.extend(chunk(b"PROP", &properties));
-        form.extend(chunk(b"DST ", &[]));
+        // Preserve the compressed-header case with a structurally valid encoded programme.
+        let source = include_bytes!("../../fixtures/native-disc/stereo128.dff");
+        let at = source.windows(4).position(|id| id == b"FRTE").unwrap() - 12;
+        let size = u64::from_be_bytes(source[at + 4..at + 12].try_into().unwrap()) as usize;
+        form.extend(chunk(b"DST ", &source[at + 12..at + 12 + size]));
         std::fs::write(&path, chunk(b"FRM8", &form)).expect("extended DFF fixture");
         let info = parse(&path).expect("valid extended DFF sound properties");
         assert_eq!(info.sample_rate, 2 * DSD64_RATE);
@@ -251,4 +255,14 @@ fn dff_checks_the_audio_extent_after_sound_properties() {
     }
     assert!(parse_dff(&dff_header(&sound_properties(b"DSD "), b"DST ")).is_err());
     assert!(parse_dff(&valid).is_ok());
+}
+
+#[test]
+fn nonstandard_dsd_clocks_do_not_invent_rounded_speed_grades() {
+    for rate in [3_072_000, 3_000_000, 44_100 * 65] {
+        let info = parse_dsf(&dsf_header(rate, 2, 128)).unwrap();
+        assert_eq!(info.multiple, 0);
+        assert_eq!(info.label(), format!("DSD ({rate} Hz)"));
+        assert_eq!(info.sample_rate, rate);
+    }
 }

@@ -30,7 +30,7 @@ pub struct DsdInfo {
     pub channels: usize,
     /// Valid 1-bit samples per channel, from DSF or the uncompressed DFF extent.
     pub sample_count: Option<u64>,
-    /// DSD speed grade: 64, 128, 256… (sample_rate / 44100 rounded).
+    /// Exact 44.1-kHz-based power-of-two grade (64, 128, 256…), or zero for another clock.
     pub multiple: u32,
     /// `true` when the source programme uses lossless DST compression.
     pub dst_compressed: bool,
@@ -39,7 +39,11 @@ pub struct DsdInfo {
 impl DsdInfo {
     /// Display label, e.g. "DSD64".
     pub fn label(&self) -> String {
-        format!("DSD{}", self.multiple)
+        if self.multiple == 0 {
+            format!("DSD ({} Hz)", self.sample_rate)
+        } else {
+            format!("DSD{}", self.multiple)
+        }
     }
 
     /// Track length in seconds, derived from the declared sample count and
@@ -94,7 +98,14 @@ pub fn parse(path: &Path) -> Result<DsdInfo, AnalysisError> {
         }
         b"FRM8" => {
             let size = file.metadata()?.len();
-            parse_dff_reader(&mut file, size)
+            let mut info = parse_dff_reader(&mut file, size)?;
+            if info.dst_compressed {
+                // Reuse bounded FRTE/DSTF inspection; do not guess duration from encoded bytes.
+                let source = aede_audio::dsd::inspect_source(&mut file)
+                    .map_err(|error| AnalysisError::Decode(error.to_string()))?;
+                info.sample_count = Some(source.samples);
+            }
+            Ok(info)
         }
         _ => {
             let source = aede_audio::dsd::inspect_source(&mut file)
@@ -286,7 +297,12 @@ fn validate(sample_rate: u32, channels: usize) -> Result<(), AnalysisError> {
 }
 
 fn multiple_of(sample_rate: u32) -> u32 {
-    ((sample_rate as f64 / 44_100.0) as u32).max(1)
+    let grade = sample_rate / 44_100;
+    if sample_rate.is_multiple_of(44_100) && grade >= 64 && grade.is_power_of_two() {
+        grade
+    } else {
+        0
+    }
 }
 
 #[cfg(test)]

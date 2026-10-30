@@ -164,3 +164,31 @@ fn sacd_signature_wins_over_a_misleading_pcm_extension() {
     )
     .is_ok());
 }
+
+#[test]
+fn dst_inspection_retains_the_declared_programme_duration() {
+    for name in ["stereo64.dff", "stereo128.dff", "stereo256.dff"] {
+        let path = fixture(name);
+        let before = std::fs::read(&path).unwrap();
+        let info = flaccompagnon_core::dsd::parse(&path).unwrap();
+        assert!((info.duration_secs() - 0.04).abs() < 1e-9);
+        assert_eq!(info.sample_count, Some(u64::from(info.sample_rate) / 25));
+        let report = analyze_file(&path, &ScanOptions::default());
+        assert!(report.error.is_none());
+        assert!((report.duration_secs - 0.04).abs() < 1e-9);
+        assert_eq!(std::fs::read(path).unwrap(), before);
+    }
+}
+#[test]
+fn metadata_only_dst_rejects_invalid_declared_frame_counts() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("invalid-count.dff");
+    let original = std::fs::read(fixture("stereo64.dff")).unwrap();
+    let at = original.windows(4).position(|v| v == b"FRTE").unwrap() + 12;
+    for count in [0u32, 4] {
+        let mut bytes = original.clone();
+        bytes[at..at + 4].copy_from_slice(&count.to_be_bytes());
+        std::fs::write(&path, &bytes).unwrap();
+        assert!(flaccompagnon_core::dsd::parse(&path).is_err());
+    }
+}
