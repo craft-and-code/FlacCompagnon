@@ -1,4 +1,4 @@
-# Shared minimal preview playback
+# Shared preview playback
 
 The preview player uses the catalogue-independent `aede-audio` crate maintained in Aède, which reuses `aede-dsp` for required rate/channel adaptation. PCM is the default. Explicit DoP output reuses the shared dedicated CoreAudio, WASAPI exclusive and ALSA hardware backends for admitted DSF/DFF DSD64/128 mono/stereo. The preview has no Aède account, server, catalogue, listening history, normalization, EQ or crossfade. Software transport is not physical DAC bit-identity certification. The analysis decoder and original-integer measurements remain independent of device playback.
 
@@ -10,7 +10,7 @@ Pause retains the stream without consuming samples; mute preserves volume. Expli
 
 ## Development and publication
 
-Native dev/build hooks and `npm run build:cli` verify the immutable Aède revision already checked into `Cargo.toml` and `Cargo.lock`. Both `aede-audio` and `aede-dsp` must resolve to that same Git source. Verification performs no release lookup, network request or file mutation. Cargo fetches missing locked dependencies normally; cached builds can use `--offline`. The analysis core still enables decoding only; preview output keeps its minimal feature set. No adjacent Aède checkout or local Cargo patch is required for ordinary builds.
+Native dev/build hooks and `npm run build:cli` verify the immutable Aède revision already checked into `Cargo.toml` and `Cargo.lock`. Both `aede-audio` and `aede-dsp` must resolve to that same Git source. Verification performs no release lookup, network request or file mutation. Cargo fetches missing locked dependencies normally; cached builds can use `--offline`. The analysis core still enables decoding only; unprofiled preview output keeps its existing behavior; optional DSP preview enables the shared `profiles-json` contract. No adjacent Aède checkout or local Cargo patch is required for ordinary builds.
 
 CI, documentation, release builds and reruns use the source graph reviewed in their FlacCompagnon commit. Publishing another Aède release cannot change an old App tag's dependency selection. The Phémios UI is independently supplied as the tracked `vendor/phemios-ui` snapshot with source hashes; Storybook and the sibling checkout are not build prerequisites.
 
@@ -147,3 +147,15 @@ The immutable source anchor now includes the existing native DST and SACD reader
 `flaccompagnon_core::waveform::Envelope` owns the bounded source-sample envelope used by Aède. Standalone envelopes preserve over-full-scale values; a client can clamp its display projection without treating it as a measurement. The original million-frame envelope regression moved intact into the shared crate. Waveform and spectral file adapters share source-identity checks and complete two-pass PCM visitation. Native content rows have explicit provenance; old header-only DSD rows remain readable but cannot supply current automatic measurements. Lossless/DST admission does not invent original PCM bit depth or FLAC MD5 applicability. For admitted native DST profiles, metadata inspection uses the shared bounded frame inventory for exact duration and rejects inconsistent frame counts without decoding audio. Other profiles retain their existing header-only compatibility inspection and unknown duration until an external decode succeeds. Noncanonical DSD clocks retain their exact Hz label instead of a rounded speed grade.
 
 Speex was withdrawn from the shared native reader before this alignment. `.spx` files are no longer advertised or admitted here; retained fixtures exercise explicit refusal rather than a fabricated successful analysis. Bundled native notices match the selected shared source.
+
+## Shared DSP preview profiles
+
+The reviewed shared source is pinned to `b1238cf55988447499047c369d330565a0d28fa6` in Cargo manifests/lockfile. These commits are local until explicitly published.
+
+Preview accepts one optional opaque Aède JSON profile through `OutputSettings::profile_json`. Parsing, bounds, version migration, preamp/tone/headroom, resampling, equalizer, convolution, crossfeed, final protection and causal-tail handling belong to `aede-audio::playback`, not to this App. The Rust preview adapter supplies source identity and current analysis evidence, and `MinimalPlayer::open_profile_admitted` uses the same session as Aède's CLI. Its local volume is applied once before protection; native mute remains immediate. The default without a profile preserves the existing volume/mute preview.
+
+The shared `ProfileEditor` comes from the canonical Phémios UI snapshot. It accepts a complete document, validates it through one native operation and applies it to subsequent tracks. Native validation supplies the neutral template, so defaults/filter rules are not copied into this App. Settings persist using the existing local preview-output storage. Source analyses, spectrograms, waveforms and reports always use original decoded samples, independently of preview effects.
+
+Track normalization requires current source metadata, compatible decoder provenance and requested loudness coverage. Peak evidence is used only when clipping/true-peak analysis was requested. Stale or missing normalization evidence is refused; incomplete peak evidence falls back to the shared conservative reserve. Current reports do not supply complete album integrated loudness, so album normalization is explicitly refused instead of inventing an average from track LUFS. DoP rejects requested PCM operations before opening a device; it never silently falls back to PCM.
+
+The full source-only gate passed on 2026-10-30: Rust/decoder tests, Clippy/Rustdoc, frontend tests, TypeScript, Markdown and native command checks. Native adapter cargo check also passed without producing an App. No App, frontend bundle, packaged CLI or embedded engine is rebuilt by this work.
