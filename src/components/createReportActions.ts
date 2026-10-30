@@ -1,3 +1,4 @@
+import { onCleanup } from "solid-js";
 import { open } from "@tauri-apps/plugin-dialog";
 import * as api from "../api";
 import type { useAnalysis } from "./useAnalysis";
@@ -14,6 +15,11 @@ interface Options {
 }
 /** ReportActions retains the existing native interaction contract. */
 export function createReportActions({ analysis, presence, cache, selection, toastState }: Options) {
+  let active = true;
+  let relocation = 0;
+  onCleanup(() => {
+    active = false;
+  });
   /// Point the listing at a folder the files moved to.
   ///
   /// Only the *missing* rows are repointed, and only those whose file name
@@ -22,20 +28,30 @@ export function createReportActions({ analysis, presence, cache, selection, toas
   /// instead of all-or-nothing.
   const relocateMissing = async () => {
     const missing = [...presence.missing];
-    if (missing.length === 0) return;
-    const root = await open({
-      directory: true,
-      multiple: false,
-      title: "Where did these files move to?",
-    });
-    if (typeof root !== "string") return;
+    let report = analysis.report;
+    const reportPath = analysis.reportPath;
+    if (missing.length === 0 || !report) return;
+    const request = ++relocation;
+    const current = () =>
+      active &&
+      request === relocation &&
+      analysis.report === report &&
+      analysis.reportPath === reportPath;
     try {
+      const root = await open({
+        directory: true,
+        multiple: false,
+        title: "Where did these files move to?",
+      });
+      if (!current() || typeof root !== "string") return;
       const moves = await api.relocatePaths(missing, root);
+      if (!current()) return;
       if (moves.length === 0) {
         toastState.showToast("No matching file names under that folder.", "error");
         return;
       }
       analysis.relocateFiles(moves);
+      report = analysis.report;
       // The selected rows are keyed by path, and their paths just changed, so
       // the selection now points at rows that no longer exist. Dropping it
       // outright — rather than remapping it — also closes the tag panel,
@@ -53,7 +69,7 @@ export function createReportActions({ analysis, presence, cache, selection, toas
           : `Relocated ${moves.length} of ${missing.length} — ${rest} still missing.`,
       );
     } catch (e) {
-      toastState.showToast(String(e), "error");
+      if (current()) toastState.showToast(String(e), "error");
     }
   };
   /// Write the repointed listing back over the report it was loaded from.

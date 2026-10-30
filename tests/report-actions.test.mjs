@@ -1,0 +1,175 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadSolid } from "./solid-build.mjs";
+
+const actual = await loadSolid(
+  'export { createReportActions } from "./src/components/createReportActions"; export { createRoot } from "solid-js";',
+  {
+    plugins: [
+      {
+        name: "controlled-report-input",
+        setup(builder) {
+          builder.onResolve({ filter: /^(?:\.\.\/api|@tauri-apps\/plugin-dialog)$/ }, (args) => ({
+            path: args.path,
+            namespace: "report-test",
+          }));
+          builder.onLoad({ filter: /.*/, namespace: "report-test" }, ({ path }) => ({
+            loader: "js",
+            contents:
+              path === "../api"
+                ? "export const relocatePaths = (...args) => globalThis.__reportNative.relocatePaths(...args); export const saveReportJson = async () => {};"
+                : "export const open = (...args) => globalThis.__reportNative.open(...args);",
+          }));
+        },
+      },
+    ],
+  },
+  "dom",
+);
+const deferred = () => {
+  let resolve, reject;
+  const promise = new Promise((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+};
+function fixture() {
+  const calls = [];
+  let report = { files: [{ path: "/old/song.flac" }] };
+  const replace = () => {
+    report = { files: [{ path: "/old/song.flac" }] };
+  };
+  let dispose;
+  const actions = actual.createRoot((cleanup) => {
+    dispose = cleanup;
+    return actual.createReportActions({
+      analysis: {
+        get report() {
+          return report;
+        },
+        reportPath: "/report.json",
+        relocateFiles: (moves) => calls.push(["apply", moves]),
+      },
+      presence: { missing: new Set(["/old/song.flac"]), refresh: () => calls.push(["refresh"]) },
+      cache: { invalidate: (paths) => calls.push(["invalidate", paths]) },
+      selection: { clearSelection: () => calls.push(["clear"]) },
+      toastState: { showToast: (...args) => calls.push(["toast", ...args]) },
+    });
+  });
+  return { actions, calls, replace, dispose };
+}
+test("a retired report cannot submit a pending relocation dialog", async () => {
+  const dialog = deferred();
+  const f = fixture();
+  globalThis.__reportNative = {
+    open: () => dialog.promise,
+    relocatePaths: async (...args) => {
+      f.calls.push(["lookup", ...args]);
+      return [{ from: "/old/song.flac", to: "/new/song.flac" }];
+    },
+  };
+  try {
+    const pending = f.actions.relocateMissing();
+    f.replace();
+    dialog.resolve("/new");
+    await pending;
+    assert.deepEqual(f.calls, []);
+  } finally {
+    f.dispose();
+  }
+});
+test("late relocation results and failures cannot change a replacement report", async () => {
+  for (const failed of [false, true]) {
+    const lookup = deferred();
+    const started = deferred();
+    const f = fixture();
+    globalThis.__reportNative = {
+      open: async () => "/new",
+      relocatePaths: () => {
+        started.resolve();
+        return lookup.promise;
+      },
+    };
+    try {
+      const pending = f.actions.relocateMissing();
+      await started.promise;
+      f.replace();
+      if (failed) lookup.reject(Error("retired lookup"));
+      else lookup.resolve([{ from: "/old/song.flac", to: "/new/song.flac" }]);
+      await pending;
+      assert.deepEqual(f.calls, []);
+    } finally {
+      f.dispose();
+    }
+  }
+});
+test("disposing the report owner retires its pending relocation", async () => {
+  const dialog = deferred();
+  const f = fixture();
+  globalThis.__reportNative = { open: () => dialog.promise, relocatePaths: async () => [] };
+  const pending = f.actions.relocateMissing();
+  f.dispose();
+  dialog.resolve("/new");
+  await pending;
+  assert.deepEqual(f.calls, []);
+});
+test("a current relocation updates its selected report and refreshes its paths", async () => {
+  const f = fixture();
+  const moves = [{ from: "/old/song.flac", to: "/new/song.flac" }];
+  globalThis.__reportNative = { open: async () => "/new", relocatePaths: async () => moves };
+  try {
+    await f.actions.relocateMissing();
+    assert.deepEqual(f.calls.slice(0, 4), [
+      ["apply", moves],
+      ["clear"],
+      ["invalidate", ["/new/song.flac"]],
+      ["refresh"],
+    ]);
+    assert.equal(f.calls[4][0], "toast");
+    assert.match(f.calls[4][1], /Relocated all 1 file/);
+  } finally {
+    f.dispose();
+  }
+});
+
+test("only the latest relocation dialog can change an unchanged report", async () => {
+  const dialogs = [deferred(), deferred()];
+  const f = fixture();
+  let opened = 0;
+  const roots = [];
+  globalThis.__reportNative = {
+    open: () => dialogs[opened++].promise,
+    relocatePaths: async (_missing, root) => {
+      roots.push(root);
+      return [{ from: "/old/song.flac", to: root + "/song.flac" }];
+    },
+  };
+  try {
+    const first = f.actions.relocateMissing();
+    const second = f.actions.relocateMissing();
+    dialogs[0].resolve("/retired");
+    await first;
+    assert.deepEqual(roots, []);
+    dialogs[1].resolve("/chosen");
+    await second;
+    assert.deepEqual(roots, ["/chosen"]);
+    assert.equal(f.calls.filter(([kind]) => kind === "apply").length, 1);
+  } finally {
+    f.dispose();
+  }
+});
+test("a current dialog failure is reported without changing its report", async () => {
+  const f = fixture();
+  globalThis.__reportNative = {
+    open: async () => {
+      throw Error("dialog unavailable");
+    },
+  };
+  try {
+    await f.actions.relocateMissing();
+    assert.deepEqual(f.calls, [["toast", "Error: dialog unavailable", "error"]]);
+  } finally {
+    f.dispose();
+  }
+});
