@@ -150,7 +150,7 @@ Speex was withdrawn from the shared native reader before this alignment. `.spx` 
 
 ## Shared DSP preview profiles
 
-The reviewed shared source is pinned to `131a439d2303622009d56156337895be6fac7d24` in Cargo manifests/lockfile. These commits are local until explicitly published.
+The reviewed shared source is pinned to `2f40ae3313e490fa16aacbfd45a0ecf32ef3edc7` in Cargo manifests/lockfile. These commits are local until explicitly published.
 
 Preview accepts one optional opaque Aède JSON profile through `OutputSettings::profile_json`. Parsing, bounds, version migration, preamp/tone/headroom, resampling, equalizer, convolution, crossfeed, final protection and causal-tail handling belong to `aede-audio::playback`, not to this App. The Rust preview adapter supplies source identity and current analysis evidence, and `MinimalPlayer::open_profile_admitted` uses the same session as Aède's CLI. Its local volume is applied once before protection; native mute remains immediate. The default without a profile preserves the existing volume/mute preview.
 
@@ -173,3 +173,9 @@ The measured-album integration passed the complete source-only gate and locked n
 The SDK now includes supplemental platform file-revision evidence alongside size and precise mtime. Unix change time detects in-place sample edits even when the original mtime is restored; device/inode evidence also distinguishes file replacements. Other platforms retain creation-time evidence where available. These are metadata checks, not content hashes. The existing preview regression now exercises a same-size, preserved-mtime edit in another album member: the old proof is refused and preparation computes fresh shared gain. The cache and admission rules remain entirely in Aède. No App, frontend bundle or embedded engine is rebuilt.
 
 The complete source-only gate and locked native cargo check passed on 2026-10-30 against the immutable shared revision, including all 23 native-preview contracts. App compilation, packaging and hardware acceptance remain separate.
+
+## Shared local DSP presets
+
+The shared `PresetLibrary` UI/controller is the canonical Phémios source snapshot. One native `playback_presets` operation delegates to `aede_audio::playback::PresetStore`; no local preset parser, mutation policy or filesystem implementation is introduced. All three consumers use the same private local-user directory. Built-in read-only templates, named save/replace/duplicate/rename/delete, portable import/export with inline IR and source attribution, bounds and optimistic conflicts are owned by Aède. The selector requires explicit application, retains the complete opaque document and retires delayed replies when output/profile intent changes. Existing preview-output preferences retain the selected document for subsequent starts. Browsing/importing/exporting a library does not change playback or original analyses. No account or network access is needed. The complete source-only gate and locked native cargo check passed on 2026-10-30, including native preview contracts, frontend tests and shared-source provenance checks. Apps remain unbuilt.
+
+FlacCompagnon file analyses remain preferred input where valid track evidence is available. Current file reports do not export a whole ordered-album loudness result. Album-normalized preview therefore uses the shared runtime programme measurement; persisting/exporting attributed album evidence for Aède reuse is a separate report integration, never an average of track LUFS.
