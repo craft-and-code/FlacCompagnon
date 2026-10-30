@@ -1,0 +1,23 @@
+.profile-editor {
+  width: 100%;
+}
+.profile-editor textarea {
+  display: block;
+  width: 100%;
+  min-height: 8em;
+  margin: 8px 0;
+  font: 11px monospace;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+}
+.profile-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.profile-editor-actions input {
+  max-width: 210px;
+}

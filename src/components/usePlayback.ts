@@ -1,6 +1,6 @@
 import { Accessor, createSignal, mergeProps } from "solid-js";
 import * as api from "../api";
-import type { PlaybackOutputSettings, PlaybackTransport } from "../types";
+import type { FileAnalysis, PlaybackOutputSettings, PlaybackTransport } from "../types";
 import { LatestRequest } from "./latestRequest";
 import { PendingPlaybackEvents, type PlaybackEvent } from "./playbackEvents";
 import { effectiveQueue } from "./playbackQueue";
@@ -17,6 +17,7 @@ export function usePlayback(
   selectedPaths: Accessor<string[]>,
   onToast: Accessor<(msg: string, kind?: "info" | "error") => void>,
   output: Accessor<PlaybackOutputSettings> = () => PCM,
+  analyses: Accessor<FileAnalysis[]> = () => [],
 ) {
   const [nowPlaying, setNowPlaying] = createSignal<NowPlaying | null>(null);
   const [paused, setPaused] = createSignal(false);
@@ -70,6 +71,23 @@ export function usePlayback(
     setPosition(0);
     pending.current.clear();
     const settings = { ...outputRef.current };
+    const analysis = settings.profile_json
+      ? analyses().find((row) => row.path === path)
+      : undefined;
+    if (analysis)
+      settings.analysis = {
+        analyses_run: analysis.analyses_run ?? null,
+        path: analysis.path,
+        size_bytes: analysis.size_bytes,
+        modified_unix: analysis.modified_unix,
+        format: analysis.format,
+        codec: analysis.codec,
+        channels: analysis.channels,
+        bits_per_sample: analysis.declared_bits,
+        decoder_provenance: analysis.decoder_provenance ?? null,
+        track_lufs: analysis.integrated_lufs ?? null,
+        peak: analysis.clipping.true_peak,
+      };
     const result = await requests.current.run(async (isCurrent) => {
       await readiness.current.wait();
       if (!isCurrent()) throw new Error("Playback request was superseded.");

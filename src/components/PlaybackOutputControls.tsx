@@ -1,3 +1,5 @@
+import { playbackProfile } from "../api";
+import { ProfileEditor } from "@phemios/ui";
 import { Button } from "@phemios/ui";
 import { createMemo } from "solid-js";
 // Settings are desired output for the next track; the status is native evidence.
@@ -21,6 +23,18 @@ export function PlaybackOutputControls(props: Props) {
   );
   return (
     <div class="playback-output-controls">
+      <ProfileEditor
+        value={props.settings.profile_json}
+        disabled={props.opening}
+        read={() => playbackProfile(props.settings.profile_json ?? null)}
+        validate={(text) => playbackProfile(text)}
+        commit={(text) => props.onChange({ ...props.settings, profile_json: text })}
+        clear={() => {
+          const next = { ...props.settings };
+          delete next.profile_json;
+          props.onChange(next);
+        }}
+      />
       <label>
         Playback output{" "}
         <select

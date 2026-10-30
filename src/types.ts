@@ -415,10 +415,26 @@ export interface PlaybackFailure {
 }
 
 // Desired settings are captured per track; actual output arrives in Started.
+/** Source-owner evidence, captured with one Play; DSP documents remain opaque. */
+export interface PlaybackAnalysis {
+  analyses_run: string[] | null;
+  path: string;
+  size_bytes: number;
+  modified_unix: number | null;
+  format: string;
+  codec: string | null;
+  channels: number;
+  bits_per_sample: number | null;
+  decoder_provenance: string | null;
+  track_lufs: number | null;
+  peak: number | null;
+}
 export interface PlaybackOutputSettings {
   mode: "pcm" | "dop";
   device_id: string | null;
   dop_compatible: boolean;
+  profile_json?: string | null;
+  analysis?: PlaybackAnalysis | null;
 }
 
 /** Native OS transport commands; mirrored by media_controls::MediaAction. */

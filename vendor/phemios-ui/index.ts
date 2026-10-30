@@ -3,3 +3,5 @@ export { IconButton, type IconButtonProps } from "./IconButton";
 export { PlayButton, type PlayButtonProps } from "./PlayButton";
 export { StatusBadge, type StatusTone } from "./StatusBadge";
 export { DropHint } from "./DropHint";
+
+export { ProfileEditor, type ProfileEditorProps } from "./ProfileEditor";

@@ -16,6 +16,10 @@ pub struct OutputSettings {
     pub mode: OutputMode,
     pub device_id: Option<String>,
     pub dop_compatible: bool,
+    /// Opaque shared Aède profile, validated once by the common adapter.
+    pub profile_json: Option<String>,
+    /// Current analysis evidence belongs to the source owner, never to the DSP profile.
+    pub analysis: Option<Box<super::profiles::PreviewAnalysis>>,
 }
 impl OutputSettings {
     pub(super) fn dop_device(&self) -> Result<&str, String> {

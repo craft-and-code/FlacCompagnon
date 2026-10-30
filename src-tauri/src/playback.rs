@@ -19,6 +19,12 @@ mod gain;
 pub use gain::GainSettings;
 #[path = "playback/options.rs"]
 mod options;
+#[path = "playback/profiles.rs"]
+mod profiles;
+/// Validate a whole opaque DSP document without opening audio.
+pub fn profile_document(text: Option<&str>) -> Result<String, String> {
+    profiles::profile_document(text)
+}
 #[path = "playback/session.rs"]
 mod session;
 pub use options::{Device, OutputSettings, Transport};

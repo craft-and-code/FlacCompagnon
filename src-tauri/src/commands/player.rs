@@ -56,3 +56,11 @@ pub fn playback_gain() -> playback::GainSettings {
 pub async fn media_controls_status(app: tauri::AppHandle) -> Result<(), String> {
     crate::media_controls::status(app).await
 }
+
+/// Validate a portable DSP profile or obtain the shared neutral template, without opening audio.
+#[tauri::command]
+pub async fn playback_profile(profile: Option<String>) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || playback::profile_document(profile.as_deref()))
+        .await
+        .map_err(|error| error.to_string())?
+}

@@ -19,9 +19,19 @@ impl Session {
         options: &OutputSettings,
         admit: impl Fn() -> Result<(), String>,
     ) -> Result<Self, String> {
+        let prepared = super::profiles::prepare(path, options)?;
         match options.mode {
-            OutputMode::Pcm => MinimalPlayer::open_admitted(path, gain(), admit).map(Self::Pcm),
+            OutputMode::Pcm => match prepared {
+                Some((profile, source)) => {
+                    MinimalPlayer::open_profile_admitted(path, gain(), profile, source, admit)
+                        .map(Self::Pcm)
+                }
+                None => MinimalPlayer::open_admitted(path, gain(), admit).map(Self::Pcm),
+            },
             OutputMode::Dop => {
+                if let Some((profile, _)) = prepared {
+                    profile.require_original_bits()?;
+                }
                 let device = options.dop_device()?;
                 // Prepare on framed silence before publishing a new transport.
                 DopPlayer::open_at_admitted_with_controls(
