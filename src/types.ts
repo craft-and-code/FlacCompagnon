@@ -102,6 +102,8 @@ export interface DiscontinuityAnalysis {
 }
 
 export interface FileAnalysis {
+  /** Complete album evidence is opaque to the UI; native code owns admission. */
+  album_loudness?: unknown;
   // Missing on legacy reports; affected decoder results need a fresh analysis.
   decoder_provenance?: string | null;
   // Missing/null means a complete legacy or desktop analysis.
@@ -436,6 +438,7 @@ export interface PlaybackOutputSettings {
   profile_json?: string | null;
   /** Entire captured playback selection; never reconstructed from a changed filter mid-session. */
   album_programme?: string[];
+  album_reports?: unknown[];
   analysis?: PlaybackAnalysis | null;
 }
 

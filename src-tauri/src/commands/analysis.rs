@@ -42,7 +42,7 @@ pub async fn analyze_paths(app: AppHandle, targets: Vec<String>) -> Result<Folde
     // the sorted order the report depends on. See its docs for why that isn't
     // free.
     let report_opt = tauri::async_runtime::spawn_blocking(move || {
-        let files = parallel_map_ordered(
+        let Some(mut files) = parallel_map_ordered(
             &paths,
             cancelled,
             |path| core::analyze_file_cancellable(path, &opts, &cancelled),
@@ -58,12 +58,23 @@ pub async fn analyze_paths(app: AppHandle, targets: Vec<String>) -> Result<Folde
                     },
                 );
             },
-        )?;
+        ) else {
+            return Ok(None);
+        };
 
-        Some(core::folder_report(Path::new(&root_str), files))
+        let _ = app_bg.emit(
+            "analyze://progress",
+            Progress {
+                current: total,
+                total,
+                file: "Album loudness".into(),
+            },
+        );
+        core::album_loudness::analyze(&mut files, &cancelled)?;
+        Ok::<_, String>(Some(core::folder_report(Path::new(&root_str), files)))
     })
     .await
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| e.to_string())??;
 
     let report = report_opt.ok_or_else(|| "cancelled".to_string())?;
 

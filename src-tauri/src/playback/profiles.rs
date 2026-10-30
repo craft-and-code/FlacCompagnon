@@ -94,6 +94,22 @@ pub(super) fn prepare(
         }));
     }
     if profile.normalize == Normalization::Album {
+        if options.album_reports.len() > 4096 {
+            return Err("Too many album reports.".into());
+        }
+        for report in &options.album_reports {
+            if cache
+                .import_report(
+                    &options.album_programme,
+                    report,
+                    flaccompagnon_core::provenance::DECODER_PROVENANCE,
+                    &current,
+                )?
+                .is_some()
+            {
+                break;
+            }
+        }
         let (source, programme) =
             cache.source_gain(&profile, path, &options.album_programme, &current)?;
         return Ok(Some(PreparedProfile {

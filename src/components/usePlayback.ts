@@ -71,7 +71,11 @@ export function usePlayback(
     setPosition(0);
     pending.current.clear();
     const settings = { ...outputRef.current };
-    if (settings.profile_json) settings.album_programme = [...(activeQueueRef.current ?? [path])];
+    if (settings.profile_json) {
+      settings.album_programme = [...(activeQueueRef.current ?? [path])];
+      const reports = analyses().filter((file) => settings.album_programme?.includes(file.path) && file.album_loudness != null).map((file) => file.album_loudness);
+      if (reports.length) settings.album_reports = reports;
+    }
     const analysis = settings.profile_json
       ? analyses().find((row) => row.path === path)
       : undefined;
