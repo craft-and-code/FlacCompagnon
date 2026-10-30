@@ -41,3 +41,7 @@ Missing-file relocation captures its current report before opening a folder dial
 ### Shared album evidence
 
 Full analyses persist optional `album_loudness` once per complete album (numbered disc folders group under the parent). The Aède `loudness-json` codec records ordered canonical source identities, decoder/method provenance and whole-programme measurement; it owns freshness admission for both report reuse and preview. Reports without the field remain readable. Failed/incomplete groups supply no usable result. CSV adds an optional `album_integrated_lufs` column; historical export requires no source-file reads. Preview sends retained proofs with its frozen queue, reuses an exact current match, and otherwise uses the same shared meter. Presets never contain source measurements.
+
+### Equalization editor
+
+`EqualizerEditor` is maintained only in the canonical Phémios UI package and snapshotted here with provenance. It edits the complete Aède profile through `playback_profile`; optional `response_rate` returns shared defaults, bounds, modes, selected bands and coefficient responses. Parametric 1–32 and graphic 10/15/31 controls, linked/independent L/R and inactive settings are owned by the SDK. The display clock is explicitly theoretical and checked again against the real playback clock. Drafts require Apply; queued edits and owner retirement prevent stale operations from overwriting newer intent. No filtering, coefficient or freshness mathematics lives in the renderer.

@@ -145,6 +145,10 @@ Paths are written **absolute**, so the playlist plays from anywhere on the machi
 
 Click the play icon on any row to preview it — no tag panel or selection required. A footer bar carries the transport: **Previous / Play-Pause / Next**, a seek bar (click or drag anywhere on the track), and a volume control (the slider stays hidden until you hover it, so it never crowds the seek bar; click the speaker icon to mute, click again to restore full volume).
 
+The output controls include the shared Aède equalizer: load the current profile, choose 1–32 parametric bands or graphic modes with 10/15/31 sliders, keep channels linked or edit left/right independently, then Apply the draft. Modes retain their settings. The response plot comes from the real Rust coefficients at the stated display clock; playback validates the actual clock again. Presets use Aède's common local-user library, shared with the CLI and Phémios.
+
+Full analyses retain whole-album loudness evidence in JSON reports and an optional `album_integrated_lufs` CSV column. Album-normalized preview first reuses an exact current report match, then uses the shared Aède meter if evidence is missing or stale. Select all album tracks before Play: the frozen queue defines the programme, and one common gain preserves relative track levels.
+
 Pressing the footer's Play button decides what to play next from the selection **at that moment**:
 
 - **No selection** — starts at the top of the table and plays straight through to the end.
