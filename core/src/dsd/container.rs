@@ -99,7 +99,10 @@ pub fn parse(path: &Path) -> Result<DsdInfo, AnalysisError> {
         b"FRM8" => {
             let size = file.metadata()?.len();
             let mut info = parse_dff_reader(&mut file, size)?;
-            if info.dst_compressed {
+            if info.dst_compressed
+                && aede_audio::dsd::supports_pcm_profile(info.sample_rate, info.channels)
+                && info.sample_rate <= 4 * DSD64_RATE
+            {
                 // Reuse bounded FRTE/DSTF inspection; do not guess duration from encoded bytes.
                 let source = aede_audio::dsd::inspect_source(&mut file)
                     .map_err(|error| AnalysisError::Decode(error.to_string()))?;

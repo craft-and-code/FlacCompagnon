@@ -266,3 +266,18 @@ fn nonstandard_dsd_clocks_do_not_invent_rounded_speed_grades() {
         assert_eq!(info.sample_rate, rate);
     }
 }
+
+#[test]
+fn compatibility_dst_clocks_keep_structural_header_inspection() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("compatibility.dff");
+    let mut properties = sound_properties(b"DST ");
+    properties[12..16].copy_from_slice(&3_072_000u32.to_be_bytes());
+    std::fs::write(&path, dff_header(&properties, b"DST ")).unwrap();
+    // Outside the native profile, header facts remain readable; no payload
+    // qualification or native duration is invented by this compatibility path.
+    let info = parse(&path).unwrap();
+    assert_eq!(info.sample_rate, 3_072_000);
+    assert!(info.dst_compressed);
+    assert_eq!(info.sample_count, None);
+}
