@@ -147,6 +147,8 @@ Click the play icon on any row to preview it — no tag panel or selection requi
 
 The output controls include the shared Aède equalizer: load the current profile, choose 1–32 parametric bands or graphic modes with 10/15/31 sliders, keep channels linked or edit left/right independently, then Apply the draft. Modes retain their settings. The response plot comes from the real Rust coefficients at the stated display clock; playback validates the actual clock again. Presets use Aède's common local-user library, shared with the CLI and Phémios.
 
+The same editor previews local AutoEq parametric text with its global preamp and optional measurement attribution. Imported controls remain identifiable after edits and preset export/import. Points support frequency/gain dragging, keyboard arrows, Shift for finer steps and Alt+Up/Down for parametric Q; Escape cancels a drag. Preview leaves playback unchanged until Apply. A loaded convolution requires explicit consent before combining corrections.
+
 Full analyses retain whole-album loudness evidence in JSON reports and an optional `album_integrated_lufs` CSV column. Album-normalized preview first reuses an exact current report match, then uses the shared Aède meter if evidence is missing or stale. Select all album tracks before Play: the frozen queue defines the programme, and one common gain preserves relative track levels.
 
 Pressing the footer's Play button decides what to play next from the selection **at that moment**:
