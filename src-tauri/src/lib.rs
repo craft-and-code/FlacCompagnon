@@ -91,6 +91,7 @@ pub fn run() {
             commands::player::play_track,
             commands::player::playback_devices,
             commands::player::playback_profile,
+            commands::player::playback_presets,
             commands::player::playback_gain,
             commands::player::stop_playback,
             commands::player::pause_playback,

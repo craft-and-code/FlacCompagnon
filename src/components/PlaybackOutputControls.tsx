@@ -1,5 +1,5 @@
-import { playbackProfile } from "../api";
-import { ProfileEditor } from "@phemios/ui";
+import { playbackPresets, playbackProfile } from "../api";
+import { PresetLibrary, ProfileEditor } from "@phemios/ui";
 import { Button } from "@phemios/ui";
 import { createMemo } from "solid-js";
 // Settings are desired output for the next track; the status is native evidence.
@@ -27,6 +27,13 @@ export function PlaybackOutputControls(props: Props) {
         For album normalization, select all album tracks before Play. The frozen playback queue
         defines the measured programme.
       </p>
+      <PresetLibrary
+        value={props.settings.profile_json}
+        disabled={props.opening}
+        call={playbackPresets}
+        read={() => playbackProfile(props.settings.profile_json ?? null)}
+        commit={(profile) => props.onChange({ ...props.settings, profile_json: profile })}
+      />
       <ProfileEditor
         value={props.settings.profile_json}
         disabled={props.opening}

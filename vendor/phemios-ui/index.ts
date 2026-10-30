@@ -5,3 +5,4 @@ export { StatusBadge, type StatusTone } from "./StatusBadge";
 export { DropHint } from "./DropHint";
 
 export { ProfileEditor, type ProfileEditorProps } from "./ProfileEditor";
+export { PresetLibrary, type PresetLibraryProps } from "./PresetLibrary";

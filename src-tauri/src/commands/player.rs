@@ -64,3 +64,13 @@ pub async fn playback_profile(profile: Option<String>) -> Result<String, String>
         .await
         .map_err(|error| error.to_string())?
 }
+
+/// One shared local-user preset operation; no source or filesystem path comes from IPC.
+#[tauri::command]
+pub async fn playback_presets(request: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        aede_audio::playback::PresetStore::shared()?.execute(&request)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}

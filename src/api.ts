@@ -127,6 +127,8 @@ export const playTrack = (path: string, output?: PlaybackOutputSettings) =>
 export const playbackGain = () => invoke<PlaybackGain>("playback_gain");
 export const playbackProfile = (profile: string | null = null) =>
   invoke<string>("playback_profile", { profile });
+/** Shared local-user preset library; the host never parses or persists DSP records. */
+export const playbackPresets = (request: string) => invoke<string>("playback_presets", { request });
 export const playbackDevices = () => invoke<PlaybackDevice[]>("playback_devices");
 export const mediaControlsStatus = () => invoke<void>("media_controls_status");
 
