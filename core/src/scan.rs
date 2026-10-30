@@ -12,7 +12,7 @@ use crate::types::{AnalysisError, FileAnalysis, FolderReport, ScanOptions};
 /// decoding still validates the source signature and its supported profile.
 pub const SUPPORTED_EXTENSIONS: &[&str] = &[
     "flac", "wav", "wave", "aif", "aiff", "aifc", "alac", "m4a", "mp4", "caf", "ogg", "oga",
-    "opus", "mp3", "aac", "dsf", "dff", "wv", "mpc", "mp+", "mpp", "spx", "ape",
+    "opus", "mp3", "aac", "dsf", "dff", "wv", "mpc", "mp+", "mpp", "ape", "iso",
 ];
 
 /// Folder names used for generated spectrograms. Files inside one are skipped

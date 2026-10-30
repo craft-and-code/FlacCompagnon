@@ -83,6 +83,9 @@ pub fn detect_container(path: &Path) -> Option<&'static str> {
             return Some("MP3"); // MPEG-1/2 audio frame sync
         }
     }
+    if aede_audio::dsd::sacd::has_signature(&mut f).unwrap_or(false) {
+        return Some("SACD");
+    }
     None
 }
 
@@ -91,7 +94,7 @@ pub fn detect_container(path: &Path) -> Option<&'static str> {
 /// This recognizes the header only; the selected reader still validates the file.
 pub fn has_dsd_signature(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file())
-        && matches!(detect_container(path), Some("DSF" | "DFF"))
+        && matches!(detect_container(path), Some("DSF" | "DFF" | "SACD"))
 }
 
 /// Canonical container name expected from a file's extension.
@@ -116,6 +119,7 @@ pub fn ext_canonical(path: &Path) -> Option<&'static str> {
         Some("aac") => Some("AAC"),
         Some("dsf") => Some("DSF"),
         Some("dff") => Some("DFF"),
+        Some("iso") => Some("SACD"),
         _ => None,
     }
 }

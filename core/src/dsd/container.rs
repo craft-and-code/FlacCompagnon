@@ -22,7 +22,7 @@ pub const DSD64_RATE: u32 = 2_822_400;
 /// Exact information read from a DSF/DFF header.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DsdInfo {
-    /// Container: "DSF" or "DFF".
+    /// Container: "DSF", "DFF" or "SACD".
     pub container: &'static str,
     /// 1-bit sample rate (e.g. 2 822 400 for DSD64).
     pub sample_rate: u32,
@@ -32,7 +32,7 @@ pub struct DsdInfo {
     pub sample_count: Option<u64>,
     /// DSD speed grade: 64, 128, 256… (sample_rate / 44100 rounded).
     pub multiple: u32,
-    /// `true` for DST-compressed DFF (content analysis unavailable).
+    /// `true` when the source programme uses lossless DST compression.
     pub dst_compressed: bool,
 }
 
@@ -96,7 +96,18 @@ pub fn parse(path: &Path) -> Result<DsdInfo, AnalysisError> {
             let size = file.metadata()?.len();
             parse_dff_reader(&mut file, size)
         }
-        _ => Err(AnalysisError::Decode("not a DSF/DFF file".into())),
+        _ => {
+            let source = aede_audio::dsd::inspect_source(&mut file)
+                .map_err(|error| AnalysisError::Decode(error.to_string()))?;
+            Ok(DsdInfo {
+                container: source.container,
+                sample_rate: source.sample_rate,
+                channels: source.channels,
+                sample_count: Some(source.samples),
+                multiple: multiple_of(source.sample_rate),
+                dst_compressed: source.compressed,
+            })
+        }
     }
 }
 

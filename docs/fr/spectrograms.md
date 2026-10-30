@@ -7,9 +7,9 @@ préserve.
 
 Le calcul, la composition, les textes et l’encodage PNG sont entièrement écrits
 en Rust. Aucun processus Python ni moteur graphique externe n’intervient.
-**FFmpeg reste nécessaire uniquement au décodage du contenu DSD (`.dsf`/`.dff`)**,
-y compris pour les spectrogrammes. Les autres formats pris en charge utilisent
-les décodeurs natifs déjà employés pour l’analyse.
+Les profils PCM admis, DSF/DFF DSD64/128/256/512 et DST64/128/256 utilisent le lecteur natif partagé. Les images SACD ISO à secteurs logiques de 2 048 octets sont décodées en DSD brut ou DST. FFmpeg reste optionnel pour les seuls anciens profils DSD non compressés hors admission native ; il ne réalise ni extraction ni rendu d’image.
+
+Une ISO sélectionnée dans l’application représente son programme préféré complet, stéréo lorsqu’il existe. Les API partagées de spectrogrammes et d’enveloppes acceptent aussi une piste SACD explicite et revalident ses limites dans la TOC. Secteurs chiffrés, disques physiques et autres géométries restent hors périmètre.
 
 ## Taille et couleur
 

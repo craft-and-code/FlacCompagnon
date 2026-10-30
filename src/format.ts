@@ -29,11 +29,11 @@ const AUDIO_EXTS = [
   "aac",
   "dsf",
   "dff",
+  "iso",
   "wv",
   "mpc",
   "mp+",
   "mpp",
-  "spx",
   "ape",
 ];
 

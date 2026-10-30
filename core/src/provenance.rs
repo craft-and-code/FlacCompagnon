@@ -4,6 +4,9 @@
 /// This identifies software measurement provenance, not source integrity or DAC output.
 pub const DECODER_PROVENANCE: &str = "wavpack-float-v2-alac-order-v2";
 
+/// Native DSD/DST/SACD content qualification, distinct from old header-only rows.
+pub const NATIVE_DISC_PROVENANCE: &str = "native-dsd-dst-sacd-v1";
+
 /// Whether retained measurements may be reused after the decoder corrections.
 /// Unaffected legacy formats remain reusable; affected old rows remain readable
 /// but need a fresh decode before becoming current measurements again.
@@ -18,6 +21,13 @@ pub fn decoder_is_current(
         format.eq_ignore_ascii_case(name)
             || codec.is_some_and(|codec| codec.eq_ignore_ascii_case(name))
     };
+    if format.to_ascii_uppercase().starts_with("DSD")
+        || named("SACD")
+        || named("DFF")
+        || named("DSF")
+    {
+        return provenance == Some(NATIVE_DISC_PROVENANCE);
+    }
     let affected = (named("WavPack") && declared_bits.is_none())
         || ((named("ALAC") || format.eq_ignore_ascii_case("ALAC/MP4")) && channels > 2);
     !affected || provenance == Some(DECODER_PROVENANCE)

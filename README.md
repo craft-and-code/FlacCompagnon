@@ -45,7 +45,9 @@ The **File** column supports Mp3tag/Finder-style inline renaming: click a row to
 
 Renaming never replaces an existing destination, including when two requests choose the same name at the same time.
 
-WavPack, Musepack, Ogg Speex and admitted APE profiles also use the shared native decoder for import, playback, spectrograms and applicable PCM signal measurements. Effective original integer depth, the complete authenticity verdict and FLAC audio MD5 remain unavailable through this normalized-PCM adapter. See [shared format support and measurement limits](docs/shared-audio.md#imported-additional-formats-and-applicable-analyses).
+WavPack, Musepack and admitted APE profiles also use the shared native decoder for import, playback, spectrograms and applicable PCM signal measurements. Effective original integer depth, the complete authenticity verdict and FLAC audio MD5 remain unavailable through this normalized-PCM adapter. See [shared format support and measurement limits](docs/shared-audio.md#imported-additional-formats-and-applicable-analyses).
+
+SACD `.iso` input represents the complete preferred programme, stereo where available. Native DST and SACD reuse the same shared decoder for analysis and PNG generation; source files remain unchanged. Checked per-track waveform and spectral APIs are also available to library consumers. Speex remains withdrawn from the selected shared reader.
 
 ### 2. File fingerprints (MD5 + CRC32)
 
@@ -65,7 +67,7 @@ The **MD5** column only appears when the analysis actually includes FLAC files, 
 
 ### 4. Spectrogram generation
 
-Click **Generate spectrograms** to render a lossless PNG per track entirely in Rust. **Spectrograms → Size** offers a **1200 × 627** standard plot (default) or **1800 × 940**; margins hold the time/frequency axes, level color bar, title/artist, audio properties and FlacCompagnon signature. **Spectrograms → Color** chooses **Green** (shared with Aède), **Blue**, **Amber** or **Violet**, remembered across restarts. Images are written atomically in `spectrograms/` beside the audio. The reusable `flaccompagnon-spectrogram` crate owns computation and rendering; there is no Python, system-font or FFmpeg renderer. Only DSD content still needs FFmpeg decoding. See the [spectrogram guide](docs/spectrograms.md) and [reusable crate API](spectrogram/README.md).
+Click **Generate spectrograms** to render a lossless PNG per track entirely in Rust. **Spectrograms → Size** offers a **1200 × 627** standard plot (default) or **1800 × 940**; margins hold the time/frequency axes, level color bar, title/artist, audio properties and FlacCompagnon signature. **Spectrograms → Color** chooses **Green** (shared with Aède), **Blue**, **Amber** or **Violet**, remembered across restarts. Images are written atomically in `spectrograms/` beside the audio. The reusable `flaccompagnon-spectrogram` crate owns computation and rendering; there is no Python, system-font or FFmpeg renderer. Admitted DSF/DFF, DST and SACD ISO programmes use the shared native wideband decoder. Optional FFmpeg remains only for existing out-of-profile uncompressed DSD. See the [spectrogram guide](docs/spectrograms.md) and [reusable crate API](spectrogram/README.md).
 
 ### 5. Audio quality, channel and restoration checks
 
@@ -308,7 +310,7 @@ All cut-off-based detection assumes genuine music has energy up near Nyquist. Ac
   - Debian/Ubuntu: `sudo apt install ffmpeg`
   - Windows: `choco install ffmpeg` (or download from ffmpeg.org and add it to `PATH`)
 
-`ffmpeg` is located automatically at runtime (it checks `PATH` plus common install locations such as Homebrew's `/opt/homebrew/bin`). If it lives somewhere unusual, point the app at it with the `FLACCOMPAGNON_FFMPEG` environment variable. Analysis, MD5 verification, reports and native PNG spectrograms do **not** require ffmpeg for FLAC/WAV/AIFF/ALAC/CAF/OGG/MP3/AAC. **DSD (`.dsf`/`.dff`) is the one exception**: its container header is always verified natively, but the content-level checks (dynamic range, clipping, cutoff, and the real-DSD-vs-PCM-sourced authenticity check) need ffmpeg to decode the 1-bit stream. Without it, a DSD file only gets header verification and its quality badge is marked "(unverified)".
+`ffmpeg` is located automatically when an optional compatibility decoder is needed (`PATH` and common install locations, or `FLACCOMPAGNON_FFMPEG`). Qualified PCM, DSF/DFF DSD64/128/256/512, DST64/128/256 and SACD ISO programmes decode natively. Other existing uncompressed DSD clock/layout profiles can use compatibility decoding. Failed, unsupported or header-only content never receives a completed native-content badge.
 
 **Optional, for the online tag lookup:** a free [Discogs personal access token](https://www.discogs.com/settings/developers) if you want Discogs results alongside MusicBrainz. Save it from the search pop-in to the system credential store. Linux needs an available, unlocked Secret Service provider, such as the desktop's password manager. The OS may request permission to access its store. MusicBrainz needs no key, and the whole feature is optional — the app works fully offline without it.
 
@@ -371,7 +373,7 @@ Four GitHub Actions workflows are included:
 
 Before tagging, commit the intended release with matching versions in `Cargo.toml` (`workspace.package.version`), `src-tauri/tauri.conf.json`, `package.json` and `package-lock.json`. The tag starts both the desktop and CLI builds; pushing to the main branch separately triggers the Site workflow.
 
-(or from the Actions tab via "Run workflow"). The release is created as a **draft** — review the attached installers, then publish it. Your downloads then live on the repository's **Releases** page. ffmpeg is not bundled; users only need it for DSD content decoding.
+(or from the Actions tab via "Run workflow"). The release is created as a **draft** — review the attached installers, then publish it. Your downloads then live on the repository's **Releases** page. ffmpeg is not bundled; admitted native DSD/DST/SACD content does not require it.
 
 **Every release asset names its product first**, so the graphical application and the command-line archive are distinct before the platform suffix:
 

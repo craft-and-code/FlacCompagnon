@@ -5,9 +5,9 @@ folder beside the audio. The source files are opened read-only. Successful PNGs
 replace previous images atomically; errors and cancellation preserve them.
 
 The complete calculation, image composition, text and PNG encoding run in Rust.
-There is no Python process or external renderer. **FFmpeg is only needed to
-decode DSD (`.dsf`/`.dff`) content**, including for spectrograms; ordinary PCM and
-supported compressed formats use the native decoders already used by analysis.
+There is no Python process or external renderer. The shared native reader handles admitted PCM, DSF/DFF DSD64/128/256/512 and lossless DST64/128/256. SACD ISO input supports raw/DST programmes in 2,048-byte logical sectors. FFmpeg remains optional only for previously supported out-of-profile uncompressed DSD; it is never an extractor or image renderer.
+
+An ISO selected in the App represents its complete preferred programme (stereo where available), not an arbitrary child track. The shared spectral and waveform APIs additionally accept checked SACD track coordinates and reject stale TOC boundaries. Encrypted sectors, physical discs and other sector geometries remain unsupported.
 
 ## Size and color
 

@@ -57,12 +57,7 @@ pub(super) fn analyze(
     let mut analyzed = false;
     let content_selection = selection.dsd_pcm();
 
-    if info.dst_compressed {
-        result.detections = verdict(
-            false,
-            "DST-compressed DFF: header verified; content analysis is not supported for DST streams.",
-        );
-    } else if !content_selection.audio() {
+    if !content_selection.audio() {
         return;
     } else if let Some(outcome) = {
         let decoded_rate = (info.sample_rate / DSD_TO_PCM_DIVISOR).max(1);
@@ -100,6 +95,7 @@ pub(super) fn analyze(
                     return;
                 }
                 analyzed = true;
+                result.decoder_provenance = Some(crate::provenance::NATIVE_DISC_PROVENANCE.into());
                 result.cutoff_hz = Some(summary.cutoff_hz);
                 result.cutoff_ratio = Some(summary.cutoff_ratio);
                 result.clipping = summary.clipping.clone();
@@ -145,7 +141,7 @@ pub(super) fn analyze(
     } else {
         result.detections = verdict(
             false,
-            "DSD header verified. Native content analysis currently supports uncompressed DSD64/128 mono/stereo.",
+            "DSD header verified. Content analysis is unavailable for this source profile.",
         );
     }
 

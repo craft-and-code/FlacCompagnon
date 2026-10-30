@@ -20,8 +20,25 @@ pub fn visit(
         }
     };
     admit().map_err(convert)?;
-    let mut decoder = aede_audio::dsd::Decoder::open(path, aede_audio::dsd::Profile::Measurement)
+    let decoder = aede_audio::dsd::Decoder::open(path, aede_audio::dsd::Profile::Measurement)
         .map_err(convert)?;
+    visit_decoder(decoder, channels, decoded_rate, sink, cancelled)
+}
+
+fn visit_decoder(
+    mut decoder: aede_audio::dsd::Decoder,
+    channels: usize,
+    decoded_rate: u32,
+    sink: &mut dyn FnMut(&[f32]) -> Result<(), AnalysisError>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<u64, AnalysisError> {
+    let admit = || {
+        if cancelled() {
+            Err(aede_audio::dsd::DsdError("cancelled".into()))
+        } else {
+            Ok(())
+        }
+    };
     if decoder.info().channels != channels || decoder.sample_rate() != decoded_rate {
         return Err(AnalysisError::Decode(
             "DSD properties changed before native decoding".into(),
@@ -40,6 +57,36 @@ pub fn visit(
     }
     Ok(frames)
 }
+/// Revalidate cached TOC boundaries and measure only this retained SACD track.
+pub(crate) fn visit_selected(
+    path: &Path,
+    selection: crate::dsd::SacdSelection,
+    sink: &mut dyn FnMut(&[f32]) -> Result<(), AnalysisError>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(super::BasicInfo, u64), AnalysisError> {
+    if cancelled() {
+        return Err(AnalysisError::Decode("cancelled".into()));
+    }
+    let source =
+        aede_audio::dsd::RawSource::from_sacd_selection(std::fs::File::open(path)?, selection)
+            .map_err(convert)?;
+    let info = source.info();
+    let rate = info.sample_rate / 8;
+    let decoder =
+        aede_audio::dsd::Decoder::from_source(source, aede_audio::dsd::Profile::Measurement)
+            .map_err(convert)?;
+    let frames = visit_decoder(decoder, info.channels, rate, sink, cancelled)?;
+    Ok((
+        super::BasicInfo {
+            sample_rate: rate,
+            channels: info.channels,
+            bits: None,
+            format: format!("SACD DSD{} (decoded PCM)", info.sample_rate / 44100),
+        },
+        frames,
+    ))
+}
+
 fn convert(error: aede_audio::dsd::DsdError) -> AnalysisError {
     AnalysisError::Decode(error.to_string())
 }

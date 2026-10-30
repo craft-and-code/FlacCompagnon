@@ -15,6 +15,14 @@ fn write_integer_wav(path: &Path, bits: u16, channels: u16, samples: &[i32]) {
         writer.write_sample(sample).expect("valid integer sample");
     }
     writer.finalize().expect("finish WAV");
+    // RIFF word padding is outside an odd data payload; hound omits the final pad.
+    let mut bytes = std::fs::read(path).unwrap();
+    if !bytes.len().is_multiple_of(2) {
+        bytes.push(0);
+        let size = (bytes.len() - 8) as u32;
+        bytes[4..8].copy_from_slice(&size.to_le_bytes());
+        std::fs::write(path, bytes).unwrap();
+    }
 }
 
 fn measure(bits: u16, channels: u16, samples: &[i32]) -> Option<u32> {
@@ -74,7 +82,8 @@ fn truncated_pcm_cannot_receive_a_whole_file_padding_verdict() {
     let mut samples = vec![123 << 8; 20_000];
     samples.push(1);
     write_integer_wav(&path, 24, 1, &samples);
-    assert!(decode_and_analyze(&path).is_ok());
+    let valid = decode_and_analyze(&path);
+    assert!(valid.is_ok(), "{:?}", valid.err());
     let file = std::fs::OpenOptions::new()
         .write(true)
         .open(&path)

@@ -13,7 +13,6 @@ fn imported_additional_formats_reach_preview_and_applicable_analysis() {
         ("float32.wv", 8000, 1, 80, None),
         ("hybrid-lossy.wv", 44100, 2, 512, None),
         ("tone-sv8.mpc", 44100, 2, 44113, None),
-        ("speex-wb.spx", 16000, 2, 16640, None),
         ("ramp.ape", 44100, 2, 132300, Some(16)),
         ("silence-3970.ape", 44100, 2, 882000, Some(16)),
     ] {
@@ -68,16 +67,17 @@ fn folders_and_uppercase_musepack_aliases_keep_all_native_files() {
         ("tone-sv8.mpc", "b.MPC"),
         ("tone-sv8.mpc", "c.MP+"),
         ("tone-sv8.mpc", "d.MPP"),
-        ("speex-nb.spx", "e.SPX"),
         ("ramp.ape", "f.APE"),
     ] {
         assert!(is_supported_audio(Path::new(name)), "not imported: {name}");
         std::fs::copy(fixture(source), dir.path().join(name)).unwrap();
     }
     std::fs::write(dir.path().join("cover.jpg"), b"not audio").unwrap();
+    std::fs::copy(fixture("speex-nb.spx"), dir.path().join("e.SPX")).unwrap();
+    assert!(!is_supported_audio(Path::new("e.SPX")));
     assert_eq!(
         gather_targets(&[dir.path().to_string_lossy().into_owned()], true).len(),
-        6
+        5
     );
 }
 
@@ -87,7 +87,7 @@ fn source_labels_follow_content_including_tagged_ape() {
     for (name, extension, expected) in [
         ("track.wv", "ape", "WavPack"),
         ("ramp.ape", "flac", "APE"),
-        ("speex-wb.spx", "wav", "Speex"),
+        ("tone-sv8.mpc", "wav", "Musepack"),
     ] {
         let path = dir.path().join(format!("misnamed.{extension}"));
         std::fs::copy(fixture(name), &path).unwrap();
@@ -129,12 +129,7 @@ fn late_crc_failures_and_invalid_musepack_never_publish_completed_measurements()
 }
 #[test]
 fn cancelled_native_analysis_skips_fingerprints_and_completed_results() {
-    for name in [
-        "track.wv",
-        "tone-sv8.mpc",
-        "speex-wb.spx",
-        "silence-3970.ape",
-    ] {
+    for name in ["track.wv", "tone-sv8.mpc", "silence-3970.ape"] {
         let file = flaccompagnon_core::analyze_file_cancellable(
             &fixture(name),
             &ScanOptions::default(),

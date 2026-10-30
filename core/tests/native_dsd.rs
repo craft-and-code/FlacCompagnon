@@ -592,9 +592,10 @@ fn legacy_dsf_partial_last_byte_cannot_silently_lose_a_pcm_frame() {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("partial256.dsf");
+    let path = directory.path().join("partial-other-clock.dsf");
     let mut bytes = std::fs::read(fixture("dsf")).unwrap();
-    bytes[56..60].copy_from_slice(&11_289_600u32.to_le_bytes());
+    // The 48-kHz clock family remains outside the native 44.1-kHz profile.
+    bytes[56..60].copy_from_slice(&3_072_000u32.to_le_bytes());
     bytes[64..72].copy_from_slice(&65_535u64.to_le_bytes());
     // The last source byte holds seven valid LSB-first samples and one pad bit.
     *bytes.last_mut().unwrap() &= 0x7f;
@@ -607,7 +608,7 @@ fn legacy_dsf_partial_last_byte_cannot_silently_lose_a_pcm_frame() {
         "ffmpeg",
         &path,
         1,
-        1_411_200,
+        384_000,
         &mut |_| Ok(()),
         &|| false,
     );

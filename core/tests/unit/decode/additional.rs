@@ -12,9 +12,6 @@ fn shared_additional_spectral_decoders_count_actual_frames_and_preserve_the_sour
         ("silence-3950.ape", 44100, 2, 882000),
         ("silence-3970.ape", 44100, 2, 882000),
         ("tone-sv8.mpc", 44100, 2, 44113),
-        ("speex-nb.spx", 8000, 1, 8160),
-        ("speex-wb.spx", 16000, 2, 16640),
-        ("speex-uwb.spx", 32000, 2, 32640),
     ] {
         let path = fixture(name);
         let before = std::fs::read(&path).unwrap();
@@ -53,13 +50,7 @@ fn shared_additional_spectral_decoders_count_actual_frames_and_preserve_the_sour
 }
 #[test]
 fn cancelled_additional_visits_never_call_the_sink_again() {
-    for name in [
-        "track.wv",
-        "ramp.ape",
-        "silence-3970.ape",
-        "tone-sv8.mpc",
-        "speex-wb.spx",
-    ] {
+    for name in ["track.wv", "ramp.ape", "silence-3970.ape", "tone-sv8.mpc"] {
         let retired = std::cell::Cell::new(false);
         let calls = std::cell::Cell::new(0);
         let result = crate::decode::visit_pcm(
@@ -85,7 +76,6 @@ fn additional_codec_metadata_does_not_invent_integer_precision_for_lossy_audio()
         ("track.wv", Some(16)),
         ("ramp.ape", Some(16)),
         ("tone-sv8.mpc", None),
-        ("speex-wb.spx", None),
     ] {
         assert_eq!(
             probe_info(&fixture(name)).unwrap().unwrap().bits,
@@ -315,4 +305,23 @@ fn bundled_native_notices_match_the_linked_shared_decoders() {
         include_str!("../../../../THIRD_PARTY_NOTICES.txt"),
         aede_audio::native::THIRD_PARTY_NOTICES
     );
+}
+
+#[test]
+fn withdrawn_speex_profiles_are_refused_without_publishing_pcm() {
+    for name in ["speex-nb.spx", "speex-wb.spx", "speex-uwb.spx"] {
+        let path = fixture(name);
+        assert!(probe_info(&path).unwrap().is_none());
+        assert!(crate::decode::visit_pcm(
+            &path,
+            &mut |_| panic!("unsupported codec published PCM"),
+            &|| false
+        )
+        .is_err());
+        assert!(crate::decode::PcmStreamDecoder::open(&path).is_err());
+        assert!(
+            crate::spectrogram::analyze_file(&path, &Default::default(), None, &|| false).is_err()
+        );
+        assert!(!crate::is_supported_audio(&path));
+    }
 }

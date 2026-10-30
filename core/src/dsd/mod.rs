@@ -20,3 +20,6 @@ pub mod spectral;
 
 pub use container::{parse, DsdInfo, DSD64_RATE};
 pub use spectral::{dsd_heritage_check, pcm_source_check, PcmSourceCheck, PCM_CLIFF_DB};
+
+/// Exact cached coordinates, revalidated against the retained SACD TOC.
+pub use aede_audio::dsd::sacd::Selection as SacdSelection;

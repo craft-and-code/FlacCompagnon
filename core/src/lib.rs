@@ -90,6 +90,7 @@ pub mod selection;
 pub mod spectrogram;
 pub mod transcode;
 pub mod types;
+pub mod waveform;
 
 pub use analysis::detections::Detections;
 pub use decode::{probe_info, BasicInfo, FlacMd5Status};
