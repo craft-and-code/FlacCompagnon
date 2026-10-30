@@ -163,6 +163,31 @@ fn album_preview_shares_one_measured_gain_and_invalidates_on_any_changed_member(
     assert_eq!(std::fs::read(&loud).unwrap(), original);
     assert!(super::prepare(Path::new("unselected.wav"), &options, &mut cache, || Ok(())).is_err());
     assert!(super::prepare(&loud, &options, &mut cache, || Err("retired".into())).is_err());
+    #[cfg(unix)]
+    {
+        let modified = std::fs::metadata(&quiet).unwrap().modified().unwrap();
+        std::fs::copy(&loud, &quiet).unwrap();
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&quiet)
+            .unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(modified))
+            .unwrap();
+        assert!(first
+            .programme
+            .as_ref()
+            .unwrap()
+            .check_current(|| Ok(()))
+            .is_err());
+        let refreshed = super::prepare(&loud, &options, &mut cache, || Ok(()))
+            .unwrap()
+            .unwrap();
+        assert_ne!(refreshed.source, first.source);
+        assert!(!std::sync::Arc::ptr_eq(
+            first.programme.as_ref().unwrap(),
+            refreshed.programme.as_ref().unwrap()
+        ));
+    }
     std::fs::write(&quiet, b"changed source").unwrap();
     assert!(first.programme.unwrap().check_current(|| Ok(())).is_err());
     assert!(super::prepare(&loud, &options, &mut cache, || Ok(())).is_err());
