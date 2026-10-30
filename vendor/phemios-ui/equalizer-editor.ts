@@ -1,44 +1,12 @@
-/** Renderer state only. Aède owns defaults, validation, modes, coefficients and curves. */
-export interface EqBand {
-  enabled: boolean;
-  kind: string;
-  frequency_hz: number;
-  gain_db: number;
-  q: number;
-}
-export interface EqControls {
-  enabled: boolean;
-  band_count: number;
-  bands: EqBand[];
-  mode: string;
-  graphic: Record<string, number[]>;
-  channels_linked: boolean;
-  right: EqControls | null;
-}
-export interface EqView {
-  version: number;
-  equalizer: EqControls;
-  modes: string[];
-  kinds: string[];
-  gain_kinds: string[];
-  default_band: EqBand;
-  limits: Record<"frequency_hz" | "gain_db" | "q" | "band_count", [number, number]>;
-  response: {
-    sample_rate: number;
-    frequencies_hz: number[];
-    channels: {
-      graphic_key: string | null;
-      bands: EqBand[];
-      sum_db: number[];
-      bands_db: number[][];
-    }[];
-  };
-}
+/** Draft ownership and command sequencing only; Aède owns every edit policy. */
+import { parseView, parseReply, type EqControls, type EqView } from "./equalizer-view";
+export type { EqBand, EqControls, EqView, PointHandle } from "./equalizer-view";
 export interface EqEditorState {
   document: string | null;
   view: EqView | null;
   busy: boolean;
   inspecting: boolean;
+  gesturing: boolean;
   dirty: boolean;
   error: string;
   rate: number;
@@ -49,55 +17,30 @@ interface Host {
   read: () => Promise<string>;
   inspect: (text: string, rate: number) => Promise<string>;
   commit: (text: string) => void | Promise<void>;
+  operate?: ((text: string, request: string) => Promise<string>) | undefined;
 }
 const initial = (rate = 48000): EqEditorState => ({
   document: null,
   view: null,
   busy: false,
   inspecting: false,
+  gesturing: false,
   dirty: false,
   error: "",
   rate,
 });
-function parseView(text: string): EqView {
-  if (text.length > 4 * 1024 * 1024) throw Error("Equalizer response exceeds 4 MiB.");
-  const value = JSON.parse(text) as EqView;
-  const grid = value?.response?.frequencies_hz;
-  const finite = (values: unknown, count: number): values is number[] =>
-    Array.isArray(values) &&
-    values.length === count &&
-    values.every((v) => typeof v === "number" && Number.isFinite(v));
-  if (
-    value?.version !== 1 ||
-    !value.equalizer ||
-    !Array.isArray(value.modes) ||
-    !Array.isArray(value.kinds) ||
-    !Array.isArray(value.gain_kinds) ||
-    !value.default_band ||
-    !value.limits ||
-    !Array.isArray(grid) ||
-    grid.length < 16 ||
-    grid.length > 1024 ||
-    !grid.every((f) => Number.isFinite(f) && f > 0) ||
-    value.response.channels?.length !== 2 ||
-    !value.response.channels.every(
-      (c) =>
-        Array.isArray(c.bands) &&
-        c.bands.length <= 32 &&
-        finite(c.sum_db, grid.length) &&
-        Array.isArray(c.bands_db) &&
-        c.bands_db.length === c.bands.length &&
-        c.bands_db.every((b) => finite(b, grid.length)),
-    )
-  )
-    throw Error("Equalizer inspection requires the current Aède core.");
-  return value;
-}
-/** Last owner wins, including across every native await. No optimistic playback mutation. */
+type Command = {
+  run: (base: EqEditorState) => Promise<{ document: string; view: EqView }>;
+  dirty: boolean;
+  key?: string | undefined;
+};
+/** Last owner wins at every native boundary, including cancellable pointer previews. */
 export class EqualizerController {
   private epoch = 0;
-  private queued: { change: (eq: EqControls, view: EqView) => void; dirty: boolean }[] = [];
+  private queued: Command[] = [];
   private current = initial();
+  private serial = 0;
+  private gesture: { id: number; scope: unknown; snapshot: EqEditorState } | null = null;
   constructor(
     private host: Host,
     private publish: (state: EqEditorState) => void,
@@ -112,6 +55,7 @@ export class EqualizerController {
   retire() {
     this.epoch++;
     this.queued = [];
+    this.gesture = null;
     this.current = initial(this.current.rate);
     this.publish(this.current);
   }
@@ -123,21 +67,21 @@ export class EqualizerController {
   async load() {
     if (this.host.disabled()) return;
     this.queued = [];
+    this.gesture = null;
     const fresh = this.ticket();
     this.set({ busy: true, inspecting: false, error: "" });
     try {
       const document = await this.host.read();
       if (!fresh()) return;
       const view = parseView(await this.host.inspect(document, this.current.rate));
-      if (!fresh()) return;
-      this.set({ document, view, dirty: false });
+      if (fresh()) this.set({ document, view, dirty: false });
     } catch (error) {
       if (fresh()) this.set({ error: String(error) });
     } finally {
       if (fresh()) this.set({ busy: false });
     }
   }
-  async edit(change: (equalizer: EqControls, view: EqView) => void, dirty = true) {
+  private async enqueue(command: Command) {
     if (
       this.host.disabled() ||
       !this.current.view ||
@@ -145,28 +89,83 @@ export class EqualizerController {
       (this.current.busy && !this.current.inspecting)
     )
       return;
-    this.queued.push({ change, dirty });
+    const last = this.queued[this.queued.length - 1];
+    if (command.key && last?.key === command.key) this.queued[this.queued.length - 1] = command;
+    else this.queued.push(command);
     if (this.current.busy) return;
     while (this.queued.length) {
-      const changes = this.queued.splice(0),
-        fresh = this.ticket(),
+      const next = this.queued.shift()!;
+      const fresh = this.ticket(),
         base = this.current;
       this.set({ busy: true, inspecting: true, error: "" });
       try {
-        const equalizer = structuredClone(base.view!.equalizer);
-        for (const pending of changes) pending.change(equalizer, base.view!);
-        const profile = JSON.parse(base.document!);
-        profile.equalizer = equalizer;
-        const document = JSON.stringify(profile);
-        const view = parseView(await this.host.inspect(document, base.rate));
+        const result = await next.run(base);
         if (!fresh()) return;
-        this.set({ document, view, dirty: base.dirty || changes.some((c) => c.dirty) });
+        this.set({ ...result, dirty: base.dirty || next.dirty });
       } catch (error) {
         if (fresh()) this.set({ error: String(error) });
       } finally {
         if (fresh()) this.set({ busy: false, inspecting: false });
       }
       if (!fresh()) return;
+    }
+  }
+  async edit(change: (eq: EqControls, view: EqView) => void, dirty = true) {
+    if (this.gesture) return;
+    await this.enqueue({
+      dirty,
+      run: async (base) => {
+        const equalizer = structuredClone(base.view!.equalizer);
+        change(equalizer, base.view!);
+        const profile = JSON.parse(base.document!);
+        profile.equalizer = equalizer;
+        const document = JSON.stringify(profile);
+        return { document, view: parseView(await this.host.inspect(document, base.rate)) };
+      },
+    });
+  }
+  async operation(operation: Record<string, unknown>, key?: string) {
+    const captured = structuredClone(operation);
+    await this.enqueue({
+      dirty: true,
+      key,
+      run: async (base) => {
+        if (!this.host.operate) throw Error("Profile editing requires the current Aède core.");
+        return parseReply(
+          await this.host.operate(
+            base.document!,
+            JSON.stringify({ ...captured, sample_rate: base.rate }),
+          ),
+        );
+      },
+    });
+  }
+  beginGesture(): number | null {
+    if (this.current.busy || this.gesture || !this.current.document || this.host.disabled())
+      return null;
+    const id = ++this.serial;
+    this.gesture = { id, scope: this.host.scope(), snapshot: this.current };
+    this.set({ gesturing: true });
+    return id;
+  }
+  async point(id: number, operation: Record<string, unknown>) {
+    if (this.gesture?.id !== id) return;
+    await this.operation(operation, `point:${id}`);
+  }
+  endGesture(id: number, cancel = false) {
+    const gesture = this.gesture;
+    if (gesture?.id !== id) return;
+    this.gesture = null;
+    this.set({ gesturing: false });
+    if (cancel) {
+      if (gesture.scope !== this.host.scope() || this.host.disabled()) {
+        this.retire();
+        return;
+      }
+      this.epoch++;
+      this.queued = [];
+      this.current = { ...gesture.snapshot, busy: false, inspecting: false };
+      this.publish(this.current);
     }
   }
   async rate(rate: number) {
@@ -180,7 +179,8 @@ export class EqualizerController {
       !this.current.dirty ||
       !this.current.document ||
       this.host.disabled() ||
-      this.current.error
+      this.current.error ||
+      this.gesture
     )
       return;
     const fresh = this.ticket(),

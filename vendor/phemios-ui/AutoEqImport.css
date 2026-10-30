@@ -1,0 +1,28 @@
+.autoeq-import {
+  margin-block: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border, currentColor);
+  border-radius: var(--radius-md, 0.375rem);
+}
+.autoeq-import textarea {
+  display: block;
+  width: 100%;
+  min-height: 9rem;
+  margin-block: 0.75rem;
+  font-family: monospace;
+}
+.autoeq-attribution {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+.autoeq-attribution label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.autoeq-provenance {
+  overflow-wrap: anywhere;
+  font-size: 0.85em;
+}

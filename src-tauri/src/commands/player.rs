@@ -62,15 +62,12 @@ pub async fn media_controls_status(app: tauri::AppHandle) -> Result<(), String> 
 pub async fn playback_profile(
     profile: Option<String>,
     response_rate: Option<u32>,
+    operation: Option<String>,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let document = playback::profile_document(profile.as_deref())?;
-        match response_rate {
-            Some(rate) => Ok(aede_audio::playback::PlaybackProfile::from_json(&document)?
-                .equalizer_view(rate)?
-                .to_string()),
-            None => Ok(document),
-        }
+        aede_audio::playback::PlaybackProfile::from_json(&document)?
+            .editor_reply(response_rate, operation.as_deref())
     })
     .await
     .map_err(|error| error.to_string())?

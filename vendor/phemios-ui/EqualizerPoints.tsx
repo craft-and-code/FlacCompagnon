@@ -1,0 +1,158 @@
+import { watchEqualizerValues } from "./equalizer-lifecycle";
+import { Index, onCleanup } from "solid-js";
+import type { EqView } from "./equalizer-view";
+import { plotPosition, pointerPosition } from "./equalizer-geometry";
+interface Props {
+  view: EqView;
+  channel: number;
+  disabled: boolean;
+  label: (key: string) => string;
+  begin: () => number | null;
+  point: (id: number, request: Record<string, unknown>) => void;
+  end: (id: number, cancel: boolean) => void;
+  key: (request: Record<string, unknown>) => void;
+}
+/** Pointer capture and keyboard events only. Parameter mapping and constraints live in Aède. */
+export function EqualizerPoints(props: Props) {
+  let active: {
+    id: number;
+    pointer: number;
+    node: SVGCircleElement;
+    band: number;
+    channel: number;
+    moved: boolean;
+    lastAt: number;
+    last: { x: number; y: number } | null;
+    offset: { x: number; y: number };
+  } | null = null;
+  const finish = (cancel: boolean) => {
+    const current = active;
+    if (!current) return;
+    active = null;
+    props.end(current.id, cancel);
+    if (current.node.hasPointerCapture(current.pointer))
+      current.node.releasePointerCapture(current.pointer);
+  };
+  onCleanup(() => finish(true));
+  watchEqualizerValues([() => props.channel], () => finish(true));
+  const position = (event: PointerEvent & { currentTarget: SVGCircleElement }, force = false) => {
+    const current = active;
+    if (!current || event.pointerId !== current.pointer) return;
+    const p = pointerPosition(current.node, event.clientX, event.clientY);
+    if (!p) return;
+    const handle = props.view.handles?.[current.channel]?.find((h) => h.band === current.band);
+    if (!handle) return;
+    if (
+      !force &&
+      !current.moved &&
+      current.last &&
+      Math.hypot(p.x - current.last.x, p.y - current.last.y) < 0.004
+    )
+      return;
+    if (!force && performance.now() - current.lastAt < 40) return;
+    current.lastAt = performance.now();
+    current.moved = true;
+    current.last = p;
+    props.point(current.id, {
+      action: "equalizer_point",
+      channel: current.channel,
+      band: current.band,
+      position: {
+        ...(handle.move_x ? { x: p.x - current.offset.x } : {}),
+        ...(handle.move_y ? { y: p.y - current.offset.y } : {}),
+      },
+    });
+  };
+  return (
+    <Index each={props.view.handles?.[props.channel] ?? []}>
+      {(handle) => {
+        const band = () => props.view.response.channels[props.channel]?.bands[handle().band];
+        const number = (value: number | undefined) =>
+          value === undefined ? "?" : String(Number(value.toPrecision(7)));
+        const title = () =>
+          `${props.label("Band")} ${handle().band + 1}: ${number(band()?.frequency_hz)} Hz, ${number(band()?.gain_db)} dB, Q ${number(band()?.q)}${handle().clipped ? ` · ${props.label("Outside displayed frequency range")}` : ""}`;
+        return (
+          <circle
+            class="equalizer-point"
+            classList={{
+              "equalizer-point-inactive": !props.view.equalizer.enabled || !band()?.enabled,
+              "equalizer-point-clipped": handle().clipped,
+            }}
+            cx={plotPosition(handle().x, handle().y).x}
+            cy={plotPosition(handle().x, handle().y).y}
+            r="6"
+            role="button"
+            tabindex={props.disabled ? -1 : 0}
+            aria-disabled={props.disabled}
+            aria-label={title()}
+            aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowUp Shift+ArrowDown Alt+ArrowUp Alt+ArrowDown Escape"
+            onPointerDown={(event) => {
+              if (props.disabled || event.button !== 0 || active) return;
+              const id = props.begin();
+              if (id === null) return;
+              event.preventDefault();
+              event.currentTarget.focus();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              active = {
+                id,
+                pointer: event.pointerId,
+                node: event.currentTarget,
+                band: handle().band,
+                channel: props.channel,
+                moved: false,
+                lastAt: 0,
+                last: pointerPosition(event.currentTarget, event.clientX, event.clientY),
+                offset: (() => {
+                  const at = pointerPosition(event.currentTarget, event.clientX, event.clientY);
+                  return {
+                    x: (at?.x ?? handle().x) - handle().x,
+                    y: (at?.y ?? handle().y) - handle().y,
+                  };
+                })(),
+              };
+            }}
+            onPointerMove={(event) => {
+              if (active && event.pointerId === active.pointer) {
+                event.preventDefault();
+                position(event);
+              }
+            }}
+            onPointerUp={(event) => {
+              if (active?.pointer !== event.pointerId) return;
+              if (active.moved) position(event, true);
+              finish(false);
+            }}
+            onPointerCancel={() => finish(true)}
+            onLostPointerCapture={() => finish(true)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && active) {
+                event.preventDefault();
+                finish(true);
+                return;
+              }
+              if (
+                props.disabled ||
+                active ||
+                event.ctrlKey ||
+                event.metaKey ||
+                !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
+              )
+                return;
+              event.preventDefault();
+              props.key({
+                action: "equalizer_point",
+                channel: props.channel,
+                band: handle().band,
+                key: event.key,
+                fine: event.shiftKey,
+                adjust_q: event.altKey,
+              });
+            }}
+          >
+            <title>{title()}</title>
+          </circle>
+        );
+      }}
+    </Index>
+  );
+}

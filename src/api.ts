@@ -128,10 +128,12 @@ export const playbackGain = () => invoke<PlaybackGain>("playback_gain");
 export const playbackProfile = (
   profile: string | null = null,
   responseRate: number | null = null,
+  operation: string | null = null,
 ) =>
   invoke<string>("playback_profile", {
     profile,
     ...(responseRate === null ? {} : { responseRate }),
+    ...(operation === null ? {} : { operation }),
   });
 /** Shared local-user preset library; the host never parses or persists DSP records. */
 export const playbackPresets = (request: string) => invoke<string>("playback_presets", { request });

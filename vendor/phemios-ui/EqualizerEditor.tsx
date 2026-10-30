@@ -1,6 +1,8 @@
-import { createEffect, createSignal, on, onCleanup, Show, For } from "solid-js";
+import { watchEqualizerValues } from "./equalizer-lifecycle";
+import { createSignal, onCleanup, Show, For } from "solid-js";
 import { Button } from "./Button";
 import { EqualizerController, type EqControls, type EqView } from "./equalizer-editor";
+import { AutoEqImport } from "./AutoEqImport";
 import { EqualizerCurve } from "./EqualizerCurve";
 import { EqualizerBands } from "./EqualizerBands";
 import "./EqualizerEditor.css";
@@ -11,6 +13,7 @@ export interface EqualizerEditorProps {
   inspect: (text: string, rate: number) => Promise<string>;
   commit: (text: string) => void | Promise<void>;
   label?: (key: string) => string;
+  operate?: ((text: string, request: string) => Promise<string>) | undefined;
 }
 /** Shared complete-profile editor; changes remain a draft until explicitly applied. */
 export function EqualizerEditor(props: EqualizerEditorProps) {
@@ -21,24 +24,23 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
       read: () => props.read(),
       inspect: (text, rate) => props.inspect(text, rate),
       commit: (text) => props.commit(text),
+      operate: (text, request) =>
+        props.operate
+          ? props.operate(text, request)
+          : Promise.reject(Error("Profile editing requires the current Aède core.")),
     },
     (next) => setState(next),
   );
   const [state, setState] = createSignal(model.state),
     [channel, setChannel] = createSignal(0);
   const label = (text: string) => props.label?.(text) ?? text;
-  const disabled = () => Boolean(props.disabled || state().busy);
+  const disabled = () => Boolean(props.disabled || state().busy || state().gesturing);
   const controlsDisabled = () => Boolean(props.disabled || (state().busy && !state().inspecting));
-  createEffect(
-    on(
-      () => [props.scope, props.disabled],
-      () => {
-        model.retire();
-        setChannel(0);
-      },
-      { defer: true },
-    ),
-  );
+  const formsDisabled = () => controlsDisabled() || state().gesturing;
+  watchEqualizerValues([() => props.scope, () => Boolean(props.disabled)], () => {
+    model.retire();
+    setChannel(0);
+  });
   onCleanup(() => model.retire());
   const edit = (change: (controls: EqControls, view: EqView) => void) => void model.edit(change);
   const settings = () =>
@@ -86,7 +88,7 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
                 <input
                   type="checkbox"
                   checked={view().equalizer.enabled}
-                  disabled={controlsDisabled()}
+                  disabled={formsDisabled()}
                   onChange={(e) => {
                     const enabled = e.currentTarget.checked;
                     edit((root) => {
@@ -100,7 +102,7 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
                 <input
                   type="checkbox"
                   checked={view().equalizer.channels_linked}
-                  disabled={controlsDisabled()}
+                  disabled={formsDisabled()}
                   onChange={(e) => {
                     const linked = e.currentTarget.checked;
                     setChannel(0);
@@ -121,7 +123,7 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
               <select
                 aria-label={label("Channel")}
                 value={channel()}
-                disabled={controlsDisabled()}
+                disabled={formsDisabled()}
                 onChange={(e) => setChannel(Number(e.currentTarget.value))}
               >
                 <option value="0">
@@ -135,7 +137,7 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
                 {label("Mode")}{" "}
                 <select
                   value={settings().mode}
-                  disabled={controlsDisabled()}
+                  disabled={formsDisabled()}
                   onChange={(e) => {
                     const mode = e.currentTarget.value,
                       selectedChannel = channel();
@@ -164,7 +166,7 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
                     max={view().limits.band_count[1]}
                     step="1"
                     value={settings().band_count}
-                    disabled={controlsDisabled()}
+                    disabled={formsDisabled()}
                     onChange={(e) => {
                       const count = Number(e.currentTarget.value),
                         selectedChannel = channel();
@@ -180,11 +182,36 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
                 </label>
               </Show>
             </div>
-            <EqualizerCurve view={view()} channel={channel()} label={label} />
+            <EqualizerCurve
+              view={view()}
+              channel={channel()}
+              label={label}
+              controls={{
+                disabled: controlsDisabled() || !props.operate || view().editor_version !== 1,
+                begin: () => model.beginGesture(),
+                point: (id, request) => void model.point(id, request),
+                end: (id, cancel) => model.endGesture(id, cancel),
+                key: (request) => void model.operation(request),
+              }}
+            />
+            <Show when={props.operate && view().editor_version === 1}>
+              <p>
+                {label(
+                  "Drag points to change frequency and gain. Arrow keys adjust them; Shift is finer, Alt+Up/Down adjusts Q. Escape cancels a drag.",
+                )}
+              </p>
+              <AutoEqImport
+                view={view()}
+                channel={channel()}
+                disabled={disabled()}
+                label={label}
+                import={(request) => void model.operation(request)}
+              />
+            </Show>
             <EqualizerBands
               view={view()}
               channel={channel()}
-              disabled={controlsDisabled()}
+              disabled={formsDisabled()}
               label={label}
               edit={edit}
             />

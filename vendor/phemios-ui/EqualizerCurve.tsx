@@ -1,21 +1,36 @@
-import { For } from "solid-js";
+import { EqualizerPoints } from "./EqualizerPoints";
+import { plotPosition } from "./equalizer-geometry";
+import { For, Show } from "solid-js";
 import type { EqView } from "./equalizer-editor";
 /** Only plot coordinates live here; every gain value comes from the actual Rust coefficients. */
 export function EqualizerCurve(props: {
   view: EqView;
   channel: number;
   label: (key: string) => string;
+  controls?:
+    | {
+        disabled: boolean;
+        begin: () => number | null;
+        point: (id: number, request: Record<string, unknown>) => void;
+        end: (id: number, cancel: boolean) => void;
+        key: (request: Record<string, unknown>) => void;
+      }
+    | undefined;
 }) {
   const points = (values: number[]) =>
     values
       .map(
         (db, i) =>
-          `${30 + (i / (values.length - 1)) * 740},${110 - (Math.max(-24, Math.min(24, db)) / 24) * 80}`,
+          `${plotPosition(i / (values.length - 1), 0).x},${plotPosition(0, (24 - Math.max(-24, Math.min(24, db))) / 48).y}`,
       )
       .join(" ");
   return (
     <figure class="equalizer-curve">
-      <svg viewBox="0 0 800 220" role="img" aria-label={props.label("Frequency response")}>
+      <svg
+        viewBox="0 0 800 220"
+        role={props.controls ? "group" : "img"}
+        aria-label={props.label("Frequency response")}
+      >
         <title>{props.label("Frequency response")}</title>
         <For each={[30, 110, 190]}>
           {(y) => <line x1="30" y1={y} x2="770" y2={y} class="equalizer-grid" />}
@@ -49,6 +64,16 @@ export function EqualizerCurve(props: {
           points={points(props.view.response.channels[1]!.sum_db)}
           class="equalizer-right-curve"
         />
+        <Show when={props.controls}>
+          {(controls) => (
+            <EqualizerPoints
+              view={props.view}
+              channel={props.channel}
+              label={props.label}
+              {...controls()}
+            />
+          )}
+        </Show>
       </svg>
       <figcaption>
         {props.label("Theoretical response at")} {props.view.response.sample_rate} Hz ·{" "}

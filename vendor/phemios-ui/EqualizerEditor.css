@@ -80,3 +80,25 @@
 .equalizer-graphic-band input[type="number"] {
   width: 4rem;
 }
+
+.equalizer-point {
+  fill: var(--accent, currentColor);
+  stroke: var(--foreground, currentColor);
+  stroke-width: 1.5;
+  cursor: move;
+  touch-action: none;
+}
+.equalizer-point:focus {
+  stroke-width: 3;
+  outline: none;
+}
+.equalizer-point-inactive {
+  fill: var(--background, transparent);
+}
+.equalizer-point-clipped {
+  stroke-dasharray: 2 2;
+}
+.equalizer-point[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.4;
+}

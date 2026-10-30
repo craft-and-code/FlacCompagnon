@@ -39,6 +39,7 @@ export function PlaybackOutputControls(props: Props) {
         disabled={props.opening || props.loading || props.settings.mode === "dop"}
         read={() => playbackProfile(props.settings.profile_json ?? null)}
         inspect={(text, rate) => playbackProfile(text, rate)}
+        operate={(text, operation) => playbackProfile(text, null, operation)}
         commit={(profile_json) => props.onChange({ ...props.settings, profile_json })}
       />
       <ProfileEditor
