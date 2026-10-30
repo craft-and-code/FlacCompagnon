@@ -69,6 +69,7 @@ fn control_with<P>(
 }
 pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
     let mut current: Option<(Session, u64)> = None;
+    let mut measurements = aede_audio::loudness::ProgrammeCache::default();
     let mut last_emit = Instant::now();
     let mut cleanup_fault: Option<String> = None;
     loop {
@@ -110,7 +111,9 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                         return Err(error);
                     }
                     close(&mut current)?;
-                    let player = Session::open(&path, &options, || REQUEST_SEQ.admit(id))?;
+                    let player = Session::open(&path, &options, &mut measurements, || {
+                        REQUEST_SEQ.admit(id)
+                    })?;
                     if let Err(message) = REQUEST_SEQ.admit(id) {
                         if let Err(error) = player.close() {
                             warning(&app, id, error);

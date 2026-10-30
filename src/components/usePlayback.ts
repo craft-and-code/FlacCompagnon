@@ -71,6 +71,7 @@ export function usePlayback(
     setPosition(0);
     pending.current.clear();
     const settings = { ...outputRef.current };
+    if (settings.profile_json) settings.album_programme = [...(activeQueueRef.current ?? [path])];
     const analysis = settings.profile_json
       ? analyses().find((row) => row.path === path)
       : undefined;

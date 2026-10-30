@@ -23,6 +23,10 @@ export function PlaybackOutputControls(props: Props) {
   );
   return (
     <div class="playback-output-controls">
+      <p>
+        For album normalization, select all album tracks before Play. The frozen playback queue
+        defines the measured programme.
+      </p>
       <ProfileEditor
         value={props.settings.profile_json}
         disabled={props.opening}

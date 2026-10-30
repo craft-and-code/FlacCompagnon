@@ -18,6 +18,8 @@ pub struct OutputSettings {
     pub dop_compatible: bool,
     /// Opaque shared Aède profile, validated once by the common adapter.
     pub profile_json: Option<String>,
+    /// Frozen playback selection used as the complete album measurement programme.
+    pub album_programme: Vec<std::path::PathBuf>,
     /// Current analysis evidence belongs to the source owner, never to the DSP profile.
     pub analysis: Option<Box<super::profiles::PreviewAnalysis>>,
 }

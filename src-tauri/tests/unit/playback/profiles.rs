@@ -101,3 +101,69 @@ fn current_analysis_admits_track_gain_but_partial_or_changed_sources_do_not() {
     assert!(prepare(&path, &options).is_err());
     std::fs::remove_file(path).unwrap();
 }
+
+// Keep the original track/bypass cases against the same production admission path.
+fn prepare(
+    path: &Path,
+    options: &OutputSettings,
+) -> Result<Option<(PlaybackProfile, SourceGain)>, String> {
+    super::prepare(
+        path,
+        options,
+        &mut aede_audio::loudness::ProgrammeCache::default(),
+        || Ok(()),
+    )
+    .map(|prepared| prepared.map(|value| (value.profile, value.source)))
+}
+
+#[test]
+fn album_preview_shares_one_measured_gain_and_invalidates_on_any_changed_member() {
+    let temporary = tempfile::tempdir().unwrap();
+    let loud = temporary.path().join("loud.wav");
+    let quiet = temporary.path().join("quiet.wav");
+    for (path, amplitude) in [(&loud, 0.5), (&quiet, 0.05)] {
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 48000,
+            bits_per_sample: 32,
+            sample_format: hound::SampleFormat::Float,
+        };
+        let mut writer = hound::WavWriter::create(path, spec).unwrap();
+        for frame in 0..96000 {
+            writer
+                .write_sample(
+                    amplitude * (std::f32::consts::TAU * 1000. * frame as f32 / 48000.).sin(),
+                )
+                .unwrap();
+        }
+        writer.finalize().unwrap();
+    }
+    let original = std::fs::read(&loud).unwrap();
+    let profile = PlaybackProfile {
+        normalize: Normalization::Album,
+        ..PlaybackProfile::neutral()
+    };
+    let options = OutputSettings {
+        profile_json: Some(profile.document().unwrap().to_string()),
+        album_programme: vec![loud.clone(), quiet.clone()],
+        ..Default::default()
+    };
+    let mut cache = aede_audio::loudness::ProgrammeCache::default();
+    let first = super::prepare(&loud, &options, &mut cache, || Ok(()))
+        .unwrap()
+        .unwrap();
+    let second = super::prepare(&quiet, &options, &mut cache, || Ok(()))
+        .unwrap()
+        .unwrap();
+    assert_eq!(first.source, second.source);
+    assert!(std::sync::Arc::ptr_eq(
+        first.programme.as_ref().unwrap(),
+        second.programme.as_ref().unwrap()
+    ));
+    assert_eq!(std::fs::read(&loud).unwrap(), original);
+    assert!(super::prepare(Path::new("unselected.wav"), &options, &mut cache, || Ok(())).is_err());
+    assert!(super::prepare(&loud, &options, &mut cache, || Err("retired".into())).is_err());
+    std::fs::write(&quiet, b"changed source").unwrap();
+    assert!(first.programme.unwrap().check_current(|| Ok(())).is_err());
+    assert!(super::prepare(&loud, &options, &mut cache, || Ok(())).is_err());
+}

@@ -161,9 +161,14 @@ fn dop_cannot_send_a_pcm_source_to_a_native_endpoint() {
         serde_json::json!({"mode":"dop","device_id":id,"dop_compatible":true}),
     )
     .unwrap();
-    let error = session::Session::open(&path, &options, || Ok(()))
-        .err()
-        .expect("PCM must be refused");
+    let error = session::Session::open(
+        &path,
+        &options,
+        &mut aede_audio::loudness::ProgrammeCache::default(),
+        || Ok(()),
+    )
+    .err()
+    .expect("PCM must be refused");
     assert!(error.starts_with("Cannot start DoP:"));
     assert_eq!(std::fs::read(path).unwrap(), b"RIFFnot a DSD source");
 }

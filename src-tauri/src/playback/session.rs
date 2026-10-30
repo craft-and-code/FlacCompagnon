@@ -10,27 +10,50 @@ use aede_audio::{
 use std::{path::Path, time::Duration};
 
 pub(super) enum Session {
-    Pcm(MinimalPlayer),
+    Pcm {
+        player: MinimalPlayer,
+        programme: Option<std::sync::Arc<aede_audio::loudness::MeasuredProgramme>>,
+    },
     Dop(DopPlayer),
 }
 impl Session {
     pub fn open(
         path: &Path,
         options: &OutputSettings,
+        cache: &mut aede_audio::loudness::ProgrammeCache,
         admit: impl Fn() -> Result<(), String>,
     ) -> Result<Self, String> {
-        let prepared = super::profiles::prepare(path, options)?;
+        let prepared = super::profiles::prepare(path, options, cache, &admit)?;
         match options.mode {
             OutputMode::Pcm => match prepared {
-                Some((profile, source)) => {
-                    MinimalPlayer::open_profile_admitted(path, gain(), profile, source, admit)
-                        .map(Self::Pcm)
+                Some(prepared) => {
+                    let guarded = || {
+                        admit()?;
+                        if let Some(programme) = &prepared.programme {
+                            programme.check_current(&admit)?;
+                        }
+                        Ok(())
+                    };
+                    let player = MinimalPlayer::open_profile_admitted(
+                        path,
+                        gain(),
+                        prepared.profile,
+                        prepared.source,
+                        guarded,
+                    )?;
+                    Ok(Self::Pcm {
+                        player,
+                        programme: prepared.programme,
+                    })
                 }
-                None => MinimalPlayer::open_admitted(path, gain(), admit).map(Self::Pcm),
+                None => MinimalPlayer::open_admitted(path, gain(), admit).map(|player| Self::Pcm {
+                    player,
+                    programme: None,
+                }),
             },
             OutputMode::Dop => {
-                if let Some((profile, _)) = prepared {
-                    profile.require_original_bits()?;
+                if let Some(prepared) = prepared {
+                    prepared.profile.require_original_bits()?;
                 }
                 let device = options.dop_device()?;
                 // Prepare on framed silence before publishing a new transport.
@@ -49,7 +72,7 @@ impl Session {
     }
     pub fn transport(&self) -> Transport {
         match self {
-            Self::Pcm(_) => Transport::Pcm,
+            Self::Pcm { .. } => Transport::Pcm,
             Self::Dop(player) => {
                 let info = player.info();
                 Transport::Dop {
@@ -63,13 +86,13 @@ impl Session {
     }
     pub fn pause(&self) {
         match self {
-            Self::Pcm(player) => player.pause(),
+            Self::Pcm { player, .. } => player.pause(),
             Self::Dop(player) => player.pause(),
         }
     }
     pub fn resume(&self) {
         match self {
-            Self::Pcm(player) => player.resume(),
+            Self::Pcm { player, .. } => player.resume(),
             Self::Dop(player) => player.resume(),
         }
     }
@@ -85,7 +108,13 @@ impl Session {
     ) -> Result<(), String> {
         aede_audio::output::validate_position(seconds)?;
         match self {
-            Self::Pcm(player) => player.seek_admitted(seconds, admit),
+            Self::Pcm { player, programme } => player.seek_admitted(seconds, || {
+                admit()?;
+                if let Some(programme) = programme.as_ref() {
+                    programme.check_current(&admit)?;
+                }
+                Ok(())
+            }),
             Self::Dop(player) => {
                 let info = player.info();
                 let position =
@@ -101,7 +130,7 @@ impl Session {
     }
     pub fn snapshot(&self) -> Snapshot {
         match self {
-            Self::Pcm(player) => player.snapshot(),
+            Self::Pcm { player, .. } => player.snapshot(),
             Self::Dop(player) => {
                 let value = player.snapshot();
                 Snapshot {
@@ -115,7 +144,7 @@ impl Session {
     }
     pub fn close(self) -> Result<(), String> {
         match self {
-            Self::Pcm(_) => Ok(()),
+            Self::Pcm { .. } => Ok(()),
             Self::Dop(mut player) => player.close(),
         }
     }

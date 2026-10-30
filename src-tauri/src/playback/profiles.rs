@@ -67,23 +67,40 @@ pub fn profile_document(text: Option<&str>) -> Result<String, String> {
         .unwrap_or_else(PlaybackProfile::neutral);
     profile.document().map(|value| value.to_string())
 }
+pub(super) struct PreparedProfile {
+    pub profile: PlaybackProfile,
+    pub source: SourceGain,
+    pub programme: Option<std::sync::Arc<aede_audio::loudness::MeasuredProgramme>>,
+}
 pub(super) fn prepare(
     path: &Path,
     options: &super::options::OutputSettings,
-) -> Result<Option<(PlaybackProfile, SourceGain)>, String> {
+    cache: &mut aede_audio::loudness::ProgrammeCache,
+    current: impl Fn() -> Result<(), String>,
+) -> Result<Option<PreparedProfile>, String> {
     let Some(text) = &options.profile_json else {
         return Ok(None);
     };
     let profile = PlaybackProfile::from_json(text)?;
     if options.mode == super::options::OutputMode::Dop {
         profile.require_original_bits()?;
-        return Ok(Some((
+        return Ok(Some(PreparedProfile {
             profile,
-            SourceGain::Unprocessed {
+            source: SourceGain::Unprocessed {
                 gain_db: 0.,
                 peak: None,
             },
-        )));
+            programme: None,
+        }));
+    }
+    if profile.normalize == Normalization::Album {
+        let (source, programme) =
+            cache.source_gain(&profile, path, &options.album_programme, &current)?;
+        return Ok(Some(PreparedProfile {
+            profile,
+            source,
+            programme: Some(programme),
+        }));
     }
     let levels = if let Some(analysis) = &options.analysis {
         if !analysis.current(path) {
@@ -110,9 +127,12 @@ pub(super) fn prepare(
     } else {
         SourceLevels::default()
     };
-    // Missing album evidence is an explicit refusal, never an average of unrelated track LUFS.
     let source = profile.source_gain(levels)?;
-    Ok(Some((profile, source)))
+    Ok(Some(PreparedProfile {
+        profile,
+        source,
+        programme: None,
+    }))
 }
 #[cfg(test)]
 #[path = "../../tests/unit/playback/profiles.rs"]

@@ -272,3 +272,27 @@ test("failed native listener registration refuses Play with a visible error", as
   assert.equal(f.calls.filter((call) => call[0] === "toast").length, 1);
   f.unmount();
 });
+
+test("album programme stays frozen across automatic advance and display changes", async () => {
+  const paths = ["a.flac", "b.flac", "c.flac"];
+  const f = await playbackFixture({ paths, selected: ["a.flac", "b.flac"] });
+  f.setOutput({
+    mode: "pcm",
+    device_id: null,
+    dop_compatible: false,
+    profile_json: "opaque shared profile",
+  });
+  await flushPlayback();
+  const start = f.view.play("a.flac");
+  await flushPlayback();
+  assert.deepEqual(f.plays[0].settings.album_programme, ["a.flac", "b.flac"]);
+  paths.splice(0, paths.length, "c.flac");
+  f.plays[0].resolve(42);
+  await start;
+  await flushPlayback();
+  f.emit("finished", { request_id: 42 });
+  await flushPlayback();
+  assert.equal(f.plays[1].path, "b.flac");
+  assert.deepEqual(f.plays[1].settings.album_programme, ["a.flac", "b.flac"]);
+  f.unmount();
+});

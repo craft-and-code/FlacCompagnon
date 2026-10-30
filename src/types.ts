@@ -434,6 +434,8 @@ export interface PlaybackOutputSettings {
   device_id: string | null;
   dop_compatible: boolean;
   profile_json?: string | null;
+  /** Entire captured playback selection; never reconstructed from a changed filter mid-session. */
+  album_programme?: string[];
   analysis?: PlaybackAnalysis | null;
 }
 
