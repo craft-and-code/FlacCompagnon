@@ -150,7 +150,7 @@ Speex was withdrawn from the shared native reader before this alignment. `.spx` 
 
 ## Shared DSP preview profiles
 
-The reviewed shared source is pinned to `94cee6bf14460ea102d5cf664733055e935bd643` in Cargo manifests/lockfile. These commits are local until explicitly published.
+The reviewed shared source is pinned to `131a439d2303622009d56156337895be6fac7d24` in Cargo manifests/lockfile. These commits are local until explicitly published.
 
 Preview accepts one optional opaque Aède JSON profile through `OutputSettings::profile_json`. Parsing, bounds, version migration, preamp/tone/headroom, resampling, equalizer, convolution, crossfeed, final protection and causal-tail handling belong to `aede-audio::playback`, not to this App. The Rust preview adapter supplies source identity and current analysis evidence, and `MinimalPlayer::open_profile_admitted` uses the same session as Aède's CLI. Its local volume is applied once before protection; native mute remains immediate. The default without a profile preserves the existing volume/mute preview.
 
@@ -167,3 +167,9 @@ The full source-only gate passed on 2026-10-30: Rust/decoder tests, Clippy/Rustd
 The active PCM session retains immutable programme evidence. Source changes in any member invalidate reuse and are refused before playback/seek can retain the old gain. Failed/truncated decoding, missing members, cancellation and silence never produce a partial or invented album measurement. All DSP and measurement/gain rules belong to Aède; this adapter only captures selection and renderer ownership.
 
 The measured-album integration passed the complete source-only gate and locked native cargo check on 2026-10-30, including the frozen-selection and shared gain/evidence regressions. No App or embedded engine was rebuilt.
+
+## Album evidence freshness review
+
+The SDK now includes supplemental platform file-revision evidence alongside size and precise mtime. Unix change time detects in-place sample edits even when the original mtime is restored; device/inode evidence also distinguishes file replacements. Other platforms retain creation-time evidence where available. These are metadata checks, not content hashes. The existing preview regression now exercises a same-size, preserved-mtime edit in another album member: the old proof is refused and preparation computes fresh shared gain. The cache and admission rules remain entirely in Aède. No App, frontend bundle or embedded engine is rebuilt.
+
+The complete source-only gate and locked native cargo check passed on 2026-10-30 against the immutable shared revision, including all 23 native-preview contracts. App compilation, packaging and hardware acceptance remain separate.
