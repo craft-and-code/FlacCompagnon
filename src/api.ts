@@ -125,8 +125,14 @@ export const listAddableTags = (path: string) =>
 export const playTrack = (path: string, output?: PlaybackOutputSettings) =>
   invoke<number>("play_track", { path, output });
 export const playbackGain = () => invoke<PlaybackGain>("playback_gain");
-export const playbackProfile = (profile: string | null = null) =>
-  invoke<string>("playback_profile", { profile });
+export const playbackProfile = (
+  profile: string | null = null,
+  responseRate: number | null = null,
+) =>
+  invoke<string>("playback_profile", {
+    profile,
+    ...(responseRate === null ? {} : { responseRate }),
+  });
 /** Shared local-user preset library; the host never parses or persists DSP records. */
 export const playbackPresets = (request: string) => invoke<string>("playback_presets", { request });
 export const playbackDevices = () => invoke<PlaybackDevice[]>("playback_devices");

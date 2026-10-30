@@ -6,3 +6,5 @@ export { DropHint } from "./DropHint";
 
 export { ProfileEditor, type ProfileEditorProps } from "./ProfileEditor";
 export { PresetLibrary, type PresetLibraryProps } from "./PresetLibrary";
+
+export { EqualizerEditor } from "./EqualizerEditor";

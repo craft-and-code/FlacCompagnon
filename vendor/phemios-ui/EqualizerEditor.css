@@ -1,0 +1,82 @@
+.equalizer-editor {
+  margin-block: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border, #555);
+  border-radius: 0.5rem;
+}
+.equalizer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+}
+.equalizer-toolbar input[type="number"] {
+  width: 5rem;
+}
+.equalizer-curve {
+  margin: 0.5rem 0;
+}
+.equalizer-curve svg {
+  width: 100%;
+  max-height: 18rem;
+}
+.equalizer-curve text {
+  fill: currentColor;
+  font-size: 12px;
+}
+.equalizer-curve polyline {
+  fill: none;
+  stroke-width: 1.5;
+}
+.equalizer-grid {
+  stroke: currentColor;
+  opacity: 0.15;
+}
+.equalizer-band-curve {
+  stroke: currentColor;
+  opacity: 0.15;
+}
+.equalizer-left-curve {
+  stroke: #47b7cf;
+}
+.equalizer-right-curve {
+  stroke: #e5a044;
+  stroke-dasharray: 5 3;
+}
+.equalizer-parametric-scroll,
+.equalizer-graphic {
+  overflow-x: auto;
+}
+.equalizer-parametric {
+  width: 100%;
+}
+.equalizer-parametric td,
+.equalizer-parametric th {
+  padding: 0.25rem;
+  text-align: left;
+}
+.equalizer-parametric input[type="number"] {
+  width: 6rem;
+}
+.equalizer-graphic {
+  display: flex;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+}
+.equalizer-graphic-band {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+.equalizer-graphic-band input[type="range"] {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  height: 10rem;
+  width: 1.5rem;
+}
+.equalizer-graphic-band input[type="number"] {
+  width: 4rem;
+}

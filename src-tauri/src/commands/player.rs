@@ -59,10 +59,21 @@ pub async fn media_controls_status(app: tauri::AppHandle) -> Result<(), String> 
 
 /// Validate a portable DSP profile or obtain the shared neutral template, without opening audio.
 #[tauri::command]
-pub async fn playback_profile(profile: Option<String>) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || playback::profile_document(profile.as_deref()))
-        .await
-        .map_err(|error| error.to_string())?
+pub async fn playback_profile(
+    profile: Option<String>,
+    response_rate: Option<u32>,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let document = playback::profile_document(profile.as_deref())?;
+        match response_rate {
+            Some(rate) => Ok(aede_audio::playback::PlaybackProfile::from_json(&document)?
+                .equalizer_view(rate)?
+                .to_string()),
+            None => Ok(document),
+        }
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// One shared local-user preset operation; no source or filesystem path comes from IPC.

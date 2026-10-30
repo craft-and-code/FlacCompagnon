@@ -11,10 +11,10 @@ use std::{path::Path, time::Duration};
 
 pub(super) enum Session {
     Pcm {
-        player: MinimalPlayer,
+        player: Box<MinimalPlayer>,
         programme: Option<std::sync::Arc<aede_audio::loudness::MeasuredProgramme>>,
     },
-    Dop(DopPlayer),
+    Dop(Box<DopPlayer>),
 }
 impl Session {
     pub fn open(
@@ -42,12 +42,12 @@ impl Session {
                         guarded,
                     )?;
                     Ok(Self::Pcm {
-                        player,
+                        player: Box::new(player),
                         programme: prepared.programme,
                     })
                 }
                 None => MinimalPlayer::open_admitted(path, gain(), admit).map(|player| Self::Pcm {
-                    player,
+                    player: Box::new(player),
                     programme: None,
                 }),
             },
@@ -65,6 +65,7 @@ impl Session {
                     true,
                     admit,
                 )
+                .map(Box::new)
                 .map(Self::Dop)
                 .map_err(|error| format!("Cannot start DoP: {error}"))
             }

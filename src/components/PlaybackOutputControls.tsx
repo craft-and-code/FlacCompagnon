@@ -1,5 +1,5 @@
 import { playbackPresets, playbackProfile } from "../api";
-import { PresetLibrary, ProfileEditor } from "@phemios/ui";
+import { PresetLibrary, ProfileEditor, EqualizerEditor } from "@phemios/ui";
 import { Button } from "@phemios/ui";
 import { createMemo } from "solid-js";
 // Settings are desired output for the next track; the status is native evidence.
@@ -33,6 +33,13 @@ export function PlaybackOutputControls(props: Props) {
         call={playbackPresets}
         read={() => playbackProfile(props.settings.profile_json ?? null)}
         commit={(profile) => props.onChange({ ...props.settings, profile_json: profile })}
+      />
+      <EqualizerEditor
+        scope={props.settings.profile_json ?? "default"}
+        disabled={props.opening || props.loading || props.settings.mode === "dop"}
+        read={() => playbackProfile(props.settings.profile_json ?? null)}
+        inspect={(text, rate) => playbackProfile(text, rate)}
+        commit={(profile_json) => props.onChange({ ...props.settings, profile_json })}
       />
       <ProfileEditor
         value={props.settings.profile_json}
