@@ -6,6 +6,7 @@ use crate::types::ClippingInfo;
 /// only `codec` varies between the test cases below.
 fn hires_pcm(codec: Option<&str>) -> FileAnalysis {
     FileAnalysis {
+        album_loudness: None,
         decoder_provenance: None,
         analyses_run: None,
         path: "/music/a.m4a".into(),

@@ -68,6 +68,9 @@ impl ClippingInfo {
 /// The complete analysis result for one file.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileAnalysis {
+    /// Complete ordered album evidence, stored once on its first report row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub album_loudness: Option<serde_json::Value>,
     /// Decoder generation used for these measurements. Missing in legacy reports;
     /// it gates automatic reuse without changing their readability or source date.
     #[serde(default, skip_serializing_if = "Option::is_none")]

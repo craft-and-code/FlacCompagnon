@@ -39,7 +39,16 @@ pub fn build_csv(report: &FolderReport) -> String {
          md5,bit_depth_method,stored_bits,balance_right_minus_left_db,balance_silent_channel,hf_side_to_mid_db,hf_reference_side_to_mid_db,hf_narrowed_block_fraction,hf_stereo_narrowed,suspected_clicks,suspected_dropouts,click_locations,dropout_locations,modified_unix,dc_offset_max_abs,dc_offset_channel_means,",
     );
     out.push_str(&phase::headers().join(","));
-    out.push_str(",file_md5,file_crc32\n");
+    let album_column = report
+        .files
+        .iter()
+        .any(|file| file.album_loudness.is_some());
+    let album_values = crate::album_loudness::integrated_by_source(&report.files);
+    out.push_str(",file_md5,file_crc32");
+    if album_column {
+        out.push_str(",album_integrated_lufs");
+    }
+    out.push('\n');
     for f in &report.files {
         let md5 = f
             .flac_md5
@@ -162,6 +171,15 @@ pub fn build_csv(report: &FolderReport) -> String {
         row.extend(phase::values(f.local_phase.as_ref()));
         row.push(csv_text(f.file_md5.as_deref().unwrap_or_default()));
         row.push(csv_text(f.file_crc32.as_deref().unwrap_or_default()));
+        if album_column {
+            row.push(
+                std::path::absolute(&f.path)
+                    .ok()
+                    .and_then(|p| album_values.get(&p))
+                    .map(|v| format!("{v:.1}"))
+                    .unwrap_or_default(),
+            );
+        }
         out.push_str(&row.join(","));
         out.push('\n');
     }

@@ -93,6 +93,11 @@ fn run(args: Args) -> Result<(), String> {
             }
             files.push(file);
         }
+        if args.selection().enabled(core::AnalysisKind::Loudness) {
+            progress::with_loading("Measuring album loudness…", || {
+                core::album_loudness::analyze(&mut files, &|| false)
+            })?;
+        }
         let report = core::folder_report(&folder, files);
         if let Some(dest) = destination {
             if changed || reports::snapshot_changed(&dest, &report)? {

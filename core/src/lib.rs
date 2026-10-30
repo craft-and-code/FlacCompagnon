@@ -78,6 +78,7 @@
 // an otherwise-green build red on CI while someone is mid-refactor.
 #![warn(missing_docs)]
 
+pub mod album_loudness;
 pub mod analysis;
 pub mod decode;
 pub mod dsd;

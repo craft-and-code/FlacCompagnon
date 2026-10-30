@@ -1,0 +1,78 @@
+use super::*;
+fn wave(path: &Path, amplitude: f32) {
+    let mut writer = hound::WavWriter::create(
+        path,
+        hound::WavSpec {
+            channels: 1,
+            sample_rate: 48000,
+            bits_per_sample: 32,
+            sample_format: hound::SampleFormat::Float,
+        },
+    )
+    .unwrap();
+    for frame in 0..24000 {
+        writer
+            .write_sample(amplitude * (std::f32::consts::TAU * 1000. * frame as f32 / 48000.).sin())
+            .unwrap();
+    }
+    writer.finalize().unwrap();
+}
+#[test]
+fn album_evidence_roundtrips_once_and_expires_when_any_member_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = dir.path().join("01.wav");
+    let b = dir.path().join("02.wav");
+    wave(&a, 0.1);
+    wave(&b, 0.2);
+    let mut files = vec![
+        crate::analyze_file(&a, &Default::default()),
+        crate::analyze_file(&b, &Default::default()),
+    ];
+    analyze(&mut files, &|| false).unwrap();
+    assert!(
+        files[0].album_loudness.as_ref().unwrap()["measurement"]["integrated_lufs"].is_number()
+    );
+    assert!(files[1].album_loudness.is_none());
+    let report = crate::folder_report(dir.path(), files);
+    let csv = crate::report::build_csv(&report);
+    assert!(csv
+        .lines()
+        .next()
+        .unwrap()
+        .ends_with("album_integrated_lufs"));
+    assert!(csv.lines().skip(1).all(|row| !row.ends_with(',')));
+    let restored = crate::report::parse_json(&crate::report::build_json(&report).unwrap()).unwrap();
+    assert_eq!(
+        restored.files[0].album_loudness,
+        report.files[0].album_loudness
+    );
+    let before = restored.files[0].album_loudness.clone();
+    let mut files = restored.files;
+    wave(&b, 0.5);
+    analyze(&mut files, &|| false).unwrap();
+    assert_ne!(files[0].album_loudness, before);
+    assert!(analyze(&mut files, &|| true).is_err());
+    files[1].error = Some("failed member".into());
+    analyze(&mut files, &|| false).unwrap();
+    assert!(files.iter().all(|file| file.album_loudness.is_none()));
+    std::fs::remove_file(&a).unwrap();
+    std::fs::remove_file(&b).unwrap();
+    assert_eq!(
+        crate::report::build_csv(&report),
+        csv,
+        "historical export is independent of source availability"
+    );
+}
+#[test]
+fn omitted_loudness_and_failed_members_do_not_create_partial_album_evidence() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = dir.path().join("01.wav");
+    wave(&a, 0.1);
+    let mut files = vec![crate::analyze_file_selected(
+        &a,
+        &Default::default(),
+        AnalysisSelection::from_names(["bit-depth"]).unwrap(),
+    )];
+    analyze(&mut files, &|| false).unwrap();
+    assert!(files[0].album_loudness.is_none());
+}

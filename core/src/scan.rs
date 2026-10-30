@@ -130,7 +130,9 @@ pub fn folder_report(root: &Path, files: Vec<FileAnalysis>) -> FolderReport {
 /// Analyze every supported audio file under `root`.
 pub fn analyze_folder(root: &Path, opts: &ScanOptions) -> Result<FolderReport, AnalysisError> {
     let paths = list_audio_files(root, opts.recursive);
-    let files: Vec<FileAnalysis> = paths.iter().map(|p| analyze_file(p, opts)).collect();
+    let mut files: Vec<FileAnalysis> = paths.iter().map(|p| analyze_file(p, opts)).collect();
+    crate::album_loudness::analyze(&mut files, &|| false)
+        .map_err(|error| AnalysisError::Io(std::io::Error::other(error)))?;
     Ok(folder_report(root, files))
 }
 

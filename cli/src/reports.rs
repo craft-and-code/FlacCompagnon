@@ -9,25 +9,7 @@ use flaccompagnon_core::{self as core, FileAnalysis};
 
 type Group = (PathBuf, Vec<PathBuf>, Option<PathBuf>);
 
-fn album_folder(path: &Path) -> PathBuf {
-    let folder = path.parent().unwrap_or(Path::new("."));
-    let name = folder
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .to_lowercase();
-    let disc = ["cd", "disc", "disk"].iter().any(|prefix| {
-        name.strip_prefix(prefix).is_some_and(|rest| {
-            let rest = rest.trim_start_matches([' ', '-', '_']);
-            !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit())
-        })
-    });
-    if disc {
-        folder.parent().unwrap_or(folder).to_path_buf()
-    } else {
-        folder.to_path_buf()
-    }
-}
+use core::album_loudness::album_folder;
 
 pub(crate) fn groups(paths: &[PathBuf], args: &Args) -> Vec<Group> {
     if args.json_layout.is_none() {

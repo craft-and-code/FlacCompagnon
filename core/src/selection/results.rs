@@ -62,6 +62,7 @@ impl FileAnalysis {
             self.dr_db = None;
         }
         if !selection.enabled(Kind::Loudness) {
+            self.album_loudness = None;
             self.integrated_lufs = None;
             self.loudness_peaks = None;
             self.loudness_range_lu = None;

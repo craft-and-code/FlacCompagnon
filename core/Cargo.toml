@@ -14,8 +14,8 @@ path = "src/lib.rs"
 
 [dependencies]
 flaccompagnon-spectrogram = { path = "../spectrogram" }
-# Playback only; no catalogue/server/account or loudness-measurement dependency.
-aede-audio = { workspace = true, features = ["decode"] }
+# Shared native decoding and complete-programme measurement; no catalogue/server/account dependency.
+aede-audio = { workspace = true, features = ["decode", "loudness-json"] }
 # Multi-format audio decoding (FLAC, WAV, AIFF, ALAC/MP4, MP3, AAC, OGG/Vorbis, ...)
 symphonia = { version = "0.5", features = ["all"] }
 # FFT for spectral analysis
