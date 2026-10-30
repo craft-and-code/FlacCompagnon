@@ -1,6 +1,6 @@
 //! AAC re-quantization transcode detector, following O. Derrien, *"Detection
 //! of Genuine Lossless Audio Files: Application to the MPEG-AAC Codec"*,
-//! J. Audio Eng. Soc. 67(3), 2019 — the method behind Lossless Audio Checker.
+//! J. Audio Eng. Soc. 67(3), 2019.
 //!
 //! An AAC encoder quantizes MDCT coefficients per scale-factor band on the grid
 //! `|X| = n^(4/3) · Δ` (n integer, Δ set by the band's scalefactor). In the

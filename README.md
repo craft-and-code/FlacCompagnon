@@ -9,13 +9,13 @@
 [Press assets and approved logo](press/README.md).
 
 > [!NOTE]
-> **Transcoding detection.** My sincere thanks to Olivier Derrien for agreeing to release his original MATLAB implementation of the transcoding detector as open source: [craft-and-code/lac-transcoded](https://github.com/craft-and-code/lac-transcoded). It has been fully reimplemented in Rust and integrated into FlacCompagnon. In current comparisons, FlacCompagnon identifies the files reported as transcoded by Lossless Audio Checker, as well as additional candidates. The two implementations are not identical, however, and their remaining differences and calibration are being reviewed with Olivier. A transcoding result is statistical evidence, not proof of a file's origin.
+> **Transcoding detection.** My sincere thanks to Olivier Derrien for agreeing to release his original MATLAB implementation of the transcoding detector as open source: [craft-and-code/lac-transcoded](https://github.com/craft-and-code/lac-transcoded). It has been fully reimplemented in Rust and integrated into FlacCompagnon. Calibration and differences from the reference method are being reviewed with Olivier. A transcoding result is statistical evidence, not proof of a file's origin.
 >
-> The **Upscaling** detector (shown as **Upscaled** in the app) currently appears consistent with Lossless Audio Checker, but still needs broader validation on real-world material. The **Upsampling** detector also needs further work and validation. Audio engineers with Rust experience are warmly invited to contribute; help testing the algorithms against well-documented source material would be especially valuable.
+> The **Upscaling** detector (shown as **Upscaled** in the app) still needs broader validation on real-world material. The **Upsampling** detector also needs further work and validation. Audio engineers with Rust experience are warmly invited to contribute; help testing the algorithms against well-documented source material would be especially valuable.
 
-> **About this project.** FlacCompagnon was built with an AI assistant, as an experiment: how far can AI-assisted development go on a real, non-trivial piece of software — signal processing, a native desktop app, tests, CI, documentation? It also serves as a working case study on how to use AI effectively: every detection algorithm was validated against independently computed ground truth (reference encoders, real files, bit-exact replicas) before being trusted, and the limitations that remain are documented rather than hidden. The transcoding detection implements the re-quantization method published by Olivier Derrien (JAES 67(3), 2019), who also shared his reference MATLAB implementation for this port; the wider tool it belongs to is described in _"Lossless Audio Checker: A Software for the Detection of Upscaling, Upsampling, and Transcoding in Lossless Musical Tracks"_ by Julien Lacroix, Yann Prime, Alexandre Remy and Olivier Derrien (AES 139th Convention, Paper 9416, 2015).
+> **About this project.** FlacCompagnon was built with an AI assistant, as an experiment: how far can AI-assisted development go on a real, non-trivial piece of software — signal processing, a native desktop app, tests, CI, documentation? It also serves as a working case study on how to use AI effectively: every detection algorithm was validated against independently computed ground truth (reference encoders, real files, bit-exact replicas) before being trusted, and the limitations that remain are documented rather than hidden. The transcoding detection implements the re-quantization method published by Olivier Derrien (JAES 67(3), 2019), who also shared his reference MATLAB implementation for this port; related detection methods are described by Julien Lacroix, Yann Prime, Alexandre Remy and Olivier Derrien (AES 139th Convention, Paper 9416, 2015).
 
-FlacCompagnon is a from-scratch, open-source successor to the discontinued _Lossless Audio Checker_. Drop a folder **or a single audio file** onto the window and it runs three independent authenticity detections — **Upscaling**, **Upsampling**, and **Transcoding** — verifies **FLAC MD5** signatures, measures spectrum, channel relationships, clipping, true peak, dynamics and loudness, and records suspected impulses and digital dropouts. It can also render a **spectrogram** for each track. The [analysis guide](docs/README.md) documents every result, its thresholds and its limits.
+FlacCompagnon is an independent, open-source audio analysis application. Drop a folder **or a single audio file** onto the window and it runs three independent authenticity detections — **Upscaling**, **Upsampling**, and **Transcoding** — verifies **FLAC MD5** signatures, measures spectrum, channel relationships, clipping, true peak, dynamics and loudness, and records suspected impulses and digital dropouts. It can also render a **spectrogram** for each track. The [analysis guide](docs/README.md) documents every result, its thresholds and its limits.
 
 Beyond checking, it also **edits tags and cover art** (single files or whole selections at once, with an optional **MusicBrainz/Discogs** lookup) and **exports M3U playlists** in whatever order you arrange the table.
 
@@ -25,9 +25,9 @@ Built with **Rust** and **Tauri v2**, it compiles to a small native app for **Li
 
 ## What it does
 
-### 1. Authenticity detections (Lossless Audio Checker model)
+### 1. Authenticity detections
 
-FlacCompagnon runs the same three **independent** detections as the original Lossless Audio Checker. A file can trip none, one, or several; if none fire it is reported **Clean**. The **Detections** column shows a coloured tag per finding, and hovering it explains the reasoning.
+FlacCompagnon runs three **independent** authenticity detections. A file can trip none, one, or several; if none fire it is reported **Clean**. The **Detections** column shows a coloured tag per finding, and hovering it explains the reasoning.
 
 | Detection       | Meaning                                                                                                                                                                                                                                                                                                                                                               |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -260,7 +260,7 @@ The installed executable is named `flaccompagnon`. `--analysis` runs only the se
 
 ## Detection algorithms
 
-These mirror the three tests described by the authors of the original Lossless Audio Checker, Julien Lacroix & Yann Prime, in their AES papers (see [references](#references)). FlacCompagnon is an independent re-implementation of the _principles_ — the transcoding implementation was compared with the author-provided MATLAB reference and papers; its thresholds remain tunable in `core/`.
+These use published detection principles described by Julien Lacroix and Yann Prime in their AES papers (see [references](#references)). FlacCompagnon is an independent re-implementation of the _principles_ — the transcoding implementation was compared with the author-provided MATLAB reference and papers; its thresholds remain tunable in `core/`.
 
 **Upscaling (integer precision).** Every decoded integer sample from every channel is checked through the end of the file. Always-zero low bits identify exact padding. A second, conservative check recognizes a lower-depth quantization grid beneath small residuals, including the supplied Audacity 16-to-24-bit export. It requires varied audio in several windows per channel; any out-of-band sample vetoes that grid. **Real bits** shows exact depth or a marked estimate such as **≈16-bit**. JSON and CSV retain exact occupied bits and the measurement method. The historical silence convention remains **1 bit**, with a binary Upscaled verdict. A negative finding does not prove native resolution: noise or processing can erase the grid. See [method, sources, tests and limits](docs/upscaling.md).
 
@@ -500,7 +500,7 @@ Sub-folders that contain audio each get their own `spectrograms/` folder next to
 There are **two** exceptions, both explicit, deliberate actions that never happen automatically:
 
 - The tag panel's **Save** button writes the tags (and cover art) you edited back into the selected files — only the fields you actually changed are written, and the **audio stream itself is never re-encoded or touched**, only the metadata container around it.
-- Renaming a file from the results table (click twice on its name, see [above](#1-authenticity-detections-lossless-audio-checker-model)) changes its name on disk — again, only its name: the audio and its tags are untouched.
+- Renaming a file from the results table (click twice on its name, see [above](#1-authenticity-detections)) changes its name on disk — again, only its name: the audio and its tags are untouched.
 
 Analysis and playback read the original audio only. Saving tags, renumbering tags and renaming tracks are explicit edits; generating spectrograms, exporting artwork, saving reports and playlists, and converting create separate output files at their chosen destinations. CSV and JSON reports, playlists and artwork exports use atomic file replacement and reject symbolic-link destinations. CSV text fields are protected against spreadsheet formulas; JSON preserves their original text.
 
@@ -545,9 +545,8 @@ On the tagging side: **AcoustID/Chromaprint audio fingerprinting** so a track ca
 
 ## References
 
-- J. Lacroix, Y. Prime, A. Remy & O. Derrien, _Lossless Audio Checker: A Software for the Detection of Upscaling, Upsampling, and Transcoding in Lossless Musical Tracks_, AES 139th Convention, Paper 9416, New York, 2015 — [AES e-Library #17972](https://aes.org/publications/elibrary-page/?id=17972).
+- J. Lacroix, Y. Prime, A. Remy & O. Derrien, AES 139th Convention, Paper 9416, New York, 2015 — [AES e-Library #17972](https://aes.org/publications/elibrary-page/?id=17972).
 - O. Derrien, _Detection of Genuine Lossless Audio Files: Application to the MPEG-AAC Codec_, J. Audio Eng. Soc., vol. 67, no. 3, pp. 116–123, 2019 — [AES e-Library #19892](https://aes.org/publications/elibrary-page/?id=19892), [open-access preprint on HAL](https://hal.science/hal-02055742). The re-quantization transcoding detection implemented here follows the method described in this paper (scalefactor sweep, statistical E(s) < τ(s) criterion, offset/window/channel search).
-- Original project (discontinued): losslessaudiochecker.com; GUI source: <https://github.com/emps/Lossless-Audio-Checker-GUI> (GPL-2.0).
 
 ## License
 

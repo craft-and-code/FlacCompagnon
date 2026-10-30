@@ -128,7 +128,7 @@ pub struct FileAnalysis {
     #[serde(default)]
     pub modified_unix: Option<i64>,
 
-    /// The three LAC-style detections (upscaling / upsampling / transcoding).
+    /// The three authenticity detections (upscaling / upsampling / transcoding).
     pub detections: crate::analysis::detections::Detections,
     /// Detected spectral cutoff frequency in Hz.
     pub cutoff_hz: Option<f64>,
