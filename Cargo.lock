@@ -11,10 +11,10 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 [[package]]
 name = "aede-audio"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=87aa0a4d798bec993485c3f5e131a89450e267d4#87aa0a4d798bec993485c3f5e131a89450e267d4"
+source = "git+https://github.com/craft-and-code/aede?rev=593b11ac00ffdb1e470905a23a69171d37b344c6#593b11ac00ffdb1e470905a23a69171d37b344c6"
 dependencies = [
  "aede-dsp",
- "alsa 0.11.0 (git+https://github.com/craft-and-code/aede?rev=87aa0a4d798bec993485c3f5e131a89450e267d4)",
+ "alsa 0.11.0 (git+https://github.com/craft-and-code/aede?rev=593b11ac00ffdb1e470905a23a69171d37b344c6)",
  "ape-decoder",
  "audiopus",
  "audiopus_sys",
@@ -24,16 +24,16 @@ dependencies = [
  "rtrb",
  "rusty_aac",
  "symphonia",
- "symphonia-bundle-flac 0.5.5 (git+https://github.com/craft-and-code/aede?rev=87aa0a4d798bec993485c3f5e131a89450e267d4)",
- "symphonia-codec-vorbis 0.5.5 (git+https://github.com/craft-and-code/aede?rev=87aa0a4d798bec993485c3f5e131a89450e267d4)",
- "symphonia-format-mkv 0.5.5 (git+https://github.com/craft-and-code/aede?rev=87aa0a4d798bec993485c3f5e131a89450e267d4)",
+ "symphonia-bundle-flac 0.5.5 (git+https://github.com/craft-and-code/aede?rev=593b11ac00ffdb1e470905a23a69171d37b344c6)",
+ "symphonia-codec-vorbis 0.5.5 (git+https://github.com/craft-and-code/aede?rev=593b11ac00ffdb1e470905a23a69171d37b344c6)",
+ "symphonia-format-mkv 0.5.5 (git+https://github.com/craft-and-code/aede?rev=593b11ac00ffdb1e470905a23a69171d37b344c6)",
  "windows 0.62.2",
 ]
 
 [[package]]
 name = "aede-dsp"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=87aa0a4d798bec993485c3f5e131a89450e267d4#87aa0a4d798bec993485c3f5e131a89450e267d4"
+source = "git+https://github.com/craft-and-code/aede?rev=593b11ac00ffdb1e470905a23a69171d37b344c6#593b11ac00ffdb1e470905a23a69171d37b344c6"
 dependencies = [
  "biquad",
  "rubato",
@@ -96,7 +96,7 @@ dependencies = [
 [[package]]
 name = "alsa"
 version = "0.11.0"
-source = "git+https://github.com/craft-and-code/aede?rev=87aa0a4d798bec993485c3f5e131a89450e267d4#87aa0a4d798bec993485c3f5e131a89450e267d4"
+source = "git+https://github.com/craft-and-code/aede?rev=593b11ac00ffdb1e470905a23a69171d37b344c6#593b11ac00ffdb1e470905a23a69171d37b344c6"
 dependencies = [
  "alsa-sys",
  "bitflags 2.13.0",
@@ -1369,7 +1369,7 @@ dependencies = [
 [[package]]
 name = "dst-decoder"
 version = "0.1.2"
-source = "git+https://github.com/craft-and-code/aede?rev=87aa0a4d798bec993485c3f5e131a89450e267d4#87aa0a4d798bec993485c3f5e131a89450e267d4"
+source = "git+https://github.com/craft-and-code/aede?rev=593b11ac00ffdb1e470905a23a69171d37b344c6#593b11ac00ffdb1e470905a23a69171d37b344c6"
 dependencies = [
  "anyhow",
 ]
@@ -4950,7 +4950,7 @@ dependencies = [
 [[package]]
 name = "symphonia-bundle-flac"
 version = "0.5.5"
-source = "git+https://github.com/craft-and-code/aede?rev=87aa0a4d798bec993485c3f5e131a89450e267d4#87aa0a4d798bec993485c3f5e131a89450e267d4"
+source = "git+https://github.com/craft-and-code/aede?rev=593b11ac00ffdb1e470905a23a69171d37b344c6#593b11ac00ffdb1e470905a23a69171d37b344c6"
 dependencies = [
  "log",
  "symphonia-core",
@@ -5025,7 +5025,7 @@ dependencies = [
 [[package]]
 name = "symphonia-codec-vorbis"
 version = "0.5.5"
-source = "git+https://github.com/craft-and-code/aede?rev=87aa0a4d798bec993485c3f5e131a89450e267d4#87aa0a4d798bec993485c3f5e131a89450e267d4"
+source = "git+https://github.com/craft-and-code/aede?rev=593b11ac00ffdb1e470905a23a69171d37b344c6#593b11ac00ffdb1e470905a23a69171d37b344c6"
 dependencies = [
  "log",
  "symphonia-core",
@@ -5085,7 +5085,7 @@ dependencies = [
 [[package]]
 name = "symphonia-format-mkv"
 version = "0.5.5"
-source = "git+https://github.com/craft-and-code/aede?rev=87aa0a4d798bec993485c3f5e131a89450e267d4#87aa0a4d798bec993485c3f5e131a89450e267d4"
+source = "git+https://github.com/craft-and-code/aede?rev=593b11ac00ffdb1e470905a23a69171d37b344c6#593b11ac00ffdb1e470905a23a69171d37b344c6"
 dependencies = [
  "lazy_static",
  "log",
