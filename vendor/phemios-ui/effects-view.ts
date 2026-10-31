@@ -1,0 +1,110 @@
+/** Renderer data only; ranges and prepared filter responses come from Aède. */
+export interface CrossfeedConfig {
+  cutoff_hz: number;
+  feed_db: number;
+  direct_db: number | null;
+}
+export interface ImpulseView {
+  source_rate: number;
+  source_channels: number;
+  source_frames: number;
+  output_rate: number;
+  output_frames: number;
+  adaptation_delay_ms: number;
+  leading_silence_frames: number[];
+  dominant_tap_frames: number[];
+  peak_bound: number;
+  envelope: [number, number, number[], number[]][];
+  frequencies_hz: number[];
+  magnitude_db: number[][];
+}
+export interface EffectsView {
+  version: number;
+  sample_rate: number;
+  crossfeed: number;
+  crossfeed_config: CrossfeedConfig;
+  crossfeed_preset_id: string | null;
+  direct_attenuation_db: number;
+  high_cutoff_hz: number;
+  crossfeed_presets: { id: string; config: CrossfeedConfig }[];
+  limits: Record<"cutoff_hz" | "feed_db" | "direct_db" | "strength", [number, number]>;
+  true_peak: boolean;
+  ceiling_db: number;
+  ceiling_db_limits: [number, number];
+  limiter_latency_frames: number;
+  limiter_latency_ms: number;
+  reserve_db: number;
+  filter_bound_db: number;
+  target_lufs: number;
+  impulse: ImpulseView | null;
+}
+const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const numbers = (v: unknown, count: number): v is number[] =>
+  Array.isArray(v) && v.length === count && v.every(finite);
+export function parseEffectsView(value: unknown): EffectsView {
+  const v = value as EffectsView;
+  const config = (c: CrossfeedConfig) =>
+    c && finite(c.cutoff_hz) && finite(c.feed_db) && (c.direct_db === null || finite(c.direct_db));
+  if (
+    v?.version !== 1 ||
+    !config(v.crossfeed_config) ||
+    !finite(v.crossfeed) ||
+    !finite(v.sample_rate) ||
+    !v.limits ||
+    !["cutoff_hz", "feed_db", "direct_db", "strength"].every((k) =>
+      numbers(v.limits[k as keyof EffectsView["limits"]], 2),
+    ) ||
+    !Array.isArray(v.crossfeed_presets) ||
+    v.crossfeed_presets.length > 16 ||
+    !v.crossfeed_presets.every((p) => typeof p.id === "string" && config(p.config)) ||
+    typeof v.true_peak !== "boolean" ||
+    !numbers(v.ceiling_db_limits, 2) ||
+    ![
+      v.ceiling_db,
+      v.direct_attenuation_db,
+      v.high_cutoff_hz,
+      v.limiter_latency_frames,
+      v.limiter_latency_ms,
+      v.reserve_db,
+      v.filter_bound_db,
+      v.target_lufs,
+    ].every(finite)
+  )
+    throw Error("DSP inspection requires the current Aède core.");
+  const ir = v.impulse;
+  if (
+    ir !== null &&
+    (!ir ||
+      ![
+        ir.source_rate,
+        ir.source_channels,
+        ir.source_frames,
+        ir.output_rate,
+        ir.output_frames,
+        ir.adaptation_delay_ms,
+        ir.peak_bound,
+      ].every(finite) ||
+      ir.source_frames < 1 ||
+      ir.source_frames > 65536 ||
+      ir.output_frames < 1 ||
+      ir.output_frames > 65536 ||
+      !numbers(ir.leading_silence_frames, 2) ||
+      !numbers(ir.dominant_tap_frames, 2) ||
+      !Array.isArray(ir.envelope) ||
+      ir.envelope.length < 1 ||
+      ir.envelope.length > 256 ||
+      !ir.envelope.every(
+        (b) =>
+          b.length === 4 && finite(b[0]) && finite(b[1]) && numbers(b[2], 2) && numbers(b[3], 2),
+      ) ||
+      !Array.isArray(ir.frequencies_hz) ||
+      ir.frequencies_hz.length < 16 ||
+      ir.frequencies_hz.length > 512 ||
+      !ir.frequencies_hz.every((f) => finite(f) && f > 0) ||
+      !Array.isArray(ir.magnitude_db) ||
+      ir.magnitude_db.length !== 2 ||
+      !ir.magnitude_db.every((c) => numbers(c, ir.frequencies_hz.length)))
+  )
+    throw Error("Invalid shared IR inspection.");
+  return v;
+}

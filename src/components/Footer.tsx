@@ -69,6 +69,7 @@ export function Footer(props: FooterProps) {
         />
       </div>
       <PlaybackOutputControls
+        requestId={props.nowPlaying?.requestId ?? null}
         settings={props.output.settings}
         devices={props.output.devices}
         loading={props.output.loading}

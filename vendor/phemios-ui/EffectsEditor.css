@@ -1,0 +1,64 @@
+.effects-editor {
+  margin-block: 1rem;
+}
+.effects-editor summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.effects-editor fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  border: 1px solid var(--border);
+  margin-block: 1rem;
+  padding: 0.75rem;
+}
+.effects-editor label {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.effects-editor input[type="number"] {
+  width: 7rem;
+}
+.effects-editor p,
+.dsp-feedback p {
+  font-size: 0.875rem;
+  margin-block: 0.5rem;
+}
+.effects-editor fieldset p {
+  flex-basis: 100%;
+}
+.impulse-inspection svg {
+  width: 100%;
+  max-height: 12rem;
+  overflow: visible;
+  background: var(--surface);
+}
+.impulse-inspection svg path {
+  fill: none;
+}
+.dsp-left {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.dsp-right {
+  stroke: #66b8ff;
+  stroke-width: 1.5;
+}
+.dsp-grid {
+  stroke: var(--muted);
+  stroke-width: 0.5;
+}
+.dsp-feedback {
+  margin-block: 1rem;
+}
+.dsp-feedback dl {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) auto;
+  gap: 0.25rem 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.dsp-feedback dd {
+  margin: 0;
+}

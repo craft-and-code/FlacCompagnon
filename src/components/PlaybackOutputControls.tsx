@@ -1,3 +1,4 @@
+import { PlaybackDspFeedback } from "./PlaybackDspFeedback";
 import { playbackPresets, playbackProfile } from "../api";
 import { PresetLibrary, ProfileEditor, EqualizerEditor } from "@phemios/ui";
 import { Button } from "@phemios/ui";
@@ -6,6 +7,7 @@ import { createMemo } from "solid-js";
 import type { PlaybackDevice, PlaybackOutputSettings, PlaybackTransport } from "../types";
 import "./PlaybackOutputControls.css";
 interface Props {
+  requestId?: number | null;
   settings: PlaybackOutputSettings;
   devices: PlaybackDevice[];
   loading: boolean;
@@ -27,6 +29,10 @@ export function PlaybackOutputControls(props: Props) {
         For album normalization, select all album tracks before Play. The frozen playback queue
         defines the measured programme.
       </p>
+      <PlaybackDspFeedback
+        requestId={props.requestId ?? null}
+        active={props.transport?.mode === "pcm" && !props.paused && !props.opening}
+      />
       <PresetLibrary
         value={props.settings.profile_json}
         disabled={props.opening}

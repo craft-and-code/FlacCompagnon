@@ -1,3 +1,4 @@
+import { parseEffectsView, type EffectsView } from "./effects-view";
 /** Data projected by Aède; no filter or parameter-coordinate mathematics lives here. */
 export interface PointHandle {
   band: number;
@@ -31,6 +32,7 @@ export interface EqControls {
 export interface EqView {
   version: number;
   editor_version?: number;
+  effects?: EffectsView;
   autoeq_catalogue?: {
     version: number;
     revision: string;
@@ -91,6 +93,7 @@ export function parseView(text: string): EqView {
     )
   )
     throw Error("Equalizer inspection requires the current Aède core.");
+  if (value.effects !== undefined) parseEffectsView(value.effects);
   return value;
 }
 

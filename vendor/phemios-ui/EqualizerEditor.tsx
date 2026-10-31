@@ -2,6 +2,7 @@ import { watchEqualizerValues } from "./equalizer-lifecycle";
 import { createSignal, onCleanup, Show, For } from "solid-js";
 import { Button } from "./Button";
 import { EqualizerController, type EqControls, type EqView } from "./equalizer-editor";
+import { EffectsEditor } from "./EffectsEditor";
 import { AutoEqCatalogue } from "./AutoEqCatalogue";
 import { AutoEqImport } from "./AutoEqImport";
 import { EqualizerCurve } from "./EqualizerCurve";
@@ -183,6 +184,16 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
                 </label>
               </Show>
             </div>
+            <Show when={props.operate && view().effects}>
+              {(effects) => (
+                <EffectsEditor
+                  view={effects()}
+                  disabled={formsDisabled()}
+                  label={label}
+                  operate={(request) => void model.operation(request)}
+                />
+              )}
+            </Show>
             <EqualizerCurve
               view={view()}
               channel={channel()}
