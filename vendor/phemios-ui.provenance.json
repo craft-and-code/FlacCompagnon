@@ -2,7 +2,7 @@
   "source": "https://github.com/craft-and-code/phemios",
   "sourceDirectory": "packages/ui",
   "version": "0.1.0",
-  "baseRevision": "205396c9f11c44089f5e9bf3665683b5ab47484f",
+  "baseRevision": "64f2fb3658105b1cdfbab9989f43189015f781de",
   "delivery": "Reviewed Phémios source snapshot; base revision and per-file hashes recorded; not published to npm.",
   "sha256": {
     "autoeq-catalogue.ts": "032bd5e663024dc15863481c29e04ee248872bb3b9a7dc444592ac7056309e03",
@@ -17,10 +17,10 @@
     "DropHint.css": "ea8e7eb90eeb7cfc02365d870f1c67b1fa27b68622b359ba4238fd34a865767f",
     "DropHint.tsx": "55fa11e8633fd0e20b55abf05fb531aac8ef71e31e9e2f273a878c45982d6d70",
     "dsp-feedback.ts": "19a89f1fffdb17def358fb28a4b68773f79ed9575f4b92e6a753134900ec4807",
-    "DspFeedback.tsx": "f8b9f808f4c0b8e1cad0cb2757ce2d239d8925af5b63d287bb5d0053b5c1e2e2",
-    "effects-view.ts": "afc59431441185ed58e79884eed754cfce24c86f7f88d3255d6cf52115134bda",
+    "DspFeedback.tsx": "97a4e5f659a0773c5be5875d52cdb3c2627b536add66898d6e5c057427aded66",
+    "effects-view.ts": "706c8dd7cd5fc977071421b7a77e66e9b1676dbffd3e6a40c8505facbab9166c",
     "EffectsEditor.css": "4f92ebd5103c8e6a3966793a059aac6500455946eef4e38bdf0eb25626991dc5",
-    "EffectsEditor.tsx": "a21addc98f416379381b5111ce2aae1aada03adc095bbca926da076ae2f78be7",
+    "EffectsEditor.tsx": "b60c295e7745a25412dc763f9d2d13757f6113e0d0df68a3fa79e29b5ac8980d",
     "equalizer-editor.ts": "62cfd07790c30a9570cfd24367bf7d742868af295404e2e5358388a618a9786a",
     "equalizer-geometry.ts": "8c18a857dce9ee204f54691be415fcfb41f7260710b650bd524b3af2d87a3c50",
     "equalizer-lifecycle.ts": "49f30c21366140398aef1cc0853a0fb9fe49f78c6de98f45c0485babf9f4082e",
@@ -36,6 +36,8 @@
     "index.ts": "a598a737a04e49cb973db862493ebeb81cc4cc2279b559ec251e89670669e4d5",
     "LICENSE": "8176a2d99ea79ce746f5adbe4e4f8dee977a68f2d8431ccd3a1ee964f6cd1157",
     "package.json": "fda758ac92feeea455cb953bff5f160fd5f4c0988ad8346489adf6c3c93b3d74",
+    "playback-evidence.ts": "7838dfd81a66870c53c5c58f90218d18e0768f175a1a318214652c0ef46d396c",
+    "PlaybackEvidence.tsx": "cfdf55b5ec759f73e00352dbee217454a88acdac7bc1f735599ef19a77f5cf5d",
     "PlayButton.css": "c14b6291343fd5b9a3f6db7a24ca901d49f7c58be718ecfd9f283f1d445e9c74",
     "PlayButton.tsx": "e4cac488d286dba9beac134922ae9aaeee9f8087af928ef13e7a295729e020d3",
     "preset-library.ts": "d1a71ddb392d7fde1881e0982abe337a961a09d9956cd8dde1eb09abfddb129b",
@@ -44,9 +46,10 @@
     "ProfileEditor.css": "15ed114e2ae1ee57adea8b587c7758c0e5cbd993b038e4118e82d3bf6aaae174",
     "ProfileEditor.tsx": "4e7967e74bae4a9760a4dc3bc63ac1800295405fcfed3c5398b5fa08d3f7d133",
     "README.md": "48a03a0c302158c80d5b49c3c445640526412506968af0331935817dc1d799dd",
+    "RenderSettings.tsx": "18d1dcaeeec9cf4ac55a4f33dc2aadb68086c44b2c125c326cf40bd2c689f15d",
     "StatusBadge.css": "88729c55ae5ecd0d410bae1f2f91853e453d4aa5b0f39347c8a1aa7c02825640",
     "StatusBadge.tsx": "7f256266c0b08e913b05a900ad85eae2c3eb8b9cbb2896428c944ad49d20d245",
     "tokens.css": "e622199785f7b9f12afa8e0c7139224728f2308f48cd24ab955adae94cad8660",
-    "use-dsp-feedback.ts": "ba39a5bbddc7eea0b38c08961951a9bef7886a33eeeed90052a277a1a9ae1d4e"
+    "use-dsp-feedback.ts": "758a2ffb50c18393cadb6e3eb3f04a7efa02d0cc83a326071ed240b8306bc7ed"
   }
 }

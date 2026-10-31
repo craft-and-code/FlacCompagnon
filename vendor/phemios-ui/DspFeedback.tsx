@@ -1,7 +1,10 @@
+import { PlaybackEvidence } from "./PlaybackEvidence";
+import type { PlaybackEvidence as Evidence } from "./playback-evidence";
 import { Show } from "solid-js";
 import type { DspFeedback as Feedback } from "./dsp-feedback";
 import "./EffectsEditor.css";
 export function DspFeedback(props: {
+  evidence?: Evidence | null | undefined;
   value: Feedback | null | undefined;
   error?: string | undefined;
   label?: ((s: string) => string) | undefined;
@@ -11,6 +14,7 @@ export function DspFeedback(props: {
   const pair = (v: (number | null)[]) => v.map(db).join(" / ");
   return (
     <section class="dsp-feedback" aria-label={label("Produced DSP feedback")}>
+      <PlaybackEvidence value={props.evidence} label={label} />
       <h4>{label("Produced DSP feedback")}</h4>
       <Show when={props.error}>
         <p role="alert">{props.error}</p>

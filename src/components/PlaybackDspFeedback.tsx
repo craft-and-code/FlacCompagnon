@@ -7,5 +7,7 @@ export function PlaybackDspFeedback(props: { requestId: number | null; active: b
     () => props.active,
     (receive) => listen<DspEvent>("playback://level", (event) => receive(event.payload)),
   );
-  return <DspFeedback value={feedback.value()} error={feedback.error()} />;
+  return (
+    <DspFeedback evidence={feedback.evidence()} value={feedback.value()} error={feedback.error()} />
+  );
 }

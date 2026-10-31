@@ -19,6 +19,15 @@ export interface ImpulseView {
   magnitude_db: number[][];
 }
 export interface EffectsView {
+  render?: { target_lufs: number; output_rate: number | null; quality: string; buffer_ms: number };
+  render_limits?: {
+    target_lufs: [number, number];
+    output_rates: number[];
+    quality: string[];
+    buffer_ms: [number, number];
+  };
+  normalize?: string;
+  normalization_modes?: string[];
   version: number;
   sample_rate: number;
   crossfeed: number;
@@ -106,5 +115,27 @@ export function parseEffectsView(value: unknown): EffectsView {
       !ir.magnitude_db.every((c) => numbers(c, ir.frequencies_hz.length)))
   )
     throw Error("Invalid shared IR inspection.");
+  if (v.render || v.render_limits || v.normalization_modes) {
+    const r = v.render,
+      l = v.render_limits;
+    if (
+      !r ||
+      !l ||
+      !finite(r.target_lufs) ||
+      !(r.output_rate === null || Number.isSafeInteger(r.output_rate)) ||
+      typeof r.quality !== "string" ||
+      !Number.isSafeInteger(r.buffer_ms) ||
+      !numbers(l.target_lufs, 2) ||
+      !numbers(l.buffer_ms, 2) ||
+      !Array.isArray(l.output_rates) ||
+      !l.output_rates.every(Number.isSafeInteger) ||
+      !Array.isArray(l.quality) ||
+      !l.quality.every((q) => typeof q === "string") ||
+      !Array.isArray(v.normalization_modes) ||
+      !v.normalization_modes.every((q) => typeof q === "string") ||
+      !v.normalization_modes.includes(v.normalize ?? "")
+    )
+      throw new Error("Invalid playback settings");
+  }
   return v;
 }
