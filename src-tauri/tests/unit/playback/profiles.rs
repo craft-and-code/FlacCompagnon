@@ -1,3 +1,5 @@
+#[path = "fixtures.rs"]
+mod fixtures;
 use super::super::options::{OutputMode, OutputSettings};
 use super::*;
 #[test]
@@ -122,21 +124,7 @@ fn album_preview_shares_one_measured_gain_and_invalidates_on_any_changed_member(
     let loud = temporary.path().join("loud.wav");
     let quiet = temporary.path().join("quiet.wav");
     for (path, amplitude) in [(&loud, 0.5), (&quiet, 0.05)] {
-        let spec = hound::WavSpec {
-            channels: 1,
-            sample_rate: 48000,
-            bits_per_sample: 32,
-            sample_format: hound::SampleFormat::Float,
-        };
-        let mut writer = hound::WavWriter::create(path, spec).unwrap();
-        for frame in 0..96000 {
-            writer
-                .write_sample(
-                    amplitude * (std::f32::consts::TAU * 1000. * frame as f32 / 48000.).sin(),
-                )
-                .unwrap();
-        }
-        writer.finalize().unwrap();
+        fixtures::float_sine(path, amplitude);
     }
     let original = std::fs::read(&loud).unwrap();
     let profile = PlaybackProfile {
