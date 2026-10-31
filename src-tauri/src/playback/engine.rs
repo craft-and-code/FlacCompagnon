@@ -163,6 +163,10 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                 Level {
                     request_id: owner,
                     level: snapshot.level,
+                    feedback: player
+                        .dsp_diagnostics()
+                        .as_ref()
+                        .map(aede_audio::playback::diagnostics_json),
                 },
             );
             let _ = app.emit(

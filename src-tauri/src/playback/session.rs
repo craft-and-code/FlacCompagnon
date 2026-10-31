@@ -129,6 +129,12 @@ impl Session {
             }
         }
     }
+    pub fn dsp_diagnostics(&self) -> Option<aede_audio::dsp::effects::DspDiagnostics> {
+        match self {
+            Self::Pcm { player, .. } => player.dsp_diagnostics(),
+            Self::Dop(_) => None,
+        }
+    }
     pub fn snapshot(&self) -> Snapshot {
         match self {
             Self::Pcm { player, .. } => player.snapshot(),

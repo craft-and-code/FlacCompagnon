@@ -87,6 +87,7 @@ pub struct Finished {
 pub struct Level {
     pub request_id: u64,
     pub level: f32,
+    pub feedback: Option<serde_json::Value>,
 }
 /// Software native handoff position, including the retained seek prefix.
 #[derive(Clone, Serialize)]
