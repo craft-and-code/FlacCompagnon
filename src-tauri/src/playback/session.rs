@@ -71,6 +71,15 @@ impl Session {
             }
         }
     }
+    pub fn apply_profile(
+        &mut self,
+        profile: aede_audio::playback::PlaybackProfile,
+    ) -> Result<bool, String> {
+        match self {
+            Self::Pcm { player, .. } => player.update_profile_filters(profile),
+            Self::Dop(_) => Err("PCM filters are unavailable in DoP.".into()),
+        }
+    }
     pub fn transport(&self) -> Transport {
         match self {
             Self::Pcm { .. } => Transport::Pcm,

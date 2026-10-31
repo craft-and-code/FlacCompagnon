@@ -57,15 +57,28 @@ pub async fn media_controls_status(app: tauri::AppHandle) -> Result<(), String> 
     crate::media_controls::status(app).await
 }
 
-/// Validate a portable DSP profile or obtain the shared neutral template, without opening audio.
+/// Inspect/edit a portable profile, or queue an owner-checked shared filter update.
 #[tauri::command]
 pub async fn playback_profile(
     profile: Option<String>,
     response_rate: Option<u32>,
     operation: Option<String>,
+    apply_request_id: Option<u64>,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let document = playback::profile_document(profile.as_deref())?;
+        if let Some(owner) = apply_request_id {
+            if operation.is_some() || response_rate.is_some() {
+                return Err("Live application and editor operations are exclusive.".into());
+            }
+            let profile = aede_audio::playback::PlaybackProfile::from_json(&document)?;
+            let live = playback::apply_profile(owner, profile)?;
+            return Ok(serde_json::json!({
+                "version": 1,
+                "application": if live { "live_filters" } else { "next_open" },
+            })
+            .to_string());
+        }
         aede_autoeq::editor_reply(
             &aede_audio::playback::PlaybackProfile::from_json(&document)?,
             response_rate,

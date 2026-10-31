@@ -84,6 +84,21 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                     cleanup_fault = Some(message);
                 }
             }
+            Ok(Cmd::Profile(owner, profile, reply)) => {
+                let mut applied = false;
+                let result = control_current(&mut current, &REQUEST_SEQ, owner, |session| {
+                    applied = session.apply_profile(*profile)?;
+                    Ok(())
+                })
+                .map(|()| applied);
+                if reply.send(result).is_err() {
+                    warning(
+                        &app,
+                        owner,
+                        "DSP update acknowledgement was retired.".into(),
+                    );
+                }
+            }
             Ok(Cmd::Muted) => {
                 if let Some((player, _)) = &current {
                     player.apply_mute();

@@ -129,12 +129,24 @@ export const playbackProfile = (
   profile: string | null = null,
   responseRate: number | null = null,
   operation: string | null = null,
+  applyRequestId: number | null = null,
 ) =>
   invoke<string>("playback_profile", {
     profile,
     ...(responseRate === null ? {} : { responseRate }),
     ...(operation === null ? {} : { operation }),
+    ...(applyRequestId === null ? {} : { applyRequestId }),
   });
+/** Shared live filter admission; source/clock/protection changes explicitly need reopen. */
+export async function applyPlaybackProfile(
+  profile: string,
+  requestId: number,
+): Promise<"live_filters" | "next_open"> {
+  const result = JSON.parse(await playbackProfile(profile, null, null, requestId));
+  if (result?.version !== 1 || !["live_filters", "next_open"].includes(result.application))
+    throw Error("Invalid DSP update acknowledgement.");
+  return result.application;
+}
 /** Shared local-user preset library; the host never parses or persists DSP records. */
 export const playbackPresets = (request: string) => invoke<string>("playback_presets", { request });
 export const playbackDevices = () => invoke<PlaybackDevice[]>("playback_devices");

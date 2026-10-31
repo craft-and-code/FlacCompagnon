@@ -36,6 +36,11 @@ enum Cmd {
     Resume(u64),
     Seek(u64, f64),
     Muted,
+    Profile(
+        u64,
+        Box<aede_audio::playback::PlaybackProfile>,
+        mpsc::Sender<Result<bool, String>>,
+    ),
 }
 static SENDER: OnceLock<mpsc::Sender<Cmd>> = OnceLock::new();
 static REQUEST_SEQ: PlaybackIntent = PlaybackIntent(AtomicU64::new(0));
@@ -146,6 +151,18 @@ pub fn request_play(path: PathBuf, options: OutputSettings) -> Result<u64, Strin
         .send(Cmd::Play(path, options, id))
         .map_err(|_| "Playback engine is not running.")?;
     Ok(id)
+}
+/// Apply a shared filter-only update to one still-current preview owner.
+pub fn apply_profile(
+    owner: u64,
+    profile: aede_audio::playback::PlaybackProfile,
+) -> Result<bool, String> {
+    REQUEST_SEQ.admit(owner)?;
+    let (send, receive) = mpsc::channel();
+    request_control(owner, || Cmd::Profile(owner, Box::new(profile), send))?;
+    receive
+        .recv_timeout(Duration::from_secs(5))
+        .map_err(|_| "DSP update acknowledgement unavailable.".to_string())?
 }
 /// Retire pending opens immediately; cleanup failures are reported separately.
 pub fn stop() -> Result<(), String> {

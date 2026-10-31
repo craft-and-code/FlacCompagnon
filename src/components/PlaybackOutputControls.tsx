@@ -1,8 +1,8 @@
 import { PlaybackDspFeedback } from "./PlaybackDspFeedback";
-import { playbackPresets, playbackProfile } from "../api";
+import { playbackPresets, playbackProfile, applyPlaybackProfile } from "../api";
 import { PresetLibrary, ProfileEditor, EqualizerEditor } from "@phemios/ui";
 import { Button } from "@phemios/ui";
-import { createMemo } from "solid-js";
+import { createMemo, createSignal, createEffect, on } from "solid-js";
 // Settings are desired output for the next track; the status is native evidence.
 import type { PlaybackDevice, PlaybackOutputSettings, PlaybackTransport } from "../types";
 import "./PlaybackOutputControls.css";
@@ -18,6 +18,26 @@ interface Props {
   onRefresh: () => void;
 }
 export function PlaybackOutputControls(props: Props) {
+  const [application, setApplication] = createSignal("");
+  createEffect(
+    on(
+      () => props.requestId,
+      () => setApplication(""),
+    ),
+  );
+  const apply = async (profile: string) => {
+    const owner = props.requestId;
+    let status: "live_filters" | "next_open" = "next_open";
+    if (owner != null && props.transport?.mode === "pcm")
+      status = await applyPlaybackProfile(profile, owner);
+    if (props.requestId !== owner) throw Error("Playback owner changed during DSP application.");
+    props.onChange({ ...props.settings, profile_json: profile });
+    setApplication(
+      status === "live_filters"
+        ? "Filter transition queued. Already buffered audio plays first."
+        : "These settings take effect when playback reopens.",
+    );
+  };
   const missing = createMemo(
     () =>
       props.settings.device_id != null &&
@@ -29,6 +49,7 @@ export function PlaybackOutputControls(props: Props) {
         For album normalization, select all album tracks before Play. The frozen playback queue
         defines the measured programme.
       </p>
+      <p role="status">{application()}</p>
       <PlaybackDspFeedback
         requestId={props.requestId ?? null}
         active={props.transport?.mode === "pcm" && !props.paused && !props.opening}
@@ -38,7 +59,7 @@ export function PlaybackOutputControls(props: Props) {
         disabled={props.opening}
         call={playbackPresets}
         read={() => playbackProfile(props.settings.profile_json ?? null)}
-        commit={(profile) => props.onChange({ ...props.settings, profile_json: profile })}
+        commit={apply}
       />
       <EqualizerEditor
         scope={props.settings.profile_json ?? "default"}
@@ -46,15 +67,16 @@ export function PlaybackOutputControls(props: Props) {
         read={() => playbackProfile(props.settings.profile_json ?? null)}
         inspect={(text, rate) => playbackProfile(text, rate)}
         operate={(text, operation) => playbackProfile(text, null, operation)}
-        commit={(profile_json) => props.onChange({ ...props.settings, profile_json })}
+        commit={apply}
       />
       <ProfileEditor
         value={props.settings.profile_json}
         disabled={props.opening}
         read={() => playbackProfile(props.settings.profile_json ?? null)}
         validate={(text) => playbackProfile(text)}
-        commit={(text) => props.onChange({ ...props.settings, profile_json: text })}
+        commit={apply}
         clear={() => {
+          setApplication("These settings take effect when playback reopens.");
           const next = { ...props.settings };
           delete next.profile_json;
           props.onChange(next);
@@ -144,7 +166,10 @@ export function PlaybackOutputControls(props: Props) {
                 : "Playing PCM"
               : "Stopped"}
       </span>
-      <span class="playback-output-note">Output changes apply at the next track start.</span>
+      <span class="playback-output-note">
+        Compatible filter edits use a short transition. Gain, protection and output changes apply
+        when playback reopens.
+      </span>
     </div>
   );
 }
