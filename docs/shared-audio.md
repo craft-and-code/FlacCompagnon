@@ -183,3 +183,7 @@ FlacCompagnon file analyses remain preferred input where valid track evidence is
 ## AutoEq and point-operation source integration
 
 Preview now uses the same optional generic profile `operation` as Phémios. `PlaybackProfile::editor_reply` owns dispatch and validation in Aède, including local AutoEq import and parameter-space handle edits. The host neither parses correction files nor designs or evaluates filters. Imported attribution and immutable original controls remain in the complete shared profile; the legacy telemetry projection remains small. The native bridge still opens no audio for inspection or edit previews. No product App is rebuilt.
+
+## Explicit AutoEq catalogue
+
+The native profile bridge now delegates to `aede-autoeq::editor_reply`. Its optional `network` feature reuses the approved `ureq` 3.4 client; no HTTP client, index parser, download URL policy, cache or importer is reimplemented in this App. Normal profile inspection remains pure. Only explicit catalogue search/refresh or prepared-profile download can contact the pinned official source. Cached data is shared with Aède and Phémios and remains usable offline. Download previews still require explicit Apply, and the shared SDK enforces channel/IR consent and actual output-clock admission.
