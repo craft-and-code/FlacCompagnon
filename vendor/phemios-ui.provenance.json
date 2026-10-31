@@ -2,7 +2,7 @@
   "source": "https://github.com/craft-and-code/phemios",
   "sourceDirectory": "packages/ui",
   "version": "0.1.0",
-  "baseRevision": "c236bcea1e63c3e95af7f8231ed4e1e30c532af4",
+  "baseRevision": "22c0ae3d3426cf61f522d7062db26ffd37573fb9",
   "delivery": "Reviewed Phémios source snapshot; base revision and per-file hashes recorded; not published to npm.",
   "sha256": {
     "autoeq-catalogue.ts": "032bd5e663024dc15863481c29e04ee248872bb3b9a7dc444592ac7056309e03",
