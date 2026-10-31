@@ -1,4 +1,5 @@
-import { createSignal, onCleanup, For, Show } from "solid-js";
+import { createAutoEqInput } from "./autoeq-input";
+import { createSignal, For, Show } from "solid-js";
 import { Button } from "./Button";
 import type { EqView } from "./equalizer-view";
 import "./AutoEqImport.css";
@@ -10,15 +11,11 @@ export function AutoEqImport(props: {
   label: (key: string) => string;
   import: (request: Record<string, unknown>) => void;
 }) {
-  const [text, setText] = createSignal(""),
-    [metadata, setMetadata] = createSignal<Record<string, string>>({}),
-    [combine, setCombine] = createSignal(false),
-    [busy, setBusy] = createSignal(false),
-    [error, setError] = createSignal("");
-  let epoch = 0;
-  onCleanup(() => {
-    epoch++;
-  });
+  const { text, setText, metadata, setMetadata, busy, error, file, ready } = createAutoEqInput(
+    () => props.view.max_import_bytes ?? 0,
+    props.label,
+  );
+  const [combine, setCombine] = createSignal(false);
   const blocked = () => props.disabled || busy();
   const fields = [
     ["name", "Correction name"],
@@ -28,23 +25,6 @@ export function AutoEqImport(props: {
     ["source_url", "Source URL"],
     ["data_version", "Data version"],
   ];
-  const file = async (file: File) => {
-    const owner = ++epoch;
-    setBusy(true);
-    setError("");
-    try {
-      if (file.size > (props.view.max_import_bytes ?? 0))
-        throw Error(props.label("AutoEq text exceeds the supported size."));
-      const value = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
-      if (owner !== epoch) return;
-      setText(value);
-      setMetadata((old) => ({ ...old, name: old.name || file.name }));
-    } catch (failure) {
-      if (owner === epoch) setError(String(failure));
-    } finally {
-      if (owner === epoch) setBusy(false);
-    }
-  };
   return (
     <details class="autoeq-import">
       <summary>{props.label("Import AutoEq parametric text")}</summary>
@@ -60,6 +40,7 @@ export function AutoEqImport(props: {
         disabled={blocked()}
         onChange={(e) => {
           const selected = e.currentTarget.files?.[0];
+          e.currentTarget.value = "";
           if (selected) void file(selected);
         }}
       />
@@ -107,7 +88,7 @@ export function AutoEqImport(props: {
       </Show>
       <Button
         type="button"
-        disabled={blocked() || !text().trim() || (props.view.has_impulse && !combine())}
+        disabled={blocked() || !ready() || (props.view.has_impulse && !combine())}
         onClick={() =>
           props.import({
             action: "autoeq_import",

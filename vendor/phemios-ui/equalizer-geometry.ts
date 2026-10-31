@@ -14,3 +14,24 @@ export function pointerPosition(target: SVGCircleElement, clientX: number, clien
     y: (point.y - equalizerPlot.top) / equalizerPlot.height,
   };
 }
+
+/** Capture normalized plot geometry for one drag; never convert frequency or gain. */
+export class PointDrag {
+  private movedX = false;
+  private movedY = false;
+  constructor(
+    private handle: { x: number; y: number; move_x: boolean; move_y: boolean },
+    private start: { x: number; y: number },
+  ) {}
+  position(point: { x: number; y: number }): { x?: number; y?: number } {
+    const dx = point.x - this.start.x,
+      dy = point.y - this.start.y;
+    // Once touched, an axis must also be sent when it returns to its origin.
+    this.movedX ||= this.handle.move_x && Math.abs(dx) > 1e-9;
+    this.movedY ||= this.handle.move_y && Math.abs(dy) > 1e-9;
+    return {
+      ...(this.movedX ? { x: this.handle.x + dx } : {}),
+      ...(this.movedY ? { y: this.handle.y + dy } : {}),
+    };
+  }
+}

@@ -1,7 +1,7 @@
 import { watchEqualizerValues } from "./equalizer-lifecycle";
 import { Index, onCleanup } from "solid-js";
 import type { EqView } from "./equalizer-view";
-import { plotPosition, pointerPosition } from "./equalizer-geometry";
+import { PointDrag, plotPosition, pointerPosition } from "./equalizer-geometry";
 interface Props {
   view: EqView;
   channel: number;
@@ -23,7 +23,7 @@ export function EqualizerPoints(props: Props) {
     moved: boolean;
     lastAt: number;
     last: { x: number; y: number } | null;
-    offset: { x: number; y: number };
+    drag: PointDrag;
   } | null = null;
   const finish = (cancel: boolean) => {
     const current = active;
@@ -50,6 +50,8 @@ export function EqualizerPoints(props: Props) {
     )
       return;
     if (!force && performance.now() - current.lastAt < 40) return;
+    const coordinates = current.drag.position(p);
+    if (coordinates.x === undefined && coordinates.y === undefined) return;
     current.lastAt = performance.now();
     current.moved = true;
     current.last = p;
@@ -57,10 +59,7 @@ export function EqualizerPoints(props: Props) {
       action: "equalizer_point",
       channel: current.channel,
       band: current.band,
-      position: {
-        ...(handle.move_x ? { x: p.x - current.offset.x } : {}),
-        ...(handle.move_y ? { y: p.y - current.offset.y } : {}),
-      },
+      position: coordinates,
     });
   };
   return (
@@ -85,7 +84,18 @@ export function EqualizerPoints(props: Props) {
             tabindex={props.disabled ? -1 : 0}
             aria-disabled={props.disabled}
             aria-label={title()}
-            aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowUp Shift+ArrowDown Alt+ArrowUp Alt+ArrowDown Escape"
+            aria-keyshortcuts={[
+              ...(handle().move_x
+                ? ["ArrowLeft", "ArrowRight", "Shift+ArrowLeft", "Shift+ArrowRight"]
+                : []),
+              ...(handle().move_y
+                ? ["ArrowUp", "ArrowDown", "Shift+ArrowUp", "Shift+ArrowDown"]
+                : []),
+              ...(handle().adjust_q
+                ? ["Alt+ArrowUp", "Alt+ArrowDown", "Shift+Alt+ArrowUp", "Shift+Alt+ArrowDown"]
+                : []),
+              "Escape",
+            ].join(" ")}
             onPointerDown={(event) => {
               if (props.disabled || event.button !== 0 || active) return;
               const id = props.begin();
@@ -102,13 +112,10 @@ export function EqualizerPoints(props: Props) {
                 moved: false,
                 lastAt: 0,
                 last: pointerPosition(event.currentTarget, event.clientX, event.clientY),
-                offset: (() => {
-                  const at = pointerPosition(event.currentTarget, event.clientX, event.clientY);
-                  return {
-                    x: (at?.x ?? handle().x) - handle().x,
-                    y: (at?.y ?? handle().y) - handle().y,
-                  };
-                })(),
+                drag: new PointDrag(
+                  { ...handle() },
+                  pointerPosition(event.currentTarget, event.clientX, event.clientY) ?? handle(),
+                ),
               };
             }}
             onPointerMove={(event) => {
@@ -122,8 +129,12 @@ export function EqualizerPoints(props: Props) {
               if (active.moved) position(event, true);
               finish(false);
             }}
-            onPointerCancel={() => finish(true)}
-            onLostPointerCapture={() => finish(true)}
+            onPointerCancel={(event) => {
+              if (active?.pointer === event.pointerId) finish(true);
+            }}
+            onLostPointerCapture={(event) => {
+              if (active?.pointer === event.pointerId) finish(true);
+            }}
             onKeyDown={(event) => {
               if (event.key === "Escape" && active) {
                 event.preventDefault();
@@ -139,6 +150,13 @@ export function EqualizerPoints(props: Props) {
               )
                 return;
               event.preventDefault();
+              const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
+              const allowed = event.altKey
+                ? vertical && handle().adjust_q
+                : vertical
+                  ? handle().move_y
+                  : handle().move_x;
+              if (!allowed) return;
               props.key({
                 action: "equalizer_point",
                 channel: props.channel,
