@@ -66,8 +66,11 @@ pub async fn playback_profile(
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let document = playback::profile_document(profile.as_deref())?;
-        aede_audio::playback::PlaybackProfile::from_json(&document)?
-            .editor_reply(response_rate, operation.as_deref())
+        aede_autoeq::editor_reply(
+            &aede_audio::playback::PlaybackProfile::from_json(&document)?,
+            response_rate,
+            operation.as_deref(),
+        )
     })
     .await
     .map_err(|error| error.to_string())?

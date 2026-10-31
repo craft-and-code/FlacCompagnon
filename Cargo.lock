@@ -11,11 +11,11 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 [[package]]
 name = "aede-audio"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=0dac46418e61904fb19c55bc65a982ab333d26d4#0dac46418e61904fb19c55bc65a982ab333d26d4"
+source = "git+https://github.com/craft-and-code/aede?rev=87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95#87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95"
 dependencies = [
  "aede-dsp",
  "aede-presets",
- "alsa 0.11.0 (git+https://github.com/craft-and-code/aede?rev=0dac46418e61904fb19c55bc65a982ab333d26d4)",
+ "alsa 0.11.0 (git+https://github.com/craft-and-code/aede?rev=87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95)",
  "ape-decoder",
  "audiopus",
  "audiopus_sys",
@@ -26,16 +26,27 @@ dependencies = [
  "rusty_aac",
  "serde_json",
  "symphonia",
- "symphonia-bundle-flac 0.5.5 (git+https://github.com/craft-and-code/aede?rev=0dac46418e61904fb19c55bc65a982ab333d26d4)",
- "symphonia-codec-vorbis 0.5.5 (git+https://github.com/craft-and-code/aede?rev=0dac46418e61904fb19c55bc65a982ab333d26d4)",
- "symphonia-format-mkv 0.5.5 (git+https://github.com/craft-and-code/aede?rev=0dac46418e61904fb19c55bc65a982ab333d26d4)",
+ "symphonia-bundle-flac 0.5.5 (git+https://github.com/craft-and-code/aede?rev=87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95)",
+ "symphonia-codec-vorbis 0.5.5 (git+https://github.com/craft-and-code/aede?rev=87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95)",
+ "symphonia-format-mkv 0.5.5 (git+https://github.com/craft-and-code/aede?rev=87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95)",
  "windows 0.62.2",
+]
+
+[[package]]
+name = "aede-autoeq"
+version = "0.7.5"
+source = "git+https://github.com/craft-and-code/aede?rev=87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95#87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95"
+dependencies = [
+ "aede-audio",
+ "aede-presets",
+ "serde_json",
+ "ureq",
 ]
 
 [[package]]
 name = "aede-dsp"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=0dac46418e61904fb19c55bc65a982ab333d26d4#0dac46418e61904fb19c55bc65a982ab333d26d4"
+source = "git+https://github.com/craft-and-code/aede?rev=87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95#87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95"
 dependencies = [
  "biquad",
  "ebur128",
@@ -46,7 +57,7 @@ dependencies = [
 [[package]]
 name = "aede-presets"
 version = "0.7.5"
-source = "git+https://github.com/craft-and-code/aede?rev=0dac46418e61904fb19c55bc65a982ab333d26d4#0dac46418e61904fb19c55bc65a982ab333d26d4"
+source = "git+https://github.com/craft-and-code/aede?rev=87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95#87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95"
 dependencies = [
  "serde_json",
 ]
@@ -95,8 +106,7 @@ checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
 [[package]]
 name = "alsa"
 version = "0.11.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "812947049edcd670a82cd5c73c3661d2e58468577ba8489de58e1a73c04cbd5d"
+source = "git+https://github.com/craft-and-code/aede?rev=87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95#87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95"
 dependencies = [
  "alsa-sys",
  "bitflags 2.13.0",
@@ -107,7 +117,8 @@ dependencies = [
 [[package]]
 name = "alsa"
 version = "0.11.0"
-source = "git+https://github.com/craft-and-code/aede?rev=0dac46418e61904fb19c55bc65a982ab333d26d4#0dac46418e61904fb19c55bc65a982ab333d26d4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "812947049edcd670a82cd5c73c3661d2e58468577ba8489de58e1a73c04cbd5d"
 dependencies = [
  "alsa-sys",
  "bitflags 2.13.0",
@@ -496,6 +507,12 @@ name = "base64"
 version = "0.22.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
+
+[[package]]
+name = "base64"
+version = "0.23.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "biquad"
@@ -1389,7 +1406,7 @@ dependencies = [
 [[package]]
 name = "dst-decoder"
 version = "0.1.2"
-source = "git+https://github.com/craft-and-code/aede?rev=0dac46418e61904fb19c55bc65a982ab333d26d4#0dac46418e61904fb19c55bc65a982ab333d26d4"
+source = "git+https://github.com/craft-and-code/aede?rev=87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95#87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95"
 dependencies = [
  "anyhow",
 ]
@@ -1610,6 +1627,7 @@ name = "flaccompagnon"
 version = "0.10.0"
 dependencies = [
  "aede-audio",
+ "aede-autoeq",
  "flaccompagnon-core",
  "flaccompagnon-services",
  "flaccompagnon-spectrogram",
@@ -4295,7 +4313,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
 dependencies = [
  "aws-lc-rs",
+ "log",
  "once_cell",
+ "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -4970,8 +4990,7 @@ dependencies = [
 [[package]]
 name = "symphonia-bundle-flac"
 version = "0.5.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c91565e180aea25d9b80a910c546802526ffd0072d0b8974e3ebe59b686c9976"
+source = "git+https://github.com/craft-and-code/aede?rev=87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95#87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95"
 dependencies = [
  "log",
  "symphonia-core",
@@ -4982,7 +5001,8 @@ dependencies = [
 [[package]]
 name = "symphonia-bundle-flac"
 version = "0.5.5"
-source = "git+https://github.com/craft-and-code/aede?rev=0dac46418e61904fb19c55bc65a982ab333d26d4#0dac46418e61904fb19c55bc65a982ab333d26d4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c91565e180aea25d9b80a910c546802526ffd0072d0b8974e3ebe59b686c9976"
 dependencies = [
  "log",
  "symphonia-core",
@@ -5046,8 +5066,7 @@ dependencies = [
 [[package]]
 name = "symphonia-codec-vorbis"
 version = "0.5.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f025837c309cd69ffef572750b4a2257b59552c5399a5e49707cc5b1b85d1c73"
+source = "git+https://github.com/craft-and-code/aede?rev=87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95#87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95"
 dependencies = [
  "log",
  "symphonia-core",
@@ -5057,7 +5076,8 @@ dependencies = [
 [[package]]
 name = "symphonia-codec-vorbis"
 version = "0.5.5"
-source = "git+https://github.com/craft-and-code/aede?rev=0dac46418e61904fb19c55bc65a982ab333d26d4#0dac46418e61904fb19c55bc65a982ab333d26d4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f025837c309cd69ffef572750b4a2257b59552c5399a5e49707cc5b1b85d1c73"
 dependencies = [
  "log",
  "symphonia-core",
@@ -5104,8 +5124,7 @@ dependencies = [
 [[package]]
 name = "symphonia-format-mkv"
 version = "0.5.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "122d786d2c43a49beb6f397551b4a050d8229eaa54c7ddf9ee4b98899b8742d0"
+source = "git+https://github.com/craft-and-code/aede?rev=87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95#87d27be2b4bbda4433e4fe9d6cc5a7614cab7b95"
 dependencies = [
  "lazy_static",
  "log",
@@ -5117,7 +5136,8 @@ dependencies = [
 [[package]]
 name = "symphonia-format-mkv"
 version = "0.5.5"
-source = "git+https://github.com/craft-and-code/aede?rev=0dac46418e61904fb19c55bc65a982ab333d26d4#0dac46418e61904fb19c55bc65a982ab333d26d4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "122d786d2c43a49beb6f397551b4a050d8229eaa54c7ddf9ee4b98899b8742d0"
 dependencies = [
  "lazy_static",
  "log",
@@ -6014,6 +6034,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
+name = "ureq"
+version = "3.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "972d7902c8735f2695410b8aed7df6ed12a47394aa1c8d7af49f0497b731a94d"
+dependencies = [
+ "base64 0.23.1",
+ "flate2",
+ "log",
+ "percent-encoding",
+ "rustls",
+ "rustls-pki-types",
+ "ureq-proto",
+ "utf8-zero",
+ "webpki-roots",
+]
+
+[[package]]
+name = "ureq-proto"
+version = "0.6.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f86fd172ccca569e458f61b6bdd6220965a9ef36e672a6852953b51a0e1583be"
+dependencies = [
+ "base64 0.23.1",
+ "http",
+ "httparse",
+ "log",
+]
+
+[[package]]
 name = "url"
 version = "2.5.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6037,6 +6086,12 @@ dependencies = [
  "serde",
  "url",
 ]
+
+[[package]]
+name = "utf8-zero"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b8c0a043c9540bae7c578c88f91dda8bd82e59ae27c21baca69c8b191aaf5a6e"
 
 [[package]]
 name = "utf8_iter"
@@ -6309,6 +6364,15 @@ name = "webpki-root-certs"
 version = "1.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "58ec80e73fd8baf57bf0d9615554c75348bda990d6d5bbeab964dd068319fecb"
+dependencies = [
+ "rustls-pki-types",
+]
+
+[[package]]
+name = "webpki-roots"
+version = "1.0.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1c1c8e20c8a38fc7d65abfe74eb7280e4aa667e8eec8bc84996d2874810748d9"
 dependencies = [
  "rustls-pki-types",
 ]

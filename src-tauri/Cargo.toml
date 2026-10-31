@@ -19,6 +19,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+aede-autoeq = { workspace = true, features = ["network"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 # OS media keys/Now Playing; zbus avoids an extra Linux libdbus build requirement.
