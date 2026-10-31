@@ -31,6 +31,12 @@ export interface EqControls {
 export interface EqView {
   version: number;
   editor_version?: number;
+  autoeq_catalogue?: {
+    version: number;
+    revision: string;
+    page_size: number;
+    max_query_bytes: number;
+  };
   max_import_bytes?: number;
   has_impulse?: boolean;
   preamp_db?: number;
@@ -101,4 +107,9 @@ export function parseReply(text: string): { document: string; view: EqView } {
   const document = JSON.stringify(result.profile);
   if (document.length > 4 * 1024 * 1024) throw Error("Profile exceeds 4 MiB.");
   return { document, view: parseView(JSON.stringify(result.view)) };
+}
+
+/** Display stored f32 controls without exposing binary conversion noise; data stays unchanged. */
+export function formatEqualizerNumber(value: number | undefined): string {
+  return value === undefined ? "?" : String(Number(value.toPrecision(7)));
 }

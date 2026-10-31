@@ -124,6 +124,25 @@ export class EqualizerController {
       },
     });
   }
+  /** Read-only service request; failed/stale searches never replace or invalidate a DSP draft. */
+  async query(operation: Record<string, unknown>): Promise<string | null> {
+    if (this.host.disabled() || this.current.busy || this.gesture || !this.current.document)
+      return null;
+    const fresh = this.ticket(),
+      document = this.current.document;
+    const request = JSON.stringify(structuredClone(operation));
+    this.set({ busy: true });
+    try {
+      if (!this.host.operate) throw Error("Profile editing requires the current Aède core.");
+      const result = await this.host.operate(document, request);
+      return fresh() ? result : null;
+    } catch (error) {
+      if (fresh()) throw error;
+      return null;
+    } finally {
+      if (fresh()) this.set({ busy: false });
+    }
+  }
   async operation(operation: Record<string, unknown>, key?: string) {
     const captured = structuredClone(operation);
     await this.enqueue({

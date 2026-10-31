@@ -1,6 +1,6 @@
 import { watchEqualizerValues } from "./equalizer-lifecycle";
 import { Index, onCleanup } from "solid-js";
-import type { EqView } from "./equalizer-view";
+import { formatEqualizerNumber as number, type EqView } from "./equalizer-view";
 import { PointDrag, plotPosition, pointerPosition } from "./equalizer-geometry";
 interface Props {
   view: EqView;
@@ -66,8 +66,6 @@ export function EqualizerPoints(props: Props) {
     <Index each={props.view.handles?.[props.channel] ?? []}>
       {(handle) => {
         const band = () => props.view.response.channels[props.channel]?.bands[handle().band];
-        const number = (value: number | undefined) =>
-          value === undefined ? "?" : String(Number(value.toPrecision(7)));
         const title = () =>
           `${props.label("Band")} ${handle().band + 1}: ${number(band()?.frequency_hz)} Hz, ${number(band()?.gain_db)} dB, Q ${number(band()?.q)}${handle().clipped ? ` · ${props.label("Outside displayed frequency range")}` : ""}`;
         return (

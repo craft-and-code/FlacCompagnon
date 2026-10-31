@@ -1,7 +1,7 @@
 import { createAutoEqInput } from "./autoeq-input";
 import { createSignal, For, Show } from "solid-js";
 import { Button } from "./Button";
-import type { EqView } from "./equalizer-view";
+import { formatEqualizerNumber, type EqView } from "./equalizer-view";
 import "./AutoEqImport.css";
 /** File picking and attribution entry only; the SDK parses, previews and validates. */
 export function AutoEqImport(props: {
@@ -52,7 +52,7 @@ export function AutoEqImport(props: {
         onInput={(e) => setText(e.currentTarget.value)}
       />
       <p>
-        {props.label("Global preamp preview")}: {props.view.preamp_db} dB
+        {props.label("Global preamp preview")}: {formatEqualizerNumber(props.view.preamp_db)} dB
       </p>
       <div class="autoeq-attribution">
         <For each={fields}>

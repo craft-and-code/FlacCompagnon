@@ -2,6 +2,7 @@ import { watchEqualizerValues } from "./equalizer-lifecycle";
 import { createSignal, onCleanup, Show, For } from "solid-js";
 import { Button } from "./Button";
 import { EqualizerController, type EqControls, type EqView } from "./equalizer-editor";
+import { AutoEqCatalogue } from "./AutoEqCatalogue";
 import { AutoEqImport } from "./AutoEqImport";
 import { EqualizerCurve } from "./EqualizerCurve";
 import { EqualizerBands } from "./EqualizerBands";
@@ -200,6 +201,16 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
                   "Drag points to change frequency and gain. Arrow keys adjust them; Shift is finer, Alt+Up/Down adjusts Q. Escape cancels a drag.",
                 )}
               </p>
+              <Show when={view().autoeq_catalogue?.version === 1}>
+                <AutoEqCatalogue
+                  view={view()}
+                  channel={channel()}
+                  disabled={disabled()}
+                  label={label}
+                  query={(request) => model.query(request)}
+                  download={(request) => void model.operation(request)}
+                />
+              </Show>
               <AutoEqImport
                 view={view()}
                 channel={channel()}

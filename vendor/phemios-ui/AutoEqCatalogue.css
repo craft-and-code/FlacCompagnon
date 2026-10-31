@@ -1,0 +1,13 @@
+.autoeq-catalogue {
+  margin-block: 0.75rem;
+}
+.autoeq-catalogue-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+  margin-block: var(--control-gap);
+}
+.autoeq-catalogue select {
+  max-width: 100%;
+}
