@@ -85,6 +85,7 @@ pub struct Finished {
 /// PCM RMS display level. DoP has no decoded PCM meter and reports zero.
 #[derive(Clone, Serialize)]
 pub struct Level {
+    pub evidence: Option<serde_json::Value>,
     pub request_id: u64,
     pub level: f32,
     pub feedback: Option<serde_json::Value>,

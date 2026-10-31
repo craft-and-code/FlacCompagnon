@@ -129,6 +129,19 @@ impl Session {
             }
         }
     }
+    pub fn evidence(&self) -> Option<serde_json::Value> {
+        match self {
+            Self::Pcm { player, .. } => Some(aede_audio::integrity::evidence_json(
+                player
+                    .source_integrity()
+                    .as_ref()
+                    .map(aede_audio::integrity::source_report_json),
+                None,
+                Some(player.output_health()),
+            )),
+            Self::Dop(_) => None,
+        }
+    }
     pub fn dsp_diagnostics(&self) -> Option<aede_audio::dsp::effects::DspDiagnostics> {
         match self {
             Self::Pcm { player, .. } => player.dsp_diagnostics(),

@@ -161,6 +161,7 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
             let _ = app.emit(
                 "playback://level",
                 Level {
+                    evidence: player.evidence(),
                     request_id: owner,
                     level: snapshot.level,
                     feedback: player
