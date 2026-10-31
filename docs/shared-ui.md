@@ -55,3 +55,5 @@ File read/UTF-8/budget errors prevent previewing earlier input until the user ex
 ### Shared AutoEq discovery
 
 The canonical catalogue component adds explicit search, measurement-variant selection, pagination, refresh and download/preview. Search terms are matched locally against a pinned index; selected public files are resolved by Aède. Source URLs, immutable revision and copyright/licence notices survive profile export. Search errors and retired replies cannot replace a valid DSP draft. Viewing an album or starting playback never fetches this catalogue. The complete interface is the same recorded source as Phémios.
+
+The canonical advanced-effects controls, IR plots and produced-PCM observer are synchronized with the equalizer. The snapshot contains 43 files. Native adapters forward only the generic profile operation and existing level payload; DSP validation and response/meter calculations stay in Aède.

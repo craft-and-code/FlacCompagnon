@@ -187,3 +187,9 @@ Preview now uses the same optional generic profile `operation` as Phémios. `Pla
 ## Explicit AutoEq catalogue
 
 The native profile bridge now delegates to `aede-autoeq::editor_reply`. Its optional `network` feature reuses the approved `ureq` 3.4 client; no HTTP client, index parser, download URL policy, cache or importer is reimplemented in this App. Normal profile inspection remains pure. Only explicit catalogue search/refresh or prepared-profile download can contact the pinned official source. Cached data is shared with Aède and Phémios and remains usable offline. Download previews still require explicit Apply, and the shared SDK enforces channel/IR consent and actual output-clock admission.
+
+## Advanced output inspection and generated PCM
+
+The shared profile editor now includes advanced crossfeed cutoff/feed attenuation/linked or manual compensation and three recipes, protection settings and actual rate-adapted IR summary/envelope/frequency response. The generic profile bridge remains the only effect-edit command; complete-profile import can carry a portable IR. Edits remain a draft until Apply and take effect at the next output opening.
+
+The SDK minimal-player worker exposes generated-PCM observations without callback locks or IPC. The existing owner-scoped level event carries the shared optional feedback document, serialized by Aède. The canonical observer/hook handles parsing, late subscriptions, owner replacement and pause/DoP retirement. RMS uses a 100 ms exponential window; sample/true peaks and maximum reduction accumulate since opening. Displayed local source gain includes locally resolved normalization, preamp and preventive attenuation; server-applied gain is never applied twice. Produced PCM can lead listening by the queue depth; the counters do not measure DAC latency or modify analysis reports. No App or embedded engine is rebuilt.
