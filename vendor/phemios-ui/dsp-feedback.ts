@@ -15,6 +15,8 @@ export interface DspFeedback {
   measured_peak: boolean;
   guarded_samples: number;
   limiter_latency_frames: number;
+  filter_transition_frames?: number;
+  live_filter_headroom_db?: number;
   convolution_quantum_frames: number;
   convolution_tail_frames: number;
   limiter: {
@@ -44,6 +46,10 @@ export function parseDspFeedback(value: unknown): DspFeedback | null {
       v.convolution_tail_frames,
     ].every((n) => Number.isSafeInteger(n) && n >= 0) ||
     ![v.volume_db, v.source_gain_db, v.preventive_headroom_db].every(db) ||
+    (v.filter_transition_frames !== undefined &&
+      (!Number.isSafeInteger(v.filter_transition_frames) || v.filter_transition_frames < 0)) ||
+    (v.live_filter_headroom_db !== undefined &&
+      (!finite(v.live_filter_headroom_db) || v.live_filter_headroom_db > 0)) ||
     typeof v.measured_peak !== "boolean" ||
     ![v.input_rms_dbfs, v.output_rms_dbfs, v.input_peak_dbfs, v.output_peak_dbfs].every(
       (a) => Array.isArray(a) && a.length === 2 && a.every(db),

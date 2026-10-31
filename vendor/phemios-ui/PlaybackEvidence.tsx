@@ -53,6 +53,16 @@ export function PlaybackEvidence(props: {
                     {((1000 * o().queued_frames) / o().sample_rate).toFixed(0)} /{" "}
                     {((1000 * o().capacity_frames) / o().sample_rate).toFixed(0)}
                   </dd>
+                  <Show when={o().device_latency}>
+                    {(latency) => (
+                      <>
+                        <dt>{props.label("Driver output delay estimate (ms)")}</dt>
+                        <dd>{latency().delay_ms.toFixed(2)}</dd>
+                        <dt>{props.label("Device callback block (ms)")}</dt>
+                        <dd>{latency().callback_ms.toFixed(2)}</dd>
+                      </>
+                    )}
+                  </Show>
                   <dt>{props.label("Missing source frames / driver underruns")}</dt>
                   <dd>
                     {o().underrun_frames} / {o().driver_xruns}

@@ -79,6 +79,11 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
           {label("Apply to playback")}
         </Button>
       </div>
+      <p>
+        {label(
+          "Compatible filter changes use a short transition. Gain, protection and output changes apply when playback reopens.",
+        )}
+      </p>
       <Show when={state().error}>
         <p role="alert">{state().error}</p>
       </Show>

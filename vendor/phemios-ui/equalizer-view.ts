@@ -8,6 +8,8 @@ export interface PointHandle {
   move_y: boolean;
   adjust_q: boolean;
   clipped: boolean;
+  q_left?: number | null;
+  q_right?: number | null;
 }
 export interface CorrectionView {
   metadata: Record<string, string | string[] | null>;
@@ -93,6 +95,29 @@ export function parseView(text: string): EqView {
     )
   )
     throw Error("Equalizer inspection requires the current Aède core.");
+  if (
+    value.handles !== undefined &&
+    (!Array.isArray(value.handles) ||
+      value.handles.length !== 2 ||
+      !value.handles.every(
+        (channel, c) =>
+          Array.isArray(channel) &&
+          channel.length <= 32 &&
+          channel.every(
+            (h) =>
+              Number.isInteger(h.band) &&
+              h.band >= 0 &&
+              h.band < value.response.channels[c]!.bands.length &&
+              [h.x, h.y].every((v) => Number.isFinite(v) && v >= 0 && v <= 1) &&
+              [h.move_x, h.move_y, h.adjust_q, h.clipped].every((v) => typeof v === "boolean") &&
+              [h.q_left, h.q_right].every(
+                (v) =>
+                  v == null || (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1),
+              ),
+          ),
+      ))
+  )
+    throw Error("Invalid equalizer parameter handles.");
   if (value.effects !== undefined) parseEffectsView(value.effects);
   return value;
 }

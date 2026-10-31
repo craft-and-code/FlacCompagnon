@@ -55,6 +55,16 @@ export function DspFeedback(props: {
               </dd>
               <dt>{label("Final guard interventions")}</dt>
               <dd>{d().guarded_samples}</dd>
+              <Show when={d().live_filter_headroom_db !== undefined}>
+                <dt>{label("Live filter target headroom")}</dt>
+                <dd>{(d().live_filter_headroom_db ?? 0).toFixed(2)} dB</dd>
+              </Show>
+              <Show when={(d().filter_transition_frames ?? 0) > 0}>
+                <dt>{label("Filter transition remaining")}</dt>
+                <dd>
+                  {d().filter_transition_frames} {label("frames")}
+                </dd>
+              </Show>
               <dt>{label("Limiter latency")}</dt>
               <dd>{((d().limiter_latency_frames * 1000) / d().sample_rate).toFixed(2)} ms</dd>
               <dt>{label("Convolution processing quantum")}</dt>

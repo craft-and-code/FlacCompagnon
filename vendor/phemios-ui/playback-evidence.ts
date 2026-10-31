@@ -29,6 +29,12 @@ export interface PlaybackEvidence {
     queued_frames: number;
     underrun_frames: number;
     driver_xruns: number;
+    device_latency?: {
+      scope: "driver_callback_to_playback";
+      delay_ms: number;
+      callback_frames: number;
+      callback_ms: number;
+    } | null;
   } | null;
 }
 export function parsePlaybackEvidence(value: unknown): PlaybackEvidence | null {
@@ -80,7 +86,16 @@ export function parsePlaybackEvidence(value: unknown): PlaybackEvidence | null {
           v.output.driver_xruns,
         ].every(count) &&
         v.output.sample_rate > 0 &&
-        v.output.capacity_frames >= v.output.queued_frames)
+        v.output.capacity_frames >= v.output.queued_frames &&
+        (v.output.device_latency == null ||
+          (v.output.device_latency.scope === "driver_callback_to_playback" &&
+            Number.isFinite(v.output.device_latency.delay_ms) &&
+            v.output.device_latency.delay_ms > 0 &&
+            v.output.device_latency.delay_ms <= 10000 &&
+            count(v.output.device_latency.callback_frames) &&
+            v.output.device_latency.callback_frames > 0 &&
+            Number.isFinite(v.output.device_latency.callback_ms) &&
+            v.output.device_latency.callback_ms > 0)))
     )
   )
     throw new Error("Invalid playback evidence");
