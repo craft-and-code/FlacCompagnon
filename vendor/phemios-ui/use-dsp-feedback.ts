@@ -59,10 +59,14 @@ export function createDspFeedback(
         });
         onCleanup(() => {
           retired = true;
-          void subscription.then(
-            (close) => close(),
-            () => {},
-          );
+          void subscription
+            .then(
+              (close) => close(),
+              () => {},
+            )
+            .catch((error) =>
+              console.warn("Unable to release the retired DSP feedback listener.", error),
+            );
         });
       },
     ),
