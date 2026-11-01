@@ -1,5 +1,7 @@
 /** Renderer data only; ranges and prepared filter responses come from Aède. */
 export interface CrossfeedConfig {
+  delay_us?: number;
+  slope_db_oct?: number;
   cutoff_hz: number;
   feed_db: number;
   direct_db: number | null;
@@ -28,6 +30,9 @@ export interface EffectsView {
   };
   normalize?: string;
   normalization_modes?: string[];
+  equalizer_compensation?: boolean;
+  equalizer_compensation_db?: number;
+  slopes_db_oct?: number[];
   version: number;
   sample_rate: number;
   crossfeed: number;
@@ -36,7 +41,9 @@ export interface EffectsView {
   direct_attenuation_db: number;
   high_cutoff_hz: number;
   crossfeed_presets: { id: string; config: CrossfeedConfig }[];
-  limits: Record<"cutoff_hz" | "feed_db" | "direct_db" | "strength", [number, number]>;
+  limits: Record<"cutoff_hz" | "feed_db" | "direct_db" | "strength", [number, number]> & {
+    delay_us?: [number, number];
+  };
   true_peak: boolean;
   ceiling_db: number;
   ceiling_db_limits: [number, number];
@@ -80,6 +87,26 @@ export function parseEffectsView(value: unknown): EffectsView {
     ].every(finite)
   )
     throw Error("DSP inspection requires the current Aède core.");
+  if (
+    v.crossfeed_config.delay_us !== undefined ||
+    v.crossfeed_config.slope_db_oct !== undefined ||
+    v.equalizer_compensation !== undefined ||
+    v.slopes_db_oct !== undefined
+  ) {
+    if (
+      !finite(v.crossfeed_config.delay_us) ||
+      !Number.isInteger(v.crossfeed_config.slope_db_oct) ||
+      !numbers(v.limits.delay_us, 2) ||
+      !Array.isArray(v.slopes_db_oct) ||
+      v.slopes_db_oct.length < 1 ||
+      v.slopes_db_oct.length > 16 ||
+      !v.slopes_db_oct.every(Number.isSafeInteger) ||
+      !v.slopes_db_oct.includes(v.crossfeed_config.slope_db_oct ?? -1) ||
+      typeof v.equalizer_compensation !== "boolean" ||
+      !finite(v.equalizer_compensation_db)
+    )
+      throw Error("Invalid shared crossfeed/level controls.");
+  }
   const ir = v.impulse;
   if (
     ir !== null &&

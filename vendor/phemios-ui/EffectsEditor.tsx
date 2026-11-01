@@ -13,16 +13,16 @@ export function EffectsEditor(props: {
 }) {
   const patch = (settings: Record<string, unknown>) =>
     props.operate({ action: "effects_patch", settings });
-  const control = (key: "cutoff_hz" | "feed_db", label: string, step: number) => (
+  const control = (key: "cutoff_hz" | "feed_db" | "delay_us", label: string, step: number) => (
     <label>
       {props.label(label)}{" "}
       <input
         type="number"
         aria-label={props.label(label)}
-        min={props.view.limits[key][0]}
-        max={props.view.limits[key][1]}
+        min={props.view.limits[key]?.[0]}
+        max={props.view.limits[key]?.[1]}
         step={step}
-        value={number(props.view.crossfeed_config[key])}
+        value={number(props.view.crossfeed_config[key] ?? 0)}
         disabled={props.disabled}
         onChange={(e) => patch({ crossfeed_config: { [key]: Number(e.currentTarget.value) } })}
       />
@@ -74,6 +74,23 @@ export function EffectsEditor(props: {
           </label>
           {control("cutoff_hz", "Crossfeed cutoff (Hz)", 1)}
           {control("feed_db", "Opposite-channel attenuation (dB)", 0.1)}
+          <Show when={props.view.limits.delay_us}>
+            {control("delay_us", "Opposite-ear delay (µs)", 1)}
+            <label>
+              {props.label("Head-shadow slope (dB/octave)")}{" "}
+              <select
+                aria-label={props.label("Head-shadow slope (dB/octave)")}
+                value={props.view.crossfeed_config.slope_db_oct}
+                onChange={(e) =>
+                  patch({ crossfeed_config: { slope_db_oct: Number(e.currentTarget.value) } })
+                }
+              >
+                <For each={props.view.slopes_db_oct}>
+                  {(slope) => <option value={slope}>{slope}</option>}
+                </For>
+              </select>
+            </label>
+          </Show>
           <label>
             <input
               type="checkbox"
@@ -109,6 +126,28 @@ export function EffectsEditor(props: {
             )}
           </p>
         </fieldset>
+        <Show when={typeof props.view.equalizer_compensation === "boolean"}>
+          <fieldset disabled={props.disabled}>
+            <legend>{props.label("EQ level compensation")}</legend>
+            <label>
+              <input
+                type="checkbox"
+                checked={props.view.equalizer_compensation}
+                onChange={(e) => patch({ equalizer_compensation: e.currentTarget.checked })}
+              />
+              {props.label("Match estimated EQ level")}
+            </label>
+            <p>
+              {props.label("Prepared compensation (dB)")}:{" "}
+              {number(props.view.equalizer_compensation_db ?? 0)}
+            </p>
+            <p>
+              {props.label(
+                "Fixed pink-spectrum estimate, bounded to ±12 dB. Programme loudness can differ; clipping protection takes priority.",
+              )}
+            </p>
+          </fieldset>
+        </Show>
         <fieldset disabled={props.disabled}>
           <legend>{props.label("True-peak protection")}</legend>
           <label>
