@@ -74,6 +74,14 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
     let mut cleanup_fault: Option<String> = None;
     loop {
         match rx.recv_timeout(EMIT_INTERVAL) {
+            Ok(Cmd::Quiet(stop, reply)) => {
+                media_controls::publish(&app, stop, State::Stopped, None);
+                let result =
+                    quiet::confirm(REQUEST_SEQ.is_current(stop), &mut cleanup_fault, || {
+                        clear_current(&mut current, &REQUEST_SEQ, stop, Session::close)
+                    });
+                let _ = reply.send(result);
+            }
             Ok(Cmd::Stop(stop)) => {
                 media_controls::publish(&app, stop, State::Stopped, None);
                 let owner = current.as_ref().map(|(_, id)| *id).unwrap_or(0);
@@ -121,7 +129,7 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                 if !REQUEST_SEQ.is_current(id) {
                     continue;
                 }
-                let result = (|| {
+                let result = quiet::start(aede_audio::room_capture::admit_playback, || {
                     if let Some(error) = cleanup_fault.take() {
                         return Err(error);
                     }
@@ -154,7 +162,7 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                     );
                     current = Some((player, id));
                     Ok(())
-                })();
+                });
                 if let Err(message) = result {
                     fail(&app, id, message);
                 }

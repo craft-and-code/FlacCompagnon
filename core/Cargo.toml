@@ -39,7 +39,7 @@ tempfile = "3"    # atomic report replacement beside its destination
 libc = "0.2"     # nonblocking, no-follow opens for untrusted report paths
 
 [dev-dependencies]
-aede-audio = { workspace = true, features = ["output", "profiles-json", "loudness", "integer-output"] }
+aede-audio = { workspace = true, features = ["output", "room-capture", "profiles-json", "loudness", "integer-output"] }
 rustfft = "6"     # synthesize truly band-limited test signals (inverse FFT)
 flacenc = "0.5"   # reference encoder for FLAC decoder tests
 hound = "3"      # independent WAV fixtures for decoder tests

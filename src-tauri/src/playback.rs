@@ -16,6 +16,8 @@ use tauri::{AppHandle, Emitter};
 mod engine;
 #[path = "playback/gain.rs"]
 mod gain;
+#[path = "playback/quiet.rs"]
+mod quiet;
 pub use gain::GainSettings;
 #[path = "playback/options.rs"]
 mod options;
@@ -32,6 +34,7 @@ pub use options::{Device, OutputSettings, Transport};
 enum Cmd {
     Play(PathBuf, OutputSettings, u64),
     Stop(u64),
+    Quiet(u64, mpsc::Sender<Result<(), String>>),
     Pause(u64),
     Resume(u64),
     Seek(u64, f64),
@@ -145,6 +148,7 @@ fn control_current<P>(
 /// Queue a Play and return its identity immediately. Started/error events carry
 /// the eventual open result, even if it arrives before the IPC acknowledgement.
 pub fn request_play(path: PathBuf, options: OutputSettings) -> Result<u64, String> {
+    aede_audio::room_capture::admit_playback()?;
     let sender = SENDER.get().ok_or("Playback engine not started.")?;
     let id = REQUEST_SEQ.next();
     sender
@@ -219,3 +223,17 @@ pub fn devices() -> Result<Vec<Device>, String> {
 #[cfg(test)]
 #[path = "../tests/unit/playback.rs"]
 mod tests;
+
+/// Wait for confirmed output cleanup before emitting a measurement signal.
+pub fn stop_for_measurement() -> Result<(), String> {
+    let Some(sender) = SENDER.get() else {
+        return Ok(());
+    };
+    let (send, receive) = mpsc::channel();
+    sender
+        .send(Cmd::Quiet(REQUEST_SEQ.next(), send))
+        .map_err(|_| "Playback engine is not running.".to_string())?;
+    receive
+        .recv_timeout(Duration::from_secs(5))
+        .map_err(|_| "Music stop was not acknowledged.".to_string())?
+}

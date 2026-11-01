@@ -79,11 +79,16 @@ pub async fn playback_profile(
             })
             .to_string());
         }
-        aede_autoeq::editor_reply(
-            &aede_audio::playback::PlaybackProfile::from_json(&document)?,
+        let profile = aede_audio::playback::PlaybackProfile::from_json(&document)?;
+        if let Some(reply) = aede_audio::room_capture::editor_reply_with_quiet(
+            &profile,
             response_rate,
             operation.as_deref(),
-        )
+            playback::stop_for_measurement,
+        )? {
+            return Ok(reply);
+        }
+        aede_autoeq::editor_reply(&profile, response_rate, operation.as_deref())
     })
     .await
     .map_err(|error| error.to_string())?
