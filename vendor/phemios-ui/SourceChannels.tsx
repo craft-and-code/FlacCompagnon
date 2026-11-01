@@ -35,10 +35,10 @@ export function SourceChannels(props: {
     props.operation({ action: "pre_patch", channel: selected(), channel_settings });
   return (
     <details class="effects-editor source-channels">
-      <summary>{props.label("Source channels before stereo downmix")}</summary>
+      <summary>{props.label("Source channels before output mapping")}</summary>
       <p>
         {props.label(
-          "Choose the exact source speaker layout. Other layouts are refused. Source changes apply when playback reopens; output remains stereo.",
+          "Choose the exact source speaker layout. Other layouts are refused. Source changes apply when playback reopens; compatible outputs preserve up to eight channels.",
         )}
       </p>
       <fieldset disabled={props.disabled}>

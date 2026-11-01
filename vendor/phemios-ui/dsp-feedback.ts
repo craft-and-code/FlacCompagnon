@@ -3,6 +3,7 @@ export interface DspFeedback {
   version: number;
   stage: "produced_pcm";
   sample_rate: number;
+  output_channels?: number;
   input_frames: number;
   output_frames: number;
   input_rms_dbfs: (number | null)[];
@@ -34,6 +35,8 @@ export function parseDspFeedback(value: unknown): DspFeedback | null {
   if (
     v.version !== 1 ||
     v.stage !== "produced_pcm" ||
+    (v.output_channels !== undefined &&
+      (!Number.isInteger(v.output_channels) || v.output_channels < 2 || v.output_channels > 8)) ||
     !finite(v.sample_rate) ||
     v.sample_rate < 8000 ||
     v.sample_rate > 384000 ||

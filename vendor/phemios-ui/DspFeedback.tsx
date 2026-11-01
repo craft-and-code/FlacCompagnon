@@ -32,7 +32,12 @@ export function DspFeedback(props: {
                 "Generated PCM may lead listening by the queue depth. Input includes local source gain and volume; output follows protection.",
               )}
             </p>
+            <Show when={(d().output_channels ?? 2) > 2}>
+              <p>{label("Meters show the front pair; the limiter covers all output channels.")}</p>
+            </Show>
             <dl>
+              <dt>{label("DSP output channels")}</dt>
+              <dd>{d().output_channels ?? 2}</dd>
               <dt>{label("DSP input RMS L/R")}</dt>
               <dd>{pair(d().input_rms_dbfs)} dBFS</dd>
               <dt>{label("DSP output RMS L/R")}</dt>
