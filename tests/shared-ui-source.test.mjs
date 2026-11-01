@@ -8,7 +8,7 @@ test("shared UI snapshot is complete, recorded and uses the consumer's Solid/Luc
     execFileSync(process.execPath, ["scripts/sync-phemios-ui.mjs", "--check"], {
       encoding: "utf8",
     }),
-    /all 46 source files match/,
+    /all 53 source files match/,
   );
   const manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url)));
   const shared = JSON.parse(

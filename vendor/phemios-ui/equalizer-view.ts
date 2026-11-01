@@ -1,3 +1,5 @@
+import type { RoomControls } from "./RoomCorrection";
+import type { SourceView } from "./SourceChannels";
 import { parseEffectsView, type EffectsView } from "./effects-view";
 /** Data projected by Aède; no filter or parameter-coordinate mathematics lives here. */
 export interface PointHandle {
@@ -32,6 +34,8 @@ export interface EqControls {
   right: EqControls | null;
 }
 export interface EqView {
+  room?: RoomControls;
+  source_channels?: SourceView;
   version: number;
   editor_version?: number;
   effects?: EffectsView;

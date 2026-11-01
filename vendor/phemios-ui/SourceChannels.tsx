@@ -1,0 +1,180 @@
+import { createSignal, For, Show } from "solid-js";
+import { Button } from "./Button";
+import { SourceChannelFilters } from "./SourceChannelFilters";
+import type { EqControls, EqView } from "./equalizer-view";
+export interface SourceChannel {
+  gain_db: number;
+  inverted: boolean;
+  delay_ms: number;
+  equalizer: EqControls;
+  has_impulse: boolean;
+}
+export interface SourceView {
+  profile: {
+    enabled: boolean;
+    layout_mask: number;
+    matrix: number[][];
+    channels: SourceChannel[];
+  } | null;
+  layouts: { mask: number; name: string }[];
+  roles: string[] | null;
+  limits: Record<string, [number, number]>;
+}
+/** Controls describe the source mask; the SDK rejects a different actual source layout. */
+export function SourceChannels(props: {
+  view: SourceView;
+  equalizer: EqView;
+  disabled: boolean;
+  label: (s: string) => string;
+  operation: (r: Record<string, unknown>) => void;
+}) {
+  const [layout, setLayout] = createSignal(63),
+    [channel, setChannel] = createSignal(0);
+  const selected = () => Math.min(channel(), (props.view.profile?.channels.length ?? 1) - 1);
+  const patch = (channel_settings: Record<string, unknown>) =>
+    props.operation({ action: "pre_patch", channel: selected(), channel_settings });
+  return (
+    <details class="effects-editor source-channels">
+      <summary>{props.label("Source channels before stereo downmix")}</summary>
+      <p>
+        {props.label(
+          "Choose the exact source speaker layout. Other layouts are refused. Source changes apply when playback reopens; output remains stereo.",
+        )}
+      </p>
+      <fieldset disabled={props.disabled}>
+        <select
+          aria-label={props.label("Source speaker layout")}
+          value={layout()}
+          onChange={(e) => setLayout(Number(e.currentTarget.value))}
+        >
+          <For each={props.view.layouts}>{(v) => <option value={v.mask}>{v.name}</option>}</For>
+        </select>
+        <Button
+          type="button"
+          disabled={!!props.view.profile}
+          onClick={() => props.operation({ action: "pre_setup", layout_mask: layout() })}
+        >
+          {props.label("Create source-channel settings")}
+        </Button>
+        <Show when={props.view.profile}>
+          {(p) => (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={p().enabled}
+                  onChange={(e) =>
+                    props.operation({
+                      action: "pre_patch",
+                      settings: { enabled: e.currentTarget.checked },
+                    })
+                  }
+                />
+                {props.label("Enabled")}
+              </label>
+              <Button
+                type="button"
+                onClick={() => props.operation({ action: "pre_replace", profile: null })}
+              >
+                {props.label("Remove source-channel settings")}
+              </Button>
+              <select
+                aria-label={props.label("Source channel")}
+                value={selected()}
+                onChange={(e) => setChannel(Number(e.currentTarget.value))}
+              >
+                <For each={props.view.roles ?? []}>
+                  {(role, i) => <option value={i()}>{role}</option>}
+                </For>
+              </select>
+              <Show when={p().channels[selected()]}>
+                {(c) => (
+                  <>
+                    <label>
+                      {props.label("Gain")} dB{" "}
+                      <input
+                        type="number"
+                        min={props.view.limits.gain_db?.[0]}
+                        max={props.view.limits.gain_db?.[1]}
+                        step="0.1"
+                        value={c().gain_db}
+                        onChange={(e) => patch({ gain_db: Number(e.currentTarget.value) })}
+                      />
+                    </label>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={c().inverted}
+                        onChange={(e) => patch({ inverted: e.currentTarget.checked })}
+                      />
+                      {props.label("Invert polarity")}
+                    </label>
+                    <label>
+                      {props.label("Channel delay")} ms{" "}
+                      <input
+                        type="number"
+                        min="0"
+                        max={props.view.limits.delay_ms?.[1]}
+                        step="0.01"
+                        value={c().delay_ms}
+                        onChange={(e) => patch({ delay_ms: Number(e.currentTarget.value) })}
+                      />
+                    </label>
+                    <SourceChannelFilters
+                      channel={c()}
+                      view={props.equalizer}
+                      label={props.label}
+                      patch={patch}
+                    />
+                  </>
+                )}
+              </Show>
+              <details class="routing-matrix">
+                <summary>
+                  {props.label("Routing matrix (rows: destination, columns: source)")}
+                </summary>
+                <table>
+                  <thead>
+                    <tr>
+                      <th />
+                      <For each={props.view.roles ?? []}>{(r) => <th>{r}</th>}</For>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <For each={p().matrix}>
+                      {(row, i) => (
+                        <tr>
+                          <th>{props.view.roles?.[i()]}</th>
+                          <For each={row}>
+                            {(value, j) => (
+                              <td>
+                                <input
+                                  type="number"
+                                  aria-label={`${props.view.roles?.[i()]} ← ${props.view.roles?.[j()]}`}
+                                  min="-2"
+                                  max="2"
+                                  step="0.1"
+                                  value={value}
+                                  onChange={(e) => {
+                                    const matrix = structuredClone(p().matrix);
+                                    const r = matrix[i()];
+                                    if (r) r[j()] = Number(e.currentTarget.value);
+                                    props.operation({ action: "pre_patch", settings: { matrix } });
+                                  }}
+                                />
+                              </td>
+                            )}
+                          </For>
+                        </tr>
+                      )}
+                    </For>
+                  </tbody>
+                </table>
+              </details>
+            </>
+          )}
+        </Show>
+      </fieldset>
+    </details>
+  );
+}

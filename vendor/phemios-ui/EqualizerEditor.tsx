@@ -2,6 +2,8 @@ import { watchEqualizerValues } from "./equalizer-lifecycle";
 import { createSignal, onCleanup, Show, For } from "solid-js";
 import { Button } from "./Button";
 import { EqualizerController, type EqControls, type EqView } from "./equalizer-editor";
+import { RoomCorrection } from "./RoomCorrection";
+import { SourceChannels } from "./SourceChannels";
 import { EffectsEditor } from "./EffectsEditor";
 import { AutoEqCatalogue } from "./AutoEqCatalogue";
 import { AutoEqImport } from "./AutoEqImport";
@@ -34,10 +36,12 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
     (next) => setState(next),
   );
   const [state, setState] = createSignal(model.state),
-    [channel, setChannel] = createSignal(0);
+    [channel, setChannel] = createSignal(0),
+    [roomBusy, setRoomBusy] = createSignal(false);
   const label = (text: string) => props.label?.(text) ?? text;
-  const disabled = () => Boolean(props.disabled || state().busy || state().gesturing);
-  const controlsDisabled = () => Boolean(props.disabled || (state().busy && !state().inspecting));
+  const disabled = () => Boolean(props.disabled || state().busy || state().gesturing || roomBusy());
+  const controlsDisabled = () =>
+    Boolean(props.disabled || roomBusy() || (state().busy && !state().inspecting));
   const formsDisabled = () => controlsDisabled() || state().gesturing;
   watchEqualizerValues([() => props.scope, () => Boolean(props.disabled)], () => {
     model.retire();
@@ -233,6 +237,27 @@ export function EqualizerEditor(props: EqualizerEditorProps) {
                 disabled={disabled()}
                 label={label}
                 import={(request) => void model.operation(request)}
+              />
+            </Show>
+            <Show when={view().room && props.operate && state().document}>
+              <RoomCorrection
+                document={state().document!}
+                controls={view().room!}
+                rate={state().rate}
+                disabled={Boolean(props.disabled || state().busy || state().gesturing)}
+                label={label}
+                service={(request) => props.operate!(state().document!, JSON.stringify(request))}
+                operation={(request) => void model.operation(request)}
+                busy={setRoomBusy}
+              />
+            </Show>
+            <Show when={view().source_channels}>
+              <SourceChannels
+                view={view().source_channels!}
+                equalizer={view()}
+                disabled={formsDisabled()}
+                label={label}
+                operation={(request) => void model.operation(request)}
               />
             </Show>
             <EqualizerBands

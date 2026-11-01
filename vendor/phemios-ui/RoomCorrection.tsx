@@ -1,0 +1,205 @@
+import { createEffect, createSignal, on, onCleanup, Show, For } from "solid-js";
+import "./RoomCorrection.css";
+import { Button } from "./Button";
+import { RoomMicrophone } from "./RoomMicrophone";
+import { RoomPreview, type RoomPreviewData } from "./RoomPreview";
+export interface RoomControls {
+  target: Record<string, number>;
+  limits: Record<string, [number, number]>;
+}
+/** Aède performs acquisition, validation and filter fitting; this view retains an unapplied preview. */
+export function RoomCorrection(props: {
+  document: string;
+  controls: RoomControls;
+  rate: number;
+  disabled: boolean;
+  label: (s: string) => string;
+  service: (request: Record<string, unknown>) => Promise<string>;
+  operation: (request: Record<string, unknown>) => void;
+  busy: (busy: boolean) => void;
+}) {
+  const [target, setTarget] = createSignal({ ...props.controls.target }),
+    [text, setText] = createSignal(""),
+    [source, setSource] = createSignal("user_import"),
+    [channel, setChannel] = createSignal(0),
+    [combine, setCombine] = createSignal(false),
+    [busy, setBusy] = createSignal(false),
+    [error, setError] = createSignal(""),
+    [microBusy, setMicroBusy] = createSignal(false),
+    [preview, setPreview] = createSignal<RoomPreviewData | null>(null),
+    [request, setRequest] = createSignal<Record<string, unknown> | null>(null);
+  let epoch = 0;
+  const retire = () => {
+    epoch++;
+    setBusy(false);
+    props.busy(false);
+    setPreview(null);
+    setRequest(null);
+  };
+  createEffect(on(() => props.document, retire, { defer: true }));
+  onCleanup(retire);
+  const changed = () => {
+    epoch++;
+    setPreview(null);
+    setRequest(null);
+  };
+  const run = async (action: () => Promise<void>) => {
+    const owner = ++epoch;
+    setBusy(true);
+    props.busy(true);
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      if (owner === epoch) setError(String(e));
+    } finally {
+      if (owner === epoch) {
+        setBusy(false);
+        props.busy(false);
+      }
+    }
+  };
+  const inspect = async () => {
+    const owner = epoch,
+      operation = {
+        action: "room_preview",
+        sample_rate: props.rate,
+        channel: channel(),
+        text: text(),
+        source: source(),
+        target: target(),
+        combine_impulse: combine(),
+      };
+    const reply = JSON.parse(await props.service(operation)) as { room_preview: RoomPreviewData };
+    if (owner === epoch) {
+      setPreview(reply.room_preview);
+      setRequest(operation);
+    }
+  };
+  const read = async (file: File) => {
+    if (file.size > 256 * 1024) throw Error(props.label("Measurement exceeds 256 KiB."));
+    const owner = epoch,
+      value = await file.text();
+    if (owner === epoch) {
+      setPreview(null);
+      setRequest(null);
+      setText(value);
+      setSource("user_import");
+    }
+  };
+  return (
+    <details class="effects-editor room-correction">
+      <summary>{props.label("Guided room correction")}</summary>
+      <p>
+        {props.label(
+          "Measure one speaker at a time. Preview magnitude correction before applying it. Physical acoustic validation remains necessary.",
+        )}
+      </p>
+      <fieldset disabled={props.disabled || busy() || microBusy()}>
+        <legend>{props.label("Measurement")}</legend>
+        <label>
+          {props.label("Speaker")}{" "}
+          <select
+            value={channel()}
+            onChange={(e) => {
+              changed();
+              setChannel(Number(e.currentTarget.value));
+            }}
+          >
+            <option value="0">{props.label("Left channel")}</option>
+            <option value="1">{props.label("Right channel")}</option>
+          </select>
+        </label>
+        <label>
+          {props.label("Import measurement (Hz dB)")}{" "}
+          <input
+            type="file"
+            accept=".txt,.frd"
+            onChange={(e) => {
+              const f = e.currentTarget.files?.[0];
+              if (f) void run(() => read(f));
+              e.currentTarget.value = "";
+            }}
+          />
+        </label>
+        <textarea
+          aria-label={props.label("Measurement text")}
+          value={text()}
+          onInput={(e) => {
+            changed();
+            setSource("user_import");
+            setText(e.currentTarget.value);
+          }}
+        />
+      </fieldset>
+      <RoomMicrophone
+        document={props.document}
+        disabled={props.disabled || busy()}
+        channel={channel()}
+        label={props.label}
+        service={props.service}
+        busy={(b) => {
+          setMicroBusy(b);
+          props.busy(b);
+        }}
+        measured={(value, kind) => {
+          changed();
+          setText(value);
+          setSource(kind);
+        }}
+      />
+      <fieldset disabled={props.disabled || busy() || microBusy()}>
+        <For each={Object.keys(props.controls.target)}>
+          {(key) => (
+            <label>
+              {props.label(key)}{" "}
+              <input
+                type="number"
+                min={props.controls.limits[key]?.[0]}
+                max={props.controls.limits[key]?.[1]}
+                step={key === "bands" ? 1 : "any"}
+                value={target()[key]}
+                onChange={(e) => {
+                  changed();
+                  setTarget({ ...target(), [key]: Number(e.currentTarget.value) });
+                }}
+              />
+            </label>
+          )}
+        </For>
+        <label>
+          <input
+            type="checkbox"
+            checked={combine()}
+            onChange={(e) => {
+              changed();
+              setCombine(e.currentTarget.checked);
+            }}
+          />
+          {props.label("Combine with existing convolution")}
+        </label>
+        <Button type="button" disabled={!text().trim()} onClick={() => void run(inspect)}>
+          {props.label("Preview room correction")}
+        </Button>
+      </fieldset>
+      <Show when={preview()}>
+        {(p) => (
+          <>
+            <RoomPreview data={p()} label={props.label} />
+            <Button
+              type="button"
+              disabled={props.disabled || busy() || microBusy()}
+              onClick={() => {
+                const r = request();
+                if (r) props.operation(r);
+              }}
+            >
+              {props.label("Use correction in draft")}
+            </Button>
+          </>
+        )}
+      </Show>
+      <p role="alert">{error()}</p>
+    </details>
+  );
+}
