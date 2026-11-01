@@ -169,3 +169,31 @@ fn partial_cache_is_reused_only_when_it_covers_the_request() {
     assert!(complete.files[0].analyses_run.is_none());
     assert!(complete.files[0].file_md5.is_some());
 }
+
+#[cfg(unix)]
+#[test]
+fn integrity_only_uses_the_analysis_core_even_with_an_external_flac_on_path() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("track.flac");
+    let original = flac_fixture();
+    std::fs::write(&path, &original).unwrap();
+    let bin = dir.path().join("bin");
+    std::fs::create_dir(&bin).unwrap();
+    let program = bin.join("flac");
+    std::fs::write(&program, b"#!/bin/sh\nexit 17\n").unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+        .args(["--force", "-a", "flac-md5"])
+        .arg(&path)
+        .env("PATH", bin)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("FLAC MD5: OK"));
+    assert_eq!(std::fs::read(path).unwrap(), original);
+}

@@ -2,7 +2,7 @@
 
 The **CLI** is FlacCompagnon without the graphical window: type a command in Terminal or PowerShell, give it a file or folder, and read the results there. It uses the same Rust analysis engine and the same JSON report schema as the desktop app. It reads your audio without changing it.
 
-When only `-a flac-md5` is selected without `--json` or `--json-layout`, the CLI decodes and verifies FLAC integrity only. It skips spectral analyses, transcoding detection and whole-file fingerprints. A failed MD5 comparison or decode returns a nonzero exit status. Other explicit selections also run only their requested measurements. JSON output keeps the complete analysis. Integrity-only checks use `flac -t` when the optional `flac` executable is on `PATH`, and the internal Rust verifier otherwise.
+When only `-a flac-md5` is selected without `--json` or `--json-layout`, the CLI decodes and verifies FLAC integrity only. It skips spectral analyses, transcoding detection and whole-file fingerprints. A failed MD5 comparison or decode returns a nonzero exit status. Other explicit selections also run only their requested measurements. JSON output keeps the complete analysis. Integrity-only checks always call the Rust `flaccompagnon-core` verifier; an installed `flac` executable is not invoked.
 
 ## Install and check
 
