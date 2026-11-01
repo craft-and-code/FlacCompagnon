@@ -9,6 +9,9 @@
 
 use std::path::Path;
 
+#[path = "flac_integrity.rs"]
+mod integrity;
+
 use md5::{Digest, Md5};
 
 use super::FlacMd5Status;
@@ -125,7 +128,17 @@ pub(crate) fn decode_and_analyze_flac_selected(
 /// Verify only the decoded FLAC audio signature, without spectral analysis or
 /// whole-file fingerprints. Missing signatures still require a successful decode.
 pub fn verify_flac_md5(path: &Path, verify: bool) -> Result<FlacMd5Status, AnalysisError> {
-    Ok(decode_flac(path, verify, None)?.md5)
+    // Preserve the fused native reader's established admission. Ogg/prefixed
+    // containers and features claxon explicitly cannot decode use the existing
+    // shared validator; corruption is never retried with a different reader.
+    if verify && super::detect_container(path) != Some("FLAC") {
+        return integrity::verify(path);
+    }
+    match decode_flac(path, verify, None) {
+        Ok(decoded) => Ok(decoded.md5),
+        Err(AnalysisError::Unsupported(_)) if verify => integrity::verify(path),
+        Err(error) => Err(error),
+    }
 }
 
 /// Inspect the stored FLAC MD5 without decoding. `Present` is not proof of
@@ -193,6 +206,9 @@ fn decode_flac(
         let block = match blocks.read_next_or_eof(buffer) {
             Ok(Some(b)) => b,
             Ok(None) => break,
+            Err(claxon::Error::Unsupported(feature)) => {
+                return Err(AnalysisError::Unsupported(format!("FLAC: {feature}")));
+            }
             Err(e) => return Err(AnalysisError::Decode(format!("flac decode error: {e}"))),
         };
         validate_block_channels(&block, channels)?;

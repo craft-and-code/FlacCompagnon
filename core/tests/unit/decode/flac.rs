@@ -181,3 +181,48 @@ fn forged_flac_sample_count_cannot_reserve_gigabytes_before_decoding() {
     assert!(samples.capacity() * std::mem::size_of::<f32>() <= 4 * 1024 * 1024);
     assert!(samples.is_empty());
 }
+
+#[test]
+fn integrity_core_accepts_32bit_and_ogg_flac_without_external_tools() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/flac-integrity");
+    for name in [
+        "playback32-mono.flac",
+        "playback32-stereo.flac",
+        "playback32-mid-side.flac",
+        "playback-ogg-flac.oga",
+    ] {
+        assert_eq!(
+            verify_flac_md5(&root.join(name), true).unwrap(),
+            FlacMd5Status::Match,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn integrity_only_32bit_missing_signature_mismatch_and_truncation_stay_distinct() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("32bit.flac");
+    let original = std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/flac-integrity/playback32-mono.flac"),
+    )
+    .unwrap();
+    let mut bytes = original.clone();
+    bytes[26] ^= 1;
+    std::fs::write(&path, &bytes).unwrap();
+    assert_eq!(
+        verify_flac_md5(&path, true).unwrap(),
+        FlacMd5Status::Mismatch
+    );
+    bytes[26..42].fill(0);
+    std::fs::write(&path, &bytes).unwrap();
+    assert_eq!(
+        verify_flac_md5(&path, true).unwrap(),
+        FlacMd5Status::NoSignature
+    );
+    bytes.truncate(bytes.len() - 10);
+    std::fs::write(&path, &bytes).unwrap();
+    assert!(verify_flac_md5(&path, true).is_err());
+    assert_eq!(std::fs::read(path).unwrap(), bytes);
+}

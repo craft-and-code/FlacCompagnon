@@ -36,3 +36,7 @@ flac -t /path/to/file.flac
 ```
 
 Reference: [RFC 9639, FLAC frame and sample representation](https://www.rfc-editor.org/rfc/rfc9639.html).
+
+## Shared integrity-only entry point
+
+`flaccompagnon_core::decode::verify_flac_md5(path, true)` is the reusable Rust operation for an explicit complete FLAC integrity test, without spectral measurements, fingerprints, audio output or source writes. Aède's album-check worker and the FlacCompagnon CLI use this entry point rather than selecting an installed `flac` executable. The native fused reader remains the ordinary path. Ogg/prefixed FLAC and explicitly unsupported native features, including the qualified 32-bit references, reuse the existing `aede-audio` original-integer validator. Decode/CRC corruption is not retried; only an explicit unsupported-feature admission selects the other reader. No MD5 packing algorithm is copied into a client or CLI. A zero reference still requires complete decoding and is reported as absent, never as a match.
