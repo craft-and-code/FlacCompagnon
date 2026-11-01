@@ -9,12 +9,12 @@ export function RoomMicrophone(props: {
   label: (s: string) => string;
   service: (r: Record<string, unknown>) => Promise<string>;
   busy: (b: boolean) => void;
-  measured: (text: string, source: string) => void;
+  measured: (text: string, source: string, speaker: number) => void;
 }) {
   const model = new RoomCaptureController(
     {
       service: (r) => props.service(r),
-      measured: (text, source) => props.measured(text, source),
+      measured: (text, source, speaker) => props.measured(text, source, speaker),
       busy: (b) => props.busy(b),
     },
     (next) => setState(next),

@@ -19,11 +19,13 @@ const initial = (): CaptureState => ({
 /** Owns asynchronous capture replies, including cancellation while the native job is busy. */
 export class RoomCaptureController {
   private epoch = 0;
+  private cancelledOwner: number | null = null;
+  private captureId: string | null = null;
   state = initial();
   constructor(
     private host: {
       service: (r: Record<string, unknown>) => Promise<string>;
-      measured: (text: string, source: string) => void;
+      measured: (text: string, source: string, speaker: number) => void;
       busy: (b: boolean) => void;
     },
     private publish: (s: CaptureState) => void,
@@ -39,18 +41,23 @@ export class RoomCaptureController {
     this.publish(this.state);
     this.host.busy(false);
   }
-  private async run(work: (fresh: () => boolean) => Promise<void>, capture = false) {
+  private async run(
+    work: (fresh: () => boolean) => Promise<void>,
+    captureId: string | null = null,
+  ) {
     if (this.state.busy) return;
     const owner = ++this.epoch,
-      fresh = () => owner === this.epoch;
-    this.set({ busy: true, capturing: capture, error: "" });
+      fresh = () => owner === this.epoch && owner !== this.cancelledOwner;
+    this.captureId = captureId;
+    this.set({ busy: true, capturing: captureId !== null, error: "" });
     this.host.busy(true);
     try {
       await work(fresh);
     } catch (e) {
       if (fresh()) this.set({ error: String(e) });
     } finally {
-      if (fresh()) {
+      if (owner === this.epoch) {
+        this.captureId = null;
         this.set({ busy: false, capturing: false });
         this.host.busy(false);
       }
@@ -99,7 +106,9 @@ export class RoomCaptureController {
     input_channel: number;
     output_channel: number;
   }) {
+    const id = globalThis.crypto.randomUUID();
     const request = {
+      request_id: id,
       action: "room_capture",
       ...settings,
       ...(this.state.calibration.trim() ? { calibration: this.state.calibration } : {}),
@@ -116,15 +125,34 @@ export class RoomCaptureController {
         typeof reply.room_measurement.source !== "string"
       )
         throw Error("Invalid microphone measurement reply.");
-      if (fresh()) this.host.measured(reply.room_measurement.text, reply.room_measurement.source);
-    }, true);
+      if (fresh())
+        this.host.measured(
+          reply.room_measurement.text,
+          reply.room_measurement.source,
+          request.output_channel,
+        );
+    }, id);
   }
   cancel() {
-    if (this.state.capturing) {
+    if (this.state.capturing && this.captureId) {
       const owner = this.epoch;
-      void this.host.service({ action: "room_cancel" }).catch((e) => {
+      this.cancelledOwner = owner;
+      this.set({ error: "Room measurement cancelled." });
+      void this.host.service({ action: "room_cancel", request_id: this.captureId }).catch((e) => {
         if (owner === this.epoch) this.set({ error: String(e) });
       });
     }
   }
+}
+
+export interface RoomMeasurement {
+  text: string;
+  source: string;
+  speaker: number | null;
+}
+/** Imported data can be assigned explicitly; microphone data belongs to its measured speaker. */
+export function measurementForSpeaker(value: RoomMeasurement, speaker: number): RoomMeasurement {
+  return value.speaker === null || value.speaker === speaker
+    ? value
+    : { text: "", source: "user_import", speaker: null };
 }

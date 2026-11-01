@@ -1,5 +1,7 @@
-import { createEffect, createSignal, on, onCleanup, Show, For } from "solid-js";
+import { createSignal, onCleanup, Show, For } from "solid-js";
 import "./RoomCorrection.css";
+import { watchRoomPreview } from "./equalizer-lifecycle";
+import { measurementForSpeaker, type RoomMeasurement } from "./room-capture";
 import { Button } from "./Button";
 import { RoomMicrophone } from "./RoomMicrophone";
 import { RoomPreview, type RoomPreviewData } from "./RoomPreview";
@@ -19,8 +21,11 @@ export function RoomCorrection(props: {
   busy: (busy: boolean) => void;
 }) {
   const [target, setTarget] = createSignal({ ...props.controls.target }),
-    [text, setText] = createSignal(""),
-    [source, setSource] = createSignal("user_import"),
+    [measurement, setMeasurement] = createSignal<RoomMeasurement>({
+      text: "",
+      source: "user_import",
+      speaker: null,
+    }),
     [channel, setChannel] = createSignal(0),
     [combine, setCombine] = createSignal(false),
     [busy, setBusy] = createSignal(false),
@@ -28,6 +33,8 @@ export function RoomCorrection(props: {
     [microBusy, setMicroBusy] = createSignal(false),
     [preview, setPreview] = createSignal<RoomPreviewData | null>(null),
     [request, setRequest] = createSignal<Record<string, unknown> | null>(null);
+  const text = () => measurement().text,
+    source = () => measurement().source;
   let epoch = 0;
   const retire = () => {
     epoch++;
@@ -36,7 +43,7 @@ export function RoomCorrection(props: {
     setPreview(null);
     setRequest(null);
   };
-  createEffect(on(() => props.document, retire, { defer: true }));
+  watchRoomPreview({ document: () => props.document, rate: () => props.rate }, retire);
   onCleanup(retire);
   const changed = () => {
     epoch++;
@@ -83,8 +90,7 @@ export function RoomCorrection(props: {
     if (owner === epoch) {
       setPreview(null);
       setRequest(null);
-      setText(value);
-      setSource("user_import");
+      setMeasurement({ text: value, source: "user_import", speaker: null });
     }
   };
   return (
@@ -103,7 +109,9 @@ export function RoomCorrection(props: {
             value={channel()}
             onChange={(e) => {
               changed();
-              setChannel(Number(e.currentTarget.value));
+              const next = Number(e.currentTarget.value);
+              setMeasurement(measurementForSpeaker(measurement(), next));
+              setChannel(next);
             }}
           >
             <option value="0">{props.label("Left channel")}</option>
@@ -127,8 +135,7 @@ export function RoomCorrection(props: {
           value={text()}
           onInput={(e) => {
             changed();
-            setSource("user_import");
-            setText(e.currentTarget.value);
+            setMeasurement({ text: e.currentTarget.value, source: "user_import", speaker: null });
           }}
         />
       </fieldset>
@@ -142,10 +149,9 @@ export function RoomCorrection(props: {
           setMicroBusy(b);
           props.busy(b);
         }}
-        measured={(value, kind) => {
+        measured={(value, kind, speaker) => {
           changed();
-          setText(value);
-          setSource(kind);
+          setMeasurement(measurementForSpeaker({ text: value, source: kind, speaker }, channel()));
         }}
       />
       <fieldset disabled={props.disabled || busy() || microBusy()}>
