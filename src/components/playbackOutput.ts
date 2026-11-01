@@ -21,7 +21,7 @@ export function readPlaybackOutput(value: string | null): PlaybackOutputSettings
       ...(typeof data.profile_json === "string" && data.profile_json.length <= 4 * 1024 * 1024
         ? { profile_json: data.profile_json }
         : {}),
-      mode: data.mode === "dop" ? "dop" : "pcm",
+      mode: data.mode === "dop" ? "dop" : data.mode === "integer" ? "integer" : "pcm",
       device_id: id,
       dop_compatible: id != null && data.dop_compatible === true,
     };

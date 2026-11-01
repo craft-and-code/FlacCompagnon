@@ -63,7 +63,7 @@ export function PlaybackOutputControls(props: Props) {
       />
       <EqualizerEditor
         scope={props.settings.profile_json ?? "default"}
-        disabled={props.opening || props.loading || props.settings.mode === "dop"}
+        disabled={props.opening || props.loading || props.settings.mode !== "pcm"}
         read={() => playbackProfile(props.settings.profile_json ?? null)}
         inspect={(text, rate) => playbackProfile(text, rate)}
         operate={(text, operation) => playbackProfile(text, null, operation)}
@@ -90,12 +90,18 @@ export function PlaybackOutputControls(props: Props) {
           onInput={(event) =>
             props.onChange({
               ...props.settings,
-              mode: event.target.value === "dop" ? "dop" : "pcm",
+              mode:
+                event.target.value === "dop"
+                  ? "dop"
+                  : event.target.value === "integer"
+                    ? "integer"
+                    : "pcm",
             })
           }
         >
           <option value="pcm">PCM (DSD converted)</option>
           <option value="dop">Original DSD (DoP)</option>
+          <option value="integer">Original integer PCM (macOS USB)</option>
         </select>
       </label>
       {props.settings.mode === "dop" && (
@@ -155,16 +161,44 @@ export function PlaybackOutputControls(props: Props) {
           </span>
         </>
       )}
+      {props.settings.mode === "integer" && (
+        <>
+          <label>
+            Integer output{" "}
+            <select
+              aria-label="Integer PCM output"
+              value={props.settings.device_id ?? ""}
+              onInput={(e) =>
+                props.onChange({ ...props.settings, device_id: e.target.value || null })
+              }
+            >
+              <option value="">Select an explicit output</option>
+              {props.devices.map((d) => (
+                <option value={d.id}>{d.name}</option>
+              ))}
+            </select>
+          </label>
+          <Button onClick={props.onRefresh} disabled={props.loading}>
+            Refresh
+          </Button>
+          <span>
+            Original rate/precision; DSP and software gain are disabled. Device qualification
+            remains separate.
+          </span>
+        </>
+      )}
       <span class="playback-output-status" role="status">
         {props.opening
           ? "Opening audio…"
           : props.transport?.mode === "dop"
             ? `${props.paused ? "Paused" : "Playing"} original DSD${(props.transport.source_rate / 2822400) * 64} via DoP · ${props.transport.carrier_rate / 1000} kHz carrier`
-            : props.transport?.mode === "pcm"
-              ? props.paused
-                ? "Paused PCM"
-                : "Playing PCM"
-              : "Stopped"}
+            : props.transport?.mode === "integer"
+              ? `${props.paused ? "Paused" : "Playing"} integer PCM · ${props.transport.source_bits} bit · ${props.transport.source_rate / 1000} kHz`
+              : props.transport?.mode === "pcm"
+                ? props.paused
+                  ? "Paused PCM"
+                  : "Playing PCM"
+                : "Stopped"}
       </span>
       <span class="playback-output-note">
         Compatible filter edits use a short transition. Gain, protection and output changes apply

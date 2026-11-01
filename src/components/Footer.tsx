@@ -61,8 +61,9 @@ export function Footer(props: FooterProps) {
           position={props.position}
           duration={duration()}
           volume={props.volume}
-          muted={props.muted}
-          volumeDisabled={transport()?.mode === "dop"}
+          muted={transport()?.mode === "integer" ? false : props.muted}
+          volumeDisabled={transport()?.mode === "dop" || transport()?.mode === "integer"}
+          muteDisabled={transport()?.mode === "integer"}
           onSeek={props.onSeek}
           onToggleMute={props.onToggleMute}
           onVolumeChange={props.onVolumeChange}

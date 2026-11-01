@@ -58,13 +58,14 @@ export function usePlaybackControls(props: Options) {
     });
   };
   const setVolume = (value: number) => {
-    if (props.current.current?.transport?.mode === "dop") return;
+    if (["dop", "integer"].includes(props.current.current?.transport?.mode ?? "")) return;
     volumeEdits.current++;
     const clamped = Math.min(1, Math.max(0, value));
     setVolumeState(clamped);
     void api.setVolume(clamped).catch((error) => props.onToast(String(error), "error"));
   };
   const toggleMute = () => {
+    if (props.current.current?.transport?.mode === "integer") return;
     if (props.current.current?.transport?.mode !== "dop" && Math.round(volume() * 100) === 0) {
       volumeEdits.current++;
       setVolumeState(1);

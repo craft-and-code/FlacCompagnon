@@ -35,6 +35,7 @@ export interface PlaybackSeekBarProps {
   volume: number;
   muted: boolean;
   volumeDisabled?: boolean;
+  muteDisabled?: boolean;
   onSeek: (seconds: number) => void;
   onToggleMute: () => void;
   onVolumeChange: (v: number) => void;
@@ -132,6 +133,7 @@ export function PlaybackSeekBar(props: PlaybackSeekBarProps) {
           icon={volumeIcon((props.volumeDisabled ?? false) ? 100 : volumePct(), props.muted)}
           title={props.muted ? "Unmute" : "Mute"}
           onClick={props.onToggleMute}
+          disabled={props.muteDisabled}
         />
         {!(props.volumeDisabled ?? false) && (
           <div class="playback-volume-slider">

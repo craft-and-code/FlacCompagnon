@@ -33,7 +33,7 @@ export function usePlaybackOutput(
     on(
       () => [settings().mode, refreshId(), onToast()],
       () => {
-        if (settings().mode !== "dop") return;
+        if (settings().mode === "pcm") return;
         let active = true;
         setLoading(true);
         void api

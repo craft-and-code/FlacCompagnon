@@ -432,7 +432,7 @@ export interface PlaybackAnalysis {
   peak: number | null;
 }
 export interface PlaybackOutputSettings {
-  mode: "pcm" | "dop";
+  mode: "pcm" | "dop" | "integer";
   device_id: string | null;
   dop_compatible: boolean;
   profile_json?: string | null;
@@ -450,6 +450,13 @@ export interface PlaybackDevice {
 }
 export type PlaybackTransport =
   | { mode: "pcm" }
+  | {
+      mode: "integer";
+      source_rate: number;
+      source_bits: number;
+      source_channels: number;
+      duration_secs: number | null;
+    }
   | {
       mode: "dop";
       source_rate: number;
