@@ -15,13 +15,14 @@ pub(super) enum Session {
         programme: Option<std::sync::Arc<aede_audio::loudness::MeasuredProgramme>>,
     },
     Dop(Box<DopPlayer>),
+    Integer(Box<aede_audio::integer_output::FilePlayer>),
 }
 impl Session {
     pub fn open(
         path: &Path,
         options: &OutputSettings,
         cache: &mut aede_audio::loudness::ProgrammeCache,
-        admit: impl Fn() -> Result<(), String>,
+        admit: impl Fn() -> Result<(), String> + Send + Sync + 'static,
     ) -> Result<Self, String> {
         let prepared = super::profiles::prepare(path, options, cache, &admit)?;
         match options.mode {
@@ -51,6 +52,19 @@ impl Session {
                     programme: None,
                 }),
             },
+            OutputMode::Integer => {
+                if let Some(prepared) = prepared {
+                    prepared.profile.require_original_bits()?;
+                }
+                aede_audio::integer_output::FilePlayer::open_admitted(
+                    path,
+                    options.integer_device()?,
+                    Default::default(),
+                    admit,
+                )
+                .map(Box::new)
+                .map(Self::Integer)
+            }
             OutputMode::Dop => {
                 if let Some(prepared) = prepared {
                     prepared.profile.require_original_bits()?;
@@ -77,12 +91,24 @@ impl Session {
     ) -> Result<bool, String> {
         match self {
             Self::Pcm { player, .. } => player.update_profile_filters(profile),
+            Self::Integer(_) => Err("DSP is unavailable in original-integer playback.".into()),
             Self::Dop(_) => Err("PCM filters are unavailable in DoP.".into()),
         }
     }
     pub fn transport(&self) -> Transport {
         match self {
             Self::Pcm { .. } => Transport::Pcm,
+            Self::Integer(p) => {
+                let i = p.info();
+                Transport::Integer {
+                    source_rate: i.format.sample_rate(),
+                    source_bits: i.format.bits_per_sample(),
+                    source_channels: i.format.channels(),
+                    duration_secs: i
+                        .total_frames
+                        .map(|n| n as f64 / f64::from(i.format.sample_rate())),
+                }
+            }
             Self::Dop(player) => {
                 let info = player.info();
                 Transport::Dop {
@@ -98,12 +124,14 @@ impl Session {
         match self {
             Self::Pcm { player, .. } => player.pause(),
             Self::Dop(player) => player.pause(),
+            Self::Integer(p) => p.pause(true),
         }
     }
     pub fn resume(&self) {
         match self {
             Self::Pcm { player, .. } => player.resume(),
             Self::Dop(player) => player.resume(),
+            Self::Integer(p) => p.pause(false),
         }
     }
     pub fn apply_mute(&self) {
@@ -125,6 +153,14 @@ impl Session {
                 }
                 Ok(())
             }),
+            Self::Integer(p) => {
+                admit()?;
+                let position = seconds * f64::from(p.info().format.sample_rate());
+                if !position.is_finite() || position >= u64::MAX as f64 {
+                    return Err("Invalid integer source position.".into());
+                }
+                p.seek_frame(position.floor() as u64)
+            }
             Self::Dop(player) => {
                 let info = player.info();
                 let position =
@@ -148,18 +184,33 @@ impl Session {
                 None,
                 Some(player.output_health()),
             )),
-            Self::Dop(_) => None,
+            Self::Dop(_) | Self::Integer(_) => None,
         }
     }
     pub fn dsp_diagnostics(&self) -> Option<aede_audio::dsp::effects::DspDiagnostics> {
         match self {
             Self::Pcm { player, .. } => player.dsp_diagnostics(),
-            Self::Dop(_) => None,
+            Self::Dop(_) | Self::Integer(_) => None,
         }
     }
     pub fn snapshot(&self) -> Snapshot {
         match self {
             Self::Pcm { player, .. } => player.snapshot(),
+            Self::Integer(p) => match p.snapshot() {
+                Ok(s) => Snapshot {
+                    position_secs: s.position_frames as f64
+                        / f64::from(p.info().format.sample_rate()),
+                    level: 0.,
+                    finished: s.output.completed,
+                    error: s.output.error,
+                },
+                Err(e) => Snapshot {
+                    position_secs: 0.,
+                    level: 0.,
+                    finished: false,
+                    error: Some(e),
+                },
+            },
             Self::Dop(player) => {
                 let value = player.snapshot();
                 Snapshot {
@@ -175,6 +226,7 @@ impl Session {
         match self {
             Self::Pcm { .. } => Ok(()),
             Self::Dop(mut player) => player.close(),
+            Self::Integer(mut p) => p.close(),
         }
     }
 }

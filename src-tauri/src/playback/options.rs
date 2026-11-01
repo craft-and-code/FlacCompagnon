@@ -8,6 +8,7 @@ pub enum OutputMode {
     #[default]
     Pcm,
     Dop,
+    Integer,
 }
 /// Settings captured for one Play. Device IDs do not establish DoP support.
 #[derive(Clone, Default, Deserialize)]
@@ -26,6 +27,18 @@ pub struct OutputSettings {
     pub analysis: Option<Box<super::profiles::PreviewAnalysis>>,
 }
 impl OutputSettings {
+    pub(super) fn integer_device(&self) -> Result<&str, String> {
+        self.device_id
+            .as_deref()
+            .filter(|s| {
+                s.starts_with("coreaudio:")
+                    && s.len() > 10
+                    && s.len() <= 4096
+                    && s.trim() == *s
+                    && !s.chars().any(char::is_control)
+            })
+            .ok_or_else(|| "Select an explicit macOS integer PCM output.".into())
+    }
     pub(super) fn dop_device(&self) -> Result<&str, String> {
         if !self.dop_compatible {
             return Err("Confirm that the selected DAC supports DoP before playback.".into());
@@ -46,6 +59,12 @@ impl OutputSettings {
 #[serde(tag = "mode", rename_all = "lowercase")]
 pub enum Transport {
     Pcm,
+    Integer {
+        source_rate: u32,
+        source_bits: u32,
+        source_channels: u16,
+        duration_secs: Option<f64>,
+    },
     Dop {
         source_rate: u32,
         carrier_rate: u32,

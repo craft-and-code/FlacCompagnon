@@ -126,7 +126,7 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                         return Err(error);
                     }
                     close(&mut current)?;
-                    let player = Session::open(&path, &options, &mut measurements, || {
+                    let player = Session::open(&path, &options, &mut measurements, move || {
                         REQUEST_SEQ.admit(id)
                     })?;
                     if let Err(message) = REQUEST_SEQ.admit(id) {

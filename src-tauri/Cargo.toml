@@ -30,7 +30,7 @@ flaccompagnon-core = { path = "../core" }
 flaccompagnon-spectrogram = { path = "../spectrogram" }
 flaccompagnon-services = { path = "../services" }
 # Minimal local audio output; no server, normalization or crossfade.
-aede-audio = { workspace = true, features = ["output", "profiles-json", "loudness"] }
+aede-audio = { workspace = true, features = ["output", "profiles-json", "loudness", "integer-output"] }
 # HTTP client for the tag panel's optional "Search online" lookup
 # (MusicBrainz + Discogs) — the only feature in this app that reaches the
 # network, and only ever on explicit user action (see src/lookup.rs).

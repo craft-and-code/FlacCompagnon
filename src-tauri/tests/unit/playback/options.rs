@@ -38,3 +38,56 @@ fn transport_json_does_not_label_the_dop_carrier_as_pcm_audio() {
         serde_json::json!({"mode":"pcm"})
     );
 }
+
+#[test]
+fn original_integer_output_requires_an_explicit_typed_native_device_without_dop_confirmation() {
+    for id in [
+        None,
+        Some(""),
+        Some("coreaudio:"),
+        Some("@dop/coreaudio:usb"),
+        Some("wasapi:usb"),
+        Some(" coreaudio:usb"),
+        Some("coreaudio:usb\n"),
+    ] {
+        let value = serde_json::json!({"mode":"integer","device_id":id});
+        let options: OutputSettings = serde_json::from_value(value).unwrap();
+        assert!(options.mode == OutputMode::Integer);
+        assert!(options.integer_device().is_err());
+    }
+    let options: OutputSettings =
+        serde_json::from_value(serde_json::json!({"mode":"integer","device_id":"coreaudio:usb"}))
+            .unwrap();
+    assert!(!options.dop_compatible);
+    assert_eq!(options.integer_device().unwrap(), "coreaudio:usb");
+    let value = serde_json::to_value(Transport::Integer {
+        source_rate: 96000,
+        source_bits: 32,
+        source_channels: 2,
+        duration_secs: None,
+    })
+    .unwrap();
+    assert_eq!(value["mode"], "integer");
+    assert_eq!(value["source_bits"], 32);
+    assert!(value["duration_secs"].is_null());
+    assert!(value.get("carrier_rate").is_none());
+}
+
+#[test]
+fn original_integer_selection_preserves_but_never_prepares_the_dormant_pcm_profile() {
+    let options: OutputSettings = serde_json::from_value(
+        serde_json::json!({"mode":"integer","profile_json":"opaque dormant profile"}),
+    )
+    .unwrap();
+    let original = options.profile_json.clone();
+    let mut cache = aede_audio::loudness::ProgrammeCache::default();
+    assert!(super::super::profiles::prepare(
+        std::path::Path::new("missing-unopened-original-source"),
+        &options,
+        &mut cache,
+        || Ok(())
+    )
+    .unwrap()
+    .is_none());
+    assert_eq!(options.profile_json, original);
+}

@@ -78,11 +78,16 @@ pub(super) fn prepare(
     cache: &mut aede_audio::loudness::ProgrammeCache,
     current: impl Fn() -> Result<(), String>,
 ) -> Result<Option<PreparedProfile>, String> {
+    // The typed integer engine has no DSP input. Preserve the user's dormant
+    // PCM profile instead of erasing it when selecting original integer output.
+    if options.mode == super::options::OutputMode::Integer {
+        return Ok(None);
+    }
     let Some(text) = &options.profile_json else {
         return Ok(None);
     };
     let profile = PlaybackProfile::from_json(text)?;
-    if options.mode == super::options::OutputMode::Dop {
+    if options.mode != super::options::OutputMode::Pcm {
         profile.require_original_bits()?;
         return Ok(Some(PreparedProfile {
             profile,
