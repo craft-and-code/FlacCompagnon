@@ -277,3 +277,12 @@ test("concurrent manifest edits survive a failed dependency fetch", async () =>
     assert.equal(readFileSync(join(root, "Cargo.toml"), "utf8"), edited);
     assert.ok(!existsSync(join(root, ".audio-source", "selection.json")));
   }));
+
+test("release preparation advances AutoEq and audio together", () => {
+  const combined =
+    manifest +
+    `aede-autoeq = { git = "${repository}", rev = "${old}", default-features = false }\n`;
+  const changed = pinnedManifest(combined, revision);
+  assert.equal(changed.match(new RegExp(revision, "g"))?.length, 2);
+  assert.ok(!changed.includes(old));
+});
