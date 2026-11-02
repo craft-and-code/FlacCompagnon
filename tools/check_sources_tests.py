@@ -49,6 +49,8 @@ if os.environ.get("SOURCE_GATE_FAIL") and name == "cargo" and sys.argv[1] == "te
         result = self.run_gate("--sources-only")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         calls = self.calls()
+        # Formatting must not recurse into a local SDK or its vendored crates.
+        self.assertIn(["cargo", "fmt", "--", "--check"], calls)
         for verb in ["test", "clippy", "doc"]:
             self.assertTrue(any(row[:2] == ["cargo", verb] for row in calls), verb)
         for row in calls:

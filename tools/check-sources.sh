@@ -12,7 +12,8 @@ npm run check:markdown
 npm run check:tauri
 npm test
 npx --no-install tsc --noEmit
-cargo fmt --all -- --check
+# Check authored workspace packages, not local SDK/vendor path dependencies.
+cargo fmt -- --check
 cargo test --workspace --exclude flaccompagnon --locked --offline
 if command -v ffmpeg >/dev/null 2>&1; then
     cargo test -p flaccompagnon-core --locked --offline -- --ignored
