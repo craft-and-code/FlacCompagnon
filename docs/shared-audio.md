@@ -225,3 +225,9 @@ Malformed capture settings/calibration are refused before music stops, and a cor
 The first generated wide-preview frame now uses the requested volume, including silence, rather than starting a ramp from unity. Retained independent EQ controls do not block native speaker output while bypassed; active incompatible settings still require the stereo route or per-source-channel controls. These rules live in the shared SDK, with no preview-specific DSP implementation.
 
 Stereo programmes retain a stereo DSP bus on eight-channel-only interfaces, so crossfeed, independent L/R EQ and stereo IR remain usable. The SDK pads unused physical outputs with silence after final protection. Invalid active-channel PCM is refused before any channel pair advances volume or filter state; both rules are inherited from Aède without preview-specific processing.
+
+## Shared final device quantization
+
+Native PCM preview now inherits the same final converter as the CLI and Phémios: `aede-dsp::OutputQuantizer` selects exact-preserving plain PCM or processed TPDF, while `aede-audio::device_samples` owns device-word packing. There is no preview-side rounding, format-specific endpoint fix or second dither generator. The device adapter retains exact digital zero for mute, unused outputs and completed transport tails; finite float sinks and original integer/DoP paths remain separate. A continuous callback-owned sequence survives ordinary block boundaries. This silence-gated policy does not claim an unconditional noise floor or physical DAC qualification.
+
+Device-free conformance tests cover sub-LSB conversion, float identity and integer endpoint saturation through the same SDK API. Analyses, their source measurements and the separate explicit file-conversion/export policy do not acquire device dither. Source-only verification leaves Apps and embedded engines unbuilt.
