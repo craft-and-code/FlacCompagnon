@@ -32,3 +32,19 @@ fn preview_float_and_integer_paths_keep_their_separate_contracts() {
     assert_eq!(i16::from_pcm(1., &mut q), i16::MAX);
     assert_eq!(i16::from_pcm(-1., &mut q), i16::MIN);
 }
+
+#[test]
+fn preview_wide_integer_conversion_keeps_dither_beside_large_pcm_words() {
+    let mut q = OutputQuantizer::new(QuantizationMode::Tpdf);
+    let mut changed = 0;
+    let centre = 1_i128 << 60;
+    for _ in 0..20000 {
+        let delta = i128::from(i64::from_pcm(0.125, &mut q)) - centre;
+        assert!((-1..=1).contains(&delta));
+        changed += usize::from(delta != 0);
+    }
+    assert!(
+        (4000..6000).contains(&changed),
+        "changed samples: {changed}"
+    );
+}
