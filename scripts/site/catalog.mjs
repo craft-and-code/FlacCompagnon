@@ -228,7 +228,16 @@ export const userGuide = {
     en: "Analyze, browse, edit tags, convert and listen to your files.",
   },
 };
-export const pages = [userGuide, cli, ...analyses];
+export const projectStatistics = {
+  slug: "project-statistics",
+  group: "tools",
+  title: { fr: "Statistiques du projet", en: "Project statistics" },
+  description: {
+    fr: "Périmètre, lignes de source et historique de l’instantané local.",
+    en: "Scope, source lines and history of the local snapshot.",
+  },
+};
+export const pages = [userGuide, cli, ...analyses, projectStatistics];
 export const baseUrl = "https://craft-and-code.github.io/FlacCompagnon/";
 export const repository = "https://github.com/craft-and-code/FlacCompagnon";
 export const rustdoc = `${baseUrl}doc/`;

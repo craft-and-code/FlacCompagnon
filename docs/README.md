@@ -47,7 +47,7 @@ npm test
 npm run build
 npm run check:markdown
 npm run build:site
-cargo fmt --all --check
+cargo fmt -- --check
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --locked --no-deps

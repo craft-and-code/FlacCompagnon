@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "project": "FlacCompagnon",
+  "generated_at": "2026-11-02T10:04:54+00:00",
+  "revision": "752561869911e7d9c63ae3c42d44c9e3e6ad1a54",
+  "commits_reachable_from_head": 197,
+  "source_roots": [
+    "core",
+    "services",
+    "spectrogram",
+    "cli",
+    "src",
+    "src-tauri",
+    "scripts",
+    "tools",
+    "site",
+    "tests"
+  ],
+  "source": {
+    "files": 483,
+    "physical_lines": 62311,
+    "nonblank_lines": 59402
+  },
+  "by_language": {
+    "CSS": {
+      "files": 44,
+      "physical_lines": 3946,
+      "nonblank_lines": 3864
+    },
+    "HTML": {
+      "files": 1,
+      "physical_lines": 575,
+      "nonblank_lines": 552
+    },
+    "JavaScript": {
+      "files": 49,
+      "physical_lines": 7462,
+      "nonblank_lines": 7150
+    },
+    "Python": {
+      "files": 6,
+      "physical_lines": 397,
+      "nonblank_lines": 358
+    },
+    "Rust": {
+      "files": 261,
+      "physical_lines": 37116,
+      "nonblank_lines": 34866
+    },
+    "Shell": {
+      "files": 2,
+      "physical_lines": 31,
+      "nonblank_lines": 30
+    },
+    "TypeScript": {
+      "files": 120,
+      "physical_lines": 12784,
+      "nonblank_lines": 12582
+    }
+  },
+  "source_fingerprint": "e956c7b1832ef7ee7234a55a8e9a6f442d2433dac2b41f9407970f9758aa03a6",
+  "line_definition": "Physical source lines, including blank lines and comments; not semantic statements.",
+  "scope_note": "Authored working-tree source, including local edits; HEAD commit count excludes uncommitted changes. Dependencies, generated output, hidden files, Markdown, JSON, manifests, lockfiles and binary assets are excluded. No test execution count is inferred from source lines."
+}

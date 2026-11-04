@@ -6,6 +6,7 @@ import {
   escapeHtml as esc,
   groups,
   pages,
+  projectStatistics,
   repository,
   rustdoc,
   userGuide,
@@ -131,6 +132,12 @@ function sidebar(lang, slug) {
       current: slug === "index" || analyses.some((page) => page.slug === slug),
     }),
     navigationSection({
+      id: "project",
+      title: isFrench ? "Le projet" : "The project",
+      content: `<ul>${link(projectStatistics)}</ul>`,
+      current: slug === projectStatistics.slug,
+    }),
+    navigationSection({
       id: "cli",
       title: isFrench ? "Ligne de commande" : "Command line",
       content: `<ul>${link(cli)}</ul>`,
@@ -191,10 +198,14 @@ export function guidePage(page, lang, rendered = {}) {
       ? isFrench
         ? "En pratique"
         : "Hands-on"
-      : page.slug === userGuide.slug
+      : page.slug === projectStatistics.slug
         ? isFrench
-          ? "Prise en main"
-          : "Getting started"
-        : esc(groups.find((group) => group.id === page.group)[lang]);
+          ? "Le projet"
+          : "The project"
+        : page.slug === userGuide.slug
+          ? isFrench
+            ? "Prise en main"
+            : "Getting started"
+          : esc(groups.find((group) => group.id === page.group)[lang]);
   return `<!doctype html><html lang="${lang}">${pageHead(page, lang, title, description)}<body class="guide-body"><a class="skip-link" href="#content">${isFrench ? "Aller au contenu" : "Skip to content"}</a><header class="nav guide-header"><a class="brand" href="../../"><img src="../../assets/logo.svg" alt="" width="28" height="28"/><span>FlacCompagnon</span></a><a class="guide-header-label" href="user-guide.html">Docs</a><div class="nav-right"><a class="guide-rustdoc" href="${rustdoc}" target="_blank" rel="noopener">Rustdoc ↗</a><nav class="lang" aria-label="${isFrench ? "Langue" : "Language"}">${languageSelector}</nav></div></header><div class="guide-layout">${sidebar(lang, page.slug)}<main id="content" class="guide-main"><p class="kicker">${kicker}</p><h1>${esc(title)}</h1>${body}${neighbors}${apiNote}</main><aside class="guide-toc"><p>${isFrench ? "Sur cette page" : "On this page"}</p>${beginner ? `<a href="#reading">${isFrench ? "Lire le résultat" : "Reading the result"}</a><a href="#technical">${isFrench ? "Aller plus loin" : "Go deeper"}</a>` : ""}${toc || (index ? groups.map((group) => `<a href="#${group.id}">${esc(group[lang])}</a>`).join("") : "")}</aside></div><footer class="footer"><span>${isFrench ? "FlacCompagnon · Application MIT · Core MPL-2.0 · Rust + Tauri" : "FlacCompagnon · App MIT · Core MPL-2.0 · Rust + Tauri"}</span><span class="ft-links"><a href="../../">${isFrench ? "Accueil" : "Home"}</a><a href="${repository}">GitHub</a><a href="${aede}" target="_blank" rel="noopener">Aède</a></span></footer></body></html>`;
 }

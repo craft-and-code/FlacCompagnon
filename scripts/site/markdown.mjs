@@ -5,6 +5,7 @@ import { escapeHtml as esc, externalDocumentationPrefixes, pages, repository } f
 
 const aliases = {
   README: "index.html",
+  "../../project-statistics.json": "../../project-statistics.json",
   "audio-measurements": "index.html#loudness",
   discontinuities: "index.html#integrity",
   "dsd-authenticity": "index.html#dsd",

@@ -42,3 +42,9 @@ test("applies French typography without changing inline or fenced code", () => {
   assert.match(html, /<code>echo &quot;colon : preserve&quot;<\/code>/);
   assert.match(html, /<code class="language-sh">echo &quot;colon : preserve&quot;\n<\/code>/);
 });
+
+test("keeps the generated statistics snapshot on the local website", () => {
+  const { html } = renderMarkdown("[JSON](../../project-statistics.json)");
+  assert.match(html, /<a href="\.\.\/\.\.\/project-statistics\.json">JSON<\/a>/);
+  assert.doesNotMatch(html, /github\.com/);
+});
