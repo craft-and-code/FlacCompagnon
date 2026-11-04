@@ -125,18 +125,45 @@ pub(crate) fn decode_and_analyze_flac_selected(
     ))
 }
 
+/// Identify native or Ogg FLAC, retaining the declared `.flac` contract for malformed inputs.
+/// Ogg codec admission reuses the shared container probe rather than inspecting packet bytes here.
+pub fn is_flac_source(path: &Path) -> Result<bool, AnalysisError> {
+    if path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("flac"))
+        || super::detect_container(path) == Some("FLAC")
+    {
+        return Ok(true);
+    }
+    if super::detect_container(path) == Some("OGG") {
+        return Ok(super::probe::probe(path, false)?.params.codec
+            == symphonia::core::codecs::CODEC_TYPE_FLAC);
+    }
+    Ok(false)
+}
+
 /// Verify only the decoded FLAC audio signature, without spectral analysis or
 /// whole-file fingerprints. Missing signatures still require a successful decode.
 pub fn verify_flac_md5(path: &Path, verify: bool) -> Result<FlacMd5Status, AnalysisError> {
     // Preserve the fused native reader's established admission. Ogg/prefixed
     // containers and features claxon explicitly cannot decode use the existing
     // shared validator; corruption is never retried with a different reader.
-    if verify && super::detect_container(path) != Some("FLAC") {
-        return integrity::verify(path);
+    if super::detect_container(path) != Some("FLAC") {
+        return if verify {
+            integrity::verify(path)
+        } else {
+            integrity::signature(path)
+        };
     }
     match decode_flac(path, verify, None) {
         Ok(decoded) => Ok(decoded.md5),
-        Err(AnalysisError::Unsupported(_)) if verify => integrity::verify(path),
+        Err(AnalysisError::Unsupported(_)) => {
+            if verify {
+                integrity::verify(path)
+            } else {
+                integrity::signature(path)
+            }
+        }
         Err(error) => Err(error),
     }
 }

@@ -33,3 +33,5 @@ flac -t /path/to/file.flac
 Comparez le résultat de l’outil de référence `flac -t` à celui de l’application.
 
 Référence : [RFC 9639, format FLAC](https://www.rfc-editor.org/rfc/rfc9639.html).
+
+Le FLAC natif et le FLAC dans Ogg sont reconnus par leur codec réel, y compris avec les extensions `.oga`/`.ogg`. Le chemin natif habituel conserve sa passe fusionnée d’analyse et de calcul MD5. Pour les profils 32 bits ou Ogg qualifiés qui nécessitent le vérificateur entier partagé, une analyse combinée effectue une passe de vérification supplémentaire. Un échec reste signalé ; une simple inspection de signature ne devient jamais un résultat « MD5 OK ».

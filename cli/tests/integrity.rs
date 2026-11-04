@@ -197,3 +197,50 @@ fn integrity_only_uses_the_analysis_core_even_with_an_external_flac_on_path() {
     assert!(String::from_utf8_lossy(&output.stdout).contains("FLAC MD5: OK"));
     assert_eq!(std::fs::read(path).unwrap(), original);
 }
+
+#[test]
+fn ogg_and_32_bit_flac_integrity_is_verified_in_partial_cli_analyses() {
+    let fixtures =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/flac-integrity");
+    for name in ["playback-ogg-flac.oga", "playback32-stereo.flac"] {
+        for selection in ["flac-md5", "flac-md5,bit-depth"] {
+            let result = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+                .args(["--force", "-a", selection])
+                .arg(fixtures.join(name))
+                .env("PATH", "")
+                .output()
+                .unwrap();
+            let output = String::from_utf8_lossy(&result.stdout);
+            assert!(
+                result.status.success(),
+                "{name}: {}",
+                String::from_utf8_lossy(&result.stderr)
+            );
+            assert!(
+                output.contains("FLAC MD5: OK"),
+                "{name} {selection}: {output}"
+            );
+        }
+    }
+}
+
+#[test]
+fn native_32_bit_and_ogg_flac_can_inspect_signatures_without_claiming_verification() {
+    let fixtures =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/flac-integrity");
+    for name in ["playback-ogg-flac.oga", "playback32-stereo.flac"] {
+        let result = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+            .args(["--force", "--no-flac-md5", "-a", "flac-md5"])
+            .arg(fixtures.join(name))
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let text = String::from_utf8_lossy(&result.stdout);
+        assert!(text.contains("unverified"), "{name}: {text}");
+        assert!(!text.contains("MD5: OK"));
+    }
+}

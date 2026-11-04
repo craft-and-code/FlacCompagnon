@@ -5,6 +5,17 @@ use super::{AnalysisError, FlacMd5Status};
 use aede_audio::integer::{FlacDecoder, FlacMd5Status as DecoderStatus};
 use std::path::Path;
 
+pub(super) fn signature(path: &Path) -> Result<FlacMd5Status, AnalysisError> {
+    let decoder = FlacDecoder::<f32>::open(path)
+        .map_err(|error| AnalysisError::Decode(error.to_string()))?
+        .ok_or_else(|| AnalysisError::Decode("not a supported FLAC stream".into()))?;
+    Ok(if decoder.md5_status() == DecoderStatus::NoSignature {
+        FlacMd5Status::NoSignature
+    } else {
+        FlacMd5Status::Present
+    })
+}
+
 pub(super) fn verify(path: &Path) -> Result<FlacMd5Status, AnalysisError> {
     let error = |error: aede_audio::integer::Error| AnalysisError::Decode(error.to_string());
     let mut decoder = FlacDecoder::<f32>::open(path)

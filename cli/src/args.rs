@@ -155,7 +155,7 @@ pub(crate) fn help() {
     ] {
         println!("  {option:<29} {description}");
     }
-    println!("\nAnalyses: {}\n\nFLAC MD5 alone runs integrity checks via 'flac -t' when available on PATH,\notherwise via the internal Rust verifier.\nJSON always contains the full report and runs all analyses.\n--analysis cannot be combined with --json or --json-layout.\nExisting valid results are reused.\nAlbum grouping uses audio folders; CD/Disc subfolders share their parent.", ANALYSES.join(", "));
+    println!("\nAnalyses: {}\n\nFLAC MD5 alone uses the shared internal Rust verifier, including native/Ogg FLAC.\nNo external flac executable is invoked.\nJSON always contains the full report and runs all analyses.\n--analysis cannot be combined with --json or --json-layout.\nExisting valid results are reused.\nAlbum grouping uses audio folders; CD/Disc subfolders share their parent.", ANALYSES.join(", "));
 }
 
 #[cfg(test)]

@@ -3,7 +3,10 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use flaccompagnon_core::{decode::verify_flac_md5, FileAnalysis, FlacMd5Status};
+use flaccompagnon_core::{
+    decode::{is_flac_source, verify_flac_md5},
+    FileAnalysis, FlacMd5Status,
+};
 
 use crate::{args::Args, display::flac_md5_label, progress, reports};
 
@@ -30,18 +33,13 @@ pub(crate) fn run(
             );
             file.flac_md5.clone()
         } else {
-            progress::with_analysis(path, index, paths.len(), || {
-                if path
-                    .extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("flac"))
-                {
-                    Some(
-                        verify_flac_md5(path, args.verify_flac_md5)
-                            .unwrap_or_else(|error| FlacMd5Status::Error(error.to_string())),
-                    )
-                } else {
-                    None
-                }
+            progress::with_analysis(path, index, paths.len(), || match is_flac_source(path) {
+                Ok(true) => Some(
+                    verify_flac_md5(path, args.verify_flac_md5)
+                        .unwrap_or_else(|error| FlacMd5Status::Error(error.to_string())),
+                ),
+                Ok(false) => None,
+                Err(error) => Some(FlacMd5Status::Error(error.to_string())),
             })
         };
         failed |= matches!(

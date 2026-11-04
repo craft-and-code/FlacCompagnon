@@ -86,12 +86,6 @@ fn analyze_selected_cancellable(
     selection: AnalysisSelection,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> FileAnalysis {
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| e.to_ascii_lowercase())
-        .unwrap_or_default();
-
     let dsd_input = decode::has_dsd_signature(path);
     let native = additional::probe(path, selection, dsd_input);
     let cancelled_source =
@@ -107,8 +101,20 @@ fn analyze_selected_cancellable(
         return result;
     }
 
+    let is_flac = match decode::is_flac_source(path) {
+        Ok(value) => value && !dsd_input,
+        Err(error) => {
+            result.error = Some(error.to_string());
+            if selection.enabled(Kind::FlacMd5) {
+                result.flac_md5 = Some(FlacMd5Status::Error(error.to_string()));
+            }
+            result.restrict_to(selection);
+            return result;
+        }
+    };
+
     if !selection.audio() {
-        if ext == "flac" && !dsd_input && selection.enabled(Kind::FlacMd5) {
+        if is_flac && selection.enabled(Kind::FlacMd5) {
             match decode::verify_flac_md5(path, opts.verify_flac_md5) {
                 Ok(status) => result.flac_md5 = Some(status),
                 Err(error) => {
@@ -145,7 +151,6 @@ fn analyze_selected_cancellable(
         Ok(None) => {}
     }
 
-    let is_flac = ext == "flac";
     // Single decode pass. FLAC files go through the fused claxon path, which
     // feeds the analyzer AND hashes the MD5 from the same decoded samples —
     // nothing is decoded twice. If that fast path fails (corrupt or misnamed
@@ -163,7 +168,14 @@ fn analyze_selected_cancellable(
                 Ok(outcome)
             }
             Err(e) => {
-                flac_md5_status = Some(FlacMd5Status::Error(e.to_string()));
+                let shared_fallback = matches!(e, crate::AnalysisError::Unsupported(_))
+                    || decode::detect_container(path) != Some("FLAC");
+                flac_md5_status = Some(if shared_fallback && selection.enabled(Kind::FlacMd5) {
+                    decode::verify_flac_md5(path, opts.verify_flac_md5)
+                        .unwrap_or_else(|error| FlacMd5Status::Error(error.to_string()))
+                } else {
+                    FlacMd5Status::Error(e.to_string())
+                });
                 decode::decode_and_analyze_selected(path, selection)
             }
         }

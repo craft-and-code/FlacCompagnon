@@ -175,3 +175,5 @@ flaccompagnon "Musique/Groupe" --json-layout album --force
 `--force` refait les analyses et remplace les rapports sélectionnés pour l’enregistrement. Une destination contenant un JSON invalide nécessite cette option. Ces contrôles reposent sur les métadonnées : utilisez également `--force` après une modification qui conserve taille et date, ou pour recalculer avec une nouvelle version du moteur.
 
 Aède accepte les mêmes options `--force`, `--show-results` et `--json-layout album|artist` avec `aede analyze`. `--json` conserve l’enregistrement dans chaque album.
+
+La vérification MD5 reconnaît le FLAC natif et le FLAC dans Ogg (`.oga`/`.ogg`) par leur codec réel. Les profils FLAC 32 bits qualifiés réutilisent le même vérificateur entier lorsque le lecteur d’analyse fusionné ne les prend pas en charge. Un Ogg Vorbis/Opus ne possède pas de signature MD5 FLAC.
