@@ -293,3 +293,21 @@ mod tests;
 #[cfg(test)]
 #[path = "../../tests/unit/decode/aac.rs"]
 mod aac_tests;
+
+/// Admit original CD PCM by the probed codec, never a display label or extension.
+pub(crate) fn lossless_cd_source(path: &Path) -> Result<bool, AnalysisError> {
+    if let Some(info) = super::additional::probe_info(path)? {
+        return Ok(info.format == "APE"
+            && info.sample_rate == 44100
+            && info.channels == 2
+            && info.bits == Some(16));
+    }
+    let p = probe(path, true)?;
+    use symphonia::core::codecs::{
+        CODEC_TYPE_ALAC, CODEC_TYPE_FLAC, CODEC_TYPE_PCM_S16BE, CODEC_TYPE_PCM_S16LE,
+    };
+    Ok(matches!(
+        p.params.codec,
+        CODEC_TYPE_FLAC | CODEC_TYPE_ALAC | CODEC_TYPE_PCM_S16LE | CODEC_TYPE_PCM_S16BE
+    ))
+}

@@ -45,3 +45,5 @@ Get-FileHash "track.flac" -Algorithm MD5
 ```
 
 Compare the hexadecimal digest with the file MD5 in the report, ignoring letter case. Copy the file to another folder and repeat: the digest should be unchanged. Then edit a tag on the copy and compare again; its audio can remain identical while the whole-file MD5 changes.
+
+The shared EAC/current-file API additionally exposes SHA-256 and retained baseline comparisons; see [EAC evidence](eac.md). File-byte hashes remain distinct from decoded audio and extraction declarations.

@@ -1,3 +1,5 @@
+//! One streaming validator feeds analysis and exact-integer visitors; keeping its
+//! cancellation, frame coverage and MD5 finalization together prevents divergent EOF rules.
 //! FLAC's fused decode path: one pass that feeds the streaming analyzer *and*
 //! computes the STREAMINFO MD5 over the exact original integer samples.
 //!
@@ -198,6 +200,7 @@ struct FlacDecoded {
     channels: usize,
     bits: u32,
     duration_secs: f64,
+    frame_count: u64,
     analyzer: Option<StreamAnalyzer>,
     md5: FlacMd5Status,
 }
@@ -206,6 +209,37 @@ fn decode_flac(
     path: &Path,
     verify_md5: bool,
     selection: Option<crate::AnalysisSelection>,
+) -> Result<FlacDecoded, AnalysisError> {
+    decode_flac_with_sink(path, verify_md5, selection, None, &|| false)
+}
+
+type IntegerSink<'a> = dyn FnMut(&[i32], &super::BasicInfo) -> Result<(), AnalysisError> + 'a;
+
+/// Visit exact native FLAC samples through the existing MD5/length validator.
+pub(crate) fn visit_flac_integer(
+    path: &Path,
+    sink: &mut IntegerSink<'_>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(super::BasicInfo, u64, FlacMd5Status), AnalysisError> {
+    let decoded = decode_flac_with_sink(path, true, None, Some(sink), cancelled)?;
+    Ok((
+        super::BasicInfo {
+            sample_rate: decoded.sample_rate,
+            channels: decoded.channels,
+            bits: Some(decoded.bits),
+            format: "FLAC".into(),
+        },
+        decoded.frame_count,
+        decoded.md5,
+    ))
+}
+
+fn decode_flac_with_sink(
+    path: &Path,
+    verify_md5: bool,
+    selection: Option<crate::AnalysisSelection>,
+    mut sink: Option<&mut IntegerSink<'_>>,
+    cancelled: &dyn Fn() -> bool,
 ) -> Result<FlacDecoded, AnalysisError> {
     let mut reader = open_flac(path)?;
     let info = reader.streaminfo();
@@ -226,10 +260,21 @@ fn decode_flac(
     let mut frame_i32 = vec![0i32; channels];
     let mut byte_row: Vec<u8> = Vec::new();
     let mut frame_count: u64 = 0;
+    let mut native_packet = Vec::new();
+    let basic = super::BasicInfo {
+        sample_rate,
+        channels,
+        bits: Some(bits),
+        format: "FLAC".into(),
+    };
 
     let mut blocks = reader.blocks();
     let mut buffer: Vec<i32> = Vec::new();
     loop {
+        if cancelled() {
+            return Err(AnalysisError::Decode("cancelled".into()));
+        }
+        native_packet.clear();
         let block = match blocks.read_next_or_eof(buffer) {
             Ok(Some(b)) => b,
             Ok(None) => break,
@@ -247,6 +292,9 @@ fn decode_flac(
         for t in 0..n {
             for c in 0..channels {
                 let s = block_sample(&block, c, t)?;
+                if sink.is_some() {
+                    native_packet.push(s);
+                }
                 if selection.is_some() {
                     frame_i32[c] = s;
                     frame_f32[c] = s as f32 * scale;
@@ -261,10 +309,16 @@ fn decode_flac(
             }
             frame_count += 1;
         }
+        if let Some(sink) = &mut sink {
+            sink(&native_packet, &basic)?;
+        }
         if let Some(h) = &mut hasher {
             h.update(&byte_row);
         }
         buffer = block.into_buffer();
+    }
+    if cancelled() {
+        return Err(AnalysisError::Decode("cancelled".into()));
     }
     validate_decoded_frames(frame_count, total_frames_hint)?;
 
@@ -287,6 +341,7 @@ fn decode_flac(
         .unwrap_or(frame_count as f64 / sample_rate as f64);
 
     Ok(FlacDecoded {
+        frame_count,
         sample_rate,
         channels,
         bits,

@@ -58,3 +58,5 @@ Some reference comparisons require FFmpeg. Those tests are marked ignored so FFm
 The [0.9.6 measurement audit](release-0.9.6-analysis-audit.md) records the standards review, numerical corrections, independent reference checks and CPU comparison for the phase, level, discontinuity and loudness measurements.
 
 - [SolidJS interface and shared Phémios UI](shared-ui.md) — component ownership, source synchronization, appearance and verification boundaries.
+
+- [EAC extraction evidence and current-file checks](eac.md)

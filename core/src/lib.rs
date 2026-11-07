@@ -82,6 +82,7 @@ pub mod album_loudness;
 pub mod analysis;
 pub mod decode;
 pub mod dsd;
+pub mod eac;
 pub mod hash;
 pub mod pipeline;
 pub mod provenance;
