@@ -136,13 +136,15 @@ pub fn parse(bytes: &[u8]) -> Result<Option<Log>, String> {
             range: false,
             settings: vec![],
             tracks: vec![],
+            toc: vec![],
             databases: vec![],
             log_checksum: Status::Unknown,
             checksum_value: None,
             warnings: vec![],
         };
         let mut track: Option<Track> = None;
-        let mut toc = BTreeMap::new();
+        let mut toc = BTreeMap::<u32, TocTrack>::new();
+        let mut conflicting_toc = false;
         let mut ended = false;
         while let Some(next) = lines.peek() {
             if header(next.trim()) {
@@ -164,12 +166,21 @@ pub fn parse(bytes: &[u8]) -> Result<Option<Log>, String> {
                         cols[3].parse::<u64>(),
                         cols[4].parse::<u64>(),
                     ) {
-                        if let Some(frames) = end
+                        if end
                             .checked_sub(start)
                             .and_then(|v| v.checked_add(1))
                             .and_then(|v| v.checked_mul(588))
+                            .is_some()
                         {
-                            toc.insert(n, frames);
+                            let row = TocTrack {
+                                number: n,
+                                start_sector: start,
+                                end_sector: end,
+                            };
+                            if toc.get(&n).is_some_and(|held| held != &row) {
+                                conflicting_toc = true;
+                            }
+                            toc.insert(n, row);
                         }
                     }
                 }
@@ -184,7 +195,10 @@ pub fn parse(bytes: &[u8]) -> Result<Option<Log>, String> {
                 }
                 finish(&mut track, &mut s);
                 s.supported_language = true;
-                track = Some(new_track(number, toc.get(&number).copied()));
+                track = Some(new_track(
+                    number,
+                    toc.get(&number).and_then(TocTrack::frames),
+                ));
                 continue;
             }
             if lower.starts_with("selected range") || lower.starts_with("gamme sélectionnée") {
@@ -301,6 +315,12 @@ pub fn parse(bytes: &[u8]) -> Result<Option<Log>, String> {
         }
         if s.tracks.iter().any(|t| t.test_copy == Status::Mismatch) {
             s.extraction = Status::Error;
+        }
+        if conflicting_toc {
+            s.warnings
+                .push("Conflicting CD table of contents; independent lookup unavailable".into());
+        } else {
+            s.toc = toc.into_values().collect();
         }
         sessions.push(s);
     }

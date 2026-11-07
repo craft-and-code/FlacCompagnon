@@ -273,3 +273,32 @@ fn disc_folders_disambiguate_identical_basenames_without_opening_log_paths() {
         Status::Unsupported
     );
 }
+
+#[test]
+fn exact_toc_retains_unextracted_tracks_and_refuses_conflicting_boundaries() {
+    let source =
+        log("12345678", "Yes").replace("Track  1", " 2 | 0:00.01 | 0:00.01 | 1 | 1\nTrack  1");
+    let parsed = parse(source.as_bytes()).unwrap().unwrap();
+    let session = &parsed.sessions[0];
+    assert_eq!(session.tracks.len(), 1);
+    assert_eq!(session.toc.len(), 2);
+    assert_eq!(
+        session.toc[1],
+        TocTrack {
+            number: 2,
+            start_sector: 1,
+            end_sector: 1
+        }
+    );
+    assert_eq!(session.toc[1].frames(), Some(588));
+    let conflict = source.replace("Track  1", " 1 | 0:00.00 | 0:00.02 | 0 | 1\nTrack  1");
+    let parsed = parse(conflict.as_bytes()).unwrap().unwrap();
+    assert!(parsed.sessions[0].toc.is_empty());
+    assert!(!parsed.sessions[0].warnings.is_empty());
+    let mut old = serde_json::to_value(session).unwrap();
+    old.as_object_mut().unwrap().remove("toc");
+    assert!(serde_json::from_value::<Session>(old)
+        .unwrap()
+        .toc
+        .is_empty());
+}

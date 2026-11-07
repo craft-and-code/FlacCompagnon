@@ -45,6 +45,25 @@ pub struct Track {
     /// Historical AccurateRip declarations, not fresh online checks.
     pub accurate_rip: Vec<String>,
 }
+/// Exact original CD sector boundaries retained for independent rip-database lookup.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TocTrack {
+    /// Original audio track number.
+    pub number: u32,
+    /// First sector, relative to the start of CD audio.
+    pub start_sector: u64,
+    /// Inclusive last sector.
+    pub end_sector: u64,
+}
+impl TocTrack {
+    /// Source PCM frames described by this complete sector interval.
+    pub fn frames(&self) -> Option<u64> {
+        self.end_sector
+            .checked_sub(self.start_sector)?
+            .checked_add(1)?
+            .checked_mul(588)
+    }
+}
 /// One extraction session; concatenated sessions remain separate.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Session {
@@ -64,6 +83,9 @@ pub struct Session {
     pub settings: Vec<String>,
     /// Ordered track blocks.
     pub tracks: Vec<Track>,
+    /// Complete original TOC, including tracks not extracted in this session. Legacy reports may omit it.
+    #[serde(default)]
+    pub toc: Vec<TocTrack>,
     /// Historical AccurateRip and CTDB lines, never online verification.
     pub databases: Vec<String>,
     /// The optional EAC log checksum is present, NOT independently validated.
