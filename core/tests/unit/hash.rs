@@ -14,6 +14,11 @@ fn known_vectors_from_the_specifications() {
         "900150983cd24fb0d6963f7d28e17f72"
     );
 
+    assert_eq!(
+        file_digest(&abc).unwrap().sha256,
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+
     let check = dir.path().join("check.bin");
     std::fs::write(&check, b"123456789").expect("write");
     assert_eq!(file_digest(&check).expect("digest").crc32, "cbf43926");
