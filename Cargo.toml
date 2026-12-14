@@ -9,7 +9,7 @@ members = ["core", "services", "spectrogram", "cli", "src-tauri"]
 resolver = "2"
 
 [workspace.package]
-version = "0.10.0"
+version = "0.11.0"
 edition = "2021"
 license = "MIT"
 authors = ["FlacCompagnon contributors"]
