@@ -432,8 +432,8 @@
 <a href=#432 id=432 data-nosnippet>432</a>            <span class="kw">if </span>start &lt; n {
 <a href=#433 id=433 data-nosnippet>433</a>                <span class="kw">let </span><span class="kw-2">mut </span>sum = <span class="number">0.0f64</span>;
 <a href=#434 id=434 data-nosnippet>434</a>                <span class="kw">let </span><span class="kw-2">mut </span>cnt = <span class="number">0u32</span>;
-<a href=#435 id=435 data-nosnippet>435</a>                <span class="kw">for </span>k <span class="kw">in </span>start..n {
-<a href=#436 id=436 data-nosnippet>436</a>                    <span class="kw">let </span>d = <span class="number">20.0 </span>* (<span class="self">self</span>.mdct_scratch[k].abs() / peak).max(<span class="number">1e-12</span>).log10();
+<a href=#435 id=435 data-nosnippet>435</a>                <span class="kw">for </span><span class="kw-2">&amp;</span>coefficient <span class="kw">in </span><span class="kw-2">&amp;</span><span class="self">self</span>.mdct_scratch[start..n] {
+<a href=#436 id=436 data-nosnippet>436</a>                    <span class="kw">let </span>d = <span class="number">20.0 </span>* (coefficient.abs() / peak).max(<span class="number">1e-12</span>).log10();
 <a href=#437 id=437 data-nosnippet>437</a>                    sum += d <span class="kw">as </span>f64;
 <a href=#438 id=438 data-nosnippet>438</a>                    cnt += <span class="number">1</span>;
 <a href=#439 id=439 data-nosnippet>439</a>                }
