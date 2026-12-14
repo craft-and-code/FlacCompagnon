@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DECODER_PROVENANCE","NATIVE_DISC_PROVENANCE"],"fn":["decoder_is_current"]};

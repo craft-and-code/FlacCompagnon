@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["file_digest"],"struct":["FileDigest"]};
+window.SIDEBAR_ITEMS = {"fn":["file_digest","file_digest_cancellable"],"struct":["FileDigest"]};

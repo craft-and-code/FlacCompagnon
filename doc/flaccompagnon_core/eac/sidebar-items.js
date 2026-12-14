@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_LOG_BYTES"],"enum":["Status"],"fn":["parse","recognizes","verify"],"struct":["Candidate","FileCheck","Log","Session","TocTrack","Track"]};

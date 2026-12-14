@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["detect_container","ext_canonical"]};
+window.SIDEBAR_ITEMS = {"fn":["detect_container","ext_canonical","has_dsd_signature"]};

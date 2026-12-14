@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["container","spectral"]};
+window.SIDEBAR_ITEMS = {"mod":["container","spectral"],"struct":["SacdSelection"]};

@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["analysis","decode","dsd","hash","pipeline","report","scan","selection","spectrogram","transcode","types"]};
+window.SIDEBAR_ITEMS = {"mod":["album_loudness","analysis","decode","dsd","eac","hash","pipeline","provenance","report","scan","selection","spectrogram","transcode","types","waveform"]};
