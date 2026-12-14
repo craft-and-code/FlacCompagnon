@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <title>Project statistics — FlacCompagnon Docs</title>
+    <meta name="description" content="Scope, source lines and history of the local snapshot."/>
+    <meta name="robots" content="index,follow"/>
+    <meta name="theme-color" content="#0d0e13"/>
+    <link rel="canonical" href="https://craft-and-code.github.io/FlacCompagnon/docs/en/project-statistics.html"/>
+    <link rel="alternate" hreflang="fr" href="https://craft-and-code.github.io/FlacCompagnon/docs/fr/project-statistics.html"/><link rel="alternate" hreflang="en" href="https://craft-and-code.github.io/FlacCompagnon/docs/en/project-statistics.html"/>
+    <link rel="alternate" hreflang="x-default" href="https://craft-and-code.github.io/FlacCompagnon/docs/en/project-statistics.html"/>
+    <meta property="og:type" content="article"/>
+    <meta property="og:url" content="https://craft-and-code.github.io/FlacCompagnon/docs/en/project-statistics.html"/>
+    <meta property="og:site_name" content="FlacCompagnon"/>
+    <meta property="og:title" content="Project statistics — FlacCompagnon"/>
+    <meta property="og:description" content="Scope, source lines and history of the local snapshot."/>
+    <meta property="og:image" content="https://craft-and-code.github.io/FlacCompagnon/assets/og-image.png"/>
+    <meta property="og:image:alt" content="FlacCompagnon audio analysis tool"/>
+    <meta property="og:locale" content="en_US"/>
+    <meta property="og:locale:alternate" content="fr_FR"/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <meta name="twitter:title" content="Project statistics — FlacCompagnon"/>
+    <meta name="twitter:description" content="Scope, source lines and history of the local snapshot."/>
+    <meta name="twitter:image" content="https://craft-and-code.github.io/FlacCompagnon/assets/og-image.png"/>
+    <meta name="twitter:image:alt" content="FlacCompagnon audio analysis tool"/>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"FlacCompagnon","item":"https://craft-and-code.github.io/FlacCompagnon/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"https://craft-and-code.github.io/FlacCompagnon/docs/en/index.html"},{"@type":"ListItem","position":3,"name":"Project statistics"}]}</script>
+    <link rel="icon" href="../../assets/favicon.ico"/>
+    <link rel="stylesheet" href="../../styles.css"/>
+    <link rel="stylesheet" href="../../directory.css"/>
+    <link rel="stylesheet" href="../../guide.css"/>
+    <script src="../../guide.js" type="module"></script>
+  </head><body class="guide-body"><a class="skip-link" href="#content">Skip to content</a><header class="nav guide-header"><a class="brand" href="../../"><img src="../../assets/logo.svg" alt="" width="28" height="28"/><span>FlacCompagnon</span></a><a class="guide-header-label" href="user-guide.html">Docs</a><div class="nav-right"><a class="guide-rustdoc" href="https://craft-and-code.github.io/FlacCompagnon/doc/" target="_blank" rel="noopener">Rustdoc ↗</a><nav class="lang" aria-label="Language"><a href="../en/project-statistics.html" lang="en" hreflang="en" data-language="en" aria-current="page">EN</a><a href="../fr/project-statistics.html" lang="fr" hreflang="fr" data-language="fr" >FR</a></nav></div></header><div class="guide-layout"><aside class="guide-sidebar"><nav class="guide-nav" aria-label="Documentation"><details class="guide-nav-section" data-guide-nav-section="user-guide"><summary class="guide-nav-section-title">User guide<span aria-hidden="true"></span></summary><ul><li><a href="user-guide.html" >User guide</a></li></ul></details><details class="guide-nav-section" data-guide-nav-section="analyses"><summary class="guide-nav-section-title">Analyses<span aria-hidden="true"></span></summary><a class="guide-overview" href="index.html" >Overview</a><div class="guide-nav-group"><h2>Authenticity &amp; spectrum</h2><ul><li><a href="spectrograms.html" >PNG spectrograms</a></li><li><a href="upscaling.html" >Real bit depth</a></li><li><a href="upsampling.html" >Upsampling</a></li><li><a href="transcoding.html" >AAC / MP3 transcoding</a></li><li><a href="spectral-cutoff.html" >Spectral cutoff</a></li></ul></div><div class="guide-nav-group"><h2>Stereo &amp; phase</h2><ul><li><a href="fake-stereo.html" >Dual mono</a></li><li><a href="stereo-polarity.html" >Global polarity</a></li><li><a href="local-phase.html" >Local &amp; band phase</a></li><li><a href="stereo-balance.html" >Stereo balance</a></li><li><a href="high-frequency-stereo.html" >HF Stereo</a></li></ul></div><div class="guide-nav-group"><h2>Levels &amp; dynamics</h2><ul><li><a href="dc-offset.html" >DC offset</a></li><li><a href="clipping.html" >Clipping</a></li><li><a href="true-peak.html" >True peak</a></li><li><a href="dynamic-range.html" >Dynamics (DR)</a></li></ul></div><div class="guide-nav-group"><h2>Loudness</h2><ul><li><a href="integrated-loudness.html" >Integrated LUFS</a></li><li><a href="momentary-loudness.html" >LUFS-M max</a></li><li><a href="short-term-loudness.html" >LUFS-S max</a></li><li><a href="loudness-range.html" >Loudness Range (LRA)</a></li></ul></div><div class="guide-nav-group"><h2>Integrity &amp; discontinuities</h2><ul><li><a href="impulses.html" >Impulses</a></li><li><a href="dropouts.html" >Dropouts</a></li><li><a href="flac-md5.html" >FLAC MD5 signature</a></li><li><a href="fingerprints.html" >MD5 &amp; CRC32 fingerprints</a></li></ul></div><div class="guide-nav-group"><h2>DSD sources</h2><ul><li><a href="dsd-pcm-source.html" >PCM source in DSD</a></li><li><a href="dsd-heritage.html" >DSD heritage in PCM</a></li></ul></div></details><details class="guide-nav-section" data-guide-nav-section="project" open><summary class="guide-nav-section-title">The project<span aria-hidden="true"></span></summary><ul><li><a href="project-statistics.html" aria-current="page">Project statistics</a></li></ul></details><details class="guide-nav-section" data-guide-nav-section="cli"><summary class="guide-nav-section-title">Command line<span aria-hidden="true"></span></summary><ul><li><a href="cli.html" >Using the CLI</a></li></ul></details><div class="guide-api-block"><a class="guide-api" href="https://craft-and-code.github.io/FlacCompagnon/doc/" target="_blank" rel="noopener">Rustdoc · API Rust ↗</a></div></nav></aside><main id="content" class="guide-main"><p class="kicker">The project</p><h1>Project statistics</h1><p class="guide-intro">Scope, source lines and history of the local snapshot.</p><div class="guide-prose"><p>Snapshot generated on 2026-11-02T10:04:54+00:00.</p>
+<ul>
+<li>Source files: 483</li>
+<li>Physical lines: 62,311</li>
+<li>Nonblank lines: 59,402</li>
+<li>Commits reachable from HEAD: 197</li>
+</ul>
+<p>Physical lines include comments and blank lines. The scope covers authored engine, frontend, test, tool and website sources, including local uncommitted changes. Third-party dependencies, generated output, hidden files, Markdown, JSON, manifests, lockfiles and media are excluded. This total measures neither quality nor performance.</p>
+<p>The commit count includes all HEAD ancestors and merges in the complete local history. It excludes uncommitted changes and does not represent the number of already published commits. No passing-test count is inferred from this inventory.</p>
+<h2 id="by-language">By language<a class="heading-link" href="#by-language" aria-label="By language">#</a></h2><ul>
+<li>CSS: 3,946</li>
+<li>HTML: 575</li>
+<li>JavaScript: 7,462</li>
+<li>Python: 397</li>
+<li>Rust: 37,116</li>
+<li>Shell: 31</li>
+<li>TypeScript: 12,784</li>
+</ul>
+<h2 id="reproduce-the-inventory">Reproduce the inventory<a class="heading-link" href="#reproduce-the-inventory" aria-label="Reproduce the inventory">#</a></h2><p>The sites build independently from this retained repository snapshot. The optional maintainer command reuses Aède&#39;s source counter:</p>
+<pre><code class="language-sh">python3 ../aede/tools/publish-sibling-statistics.py --root . --project flaccompagnon
+</code></pre>
+<p>Scope: <code>core/</code>, <code>services/</code>, <code>spectrogram/</code>, <code>cli/</code>, <code>src/</code>, <code>src-tauri/</code>, <code>scripts/</code>, <code>tools/</code>, <code>site/</code>, <code>tests/</code>.</p>
+<p>HEAD revision: <code>752561869911e7d9c63ae3c42d44c9e3e6ad1a54</code>.</p>
+<p><a href="../../project-statistics.json">JSON</a></p>
+</div></main><aside class="guide-toc"><p>On this page</p><a href="#by-language">By language</a><a href="#reproduce-the-inventory">Reproduce the inventory</a></aside></div><footer class="footer"><span>FlacCompagnon · App MIT · Core MPL-2.0 · Rust + Tauri</span><span class="ft-links"><a href="../../">Home</a><a href="https://github.com/craft-and-code/FlacCompagnon">GitHub</a><a href="https://craft-and-code.github.io/aede/" target="_blank" rel="noopener">Aède</a></span></footer></body></html>
