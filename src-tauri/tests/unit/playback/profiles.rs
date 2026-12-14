@@ -83,7 +83,7 @@ fn current_analysis_admits_track_gain_but_partial_or_changed_sources_do_not() {
         source,
         SourceGain::Unprocessed {
             gain_db: 6.,
-            peak: Some(0.1)
+            peak: Some(f64::from(0.1_f32))
         }
     );
     options.analysis.as_mut().unwrap().analyses_run = Some(vec!["spectrum".into()]);

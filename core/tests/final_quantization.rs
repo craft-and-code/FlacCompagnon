@@ -24,9 +24,12 @@ fn preview_integer_words_follow_the_shared_final_policy() {
 #[test]
 fn preview_float_and_integer_paths_keep_their_separate_contracts() {
     let mut q = OutputQuantizer::new(QuantizationMode::Tpdf);
-    for value in [-1., -0., 0.125, 1.] {
-        assert_eq!(f32::from_pcm(value, &mut q).to_bits(), value.to_bits());
-        assert_eq!(f64::from_pcm(value, &mut q), f64::from(value));
+    for value in [-1., -0., 0.125, 0.125 + f64::EPSILON, 1.] {
+        assert_eq!(
+            f32::from_pcm(value, &mut q).to_bits(),
+            (value as f32).to_bits()
+        );
+        assert_eq!(f64::from_pcm(value, &mut q).to_bits(), value.to_bits());
     }
     assert_eq!(q.stats().quantized_samples, 0);
     assert_eq!(i16::from_pcm(1., &mut q), i16::MAX);

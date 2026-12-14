@@ -41,7 +41,7 @@ impl PreviewGain {
             return;
         }
         let value = value.clamp(0., 1.);
-        self.pcm.set_volume(value);
+        self.pcm.set_volume(f64::from(value));
         self.volume.store(value.to_bits(), Ordering::Release);
     }
     pub fn set_muted(&self, value: bool) {

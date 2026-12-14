@@ -75,11 +75,25 @@ pub(crate) fn resample_pcm(
         return Ok(samples.to_vec());
     }
     let mut converter = RateConverter::new(format, to_hz).map_err(|e| e.to_string())?;
+    let block_samples = 1024 * channels;
+    let mut input = Vec::with_capacity(block_samples);
     let mut output = Vec::new();
-    for block in samples.chunks(1024 * channels) {
-        output.extend_from_slice(converter.push(block, false).map_err(|e| e.to_string())?);
+    let mut append = |converted: &[f64]| -> Result<(), String> {
+        for &sample in converted {
+            let sample = sample as f32;
+            if !sample.is_finite() {
+                return Err("resampled PCM exceeds the finite f32 output range".into());
+            }
+            output.push(sample);
+        }
+        Ok(())
+    };
+    for block in samples.chunks(block_samples) {
+        input.clear();
+        input.extend(block.iter().copied().map(f64::from));
+        append(converter.push(&input, false).map_err(|e| e.to_string())?)?;
     }
-    output.extend_from_slice(converter.push(&[], true).map_err(|e| e.to_string())?);
+    append(converter.push(&[], true).map_err(|e| e.to_string())?)?;
     Ok(output)
 }
 

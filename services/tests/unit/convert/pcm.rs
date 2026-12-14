@@ -41,3 +41,9 @@ fn empty_input_and_invalid_layouts_never_panic_or_guess_frames() {
     assert!(resample_pcm(&[0.1, 0.2, 0.3], 2, 44_100, 48_000).is_err());
     assert!(resample_pcm(&[f32::NAN], 1, 44_100, 48_000).is_err());
 }
+
+#[test]
+fn resampling_refuses_output_that_exceeds_the_encoder_pcm_range() {
+    let samples = vec![f32::MAX; 4096];
+    assert!(resample_pcm(&samples, 1, 48_000, 96_000).is_err());
+}

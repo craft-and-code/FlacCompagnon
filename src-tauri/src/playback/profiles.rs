@@ -137,12 +137,14 @@ pub(super) fn prepare(
                 track_lufs: analysis
                     .measured(flaccompagnon_core::selection::AnalysisKind::Loudness)
                     .then_some(analysis.track_lufs)
-                    .flatten(),
+                    .flatten()
+                    .map(f64::from),
                 album_lufs: None,
                 peak: analysis
                     .measured(flaccompagnon_core::selection::AnalysisKind::Clipping)
                     .then_some(analysis.peak)
-                    .flatten(),
+                    .flatten()
+                    .map(f64::from),
             }
         }
     } else {
