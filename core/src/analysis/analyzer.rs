@@ -432,8 +432,8 @@ impl StreamAnalyzer {
             if start < n {
                 let mut sum = 0.0f64;
                 let mut cnt = 0u32;
-                for k in start..n {
-                    let d = 20.0 * (self.mdct_scratch[k].abs() / peak).max(1e-12).log10();
+                for &coefficient in &self.mdct_scratch[start..n] {
+                    let d = 20.0 * (coefficient.abs() / peak).max(1e-12).log10();
                     sum += d as f64;
                     cnt += 1;
                 }
