@@ -370,16 +370,16 @@ Four GitHub Actions workflows are included:
 
 - **CI** (`.github/workflows/ci.yml`) runs on every push and pull request: it tests the entire Rust workspace, type-checks and bundles the frontend, and compiles all four crates on Linux. A separate Windows job checks the whole workspace, including tests and platform-specific audio and credential-store dependencies. The badges at the top of this README reflect its status.
 - **Docs** (`.github/workflows/docs.yml`) and **Site** (`.github/workflows/site.yml`) publish, respectively, the rustdoc API reference and the static landing page to the `gh-pages` branch (see [Documentation](#documentation-rustdoc) below for the one-time Pages setup).
-- **Release** (`.github/workflows/release.yml`) builds the desktop installers and, in a separate job, standalone CLI archives for **macOS (Apple Silicon), Windows and Linux**. It publishes both to one GitHub Release when you push a version tag:
+- **Release** (`.github/workflows/release.yml`) builds desktop installers and standalone CLI archives for **macOS (Apple Silicon), Windows and Linux**. Use **Run workflow** to check the installers and archives before tagging. These builds are available as Actions artifacts.
 
-  ```bash
-  git tag -a v0.9.6 -m "FlacCompagnon 0.9.6"
-  git push origin v0.9.6
-  ```
+Commit the intended release with matching versions in `Cargo.toml`, `Cargo.lock`, `src-tauri/tauri.conf.json`, `package.json` and `package-lock.json`. Once CI and the validation build pass, push the matching tag:
 
-Before tagging, commit the intended release with matching versions in `Cargo.toml` (`workspace.package.version`), `src-tauri/tauri.conf.json`, `package.json` and `package-lock.json`. The tag starts both the desktop and CLI builds; pushing to the main branch separately triggers the Site workflow.
+```bash
+git tag -a v0.11.0 -m "FlacCompagnon 0.11.0"
+git push origin v0.11.0
+```
 
-(or from the Actions tab via "Run workflow"). The release is created as a **draft** — review the attached installers, then publish it. Your downloads then live on the repository's **Releases** page. ffmpeg is not bundled; admitted native DSD/DST/SACD content does not require it.
+The tag starts the release build and creates a draft after all platforms pass. Review the attached installers, CLI archives and release notes before publishing. The downloads then appear on the repository's **Releases** page.
 
 **Every release asset names its product first**, so the graphical application and the command-line archive are distinct before the platform suffix:
 
