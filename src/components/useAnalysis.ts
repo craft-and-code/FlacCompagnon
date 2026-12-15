@@ -1,11 +1,5 @@
 import { batch, createMemo, createSignal } from "solid-js";
-// The analysis session: what's been analyzed, in what order it's shown, and
-// the busy/progress state of whatever backend task is running.
-//
-// Display order is kept separate from `report.files` (which the backend
-// returns path-sorted) because dragging rows rearranges it, and that manual
-// order is what CSV/JSON/M3U exports use — "the order you see is the order you
-// get". Re-analyzing keeps it: existing rows stay put, new files are appended.
+// Manual display order drives exports and stays independent of path sorting.
 import * as api from "../api";
 import type { FolderReport, Progress, SpectrogramColor, SpectrogramSize } from "../types";
 export interface UseAnalysisArgs {
@@ -31,8 +25,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
   const [loadedFromReport, setLoadedFromReport] = createSignal(false);
   // Store the imported report's path so relocation can update it on disk.
   const [reportPath, setReportPath] = createSignal<string | null>(null);
-  // Spectrogram rendering works on files already listed, so the table stays up
-  // while it runs; an analysis replaces the list, so it doesn't.
+  // Keep the table visible during spectrogram rendering.
   const [keepResultsWhileBusy, setKeepResultsWhileBusy] = createSignal(false);
   // Read inside catch blocks to tell "the user cancelled" from a real failure.
   const userCancelled = { current: false };
@@ -73,6 +66,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     setProgressPercent(0);
   };
   const updateProgress = (p: Progress, verb: string) => {
+    if (!busy() || cancelling()) return;
     const complete = Math.min(p.current, p.total);
     const position = p.file ? Math.min(complete + 1, p.total) : complete;
     setProgressPercent(p.total > 0 ? Math.round((complete / p.total) * 100) : 0);
@@ -103,43 +97,56 @@ export function useAnalysis(props: UseAnalysisArgs) {
     if (busy() || paths.length === 0) return;
     startTask("Analyzing…");
     try {
-      const fresh = await api.analyzePaths(paths);
-      // Merge: keep everything already listed, append what's new.
       const existing = report()?.files ?? [];
-      const known = new Set(existing.map((f) => f.path));
-      const added = fresh.files.filter((f) => !known.has(f.path));
-      const merged: FolderReport = {
-        root: report()?.root ?? fresh.root,
-        files: [...existing, ...added].sort((a, b) => a.path.localeCompare(b.path)),
-        has_flac: [...existing, ...added].some((f) => f.flac_md5 != null),
-      };
-      const nextTargets = [...targets()];
-      for (const t of paths) if (!nextTargets.includes(t)) nextTargets.push(t);
-      applyReport(merged, nextTargets);
-      setLoadedFromReport(false);
-      setReportPath(null);
-      props.onToast(
-        `Added ${added.length} ${added.length === 1 ? "file" : "files"} — ${merged.files.length} in the list.`,
-      );
-    } catch (e) {
-      // Nothing was rendered on cancel or failure (e.g. a dropped file that
-      // isn't a supported format) — whatever was on screen before stays.
-      if (userCancelled.current || String(e).includes("cancelled")) {
+      const {
+        report: fresh,
+        skipped,
+        cancelled,
+        album_updates,
+      } = await api.analyzePaths(paths, existing);
+      const added = fresh.files.length;
+      const count = `${added} ${added === 1 ? "file" : "files"}`;
+      if (added || Object.keys(album_updates).length > 0) {
+        const kept = existing.map((file) =>
+          Object.prototype.hasOwnProperty.call(album_updates, file.path)
+            ? { ...file, album_loudness: album_updates[file.path] }
+            : file,
+        );
+        const files = [...kept, ...fresh.files].sort((a, b) => a.path.localeCompare(b.path));
+        applyReport(
+          {
+            root: report()?.root ?? fresh.root,
+            files,
+            has_flac: files.some((f) => f.flac_md5 != null),
+          },
+          [...new Set([...targets(), ...paths])],
+        );
+      }
+      if (added) {
+        setLoadedFromReport(false);
+        setReportPath(null);
+      }
+      if (cancelled) {
         props.onToast(
-          (report()?.files.length ?? 0) > 0
-            ? "Analysis cancelled — kept the existing list."
-            : "Analysis cancelled.",
+          added ? `Analysis cancelled — kept ${count} from this scan.` : "Analysis cancelled.",
         );
       } else {
-        props.onToast(String(e), "error");
+        props.onToast(
+          added
+            ? `Added ${count} — ${existing.length + added} in the list.`
+            : `All ${skipped} files are already in the list.`,
+        );
       }
+    } catch (e) {
+      props.onToast(
+        userCancelled.current ? "Analysis cancelled." : String(e),
+        userCancelled.current ? "info" : "error",
+      );
     } finally {
       setBusy(false);
       setCancelling(false);
     }
   };
-  /// Re-import a previously-saved JSON report without re-analyzing any audio.
-  ///
   /// Mark imported listings so `useMissingFiles` checks their saved paths.
   const loadReport = async (path: string) => {
     if (busy()) return;
@@ -220,13 +227,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
       setCancelling(false);
     }
   };
-  /// Remove one or more rows from the list at once (they are not deleted from
-  /// disk). Multiple removals must go through a single `applyReport` call:
-  /// calling `removeFile` in a loop reads the same stale `report` closure on
-  /// every iteration, so only the last call's result survives `setReport`,
-  /// and the display-order "fresh files" logic then mistakes the
-  /// already-removed earlier paths for newly-appeared ones and re-appends
-  /// them at the bottom instead of dropping them.
+  /// Remove rows in one update so display order and selection follow the same list.
   const removeFiles = (paths: string[]) => {
     const current = report();
     if (!current || paths.length === 0) return;

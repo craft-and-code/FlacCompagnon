@@ -213,3 +213,26 @@ fn display_root_follows_the_first_target_only() {
     );
     assert_eq!(display_root(&[]), "");
 }
+
+#[test]
+fn cancelling_retains_completed_items_and_drops_interrupted_items() {
+    let stop = AtomicBool::new(false);
+    let items = [0, 1, 2, 3];
+    let seen = std::sync::Mutex::new(Vec::new());
+    let completed = parallel_map_completed(
+        &items,
+        || stop.load(Ordering::SeqCst),
+        |&item| {
+            if item == 0 {
+                stop.store(true, Ordering::SeqCst);
+                Some(item)
+            } else {
+                None
+            }
+        },
+        |done, item| seen.lock().unwrap().push((done, *item)),
+    );
+
+    assert_eq!(completed, [0]);
+    assert_eq!(seen.into_inner().unwrap(), [(1, 0)]);
+}

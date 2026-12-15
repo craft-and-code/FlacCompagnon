@@ -184,11 +184,8 @@ pub async fn convert_files(
     .await
     .map_err(|e| e.to_string())?;
 
-    // Unlike a cancelled analysis, which leaves nothing behind because it only
-    // ever read, a cancelled conversion has already written every file that
-    // finished before the click landed. Reporting "cancelled" while those sit
-    // in the output folder is the worst of both — so they go before the error
-    // does.
+    // A cancelled conversion may already have written some files. Undo those
+    // writes before returning the cancellation.
     let Some(outcomes) = outcomes else {
         let created = created.lock().unwrap_or_else(|e| e.into_inner());
         convert::undo_batch(&created, &preexisting, &output_root_path);

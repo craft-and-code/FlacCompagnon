@@ -18,6 +18,8 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`), Ogg Speex (`.spx`) et les pr
 
 Le bouton **Add titles…** permet aussi de choisir un dossier dans le sélecteur de fichiers. C’est pratique si vous préférez ne pas utiliser le glisser-déposer.
 
+Cliquez sur **Cancel** pour interrompre une analyse et conserver les résultats déjà terminés. Ajoutez de nouveau le même dossier pour analyser les pistes restantes ou récemment ajoutées. Pour relancer l’analyse d’une piste déjà présente, retirez d’abord sa ligne.
+
 Chaque ligne représente une piste. Les colonnes visibles décrivent par exemple le format, la fréquence d’échantillonnage, le nombre de bits, une éventuelle détection et les mesures de niveau. Un résultat attire votre attention sur une caractéristique mesurée ; il ne remplace pas l’écoute.
 
 > **Repère à l’écran :** utilisez la petite loupe d’une ligne pour retrouver le fichier dans le Finder ou l’Explorateur. Le bouton de lecture voisin lance directement cette piste.

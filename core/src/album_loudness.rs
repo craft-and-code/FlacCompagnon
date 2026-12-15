@@ -36,61 +36,74 @@ pub fn analyze(files: &mut [FileAnalysis], cancelled: &dyn Fn() -> bool) -> Resu
             .or_default()
             .push(index);
     }
-    let current = || {
-        if cancelled() {
-            Err("cancelled".into())
-        } else {
-            Ok(())
-        }
-    };
-    let loudness = AnalysisSelection::from_names(["loudness"])?;
-    let mut cache = ProgrammeCache::default();
     for indices in groups.values() {
-        current()?;
-        if indices.iter().any(|&i| {
-            files[i].error.is_some()
-                || matches!(files[i].flac_md5, Some(crate::FlacMd5Status::Mismatch))
-                || !files[i].covers_selection(loudness)
-        }) {
-            for &i in indices {
-                files[i].album_loudness = None;
-            }
-            continue;
-        }
-        let paths = indices
-            .iter()
-            .map(|&i| std::path::PathBuf::from(&files[i].path))
-            .collect::<Vec<_>>();
-        let result = (|| {
-            for &i in indices {
-                if let Some(value) = &files[i].album_loudness {
-                    if let Some(result) = cache.import_report(
-                        &paths,
-                        value,
-                        crate::provenance::DECODER_PROVENANCE,
-                        current,
-                    )? {
-                        return result.report(crate::provenance::DECODER_PROVENANCE, current);
-                    }
-                }
-            }
-            cache
-                .measure(&paths, current)?
-                .report(crate::provenance::DECODER_PROVENANCE, current)
-        })();
-        current()?;
+        check_cancelled(cancelled)?;
+        let proof = if indices.iter().all(|&i| can_measure(&files[i])) {
+            let paths = indices
+                .iter()
+                .map(|&i| PathBuf::from(&files[i].path))
+                .collect::<Vec<_>>();
+            let existing = indices
+                .iter()
+                .filter_map(|&i| files[i].album_loudness.as_ref());
+            Some(measure(&paths, existing, cancelled)?)
+        } else {
+            None
+        };
         for &i in indices {
             files[i].album_loudness = None;
         }
         if let Some(&first) = indices.first() {
-            files[first].album_loudness = Some(match result {
-                Ok(value) => value,
-                Err(error) => serde_json::json!({"version":1,"complete":false,"error":error}),
-            });
+            files[first].album_loudness = proof;
         }
     }
     Ok(())
 }
+/// Whether a completed track result can contribute to album evidence.
+pub fn can_measure(file: &FileAnalysis) -> bool {
+    file.error.is_none()
+        && !matches!(file.flac_md5, Some(crate::FlacMd5Status::Mismatch))
+        && AnalysisSelection::from_names(["loudness"])
+            .is_ok_and(|selection| file.covers_selection(selection))
+}
+
+/// Measure an ordered album programme, checking the freshness of any supplied evidence.
+/// Decoding failures become incomplete evidence. Cancellation returns an error.
+pub fn measure<'a>(
+    paths: &[PathBuf],
+    existing: impl IntoIterator<Item = &'a serde_json::Value>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<serde_json::Value, String> {
+    let current = || check_cancelled(cancelled);
+    current()?;
+    let mut cache = ProgrammeCache::default();
+    let result = (|| {
+        for value in existing {
+            if let Some(result) =
+                cache.import_report(paths, value, crate::provenance::DECODER_PROVENANCE, current)?
+            {
+                return result.report(crate::provenance::DECODER_PROVENANCE, current);
+            }
+        }
+        cache
+            .measure(paths, current)?
+            .report(crate::provenance::DECODER_PROVENANCE, current)
+    })();
+    current()?;
+    Ok(match result {
+        Ok(value) => value,
+        Err(error) => serde_json::json!({"version":1,"complete":false,"error":error}),
+    })
+}
+
+fn check_cancelled(cancelled: &dyn Fn() -> bool) -> Result<(), String> {
+    if cancelled() {
+        Err("cancelled".into())
+    } else {
+        Ok(())
+    }
+}
+
 /// Historical display only; source freshness is checked by Aède's shared report admission.
 pub(crate) fn integrated_by_source(
     files: &[FileAnalysis],

@@ -55,19 +55,7 @@ fn worker_count(total: usize) -> usize {
         .min(total)
 }
 
-/// Apply `work` to every item on a pool of threads, returning the results **in
-/// the input order** — not in the order the workers happened to finish.
-///
-/// That ordering is the point. Analysis is CPU-bound and wildly uneven (a
-/// 3-minute MP3 next to a 20-minute hi-res FLAC), so results come back
-/// scrambled; but the order here becomes the order of the results table, and
-/// therefore of every CSV, JSON and M3U export. Each worker writes into its
-/// own indexed slot instead of pushing onto a shared list, which is what keeps
-/// the two apart.
-///
-/// Returns `None` when the run was cancelled — that is, when any slot was left
-/// unfilled. `is_cancelled` is a parameter rather than a read of [`CANCEL`] so
-/// this can be tested without touching process-global state.
+/// Run a batch whose caller rolls back completed work on cancellation.
 pub(crate) fn parallel_map_ordered<T, R, C, F, P>(
     items: &[T],
     is_cancelled: C,
@@ -79,14 +67,30 @@ where
     R: Send + Sync,
     C: Fn() -> bool + Sync,
     F: Fn(&T) -> R + Sync,
+    P: Fn(usize, &T) + Sync,
+{
+    let completed =
+        parallel_map_completed(items, &is_cancelled, |item| Some(work(item)), on_progress);
+    (items.is_empty() || (!is_cancelled() && completed.len() == items.len())).then_some(completed)
+}
+
+/// Return completed work in input order. A worker that interrupts an item
+/// returns `None` so it neither fills a slot nor advances completion.
+pub(crate) fn parallel_map_completed<T, R, C, F, P>(
+    items: &[T],
+    is_cancelled: C,
+    work: F,
+    on_progress: P,
+) -> Vec<R>
+where
+    T: Sync,
+    R: Send + Sync,
+    C: Fn() -> bool + Sync,
+    F: Fn(&T) -> Option<R> + Sync,
     // `done` is 1-based: how many items have finished, this one included.
     P: Fn(usize, &T) + Sync,
 {
     let total = items.len();
-    if total == 0 {
-        return Some(Vec::new());
-    }
-
     // Workers pull the next index off a shared counter rather than being handed
     // a fixed slice each: with per-file times varying by an order of magnitude,
     // a static split would leave most threads idle waiting for one straggler.
@@ -98,29 +102,22 @@ where
         for _ in 0..worker_count(total) {
             s.spawn(|| loop {
                 if is_cancelled() {
-                    break; // stop pulling new work; in-flight items still finish
+                    break;
                 }
                 let i = next.fetch_add(1, Ordering::SeqCst);
                 if i >= total {
                     break;
                 }
-                let _ = slots[i].set(work(&items[i]));
-                let done = completed.fetch_add(1, Ordering::SeqCst) + 1;
-                on_progress(done, &items[i]);
+                if let Some(result) = work(&items[i]) {
+                    let _ = slots[i].set(result);
+                    let done = completed.fetch_add(1, Ordering::SeqCst) + 1;
+                    on_progress(done, &items[i]);
+                }
             });
         }
     });
 
-    // Two checks, deliberately. The first honours the user's intent: pressing
-    // Cancel means "throw this away", even in the race where the last item
-    // finished a moment before the click landed. The second is structural — a
-    // short result set means a worker stopped early, and a half-finished batch
-    // must never be presented as a complete report.
-    if is_cancelled() {
-        return None;
-    }
-    let out: Vec<R> = slots.into_iter().filter_map(OnceLock::into_inner).collect();
-    (out.len() == total).then_some(out)
+    slots.into_iter().filter_map(OnceLock::into_inner).collect()
 }
 
 #[cfg(test)]

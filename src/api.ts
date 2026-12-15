@@ -2,13 +2,16 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
+import { analysisWasRun } from "./format";
 import type {
   AddableTag,
+  AnalysisBatch,
   ConvertSettings,
   ConvertSource,
   ConvertSummary,
   CoverArt,
   DiscogsCredentialStatus,
+  FileAnalysis,
   FolderReport,
   LookupCandidate,
   LookupRelease,
@@ -27,8 +30,18 @@ import type {
   TagWriteSummary,
 } from "./types";
 
-export const analyzePaths = (targets: string[]) =>
-  invoke<FolderReport>("analyze_paths", { targets });
+export const analyzePaths = (targets: string[], files: FileAnalysis[]) =>
+  invoke<AnalysisBatch>("analyze_paths", {
+    targets,
+    listed: files.map((file) => ({
+      path: file.path,
+      has_album_evidence: file.album_loudness != null,
+      album_eligible:
+        file.error == null &&
+        file.flac_md5?.state !== "Mismatch" &&
+        analysisWasRun(file, "loudness"),
+    })),
+  });
 
 export const generateSpectrograms = (
   targets: string[],

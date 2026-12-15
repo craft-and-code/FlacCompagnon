@@ -53,7 +53,7 @@ document.elementFromPoint = (x) =>
   );
 const calls = [],
   listeners = new Map();
-let dropHandler, files, nextCover, saveResult, analysisGate, spectrogramResult;
+let dropHandler, files, nextCover, saveResult, analysisGate, analysisResult, spectrogramResult;
 const tag = {
   title: "Original title",
   artist: "Example Artist",
@@ -75,9 +75,19 @@ const native = {
   async invoke(command, args) {
     calls.push([command, args]);
     switch (command) {
-      case "analyze_paths":
+      case "analyze_paths": {
         await analysisGate;
-        return { root: "/fixture", files, has_flac: true };
+        const listed = new Set((args.listed ?? []).map((file) => file.path));
+        const fresh = files.filter((file) => !listed.has(file.path));
+        return (
+          analysisResult ?? {
+            report: { root: "/fixture", files: fresh, has_flac: fresh.length > 0 },
+            skipped: files.length - fresh.length,
+            cancelled: false,
+            album_updates: {},
+          }
+        );
+      }
       case "generate_spectrograms":
         return (
           spectrogramResult ?? {
@@ -192,6 +202,7 @@ async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   calls.length = 0;
   saveResult = null;
   analysisGate = undefined;
+  analysisResult = undefined;
   spectrogramResult = undefined;
   files = actual.fixtureFiles(fileCount);
   localStorage.clear();
@@ -273,6 +284,49 @@ test("album loudness never presents an extra track in analysis progress", async 
     finishAnalysis();
     await tick();
     assert.equal(root.querySelectorAll("tr[data-path]").length, 14);
+  } finally {
+    finishAnalysis();
+    dispose();
+    await tick();
+  }
+});
+
+test("cancelling keeps completed rows and adding the same folder resumes with unlisted tracks", async () => {
+  const dispose = await appFixture({ fileCount: 5 });
+  let finishAnalysis;
+  analysisGate = new Promise((resolve) => (finishAnalysis = resolve));
+  try {
+    await drop(["/fixture"]);
+    click(button("Cancel"));
+    assert.ok(calls.some(([name]) => name === "cancel_task"));
+    analysisResult = {
+      report: { root: "/fixture", files: [files[0], files[2]], has_flac: true },
+      skipped: 0,
+      cancelled: true,
+      album_updates: {},
+    };
+    finishAnalysis();
+    await tick();
+    const rows = () => [...root.querySelectorAll("tr[data-path]")].map((row) => row.dataset.path);
+    assert.deepEqual(rows(), [files[0].path, files[2].path]);
+    assert.match(root.textContent, /Analysis cancelled — kept 2 files from this scan/);
+
+    analysisResult = undefined;
+    await drop(["/fixture"]);
+    const scans = calls.filter(([name]) => name === "analyze_paths");
+    assert.deepEqual(
+      scans[1][1].listed.map((file) => file.path),
+      [files[0].path, files[2].path],
+    );
+    assert.deepEqual(
+      rows(),
+      [files[0], files[2], files[1], files[3], files[4]].map((file) => file.path),
+    );
+    assert.match(root.textContent, /Added 3 files/);
+
+    await drop(["/fixture"]);
+    assert.equal(rows().length, 5);
+    assert.match(root.textContent, /All 5 files are already in the list/);
   } finally {
     finishAnalysis();
     dispose();

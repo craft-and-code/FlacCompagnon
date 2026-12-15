@@ -3,88 +3,217 @@
 //! Analysis never modifies the files it scans — they are opened read-only, in
 //! `core`, and nothing here writes anything.
 
-use std::path::Path;
+use std::{
+    collections::{BTreeMap, HashMap, HashSet},
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
+};
 
-use flaccompagnon_core::{self as core, FolderReport, ScanOptions};
+use flaccompagnon_core::{self as core, album_loudness, FileAnalysis, FolderReport, ScanOptions};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tauri::{AppHandle, Emitter};
 
 use super::batch::{
-    cancelled, display_root, gather_targets, parallel_map_ordered, reset_cancel, Progress,
+    cancelled, display_root, gather_targets, parallel_map_completed, reset_cancel, Progress,
 };
 use super::file_name;
 
-/// Analyze the dropped/selected `targets` — any mix of audio files and folders —
-/// and return the structured result. No files are written; use the commands in
-/// [`super::report`] for that.
-#[tauri::command]
-pub async fn analyze_paths(app: AppHandle, targets: Vec<String>) -> Result<FolderReport, String> {
-    if targets.is_empty() {
-        return Err("Nothing to analyze.".to_string());
-    }
-    let mut opts = ScanOptions::default();
-    let paths = gather_targets(&targets, opts.recursive);
+/// Previously listed track, with the information needed for album measurements.
+#[derive(Deserialize)]
+pub struct ListedTrack {
+    path: PathBuf,
+    #[serde(flatten)]
+    evidence: ListedEvidence,
+}
+
+#[derive(Deserialize)]
+struct ListedEvidence {
+    album_eligible: bool,
+    has_album_evidence: bool,
+}
+
+/// Results from this scan, including completed files from an interrupted run.
+#[derive(Serialize)]
+pub struct AnalysisBatch {
+    report: FolderReport,
+    skipped: usize,
+    cancelled: bool,
+    album_updates: HashMap<String, Option<Value>>,
+}
+
+fn analysis_paths(
+    targets: &[String],
+    listed: &HashMap<PathBuf, ListedEvidence>,
+    recursive: bool,
+) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
+    let paths = gather_targets(targets, recursive);
     if paths.is_empty() {
         return Err("No supported audio files found.".to_string());
     }
-    if paths
-        .iter()
-        .any(|path| core::spectrogram::requires_dsd_decoder(path))
-    {
-        opts.ffmpeg = crate::ffmpeg::resolve_ffmpeg();
-    }
-    let total = paths.len();
-    let root_str = display_root(&targets);
+    Ok(paths
+        .into_iter()
+        .partition(|path| !listed.contains_key(path)))
+}
 
+fn analyze_track(
+    path: &Path,
+    opts: &ScanOptions,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Option<FileAnalysis> {
+    if cancelled() {
+        return None;
+    }
+    // Some analysis stages can finish after a cancellation request. Keep
+    // their result if no stage actually interrupted this track.
+    let interrupted = AtomicBool::new(false);
+    let result = core::analyze_file_cancellable(path, opts, &|| {
+        if cancelled() {
+            interrupted.store(true, Ordering::Relaxed);
+            true
+        } else {
+            false
+        }
+    });
+    (!interrupted.load(Ordering::Relaxed)).then_some(result)
+}
+
+fn update_album_loudness(
+    fresh: &mut [FileAnalysis],
+    listed: &HashMap<PathBuf, ListedEvidence>,
+    skipped: &[PathBuf],
+    cancelled: &dyn Fn() -> bool,
+) -> HashMap<String, Option<Value>> {
+    let mut albums = BTreeMap::<PathBuf, BTreeMap<PathBuf, bool>>::new();
+    let mut fresh_rows = HashMap::new();
+    for (index, file) in fresh.iter().enumerate() {
+        let path = PathBuf::from(&file.path);
+        albums
+            .entry(album_loudness::album_folder(&path))
+            .or_default()
+            .insert(path.clone(), album_loudness::can_measure(file));
+        fresh_rows.insert(path, index);
+    }
+
+    let mut updates = HashMap::new();
+    if fresh.is_empty() && (skipped.is_empty() || cancelled()) {
+        return updates;
+    }
+    // A previous scan may have been interrupted before the album pass.
+    // Finish missing album evidence without repeating track analysis.
+    if !skipped.is_empty() && !cancelled() {
+        let measured: HashSet<_> = listed
+            .iter()
+            .filter(|(_, evidence)| evidence.has_album_evidence)
+            .map(|(path, _)| album_loudness::album_folder(path))
+            .collect();
+        for album in skipped
+            .iter()
+            .map(|path| album_loudness::album_folder(path))
+        {
+            if !measured.contains(&album) {
+                albums.entry(album).or_default();
+            }
+        }
+    }
+    if albums.is_empty() {
+        return updates;
+    }
+
+    // Include every listed member of an affected album. Any previous proof
+    // for a changed membership is superseded even if this pass is interrupted.
+    for (path, evidence) in listed {
+        if let Some(members) = albums.get_mut(&album_loudness::album_folder(path)) {
+            members.insert(path.clone(), evidence.album_eligible);
+            if evidence.has_album_evidence {
+                updates.insert(path.to_string_lossy().into_owned(), None);
+            }
+        }
+    }
+    for members in albums.into_values() {
+        if cancelled() {
+            break;
+        }
+        if !members.values().all(|eligible| *eligible) {
+            continue;
+        }
+        let paths = members.into_keys().collect::<Vec<_>>();
+        let Ok(proof) = album_loudness::measure(&paths, [], cancelled) else {
+            break;
+        };
+        if let Some(first) = paths.first() {
+            if let Some(&index) = fresh_rows.get(first) {
+                fresh[index].album_loudness = Some(proof);
+            } else {
+                updates.insert(first.to_string_lossy().into_owned(), Some(proof));
+            }
+        }
+    }
+    updates
+}
+
+/// Analyze new audio files from the dropped or selected targets.
+/// A cancelled scan returns its completed tracks. Analysis writes no files.
+#[tauri::command]
+pub async fn analyze_paths(
+    app: AppHandle,
+    targets: Vec<String>,
+    listed: Vec<ListedTrack>,
+) -> Result<AnalysisBatch, String> {
+    if targets.is_empty() {
+        return Err("Nothing to analyze.".to_string());
+    }
     reset_cancel();
-    let app_bg = app.clone();
-    // Files are independent and CPU-bound, so they are analyzed in parallel;
-    // `parallel_map_ordered` is what guarantees the results still come back in
-    // the sorted order the report depends on. See its docs for why that isn't
-    // free.
-    let report_opt = tauri::async_runtime::spawn_blocking(move || {
-        let Some(mut files) = parallel_map_ordered(
+    tauri::async_runtime::spawn_blocking(move || {
+        let listed = listed
+            .into_iter()
+            .map(|track| (track.path, track.evidence))
+            .collect();
+        let mut opts = ScanOptions::default();
+        let (paths, skipped) = analysis_paths(&targets, &listed, opts.recursive)?;
+        let total = paths.len();
+        if paths
+            .iter()
+            .take_while(|_| !cancelled())
+            .any(|path| core::spectrogram::requires_dsd_decoder(path))
+        {
+            opts.ffmpeg = crate::ffmpeg::resolve_ffmpeg();
+        }
+        let progress = |current, file| {
+            let _ = app.emit(
+                "analyze://progress",
+                Progress {
+                    current,
+                    total,
+                    file,
+                },
+            );
+        };
+        let mut files = parallel_map_completed(
             &paths,
             cancelled,
-            |path| core::analyze_file_cancellable(path, &opts, &cancelled),
-            |done, path| {
-                let _ = app_bg.emit(
-                    "analyze://progress",
-                    Progress {
-                        // The bar shows how many are *finished behind* this
-                        // one, so it reads 0/N while the first is still going.
-                        current: done.saturating_sub(1),
-                        total,
-                        file: file_name(path),
-                    },
-                );
-            },
-        ) else {
-            return Ok(None);
-        };
-
-        let _ = app_bg.emit(
-            "analyze://progress",
-            Progress {
-                current: total,
-                total,
-                file: "Album loudness".into(),
-            },
+            |path| analyze_track(path, &opts, &cancelled),
+            |done, path| progress(done.saturating_sub(1), file_name(path)),
         );
-        core::album_loudness::analyze(&mut files, &cancelled)?;
-        Ok::<_, String>(Some(core::folder_report(Path::new(&root_str), files)))
+        if !files.is_empty() && !cancelled() {
+            progress(total, "Album loudness".into());
+        }
+        let album_updates = update_album_loudness(&mut files, &listed, &skipped, &cancelled);
+        let cancelled = cancelled();
+        if !cancelled {
+            progress(total, String::new());
+        }
+        Ok(AnalysisBatch {
+            report: core::folder_report(Path::new(&display_root(&targets)), files),
+            skipped: skipped.len(),
+            cancelled,
+            album_updates,
+        })
     })
     .await
-    .map_err(|e| e.to_string())??;
-
-    let report = report_opt.ok_or_else(|| "cancelled".to_string())?;
-
-    let _ = app.emit(
-        "analyze://progress",
-        Progress {
-            current: total,
-            total,
-            file: String::new(),
-        },
-    );
-    Ok(report)
+    .map_err(|error| error.to_string())?
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/commands/analysis.rs"]
+mod tests;

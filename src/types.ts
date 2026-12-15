@@ -182,6 +182,13 @@ export interface Progress {
   file: string;
 }
 
+export interface AnalysisBatch {
+  report: FolderReport;
+  skipped: number;
+  cancelled: boolean;
+  album_updates: Record<string, unknown>;
+}
+
 export interface SpectroSummary {
   total: number;
   rendered: number;
