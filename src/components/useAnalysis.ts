@@ -4,9 +4,8 @@ import * as api from "../api";
 import type { FolderReport, Progress, SpectrogramColor, SpectrogramSize } from "../types";
 export interface UseAnalysisArgs {
   onToast: (msg: string, kind?: "info" | "error") => void;
-  /// Called with the paths that vanished, so caches and the selection can drop
-  /// them.
   onFilesChanged: (present: Set<string>) => void;
+  onFilesRefreshed: (paths: string[]) => void;
 }
 export function useAnalysis(props: UseAnalysisArgs) {
   const [report, setReport] = createSignal<FolderReport | null>(null);
@@ -21,16 +20,10 @@ export function useAnalysis(props: UseAnalysisArgs) {
     errors: string[];
     directories: string[];
   } | null>(null);
-  // Imported listings can refer to files that have moved since analysis.
   const [loadedFromReport, setLoadedFromReport] = createSignal(false);
-  // Store the imported report's path so relocation can update it on disk.
   const [reportPath, setReportPath] = createSignal<string | null>(null);
-  // Keep the table visible during spectrogram rendering.
   const [keepResultsWhileBusy, setKeepResultsWhileBusy] = createSignal(false);
-  // Read inside catch blocks to tell "the user cancelled" from a real failure.
   const userCancelled = { current: false };
-  /// `report.files` in display order — the single source of truth for anything
-  /// that needs "what the table shows".
   const orderedFiles = createMemo(() => {
     const current = report();
     if (!current) return [];
@@ -39,7 +32,6 @@ export function useAnalysis(props: UseAnalysisArgs) {
       .map((p) => byPath.get(p))
       .filter((f): f is FolderReport["files"][number] => f != null);
   });
-  /// Keep the saved display order verbatim when importing a report.
   const applyReport = (next: FolderReport, nextTargets: string[], explicitOrder?: string[]) =>
     batch(() => {
       const present = new Set(next.files.map((f) => f.path));
@@ -92,7 +84,6 @@ export function useAnalysis(props: UseAnalysisArgs) {
     setSpectrogramReport(null);
     props.onFilesChanged(new Set());
   };
-  /// Analyze `paths`, adding to the current list rather than replacing it.
   const analyze = async (paths: string[]) => {
     if (busy() || paths.length === 0) return;
     startTask("Analyzing…");
@@ -104,15 +95,23 @@ export function useAnalysis(props: UseAnalysisArgs) {
         cancelled,
         album_updates,
       } = await api.analyzePaths(paths, existing);
-      const added = fresh.files.length;
-      const count = `${added} ${added === 1 ? "file" : "files"}`;
-      if (added || Object.keys(album_updates).length > 0) {
-        const kept = existing.map((file) =>
+      const filesByPath = new Map(
+        existing.map((file) => [
+          file.path,
           Object.prototype.hasOwnProperty.call(album_updates, file.path)
             ? { ...file, album_loudness: album_updates[file.path] }
             : file,
-        );
-        const files = [...kept, ...fresh.files].sort((a, b) => a.path.localeCompare(b.path));
+        ]),
+      );
+      const refreshed: string[] = [];
+      for (const file of fresh.files) {
+        if (filesByPath.has(file.path)) refreshed.push(file.path);
+        filesByPath.set(file.path, file);
+      }
+      const completed = fresh.files.length;
+      const added = completed - refreshed.length;
+      if (completed || Object.keys(album_updates).length > 0) {
+        const files = [...filesByPath.values()].sort((a, b) => a.path.localeCompare(b.path));
         applyReport(
           {
             root: report()?.root ?? fresh.root,
@@ -122,18 +121,24 @@ export function useAnalysis(props: UseAnalysisArgs) {
           [...new Set([...targets(), ...paths])],
         );
       }
+      if (refreshed.length) props.onFilesRefreshed(refreshed);
       if (added) {
         setLoadedFromReport(false);
         setReportPath(null);
       }
+      const count = `${completed} ${completed === 1 ? "file" : "files"}`;
       if (cancelled) {
         props.onToast(
-          added ? `Analysis cancelled — kept ${count} from this scan.` : "Analysis cancelled.",
+          completed ? `Analysis cancelled — kept ${count} from this scan.` : "Analysis cancelled.",
+        );
+      } else if (refreshed.length) {
+        props.onToast(
+          `Updated ${refreshed.length} · Added ${added} — ${filesByPath.size} in the list.`,
         );
       } else {
         props.onToast(
-          added
-            ? `Added ${count} — ${existing.length + added} in the list.`
+          completed
+            ? `Added ${count} — ${filesByPath.size} in the list.`
             : `All ${skipped} files are already in the list.`,
         );
       }
@@ -147,7 +152,6 @@ export function useAnalysis(props: UseAnalysisArgs) {
       setCancelling(false);
     }
   };
-  /// Mark imported listings so `useMissingFiles` checks their saved paths.
   const loadReport = async (path: string) => {
     if (busy()) return;
     startTask("Loading report…");
@@ -166,13 +170,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
       setBusy(false);
     }
   };
-  /// Repoint the listing at files that moved.
-  ///
-  /// Only `path` changes — every measurement in the row was made on this exact
-  /// audio and is still true of it, so re-analyzing would be a waste and would
-  /// also throw away a report the user may have loaded precisely because
-  /// re-analyzing is expensive. `file_name` is left alone too: relocation
-  /// matches on it, so it cannot have changed.
+  /// Keep the recorded measurements when repointing a saved path.
   const relocateFiles = (
     moves: {
       from: string;

@@ -8,7 +8,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use flaccompagnon_core::{is_supported_audio, list_audio_files};
+use flaccompagnon_core::is_supported_audio;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
@@ -80,18 +80,10 @@ fn output_names(paths: &[PathBuf]) -> Vec<String> {
         .collect()
 }
 
-// Keep explicit audio paths even when they are unreachable. The listing may
-// predate a NAS disconnection or a file move, and those tracks still need a result.
+// These are paths from the listing. A directory replacing a track must be
+// reported as a failed track because its contents were never selected.
 fn spectrogram_inputs(targets: &[String]) -> Vec<PathBuf> {
-    let mut paths = Vec::new();
-    for target in targets {
-        let path = Path::new(target);
-        if path.is_dir() {
-            paths.extend(list_audio_files(path, true));
-        } else if is_supported_audio(path) {
-            paths.push(path.to_path_buf());
-        }
-    }
+    let mut paths: Vec<_> = targets.iter().map(PathBuf::from).collect();
     paths.sort();
     paths.dedup();
     paths
@@ -109,6 +101,9 @@ fn render_track(
         .map_err(|error| format!("Cannot access the audio file: {error}"))?;
     if !metadata.is_file() {
         return Err("The audio path is not a regular file.".into());
+    }
+    if !is_supported_audio(input) {
+        return Err("Unsupported audio path.".into());
     }
     let parent = input.parent().unwrap_or_else(|| Path::new("."));
     let directory = output_directory(parent).map_err(|error| {
@@ -164,7 +159,7 @@ fn render_batch(
     }
 }
 
-/// Render a spectrogram PNG for every audio file implied by `targets`.
+/// Render a spectrogram PNG for each listed audio file in `targets`.
 #[tauri::command]
 pub async fn generate_spectrograms(
     app: AppHandle,
@@ -180,10 +175,7 @@ pub async fn generate_spectrograms(
     let app_bg = app.clone();
     let summary = tauri::async_runtime::spawn_blocking(move || {
         let paths = spectrogram_inputs(&targets);
-        if paths.is_empty() {
-            return Err("No supported audio files found.".to_string());
-        }
-        Ok(render_batch(
+        render_batch(
             &paths,
             size.unwrap_or_default(),
             color.unwrap_or_default(),
@@ -191,10 +183,10 @@ pub async fn generate_spectrograms(
             |progress| {
                 let _ = app_bg.emit("spectro://progress", progress);
             },
-        ))
+        )
     })
     .await
-    .map_err(|e| e.to_string())??;
+    .map_err(|e| e.to_string())?;
 
     let _ = app.emit(
         "spectro://progress",

@@ -22,6 +22,7 @@ fn hires_pcm(codec: Option<&str>) -> FileAnalysis {
         bitrate_kbps: None,
         lossy_bandwidth_hint: None,
         modified_unix: None,
+        modified_subsec_nanos: None,
         detections: Detections {
             upscaling: false,
             upsampling: false,

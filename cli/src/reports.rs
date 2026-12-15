@@ -2,7 +2,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
 
 use crate::args::Args;
 use flaccompagnon_core::{self as core, FileAnalysis};
@@ -53,14 +52,13 @@ pub(crate) fn matches(file: &FileAnalysis, path: &Path) -> bool {
     let Ok(metadata) = path.metadata() else {
         return false;
     };
-    let modified = metadata
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .and_then(|t| i64::try_from(t.as_secs()).ok());
     same && file.size_bytes == metadata.len()
-        && file.modified_unix.is_some()
-        && file.modified_unix == modified
+        && core::source_modified_time(&metadata).is_some_and(|(seconds, nanos)| {
+            file.modified_unix == Some(seconds)
+                && file
+                    .modified_subsec_nanos
+                    .is_none_or(|saved| saved == nanos)
+        })
 }
 
 pub(crate) fn matches_requested(file: &FileAnalysis, path: &Path, args: &Args) -> bool {

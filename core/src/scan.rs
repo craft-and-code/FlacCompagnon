@@ -109,6 +109,19 @@ pub fn gather_targets(targets: &[String], recursive: bool) -> Vec<PathBuf> {
     paths
 }
 
+/// Filesystem modification time as a Unix second and its subsecond portion.
+pub fn source_modified_time(metadata: &std::fs::Metadata) -> Option<(i64, u32)> {
+    let elapsed = metadata
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    Some((
+        i64::try_from(elapsed.as_secs()).ok()?,
+        elapsed.subsec_nanos(),
+    ))
+}
+
 /// Report root for a folder or the first individual file's parent.
 pub fn display_root(targets: &[String]) -> String {
     let Some(first) = targets.first() else {

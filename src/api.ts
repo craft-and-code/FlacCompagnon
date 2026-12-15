@@ -35,6 +35,10 @@ export const analyzePaths = (targets: string[], files: FileAnalysis[]) =>
     targets,
     listed: files.map((file) => ({
       path: file.path,
+      size_bytes: file.size_bytes,
+      modified_unix: file.modified_unix,
+      modified_subsec_nanos: file.modified_subsec_nanos ?? null,
+      analysis_failed: file.error != null,
       has_album_evidence: file.album_loudness != null,
       album_eligible:
         file.error == null &&

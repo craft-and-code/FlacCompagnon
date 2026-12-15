@@ -133,6 +133,9 @@ pub struct FileAnalysis {
     /// doesn't report a modification time.
     #[serde(default)]
     pub modified_unix: Option<i64>,
+    /// Subsecond portion of the source timestamp for recognizing edits within one second.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modified_subsec_nanos: Option<u32>,
 
     /// The three authenticity detections (upscaling / upsampling / transcoding).
     pub detections: crate::analysis::detections::Detections,

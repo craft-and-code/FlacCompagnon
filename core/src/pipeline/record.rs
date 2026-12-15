@@ -32,11 +32,7 @@ pub(super) fn skeleton(path: &Path, fingerprints: bool) -> FileAnalysis {
     let meta = meta.ok();
     let digest = digest.and_then(Result::ok);
     let size_bytes = meta.as_ref().map(|m| m.len()).unwrap_or(0);
-    let modified_unix = meta.as_ref().and_then(|m| m.modified().ok()).and_then(|t| {
-        t.duration_since(std::time::UNIX_EPOCH)
-            .ok()
-            .and_then(|d| i64::try_from(d.as_secs()).ok())
-    });
+    let modified = meta.as_ref().and_then(crate::source_modified_time);
 
     FileAnalysis {
         album_loudness: None,
@@ -58,7 +54,8 @@ pub(super) fn skeleton(path: &Path, fingerprints: bool) -> FileAnalysis {
         size_bytes,
         bitrate_kbps: None, // filled in once `duration_secs` is known — see `analyze_file`
         lossy_bandwidth_hint: None,
-        modified_unix,
+        modified_unix: modified.map(|(seconds, _)| seconds),
+        modified_subsec_nanos: modified.map(|(_, nanos)| nanos),
         detections: Detections::not_analyzed(),
         cutoff_hz: None,
         cutoff_ratio: None,

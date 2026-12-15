@@ -314,7 +314,13 @@ test("lossy and bandwidth chips filter the table without presenting an authentic
           lossy: true,
         },
       },
-      files[2],
+      {
+        ...files[2],
+        detections: {
+          ...files[2].detections,
+          detail: "Lattice search not applicable at 96 kHz; a lossy source cannot be ruled out.",
+        },
+      },
     ];
     await drop(["/fixture"]);
     const rows = () => [...root.querySelectorAll("tr[data-path]")];
@@ -339,11 +345,57 @@ test("lossy and bandwidth chips filter the table without presenting an authentic
     click(button("Filter by bandwidth hint"));
     assert.equal(rows().length, 3);
 
-    input(root.querySelector('input[placeholder="Filter…"]'), "bandwidth hint");
+    const filter = root.querySelector('input[placeholder="Filter…"]');
+    input(filter, "Lossy");
+    await tick();
+    assert.deepEqual(
+      rows().map((row) => row.dataset.path),
+      files.slice(0, 2).map((file) => file.path),
+    );
+
+    input(filter, "bandwidth hints");
     await tick();
     assert.deepEqual(
       rows().map((row) => row.dataset.path),
       [files[0].path],
+    );
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("reanalyzing a changed track replaces its row and refreshes its tags", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    const previous = files[0];
+    const changed = {
+      ...previous,
+      file_name: "New analysis.flac",
+      modified_unix: 1720000000,
+      modified_subsec_nanos: 100,
+    };
+    calls.length = 0;
+    analysisResult = {
+      report: { root: "/fixture", files: [changed], has_flac: true },
+      skipped: 2,
+      cancelled: false,
+      album_updates: {},
+    };
+    await drop(["/fixture"]);
+
+    const rows = [...root.querySelectorAll("tr[data-path]")];
+    assert.deepEqual(
+      rows.map((row) => row.dataset.path),
+      files.map((file) => file.path),
+    );
+    assert.match(rows[0].textContent, /New analysis\.flac/);
+    assert.match(root.textContent, /Updated 1 · Added 0/);
+    assert.ok(
+      calls.some(
+        ([command, args]) => command === "read_tags_batch" && args.paths.includes(previous.path),
+      ),
     );
   } finally {
     dispose();

@@ -21,6 +21,7 @@ fn sample_file() -> FileAnalysis {
         bitrate_kbps: Some(1412),
         lossy_bandwidth_hint: None,
         modified_unix: Some(1_700_000_000),
+        modified_subsec_nanos: None,
         detections: Detections {
             upscaling: false,
             upsampling: false,

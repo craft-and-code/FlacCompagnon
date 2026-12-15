@@ -137,6 +137,7 @@ export interface FileAnalysis {
   lossy_bandwidth_hint?: LossyBandwidthHint | null;
   // Filesystem modification time, Unix seconds — `null` if unreadable.
   modified_unix: number | null;
+  modified_subsec_nanos?: number | null;
   detections: Detections;
   cutoff_hz: number | null;
   cutoff_ratio: number | null;

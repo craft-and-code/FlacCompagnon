@@ -18,7 +18,7 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`), Ogg Speex (`.spx`) and admit
 
 The **Add titles…** button also opens a folder picker. Use it when you prefer a file dialog to drag and drop.
 
-Select **Cancel** to stop a scan and keep the tracks that finished. Add the same folder again to analyze the remaining files or newly added tracks. To run a fresh analysis on a track already in the list, remove its row first.
+Select **Cancel** to stop a scan and keep the tracks that finished. Add the same folder again to analyze remaining, new or modified tracks. FlacCompagnon compares the file size and modification time to decide whether to reuse an existing result. To force a fresh analysis, remove the track’s row before adding it again.
 
 Each row represents one track. Visible columns can show the format, sample rate, bit depth, a detection and level measurements. A result calls attention to a measured property; it does not replace listening.
 

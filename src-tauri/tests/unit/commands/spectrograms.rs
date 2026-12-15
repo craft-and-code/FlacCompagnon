@@ -82,7 +82,7 @@ fn batch_reports_missing_and_unrenderable_tracks_and_only_successful_folders() {
     std::fs::write(blocked.join("spectrograms"), b"keep").unwrap();
 
     let paths = spectrogram_inputs(&[
-        album.to_string_lossy().into_owned(),
+        malformed.to_string_lossy().into_owned(),
         missing.to_string_lossy().into_owned(),
         unwritable.to_string_lossy().into_owned(),
         valid.to_string_lossy().into_owned(),
@@ -123,4 +123,30 @@ fn batch_reports_missing_and_unrenderable_tracks_and_only_successful_folders() {
             .count(),
         0
     );
+}
+
+#[test]
+fn a_listed_track_replaced_by_a_folder_does_not_render_its_contents() {
+    let root = tempfile::tempdir().unwrap();
+    let replacement = root.path().join("track.flac");
+    std::fs::create_dir(&replacement).unwrap();
+    std::fs::write(
+        replacement.join("unlisted.flac"),
+        include_bytes!(
+            "../../../../core/tests/fixtures/flac-integrity/spectrogram-24-streaminfo.flac"
+        ),
+    )
+    .unwrap();
+
+    let paths = spectrogram_inputs(&[replacement.to_string_lossy().into_owned()]);
+    let summary = render_batch(
+        &paths,
+        Default::default(),
+        Default::default(),
+        &|| false,
+        |_| {},
+    );
+    assert_eq!((summary.total, summary.rendered, summary.failed), (1, 0, 1));
+    assert!(summary.errors[0].contains("not a regular file"));
+    assert!(!replacement.join("spectrograms").exists());
 }

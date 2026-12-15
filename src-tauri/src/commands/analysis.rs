@@ -29,8 +29,28 @@ pub struct ListedTrack {
 
 #[derive(Deserialize)]
 struct ListedEvidence {
+    size_bytes: u64,
+    modified_unix: Option<i64>,
+    modified_subsec_nanos: Option<u32>,
+    analysis_failed: bool,
     album_eligible: bool,
     has_album_evidence: bool,
+}
+
+impl ListedEvidence {
+    fn is_current(&self, path: &Path) -> bool {
+        !self.analysis_failed
+            && path.metadata().is_ok_and(|metadata| {
+                metadata.is_file()
+                    && self.size_bytes == metadata.len()
+                    && core::source_modified_time(&metadata).is_some_and(|(seconds, nanos)| {
+                        self.modified_unix == Some(seconds)
+                            && self
+                                .modified_subsec_nanos
+                                .is_none_or(|saved| saved == nanos)
+                    })
+            })
+    }
 }
 
 /// Results from this scan, including completed files from an interrupted run.
@@ -51,9 +71,11 @@ fn analysis_paths(
     if paths.is_empty() {
         return Err("No supported audio files found.".to_string());
     }
-    Ok(paths
-        .into_iter()
-        .partition(|path| !listed.contains_key(path)))
+    Ok(paths.into_iter().partition(|path| {
+        !listed
+            .get(path)
+            .is_some_and(|record| record.is_current(path))
+    }))
 }
 
 fn analyze_track(
@@ -123,6 +145,9 @@ fn update_album_loudness(
     // Include every listed member of an affected album. Any previous proof
     // for a changed membership is superseded even if this pass is interrupted.
     for (path, evidence) in listed {
+        if fresh_rows.contains_key(path) {
+            continue;
+        }
         if let Some(members) = albums.get_mut(&album_loudness::album_folder(path)) {
             members.insert(path.clone(), evidence.album_eligible);
             if evidence.has_album_evidence {
@@ -152,7 +177,7 @@ fn update_album_loudness(
     updates
 }
 
-/// Analyze new audio files from the dropped or selected targets.
+/// Analyze new or changed audio files from the dropped or selected targets.
 /// A cancelled scan returns its completed tracks. Analysis writes no files.
 #[tauri::command]
 pub async fn analyze_paths(

@@ -100,7 +100,7 @@ pub use hash::{file_digest, FileDigest};
 pub use pipeline::{analyze_file, analyze_file_cancellable, analyze_file_selected};
 pub use scan::{
     analyze_folder, display_root, folder_report, gather_targets, is_supported_audio,
-    list_audio_files, SUPPORTED_EXTENSIONS,
+    list_audio_files, source_modified_time, SUPPORTED_EXTENSIONS,
 };
 pub use selection::{AnalysisKind, AnalysisSelection};
 pub use types::{AnalysisError, ClippingInfo, FileAnalysis, FolderReport, ScanOptions};

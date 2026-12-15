@@ -18,7 +18,7 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`), Ogg Speex (`.spx`) et les pr
 
 Le bouton **Add titles…** permet aussi de choisir un dossier dans le sélecteur de fichiers. C’est pratique si vous préférez ne pas utiliser le glisser-déposer.
 
-Cliquez sur **Cancel** pour interrompre une analyse et conserver les résultats déjà terminés. Ajoutez de nouveau le même dossier pour analyser les pistes restantes ou récemment ajoutées. Pour relancer l’analyse d’une piste déjà présente, retirez d’abord sa ligne.
+Cliquez sur **Cancel** pour interrompre une analyse et conserver les résultats déjà terminés. Ajoutez de nouveau le même dossier pour analyser les pistes restantes, nouvelles ou modifiées. FlacCompagnon compare la taille et la date de modification pour réutiliser les résultats. Pour forcer une nouvelle analyse, retirez d’abord la ligne de la piste.
 
 Chaque ligne représente une piste. Les colonnes visibles décrivent par exemple le format, la fréquence d’échantillonnage, le nombre de bits, une éventuelle détection et les mesures de niveau. Un résultat attire votre attention sur une caractéristique mesurée ; il ne remplace pas l’écoute.
 

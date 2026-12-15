@@ -1,7 +1,13 @@
 use super::*;
 
-fn evidence(has_album_evidence: bool) -> ListedEvidence {
+fn evidence(path: &Path, has_album_evidence: bool) -> ListedEvidence {
+    let metadata = path.metadata().unwrap();
+    let (seconds, nanos) = core::source_modified_time(&metadata).unwrap();
     ListedEvidence {
+        size_bytes: metadata.len(),
+        modified_unix: Some(seconds),
+        modified_subsec_nanos: Some(nanos),
+        analysis_failed: false,
         album_eligible: true,
         has_album_evidence,
     }
@@ -19,7 +25,7 @@ fn rescanning_a_folder_only_schedules_files_missing_from_the_list() {
     assert_eq!(
         analysis_paths(
             &targets,
-            &HashMap::from([(old.clone(), evidence(true))]),
+            &HashMap::from([(old.clone(), evidence(&old, true))]),
             true
         )
         .unwrap(),
@@ -28,7 +34,10 @@ fn rescanning_a_folder_only_schedules_files_missing_from_the_list() {
     assert_eq!(
         analysis_paths(
             &targets,
-            &HashMap::from([(old.clone(), evidence(true)), (new.clone(), evidence(true))]),
+            &HashMap::from([
+                (old.clone(), evidence(&old, true)),
+                (new.clone(), evidence(&new, true))
+            ]),
             true
         )
         .unwrap(),
@@ -47,7 +56,7 @@ fn adding_a_track_updates_the_album_proof_on_its_already_listed_first_track() {
     std::fs::write(&first, reference).unwrap();
     std::fs::write(&second, reference).unwrap();
     let mut fresh = [core::analyze_file(&second, &ScanOptions::default())];
-    let listed = HashMap::from([(first.clone(), evidence(true))]);
+    let listed = HashMap::from([(first.clone(), evidence(&first, true))]);
 
     let cancelled = update_album_loudness(&mut fresh, &listed, &[], &|| true);
     assert_eq!(cancelled[first.to_str().unwrap()], None);
@@ -70,7 +79,7 @@ fn retry_finishes_missing_album_evidence_without_reanalyzing_listed_tracks() {
         "../../../../core/tests/fixtures/flac-integrity/spectrogram-24-streaminfo.flac"
     );
     std::fs::write(&file, reference).unwrap();
-    let mut listed = HashMap::from([(file.clone(), evidence(false))]);
+    let mut listed = HashMap::from([(file.clone(), evidence(&file, false))]);
     let skipped = [file.clone()];
 
     let updates = update_album_loudness(&mut [], &listed, &skipped, &|| false);
@@ -82,4 +91,56 @@ fn retry_finishes_missing_album_evidence_without_reanalyzing_listed_tracks() {
     listed.get_mut(&file).unwrap().has_album_evidence = true;
     std::fs::remove_file(file).unwrap();
     assert!(update_album_loudness(&mut [], &listed, &skipped, &|| false).is_empty());
+}
+
+#[test]
+fn same_size_edit_within_one_second_is_scheduled_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.flac");
+    std::fs::write(&track, b"before").unwrap();
+    let file = std::fs::File::options().write(true).open(&track).unwrap();
+    let set_time = |nanos| {
+        let time = std::time::UNIX_EPOCH + std::time::Duration::new(1_700_000_000, nanos);
+        file.set_times(std::fs::FileTimes::new().set_modified(time))
+            .unwrap();
+    };
+    set_time(100_000_000);
+    let listed = HashMap::from([(track.clone(), evidence(&track, true))]);
+    let targets = [dir.path().to_str().unwrap().to_string()];
+
+    assert_eq!(
+        analysis_paths(&targets, &listed, true).unwrap(),
+        (vec![], vec![track.clone()])
+    );
+
+    std::fs::write(&track, b"edited").unwrap();
+    set_time(200_000_000);
+    assert_eq!(
+        analysis_paths(&targets, &listed, true).unwrap(),
+        (vec![track], vec![])
+    );
+}
+
+#[test]
+fn refreshed_album_member_replaces_its_old_failed_evidence() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("fixed.flac");
+    std::fs::write(
+        &track,
+        include_bytes!(
+            "../../../../core/tests/fixtures/flac-integrity/spectrogram-24-streaminfo.flac"
+        ),
+    )
+    .unwrap();
+    let mut stale = evidence(&track, false);
+    stale.album_eligible = false;
+    stale.analysis_failed = true;
+    let listed = HashMap::from([(track.clone(), stale)]);
+    let mut fresh = [core::analyze_file(&track, &ScanOptions::default())];
+
+    assert!(update_album_loudness(&mut fresh, &listed, &[], &|| false).is_empty());
+    assert_eq!(
+        fresh[0].album_loudness.as_ref().unwrap()["source_paths"][0],
+        track.to_str().unwrap()
+    );
 }

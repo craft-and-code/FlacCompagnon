@@ -31,6 +31,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
       return toastState.showToast;
     },
     onFilesChanged,
+    onFilesRefreshed: cache.invalidate,
   });
   const orderedPaths = createMemo(() => analysis.orderedFiles.map((f) => f.path));
   createEffect(
@@ -73,11 +74,21 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     const query = searchQuery();
     const searching = hasSearchQuery();
     if (!searching && filter === "all") return null;
+    const term = query.trim().toLowerCase();
+    const lossyQuery = term === "lossy";
+    const hintQuery = term === "bandwidth hint" || term === "bandwidth hints";
+    const lossyOnly = filter === "lossy" || lossyQuery;
+    const hintOnly = filter === "bandwidth" || hintQuery;
     const matches = new Set<string>();
     for (const f of analysis.orderedFiles) {
-      if (filter === "lossy" && (f.error || !f.detections.lossy)) continue;
-      if (filter === "bandwidth" && (f.error || !f.lossy_bandwidth_hint)) continue;
-      if (!searching || matchesSearch(fileSearchFields(f, cache.tags.get(f.path)), query)) {
+      if (lossyOnly && (f.error || !f.detections.lossy)) continue;
+      if (hintOnly && (f.error || !f.lossy_bandwidth_hint)) continue;
+      if (
+        !searching ||
+        lossyQuery ||
+        hintQuery ||
+        matchesSearch(fileSearchFields(f, cache.tags.get(f.path)), query)
+      ) {
         matches.add(f.path);
       }
     }
