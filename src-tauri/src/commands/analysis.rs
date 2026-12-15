@@ -17,9 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter};
 
-use super::batch::{
-    cancelled, display_root, gather_targets, parallel_map_completed, reset_cancel, Progress,
-};
+use super::batch::{cancelled, display_root, parallel_map_completed, reset_cancel, Progress};
 use super::file_name;
 
 /// Previously listed track, with the information needed for album measurements.
@@ -74,16 +72,30 @@ fn analysis_paths(
     targets: &[String],
     listed: &HashMap<PathBuf, ListedEvidence>,
     recursive: bool,
+    cancelled: &dyn Fn() -> bool,
 ) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
-    let paths = gather_targets(targets, recursive);
+    let Some(paths) = core::gather_targets_cancellable(targets, recursive, cancelled) else {
+        return Ok((Vec::new(), Vec::new()));
+    };
     if paths.is_empty() {
         return Err("No supported audio files found.".to_string());
     }
-    Ok(paths.into_iter().partition(|path| {
-        !listed
-            .get(path)
-            .is_some_and(|record| record.is_current(path))
-    }))
+    let mut pending = Vec::new();
+    let mut skipped = Vec::new();
+    for path in paths {
+        if cancelled() {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        if listed
+            .get(&path)
+            .is_some_and(|record| record.is_current(&path))
+        {
+            skipped.push(path);
+        } else {
+            pending.push(path);
+        }
+    }
+    Ok((pending, skipped))
 }
 
 fn analyze_track(
@@ -203,7 +215,7 @@ pub async fn analyze_paths(
             .map(|track| (track.path, track.evidence))
             .collect();
         let mut opts = ScanOptions::default();
-        let (paths, skipped) = analysis_paths(&targets, &listed, opts.recursive)?;
+        let (paths, skipped) = analysis_paths(&targets, &listed, opts.recursive, &cancelled)?;
         let total = paths.len();
         if paths
             .iter()

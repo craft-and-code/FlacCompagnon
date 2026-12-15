@@ -77,6 +77,26 @@ pub fn open_regular_file(path: &Path) -> io::Result<File> {
 /// Renaming a sibling temporary file avoids truncating an existing export on
 /// an interrupted write, and never follows a destination link to an audio file.
 pub fn write_atomic_bytes(dest: &Path, bytes: &[u8]) -> io::Result<()> {
+    write_atomic_bytes_cancellable(dest, bytes, &|| false)
+}
+
+/// Stage an export and honour cancellation up to its atomic replacement.
+pub fn write_atomic_bytes_cancellable(
+    dest: &Path,
+    bytes: &[u8],
+    cancelled: &dyn Fn() -> bool,
+) -> io::Result<()> {
+    let check_cancelled = || {
+        if cancelled() {
+            Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "Export cancelled.",
+            ))
+        } else {
+            Ok(())
+        }
+    };
+    check_cancelled()?;
     validate_destination(dest)?;
     let parent = dest
         .parent()
@@ -85,6 +105,7 @@ pub fn write_atomic_bytes(dest: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
     temporary.write_all(bytes)?;
     temporary.as_file().sync_all()?;
+    check_cancelled()?;
     temporary.persist(dest).map_err(|error| error.error)?;
     Ok(())
 }

@@ -29,7 +29,8 @@ fn rescanning_a_folder_only_schedules_files_missing_from_the_list() {
         analysis_paths(
             &targets,
             &HashMap::from([(old.clone(), evidence(&old, true))]),
-            true
+            true,
+            &|| false,
         )
         .unwrap(),
         (vec![new.clone()], vec![old.clone()])
@@ -41,11 +42,31 @@ fn rescanning_a_folder_only_schedules_files_missing_from_the_list() {
                 (old.clone(), evidence(&old, true)),
                 (new.clone(), evidence(&new, true))
             ]),
-            true
+            true,
+            &|| false,
         )
         .unwrap(),
         (vec![], vec![new, old])
     );
+}
+
+#[test]
+fn cancelling_while_checking_existing_tracks_does_not_schedule_a_partial_scan() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.flac");
+    std::fs::write(&track, []).unwrap();
+    let targets = [track.to_str().unwrap().to_string()];
+    let listed = HashMap::from([(track.clone(), evidence(&track, true))]);
+    let checks = std::cell::Cell::new(0);
+    let callback = |stop| {
+        checks.set(checks.get() + 1);
+        checks.get() >= stop
+    };
+    assert!(core::gather_targets_cancellable(&targets, true, &|| callback(usize::MAX)).is_some());
+    let first_existing_track = checks.replace(0) + 1;
+
+    let plan = analysis_paths(&targets, &listed, true, &|| callback(first_existing_track)).unwrap();
+    assert_eq!(plan, (vec![], vec![]));
 }
 
 #[test]
@@ -59,12 +80,12 @@ fn desktop_reschedules_legacy_lossy_rows_without_repeating_a_completed_bandwidth
     let targets = [track.to_str().unwrap().to_string()];
 
     assert_eq!(
-        analysis_paths(&targets, &listed, true).unwrap(),
+        analysis_paths(&targets, &listed, true, &|| false).unwrap(),
         (vec![track.clone()], vec![])
     );
     listed.get_mut(&track).unwrap().lossy_bandwidth_checked = true;
     assert_eq!(
-        analysis_paths(&targets, &listed, true).unwrap(),
+        analysis_paths(&targets, &listed, true, &|| false).unwrap(),
         (vec![], vec![track])
     );
 }
@@ -135,14 +156,14 @@ fn same_size_edit_within_one_second_is_scheduled_again() {
     let targets = [dir.path().to_str().unwrap().to_string()];
 
     assert_eq!(
-        analysis_paths(&targets, &listed, true).unwrap(),
+        analysis_paths(&targets, &listed, true, &|| false).unwrap(),
         (vec![], vec![track.clone()])
     );
 
     std::fs::write(&track, b"edited").unwrap();
     set_time(200_000_000);
     assert_eq!(
-        analysis_paths(&targets, &listed, true).unwrap(),
+        analysis_paths(&targets, &listed, true, &|| false).unwrap(),
         (vec![track], vec![])
     );
 }

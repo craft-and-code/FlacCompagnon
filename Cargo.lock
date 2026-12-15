@@ -1632,6 +1632,7 @@ dependencies = [
  "flaccompagnon-core",
  "flaccompagnon-services",
  "flaccompagnon-spectrogram",
+ "icu_normalizer",
  "keyring",
  "reqwest",
  "serde",

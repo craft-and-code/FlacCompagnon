@@ -9,6 +9,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
 use flaccompagnon_core::is_supported_audio;
+use icu_normalizer::ComposingNormalizerBorrowed;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
@@ -44,6 +45,13 @@ fn output_directory(parent: &Path) -> std::io::Result<PathBuf> {
     Ok(directory)
 }
 
+fn output_name_key(stem: &str) -> String {
+    let lower = stem.to_lowercase();
+    ComposingNormalizerBorrowed::new_nfc()
+        .normalize(&lower)
+        .into_owned()
+}
+
 fn output_names(paths: &[PathBuf]) -> Vec<String> {
     let tracks: Vec<_> = paths
         .iter()
@@ -55,22 +63,22 @@ fn output_names(paths: &[PathBuf]) -> Vec<String> {
         })
         .collect();
     // Reserve the ordinary names first so a generated suffix cannot take a
-    // different track's name. Fold case for case-insensitive output volumes.
+    // different track's name. Account for case and equivalent Unicode spellings.
     let reserved: HashSet<_> = tracks
         .iter()
-        .map(|&(parent, stem)| (parent, stem.to_lowercase()))
+        .map(|&(parent, stem)| (parent, output_name_key(stem)))
         .collect();
     let mut used = HashSet::new();
     tracks
         .into_iter()
         .map(|(parent, stem)| {
-            if used.insert((parent, stem.to_lowercase())) {
+            if used.insert((parent, output_name_key(stem))) {
                 return format!("{stem}.png");
             }
             let mut suffix = 2;
             loop {
                 let name = format!("{stem} ({suffix})");
-                let key = (parent, name.to_lowercase());
+                let key = (parent, output_name_key(&name));
                 if !reserved.contains(&key) && used.insert(key) {
                     return format!("{name}.png");
                 }

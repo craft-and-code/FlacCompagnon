@@ -62,6 +62,21 @@ fn tracks_with_the_same_stem_get_distinct_spectrograms_in_each_folder() {
 }
 
 #[test]
+fn composed_and_decomposed_accents_cannot_overwrite_the_same_png() {
+    let tracks = [
+        "album/Café.flac",
+        "album/Cafe\u{301}.wav",
+        "album/CAFÉ (2).flac",
+    ]
+    .map(PathBuf::from);
+
+    assert_eq!(
+        output_names(&tracks),
+        ["Café.png", "Cafe\u{301} (3).png", "CAFÉ (2).png"],
+    );
+}
+
+#[test]
 fn batch_reports_missing_and_unrenderable_tracks_and_only_successful_folders() {
     let root = tempfile::tempdir().unwrap();
     let album = root.path().join("album");

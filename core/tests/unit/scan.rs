@@ -92,6 +92,24 @@ fn a_missing_root_yields_nothing() {
 }
 
 #[test]
+fn cancelling_directory_discovery_discards_the_partial_listing() {
+    let dir = tempfile::tempdir().unwrap();
+    for index in 0..12 {
+        touch(dir.path(), &format!("album-{index}/track.flac"));
+    }
+    let targets = [dir.path().to_string_lossy().into_owned()];
+    let checks = std::cell::Cell::new(0);
+    let cancel = || {
+        checks.set(checks.get() + 1);
+        checks.get() >= 8
+    };
+
+    assert!(gather_targets_cancellable(&targets, true, &cancel).is_none());
+    assert_eq!(checks.get(), 8);
+    assert_eq!(gather_targets(&targets, true).len(), 12);
+}
+
+#[test]
 fn apple_double_sidecars_are_not_counted_as_album_tracks() {
     let dir = tempfile::tempdir().expect("tempdir");
     let root = dir.path();

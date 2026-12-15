@@ -40,6 +40,20 @@ fn replacing_a_hardlinked_report_does_not_truncate_its_other_name() {
 }
 
 #[test]
+fn cancelling_after_staging_preserves_the_previous_image_and_removes_the_temporary_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let destination = dir.path().join("track.png");
+    std::fs::write(&destination, b"previous PNG").unwrap();
+
+    let cancelled = || std::fs::read_dir(dir.path()).unwrap().count() > 1;
+    let error = write_atomic_bytes_cancellable(&destination, b"new PNG", &cancelled).unwrap_err();
+
+    assert_eq!(error.kind(), io::ErrorKind::Interrupted);
+    assert_eq!(std::fs::read(destination).unwrap(), b"previous PNG");
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
 fn json_and_csv_replace_reports_with_complete_output() {
     let dir = tempfile::tempdir().unwrap();
     let report = empty_report();

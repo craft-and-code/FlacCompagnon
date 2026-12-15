@@ -101,7 +101,7 @@ pub fn render(
         cancelled,
     )
     .map_err(|error| format!("Cannot render the spectrogram: {error}"))?;
-    flaccompagnon_core::report::write_atomic_bytes(output, &bytes)
+    flaccompagnon_core::report::write_atomic_bytes_cancellable(output, &bytes, cancelled)
         .map_err(|error| format!("Cannot write PNG to {}: {error}", output.display()))
 }
 
