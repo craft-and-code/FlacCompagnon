@@ -31,7 +31,6 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
       <TopBar
         busy={props.app.appBusy()}
         hasReport={props.app.hasResults()}
-        canGenerateSpectrograms={props.app.analysis.targets.length > 0}
         onSearchChange={props.app.setSearchQuery}
         selectedCount={props.app.selection.selectedPaths.length}
         onSelectAll={props.app.guardedSelectAll}

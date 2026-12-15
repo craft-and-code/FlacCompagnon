@@ -28,8 +28,8 @@ const GENERATED_DIRS: [&str; 2] = ["spectrograms", "spectres"];
 
 /// Returns `true` if `path` has an extension FlacCompagnon knows how to decode.
 ///
-/// The check is on the extension only and is case-insensitive; the *real*
-/// container is identified later from the file's magic bytes (which is how a
+/// The extension check is case-insensitive and excludes AppleDouble `._` sidecars.
+/// The *real* container is identified later from the file's magic bytes (which is how a
 /// WAV renamed to `.flac` gets flagged).
 ///
 /// ```
@@ -43,6 +43,12 @@ const GENERATED_DIRS: [&str; 2] = ["spectrograms", "spectres"];
 /// assert!(!is_supported_audio(Path::new("README")));     // no extension
 /// ```
 pub fn is_supported_audio(path: &Path) -> bool {
+    if path
+        .file_name()
+        .is_some_and(|name| name.as_encoded_bytes().starts_with(b"._"))
+    {
+        return false;
+    }
     path.extension()
         .and_then(|e| e.to_str())
         .map(|e| {

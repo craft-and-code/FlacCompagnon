@@ -1,9 +1,10 @@
 # Spectrogrammes PNG natifs
 
-**Generate spectrograms** crée un PNG par piste dans un dossier `spectrograms/`
-à côté des fichiers audio. Les sources restent en lecture seule. Un rendu réussi
-remplace l’image précédente de façon atomique ; une erreur ou une annulation la
-préserve.
+**Generate spectrograms** crée un PNG par piste présente dans la liste, dans
+un dossier `spectrograms/` à côté des fichiers audio. Les pistes de même nom de
+base dans un dossier reçoivent des PNG distincts dans un même lot. Les sources
+restent en lecture seule. Un rendu réussi remplace l’image précédente de façon
+atomique. Une erreur ou une annulation la préserve.
 
 Le calcul, la composition, les textes et l’encodage PNG sont entièrement écrits
 en Rust. Aucun processus Python ni moteur graphique externe n’intervient.

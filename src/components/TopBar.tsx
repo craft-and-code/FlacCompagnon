@@ -21,7 +21,6 @@ import "./TopBar.css";
 export interface TopBarProps {
   busy: boolean;
   hasReport: boolean;
-  canGenerateSpectrograms: boolean;
   /// Filters which rows the table *renders* — see ResultsTable's
   /// `visiblePaths`. Matches everything a row displays (format, bit depth,
   /// detections, tags, ...), not just the file name — see `fileSearchFields`. Never
@@ -220,7 +219,7 @@ export function TopBar(props: TopBarProps) {
           Save…
         </Button>
         <Button
-          disabled={props.busy || !props.canGenerateSpectrograms}
+          disabled={props.busy || !props.hasReport}
           title="Generate lossless PNG spectrograms"
           onClick={props.onGenerateSpectrograms}
           tone="secondary"

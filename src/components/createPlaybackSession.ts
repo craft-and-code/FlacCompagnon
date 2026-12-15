@@ -1,4 +1,3 @@
-import type { FileAnalysis } from "../types";
 import type { Accessor } from "solid-js";
 import { usePlayback } from "./usePlayback";
 import { usePlaybackOutput } from "./usePlaybackOutput";
@@ -9,15 +8,17 @@ export function createPlaybackSession(
   paths: Accessor<string[]>,
   selected: Accessor<string[]>,
   toast: ReturnType<typeof useToast>,
-  analyses: Accessor<FileAnalysis[]> = () => [],
 ) {
   const playbackOutput = usePlaybackOutput(() => toast.showToast);
   const playback = usePlayback(
     paths,
     selected,
     () => toast.showToast,
-    () => playbackOutput.settings,
-    analyses,
+    () => {
+      // A previously saved profile must not shape the preview once its editor is absent.
+      const { mode, device_id, dop_compatible } = playbackOutput.settings;
+      return { mode, device_id, dop_compatible };
+    },
   );
   return { playback, playbackOutput };
 }

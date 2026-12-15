@@ -38,3 +38,25 @@ fn a_dangling_spectrogram_folder_link_is_rejected() {
     assert!(output_directory(root.path()).is_err());
     assert!(!target.exists());
 }
+
+#[test]
+fn tracks_with_the_same_stem_get_distinct_spectrograms_in_each_folder() {
+    let paths = [
+        "album/Intro.flac",
+        "album/intro.wav",
+        "album/intro (2).flac",
+        "album/intro.aiff",
+        "other/intro.wav",
+    ]
+    .map(PathBuf::from);
+    assert_eq!(
+        output_names(&paths),
+        [
+            "Intro.png",
+            "intro (3).png",
+            "intro (2).png",
+            "intro (4).png",
+            "intro.png"
+        ]
+    );
+}

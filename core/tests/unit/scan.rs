@@ -90,3 +90,23 @@ fn a_missing_root_yields_nothing() {
     let missing = Path::new("/definitely/not/a/real/folder/anywhere");
     assert!(list_audio_files(missing, true).is_empty());
 }
+
+#[test]
+fn apple_double_sidecars_are_not_counted_as_album_tracks() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path();
+    for number in 1..=14 {
+        touch(root, &format!("{number:02}.flac"));
+    }
+    touch(root, "._01.flac");
+    touch(root, "Disc 2/._02.FLAC");
+    let paths = gather_targets(
+        &[
+            root.to_string_lossy().into_owned(),
+            root.join("._01.flac").to_string_lossy().into_owned(),
+        ],
+        true,
+    );
+    assert_eq!(paths.len(), 14, "found {paths:?}");
+    assert_eq!(list_audio_files(root, false).len(), 14);
+}

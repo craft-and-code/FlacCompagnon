@@ -5,6 +5,7 @@
 //! is deliberately a manual action — it writes files, and analysis on its own
 //! never does.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -42,6 +43,42 @@ fn output_directory(parent: &Path) -> std::io::Result<PathBuf> {
     Ok(directory)
 }
 
+fn output_names(paths: &[PathBuf]) -> Vec<String> {
+    let tracks: Vec<_> = paths
+        .iter()
+        .map(|path| {
+            (
+                path.parent(),
+                path.file_stem().and_then(|s| s.to_str()).unwrap_or("track"),
+            )
+        })
+        .collect();
+    // Reserve the ordinary names first so a generated suffix cannot take a
+    // different track's name. Fold case for case-insensitive output volumes.
+    let reserved: HashSet<_> = tracks
+        .iter()
+        .map(|&(parent, stem)| (parent, stem.to_lowercase()))
+        .collect();
+    let mut used = HashSet::new();
+    tracks
+        .into_iter()
+        .map(|(parent, stem)| {
+            if used.insert((parent, stem.to_lowercase())) {
+                return format!("{stem}.png");
+            }
+            let mut suffix = 2;
+            loop {
+                let name = format!("{stem} ({suffix})");
+                let key = (parent, name.to_lowercase());
+                if !reserved.contains(&key) && used.insert(key) {
+                    return format!("{name}.png");
+                }
+                suffix += 1;
+            }
+        })
+        .collect()
+}
+
 /// Render a spectrogram PNG for every audio file implied by `targets`.
 #[tauri::command]
 pub async fn generate_spectrograms(
@@ -69,7 +106,7 @@ pub async fn generate_spectrograms(
         let mut errors: Vec<String> = Vec::new();
         let mut spectrogram_dirs: Vec<String> = Vec::new();
 
-        for (i, p) in paths.iter().enumerate() {
+        for (i, (p, name)) in paths.iter().zip(output_names(&paths)).enumerate() {
             if cancelled() {
                 break;
             }
@@ -95,8 +132,7 @@ pub async fn generate_spectrograms(
                 spectrogram_dirs.push(dir_str);
             }
 
-            let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("track");
-            let out = spectrogram_dir.join(format!("{stem}.png"));
+            let out = spectrogram_dir.join(name);
             match spectrogram::render(p, &out, size, color, &cancelled) {
                 Ok(()) => rendered += 1,
                 Err(e) => errors.push(format!("{}: {e}", file_name(p))),
@@ -120,7 +156,7 @@ pub async fn generate_spectrograms(
     let _ = app.emit(
         "spectro://progress",
         Progress {
-            current: total,
+            current: summary.rendered + summary.failed,
             total,
             file: String::new(),
         },

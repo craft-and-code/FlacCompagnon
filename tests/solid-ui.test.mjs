@@ -53,7 +53,7 @@ document.elementFromPoint = (x) =>
   );
 const calls = [],
   listeners = new Map();
-let dropHandler, files, nextCover, saveResult;
+let dropHandler, files, nextCover, saveResult, analysisGate;
 const tag = {
   title: "Original title",
   artist: "Example Artist",
@@ -76,6 +76,10 @@ const native = {
     calls.push([command, args]);
     switch (command) {
       case "analyze_paths":
+        await analysisGate;
+        return { root: "/fixture", files, has_flac: true };
+      case "generate_spectrograms":
+        return { rendered: args.targets.length, total: args.targets.length, failed: 0 };
       case "load_report":
         return { root: "/fixture", files, has_flac: true };
       case "read_tags_batch":
@@ -176,12 +180,14 @@ function button(text) {
     (element) => element.textContent.trim() === text || element.getAttribute("aria-label") === text,
   );
 }
-async function appFixture() {
+async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   calls.length = 0;
   saveResult = null;
-  files = actual.fixtureFiles(3);
+  analysisGate = undefined;
+  files = actual.fixtureFiles(fileCount);
   localStorage.clear();
   localStorage.setItem("theme", "light");
+  if (playbackOutput) localStorage.setItem("playbackOutput", JSON.stringify(playbackOutput));
   const dispose = actual.mountApp(root);
   await tick();
   return dispose;
@@ -213,6 +219,81 @@ test("Solid startup preserves native drop, report loading and the single palette
     [...listeners.values()].reduce((total, set) => total + set.size, 0),
     0,
   );
+});
+
+test("the footer keeps preview controls and never applies a saved hidden DSP profile", async () => {
+  const playbackOutput = {
+    mode: "pcm",
+    device_id: null,
+    dop_compatible: false,
+    profile_json: "saved profile",
+  };
+  const dispose = await appFixture({ playbackOutput });
+  try {
+    await drop(["/fixture"]);
+    const footer = root.querySelector(".footer");
+    assert.doesNotMatch(footer.textContent, /Aède (?:DSP )?profile|DSP presets|Equalization/);
+    assert.ok(footer.querySelector('select[aria-label="Playback output"]'));
+    click(footer.querySelector(".phemios-play-button"));
+    await tick();
+    const play = calls.find(([name]) => name === "play_track");
+    assert.ok(play, "footer play reached the preview engine");
+    assert.equal(play[1].output.mode, "pcm");
+    assert.equal(play[1].output.profile_json, undefined);
+    assert.equal(JSON.parse(localStorage.getItem("playbackOutput")).profile_json, "saved profile");
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("album loudness never presents an extra track in analysis progress", async () => {
+  const dispose = await appFixture({ fileCount: 14 });
+  let finishAnalysis;
+  analysisGate = new Promise((resolve) => (finishAnalysis = resolve));
+  try {
+    await drop(["/fixture"]);
+    for (const listener of listeners.get("analyze://progress") ?? []) {
+      listener({ payload: { current: 14, total: 14, file: "Album loudness" } });
+    }
+    await tick();
+    assert.equal(
+      root.querySelector("#progress-text").textContent,
+      "Analyzing 14/14 — Album loudness",
+    );
+    finishAnalysis();
+    await tick();
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 14);
+  } finally {
+    finishAnalysis();
+    dispose();
+    await tick();
+  }
+});
+
+test("spectrogram rendering uses the listed tracks instead of expanding a dropped folder again", async () => {
+  const dispose = await appFixture({ fileCount: 15 });
+  try {
+    await drop(["/fixture"]);
+    const removed = root.querySelector("tr[data-path]");
+    const trash = button("Clear the list");
+    click(removed.querySelector(".fname"));
+    click(trash);
+    await tick();
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 14);
+    click(button("Generate spectrograms"));
+    await tick();
+    const request = calls.find(([name]) => name === "generate_spectrograms");
+    assert.ok(request);
+    assert.deepEqual(
+      new Set(request[1].targets),
+      new Set(files.filter((file) => file.path !== removed.dataset.path).map((file) => file.path)),
+    );
+    assert.match(root.textContent, /Rendered 14\/14 spectrograms/);
+  } finally {
+    dispose();
+    await tick();
+  }
 });
 
 test("the toolbar trash action stays visible and clears only the loaded listing", async () => {

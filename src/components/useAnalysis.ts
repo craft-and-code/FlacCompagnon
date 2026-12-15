@@ -76,10 +76,10 @@ export function useAnalysis(props: UseAnalysisArgs) {
     setProgressPercent(0);
   };
   const updateProgress = (p: Progress, verb: string) => {
-    setProgressPercent(p.total > 0 ? Math.round((p.current / p.total) * 100) : 0);
-    setProgressLabel(
-      p.file ? `${verb} ${p.current + 1}/${p.total} — ${p.file}` : `${verb} ${p.total}/${p.total}`,
-    );
+    const complete = Math.min(p.current, p.total);
+    const position = p.file ? Math.min(complete + 1, p.total) : complete;
+    setProgressPercent(p.total > 0 ? Math.round((complete / p.total) * 100) : 0);
+    setProgressLabel(`${verb} ${position}/${p.total}${p.file ? ` — ${p.file}` : ""}`);
   };
   const cancelTask = async () => {
     if (!busy()) return;
@@ -152,9 +152,6 @@ export function useAnalysis(props: UseAnalysisArgs) {
     try {
       const loaded = await api.loadReport(path);
       const order = loaded.files.map((f) => f.path);
-      // Targets come from the report's own paths so "Generate spectrograms"
-      // and further drops keep working, same as after a normal folder drop.
-      // The same list doubles as the display order — see `applyReport`.
       applyReport(loaded, order, order);
       setLoadedFromReport(true);
       setReportPath(path);
@@ -195,13 +192,14 @@ export function useAnalysis(props: UseAnalysisArgs) {
     size: SpectrogramSize = "half",
     color: SpectrogramColor = "green",
   ) => {
-    if (busy() || targets().length === 0) return;
+    const paths = orderedFiles().map((file) => file.path);
+    if (busy() || paths.length === 0) return;
     startTask(
       size === "full" ? "Rendering full-size spectrograms…" : "Rendering spectrograms…",
       true,
     ); // keep the table visible
     try {
-      const s = await api.generateSpectrograms(targets(), size, color);
+      const s = await api.generateSpectrograms(paths, size, color);
       if (userCancelled.current) {
         props.onToast(`Spectrograms cancelled — ${s.rendered}/${s.total} rendered.`);
       } else {

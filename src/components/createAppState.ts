@@ -97,7 +97,6 @@ export function createAppState() {
     () => displayedPaths(),
     () => selection.selectedPaths,
     toastState,
-    () => analysis.orderedFiles,
   );
   const convert = createConversionSession(playback, toastState);
   // Pointer overlays do not intercept native menu events or keyboard input.
