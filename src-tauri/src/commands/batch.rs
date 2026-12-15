@@ -6,26 +6,59 @@
 //! `analysis` would make `spectrograms` import from a sibling for no reason
 //! other than history.
 
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 use serde::Serialize;
 
 pub(crate) use flaccompagnon_core::{display_root, gather_targets};
 
-/// Set when the user requests cancellation of the in-progress batch. Only one
-/// long-running operation runs at a time (the UI enforces this), so a single
-/// global flag is sufficient.
-pub(crate) static CANCEL: AtomicBool = AtomicBool::new(false);
+const IDLE: u8 = 0;
+const RUNNING: u8 = 1;
+const CANCELLED: u8 = 2;
 
-/// Clear the flag at the start of a batch. Without this, a batch started
-/// right after a cancelled one would see the stale `true` and stop at once.
-pub(crate) fn reset_cancel() {
-    CANCEL.store(false, Ordering::SeqCst);
+struct BatchState {
+    status: AtomicU8,
 }
 
-pub(crate) fn cancelled() -> bool {
-    CANCEL.load(Ordering::SeqCst)
+impl BatchState {
+    fn start(&self) -> Result<ActiveBatch<'_>, String> {
+        self.status
+            .compare_exchange(IDLE, RUNNING, Ordering::SeqCst, Ordering::SeqCst)
+            .map(|_| ActiveBatch(self))
+            .map_err(|_| {
+                "Another analysis, conversion or spectrogram batch is already running.".into()
+            })
+    }
+
+    fn cancel(&self) {
+        let _ =
+            self.status
+                .compare_exchange(RUNNING, CANCELLED, Ordering::SeqCst, Ordering::SeqCst);
+    }
+}
+
+static BATCH: BatchState = BatchState {
+    status: AtomicU8::new(IDLE),
+};
+
+/// Keep the cancellation slot owned until the worker has finished its writes and cleanup.
+pub(crate) struct ActiveBatch<'a>(&'a BatchState);
+
+impl ActiveBatch<'_> {
+    pub(crate) fn cancelled(&self) -> bool {
+        self.0.status.load(Ordering::SeqCst) == CANCELLED
+    }
+}
+
+impl Drop for ActiveBatch<'_> {
+    fn drop(&mut self) {
+        self.0.status.store(IDLE, Ordering::SeqCst);
+    }
+}
+
+pub(crate) fn start_batch() -> Result<ActiveBatch<'static>, String> {
+    BATCH.start()
 }
 
 /// Progress event payload emitted during long-running operations.
@@ -36,11 +69,10 @@ pub(crate) struct Progress {
     pub file: String,
 }
 
-/// Request cancellation of the running analysis / spectrogram batch. The loops
-/// check this between files and stop at the next boundary.
+/// Request cancellation of the batch that currently owns the worker slot.
 #[tauri::command]
 pub fn cancel_task() {
-    CANCEL.store(true, Ordering::SeqCst);
+    BATCH.cancel();
 }
 
 /// How many worker threads to run over `total` items: one per CPU core minus
@@ -95,7 +127,7 @@ where
     // a fixed slice each: with per-file times varying by an order of magnitude,
     // a static split would leave most threads idle waiting for one straggler.
     let next = AtomicUsize::new(0);
-    let completed = AtomicUsize::new(0);
+    let completed = Mutex::new(0);
     let slots: Vec<OnceLock<R>> = (0..total).map(|_| OnceLock::new()).collect();
 
     std::thread::scope(|s| {
@@ -110,8 +142,10 @@ where
                 }
                 if let Some(result) = work(&items[i]) {
                     let _ = slots[i].set(result);
-                    let done = completed.fetch_add(1, Ordering::SeqCst) + 1;
-                    on_progress(done, &items[i]);
+                    // Publish in count order even when workers finish together.
+                    let mut done = completed.lock().unwrap_or_else(|error| error.into_inner());
+                    *done += 1;
+                    on_progress(*done, &items[i]);
                 }
             });
         }

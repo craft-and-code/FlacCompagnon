@@ -96,7 +96,7 @@ export function createAppState() {
     () => selection.selectedPaths,
     toastState,
   );
-  const convert = createConversionSession(playback, toastState);
+  const convert = createConversionSession(playback, toastState, () => analysis.busy);
   // Pointer overlays do not intercept native menu events or keyboard input.
   // All entry points share the toolbar's availability state.
   const appBusy = createMemo(() => analysis.busy || convert.busy);

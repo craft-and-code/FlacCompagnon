@@ -12,6 +12,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import * as api from "../api";
 import type { ConvertFormat, ConvertSettings, ConvertSource, FlacEffort, Progress } from "../types";
 export interface UseConvertPanelArgs {
+  blocked: boolean;
   onToast: (msg: string, kind?: "info" | "error") => void;
   /// Called right before a batch starts — the caller uses this to pause
   /// playback, since this hook has no idea whether anything is playing.
@@ -34,6 +35,8 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
   const [copyOthers, setCopyOthers] = createSignal(false);
   const [importing, setImporting] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
+  const [choosingOutput, setChoosingOutput] = createSignal(false);
+  const canConvert = () => !props.blocked && !busy() && !choosingOutput() && targets().length > 0;
   const [progressLabel, setProgressLabel] = createSignal("");
   const [progressPercent, setProgressPercent] = createSignal(0);
   const [cancelling, setCancelling] = createSignal(false);
@@ -130,7 +133,7 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
   /// selected — no explicit selection means "convert everything imported",
   /// per the panel's own "one click converts every title" design.
   const convert = async () => {
-    if (busy() || targets().length === 0) return;
+    if (!canConvert()) return;
     const effectiveTargets =
       selected().size > 0 ? targets().filter((t) => selected().has(t.path)) : targets();
     const settings: ConvertSettings = {
@@ -140,8 +143,21 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
       preserve_modtime: preserveModtime(),
     };
     const includeOthers = copyOthers();
-    const dir = await open({ directory: true, multiple: false });
+    let dir;
+    setChoosingOutput(true);
+    try {
+      dir = await open({ directory: true, multiple: false });
+    } catch (e) {
+      props.onToast(String(e), "error");
+      return;
+    } finally {
+      setChoosingOutput(false);
+    }
     if (typeof dir !== "string") return;
+    if (props.blocked) {
+      props.onToast("Wait for the current batch before converting.", "error");
+      return;
+    }
     props.onBeforeStart();
     setBusy(true);
     setCancelling(false);
@@ -206,6 +222,9 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
     },
     get busy() {
       return busy();
+    },
+    get canConvert() {
+      return canConvert();
     },
     get cancelling() {
       return cancelling();

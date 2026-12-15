@@ -8,7 +8,7 @@ Vous pouvez déposer un fichier audio ou un dossier entier. Les sous-dossiers so
 
 L’analyse ne modifie jamais vos fichiers. Les écritures sur le disque demandent une action claire de votre part : enregistrer des tags ou une image, renommer ou renuméroter une piste, convertir, générer des spectrogrammes ou enregistrer un rapport.
 
-WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`), Ogg Speex (`.spx`) et les profils APE admis peuvent aussi être importés, lus et mesurés sans FFmpeg. Les mesures du signal et les spectrogrammes utilisent le PCM décodé. La profondeur entière effective, le verdict global d’authenticité et le MD5 audio FLAC sont indisponibles pour ces profils et affichés par un tiret ; les empreintes MD5/CRC32 du fichier identifient toujours ses octets d’origine. Toutes les variantes de ces codecs ne sont pas prises en charge.
+WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) et les profils APE admis peuvent aussi être importés, lus et mesurés sans FFmpeg. Les mesures du signal et les spectrogrammes utilisent le PCM décodé. La profondeur entière effective, le verdict global d’authenticité et le MD5 audio FLAC sont indisponibles pour ces profils et affichés par un tiret ; les empreintes MD5/CRC32 du fichier identifient toujours ses octets d’origine. Toutes les variantes de ces codecs ne sont pas prises en charge.
 
 ## Analyser des fichiers par glisser-déposer
 
@@ -62,7 +62,7 @@ Déposez directement des fichiers ou un dossier dans ce volet pour créer une li
 
 Choisissez le format voulu, puis les options proposées pour ce format. Pour les formats avec perte, le débit est disponible ; pour FLAC, l’effort d’encodage est proposé. L’option **Also copy other files** conserve à côté les jaquettes, listes de lecture et autres fichiers non audio.
 
-Quand la liste et les réglages vous conviennent, sélectionnez **Convert** et choisissez le dossier de destination. FlacCompagnon laisse la liste d’analyse intacte : convertir n’efface ni ne remplace les originaux. Choisissez un dossier vide pour une nouvelle conversion : les fichiers existants sont conservés, les noms de sortie en doublon sont refusés et les liens symboliques ne permettent pas de sortir du dossier de destination. **Also copy other files** conserve également les sorties existantes et évite de recopier le dossier de sortie lorsqu’il se trouve dans le dossier source.
+Quand la liste et les réglages vous conviennent, sélectionnez **Convert** et choisissez le dossier de destination. FlacCompagnon laisse la liste d’analyse intacte : convertir n’efface ni ne remplace les originaux. Choisissez un dossier vide pour une nouvelle conversion : les fichiers existants sont conservés, les noms de sortie en doublon sont refusés et les liens symboliques ne permettent pas de sortir du dossier de destination. **Also copy other files** conserve les sorties existantes et ignore le dossier de sortie quand il se trouve dans le dossier source. Les pistes audio reconnues qui ne sont pas sélectionnées restent dans le dossier source. L’application exécute un seul lot à la fois, qu’il s’agisse d’une analyse, d’une conversion ou de spectrogrammes.
 
 ## Générer des spectrogrammes PNG
 
@@ -96,4 +96,4 @@ Les rapports importés doivent être des fichiers ordinaires de 64 Mio au maximu
 
 Si des pistes sont introuvables, utilisez le contrôle de présence, puis le bouton de dossier **Locate** qui apparaît, pour chercher dans un autre dossier. La recherche compare les noms de fichiers et les suffixes de dossiers, pas les empreintes audio : les correspondances à égalité restent introuvables. Réanalysez les fichiers retrouvés avant de vous fier à leurs anciennes mesures.
 
-Les rapports enregistrent la révision du décodeur utilisée pour les mesures. Les anciens rapports restent lisibles ; leur réutilisation automatique par le CLI demande une nouvelle analyse des WavPack flottants et ALAC multicanaux concernés par une correction du décodeur. Speex conserve les trames codées de remplissage : ses enchaînements exacts à l’échantillon ne sont pas qualifiés.
+Les rapports enregistrent la révision du décodeur utilisée pour les mesures. Les anciens rapports restent lisibles ; leur réutilisation automatique par le CLI demande une nouvelle analyse des WavPack flottants et ALAC multicanaux concernés par une correction du décodeur.

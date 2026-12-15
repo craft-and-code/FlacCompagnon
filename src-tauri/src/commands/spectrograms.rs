@@ -13,7 +13,7 @@ use icu_normalizer::ComposingNormalizerBorrowed;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use super::batch::{cancelled, reset_cancel, Progress};
+use super::batch::{start_batch, Progress};
 use super::file_name;
 use crate::spectrogram::{self, SpectrogramColor, SpectrogramSize};
 
@@ -224,33 +224,30 @@ pub async fn generate_spectrograms(
         return Err("Nothing to render.".to_string());
     }
 
-    reset_cancel();
-    let app_bg = app.clone();
-    let summary = tauri::async_runtime::spawn_blocking(move || {
+    let batch = start_batch()?;
+    tauri::async_runtime::spawn_blocking(move || {
         let paths = spectrogram_inputs(&targets);
-        render_batch(
+        let summary = render_batch(
             &paths,
             size.unwrap_or_default(),
             color.unwrap_or_default(),
-            &cancelled,
+            &|| batch.cancelled(),
             |progress| {
-                let _ = app_bg.emit("spectro://progress", progress);
+                let _ = app.emit("spectro://progress", progress);
             },
-        )
+        );
+        let _ = app.emit(
+            "spectro://progress",
+            Progress {
+                current: summary.rendered + summary.failed,
+                total: summary.total,
+                file: String::new(),
+            },
+        );
+        summary
     })
     .await
-    .map_err(|e| e.to_string())?;
-
-    let _ = app.emit(
-        "spectro://progress",
-        Progress {
-            current: summary.rendered + summary.failed,
-            total: summary.total,
-            file: String::new(),
-        },
-    );
-
-    Ok(summary)
+    .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

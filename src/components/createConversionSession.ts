@@ -7,6 +7,7 @@ import type { useToast } from "./useToast";
 export function createConversionSession(
   playback: ReturnType<typeof usePlayback>,
   toastState: ReturnType<typeof useToast>,
+  blocked: () => boolean,
 ) {
   // The conversion panel's own session — entirely separate from `analysis`
   // (its imports never touch the results table). Pausing playback before a
@@ -22,6 +23,9 @@ export function createConversionSession(
   // leaving the track paused for no reason once the batch is done.
   const resumeAfterConvertRef = { current: false };
   const convert = useConvertPanel({
+    get blocked() {
+      return blocked();
+    },
     get onToast() {
       return toastState.showToast;
     },

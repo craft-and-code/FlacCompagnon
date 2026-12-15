@@ -53,7 +53,7 @@ document.elementFromPoint = (x) =>
   );
 const calls = [],
   listeners = new Map();
-let dropHandler, files, nextCover, saveResult, analysisGate, analysisResult, spectrogramResult;
+let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, spectrogramResult;
 const tag = {
   title: "Original title",
   artist: "Example Artist",
@@ -116,6 +116,16 @@ const native = {
       case "playback_devices":
       case "list_addable_tags":
         return [];
+      case "convert_files":
+        return {
+          total: args.targets.length,
+          converted: args.targets.length,
+          failed: 0,
+          copied: 0,
+          output_root: args.outputRoot,
+          errors: [],
+          tag_warnings: [],
+        };
       case "list_convert_sources":
         return args.targets.map((path) => ({
           path,
@@ -136,6 +146,9 @@ const native = {
       default:
         return undefined;
     }
+  },
+  async open() {
+    return openResult ?? null;
   },
   async save() {
     return saveResult ?? null;
@@ -175,7 +188,7 @@ const actual = await loadSolid(
                   ? "export const getCurrentWebview = () => ({onDragDropEvent: callback => globalThis.__flacSolidNative.drop(callback)});"
                   : path.endsWith("/window")
                     ? "export const getCurrentWindow = () => ({show: async () => {}, setFocus: async () => {}});"
-                    : "export const open = async () => null; export const save = () => globalThis.__flacSolidNative.save();",
+                    : "export const open = () => globalThis.__flacSolidNative.open(); export const save = () => globalThis.__flacSolidNative.save();",
           }));
         },
       },
@@ -201,6 +214,7 @@ function button(text) {
 }
 async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   calls.length = 0;
+  openResult = null;
   saveResult = null;
   analysisGate = undefined;
   analysisResult = undefined;
@@ -795,6 +809,43 @@ test("selection, mixed checkbox, tag drafts and discard confirmation remain reac
     assert.equal(currentTitle.value, "Unsaved");
     assert.equal(root.querySelector("tr.selected").dataset.path, files[0].path);
   } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("conversion waits for analysis even when the destination picker was already open", async () => {
+  const dispose = await appFixture();
+  let chooseOutput;
+  let finishScan;
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector('[title="Convert files…"]'));
+    await tick();
+    await drop(["/fixture/another.flac"], 250);
+    const convert = () => root.querySelector(".convert-panel-actions button");
+    assert.equal(convert().disabled, false);
+    openResult = new Promise((resolve) => (chooseOutput = resolve));
+    click(convert());
+    assert.equal(convert().disabled, true, "one picker owns the destination choice");
+
+    analysisGate = new Promise((resolve) => (finishScan = resolve));
+    await drop(["/fixture/recheck"]);
+    chooseOutput("/export");
+    await tick();
+    assert.equal(convert().disabled, true, "the native scan still owns the worker slot");
+    assert.equal(calls.some(([command]) => command === "convert_files"), false);
+
+    finishScan();
+    await tick();
+    assert.equal(convert().disabled, false);
+    openResult = "/export";
+    click(convert());
+    await tick();
+    assert.equal(calls.filter(([command]) => command === "convert_files").length, 1);
+  } finally {
+    chooseOutput?.();
+    finishScan?.();
     dispose();
     await tick();
   }

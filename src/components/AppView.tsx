@@ -165,6 +165,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
               copyOthers={props.app.convert.copyOthers}
               importing={props.app.convert.importing}
               busy={props.app.convert.busy}
+              canConvert={props.app.convert.canConvert}
               cancelling={props.app.convert.cancelling}
               progressLabel={props.app.convert.progressLabel}
               dragOver={props.app.drop.overConvert}

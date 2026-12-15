@@ -25,6 +25,7 @@ export interface ConvertPanelProps {
   /// A dropped folder is being expanded — see ConvertDropzone's own prop.
   importing: boolean;
   busy: boolean;
+  canConvert: boolean;
   cancelling: boolean;
   progressLabel: string;
   dragOver: boolean;
@@ -53,7 +54,6 @@ export function ConvertPanel(props: ConvertPanelProps) {
   // No count in the label itself — the count is shown once, in the info bar
   // under the drop zone (see .convert-info-bar below), not duplicated here.
   const convertLabel = createMemo(() => (props.selected.size > 0 ? "Convert selected" : "Convert"));
-  const convertDisabled = createMemo(() => props.targets.length === 0);
   const infoText = createMemo(() =>
     props.targets.length === 0
       ? "No tracks imported yet"
@@ -161,8 +161,8 @@ export function ConvertPanel(props: ConvertPanelProps) {
         ) : (
           <Button
             class="btn"
-            disabled={convertDisabled()}
-            title={convertDisabled() ? "Drop audio files or folders above first" : undefined}
+            disabled={!props.canConvert}
+            title={props.targets.length === 0 ? "Drop audio files or folders above first" : undefined}
             onClick={props.onConvert}
             tone="primary"
           >

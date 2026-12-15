@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter};
 
-use super::batch::{cancelled, display_root, parallel_map_completed, reset_cancel, Progress};
+use super::batch::{display_root, parallel_map_completed, start_batch, Progress};
 use super::file_name;
 
 /// Previously listed track, with the information needed for album measurements.
@@ -233,8 +233,9 @@ pub async fn analyze_paths(
     if targets.is_empty() {
         return Err("Nothing to analyze.".to_string());
     }
-    reset_cancel();
+    let batch = start_batch()?;
     tauri::async_runtime::spawn_blocking(move || {
+        let cancelled = || batch.cancelled();
         let listed = listed
             .into_iter()
             .map(|track| (track.path, track.evidence))

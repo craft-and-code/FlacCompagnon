@@ -14,18 +14,16 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 use flaccompagnon_services::convert::{self, ConvertSettings};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
-use super::batch::{cancelled, gather_targets, parallel_map_ordered, reset_cancel, Progress};
+use super::batch::{gather_targets, parallel_map_ordered, start_batch, Progress};
 use super::file_name;
 
-/// Summary returned once a conversion batch finishes (or is cancelled — see
-/// below, a cancelled run returns an error instead, the same way
-/// `analyze_paths` does).
+/// Summary returned after a completed conversion. Interrupted conversions return an error.
 #[derive(Clone, Serialize)]
 pub struct ConvertSummary {
     total: usize,
@@ -105,9 +103,8 @@ pub struct SourceEntry {
 /// Convert every audio file implied by `targets` (the panel's own imported
 /// files/folders, independent of the main results table) to `settings`'s
 /// format, writing the result under `output_root` in the same relative
-/// layout the sources have today. When `copy_others` is set, every other
-/// file sharing a source folder (covers, `.m3u` playlists, generated
-/// spectrograms, ...) is copied there too, unconverted.
+/// layout the sources have today. When `copy_others` is set, companion files
+/// such as covers, playlists and generated spectrograms are copied as well.
 #[tauri::command]
 pub async fn convert_files(
     app: AppHandle,
@@ -119,40 +116,39 @@ pub async fn convert_files(
     if targets.is_empty() {
         return Err("Nothing to convert.".to_string());
     }
-    // Already expanded and filtered by `list_convert_sources`; re-walking here
-    // would also throw away the `base` each file was imported with.
-    let sources: Vec<convert::ConvertSource> = targets
-        .into_iter()
-        .map(|t| convert::ConvertSource {
-            path: PathBuf::from(t.path),
-            base: PathBuf::from(t.base),
-        })
-        .collect();
-    let total = sources.len();
-    let output_root_path = PathBuf::from(&output_root);
-    let destinations = convert::plan_batch(&sources, &output_root_path, settings.format)
-        .map_err(|error| error.to_string())?;
-    // Taken before a single file is written, so a cancellation can tell the
-    // outputs *this* batch created from ones that were already sitting in the
-    // chosen folder (an earlier run, most likely) and must survive it — see
-    // `convert::undo_batch`.
-    let preexisting: HashSet<PathBuf> = destinations
-        .iter()
-        .filter(|dest| dest.exists())
-        .cloned()
-        .collect();
-    let pairs: Vec<(PathBuf, PathBuf)> = sources
-        .iter()
-        .map(|s| s.path.clone())
-        .zip(destinations.iter().cloned())
-        .collect();
+    let batch = start_batch()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let cancelled = || batch.cancelled();
+        // Already expanded and filtered by `list_convert_sources`; re-walking here
+        // would also throw away the `base` each file was imported with.
+        let sources: Vec<convert::ConvertSource> = targets
+            .into_iter()
+            .map(|t| convert::ConvertSource {
+                path: PathBuf::from(t.path),
+                base: PathBuf::from(t.base),
+            })
+            .collect();
+        let total = sources.len();
+        let output_root_path = PathBuf::from(&output_root);
+        let destinations = convert::plan_batch(&sources, &output_root_path, settings.format)
+            .map_err(|error| error.to_string())?;
+        // Taken before a single file is written, so a cancellation can tell the
+        // outputs *this* batch created from ones that were already sitting in the
+        // chosen folder (an earlier run, most likely) and must survive it — see
+        // `convert::undo_batch`.
+        let preexisting: HashSet<PathBuf> = destinations
+            .iter()
+            .filter(|dest| dest.exists())
+            .cloned()
+            .collect();
+        let pairs: Vec<(PathBuf, PathBuf)> = sources
+            .iter()
+            .map(|s| s.path.clone())
+            .zip(destinations.iter().cloned())
+            .collect();
 
-    reset_cancel();
-    let app_bg = app.clone();
-    let created = Arc::new(Mutex::new(Vec::new()));
-    let created_bg = Arc::clone(&created);
-    let outcomes = tauri::async_runtime::spawn_blocking(move || {
-        parallel_map_ordered(
+        let created = Mutex::new(Vec::new());
+        let outcomes = parallel_map_ordered(
             &pairs,
             cancelled,
             // Handed down into the per-file work too, not just checked
@@ -162,7 +158,7 @@ pub async fn convert_files(
             |(src, dest)| {
                 let outcome = convert::convert_file(src, dest, &settings, &cancelled);
                 if outcome.is_ok() {
-                    created_bg
+                    created
                         .lock()
                         .unwrap_or_else(|e| e.into_inner())
                         .push(dest.clone());
@@ -170,7 +166,7 @@ pub async fn convert_files(
                 outcome
             },
             |done, (src, _)| {
-                let _ = app_bg.emit(
+                let _ = app.emit(
                     "convert://progress",
                     Progress {
                         current: done.saturating_sub(1),
@@ -179,64 +175,59 @@ pub async fn convert_files(
                     },
                 );
             },
-        )
+        );
+
+        // A cancelled conversion may already have written some files. Undo those
+        // writes before returning the cancellation.
+        let Some(outcomes) = outcomes else {
+            let created = created.lock().unwrap_or_else(|e| e.into_inner());
+            convert::undo_batch(&created, &preexisting, &output_root_path);
+            return Err("cancelled".to_string());
+        };
+
+        let mut errors: Vec<String> = outcomes
+            .iter()
+            .filter_map(|r| r.as_ref().err().map(ToString::to_string))
+            .collect();
+        // A tag warning belongs to a file that *did* convert, so it is collected
+        // from the `Ok` side and never counted in `failed`.
+        let tag_warnings: Vec<String> = outcomes
+            .iter()
+            .filter_map(|r| r.as_ref().ok().and_then(|o| o.tag_warning.clone()))
+            .collect();
+        let failed = errors.len();
+        let converted = outcomes.len() - failed;
+
+        let mut copied = 0usize;
+        if copy_others {
+            // No exclusion list to assemble here anymore: `passthrough_files`
+            // takes the sources themselves and derives both what to sweep and
+            // what to skip, so the two cannot drift apart.
+            match convert::passthrough_files(&sources, &output_root_path) {
+                Ok(written) => copied = written.len(),
+                Err(e) => errors.push(format!("copy: {e}")),
+            }
+        }
+
+        let _ = app.emit(
+            "convert://progress",
+            Progress {
+                current: total,
+                total,
+                file: String::new(),
+            },
+        );
+
+        Ok(ConvertSummary {
+            total,
+            converted,
+            failed,
+            copied,
+            output_root,
+            errors,
+            tag_warnings,
+        })
     })
     .await
-    .map_err(|e| e.to_string())?;
-
-    // A cancelled conversion may already have written some files. Undo those
-    // writes before returning the cancellation.
-    let Some(outcomes) = outcomes else {
-        let created = created.lock().unwrap_or_else(|e| e.into_inner());
-        convert::undo_batch(&created, &preexisting, &output_root_path);
-        return Err("cancelled".to_string());
-    };
-
-    let mut errors: Vec<String> = outcomes
-        .iter()
-        .filter_map(|r| r.as_ref().err().map(ToString::to_string))
-        .collect();
-    // A tag warning belongs to a file that *did* convert, so it is collected
-    // from the `Ok` side and never counted in `failed`.
-    let tag_warnings: Vec<String> = outcomes
-        .iter()
-        .filter_map(|r| r.as_ref().ok().and_then(|o| o.tag_warning.clone()))
-        .collect();
-    let failed = errors.len();
-    let converted = outcomes.len() - failed;
-
-    let mut copied = 0usize;
-    if copy_others {
-        // No exclusion list to assemble here anymore: `passthrough_files`
-        // takes the sources themselves and derives both what to sweep and
-        // what to skip, so the two cannot drift apart.
-        let copy_result = tauri::async_runtime::spawn_blocking(move || {
-            convert::passthrough_files(&sources, &output_root_path)
-        })
-        .await
-        .map_err(|e| e.to_string())?;
-        match copy_result {
-            Ok(written) => copied = written.len(),
-            Err(e) => errors.push(format!("copy: {e}")),
-        }
-    }
-
-    let _ = app.emit(
-        "convert://progress",
-        Progress {
-            current: total,
-            total,
-            file: String::new(),
-        },
-    );
-
-    Ok(ConvertSummary {
-        total,
-        converted,
-        failed,
-        copied,
-        output_root,
-        errors,
-        tag_warnings,
-    })
+    .map_err(|e| e.to_string())?
 }

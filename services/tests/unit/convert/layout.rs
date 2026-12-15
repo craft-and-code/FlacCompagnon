@@ -105,13 +105,15 @@ fn sweep_root_of_a_loose_file_is_its_own_folder() {
 }
 
 #[test]
-fn passthrough_copies_everything_except_the_converted_tracks() {
+fn copying_companion_files_leaves_unselected_audio_in_the_source_folder() {
     let dir = tempfile::tempdir().expect("tempdir");
     let music = dir.path().join("music");
     let out = dir.path().join("out");
     std::fs::create_dir_all(music.join("Band/Album/Disc 1")).expect("mkdir");
     for rel in [
         "Band/Album/track.mp3",
+        "Band/Album/unselected.flac",
+        "Band/Album/Disc 1/unselected.m4a",
         "Band/Album/cover.jpg",
         "Band/Album/Disc 1/playlist.m3u",
     ] {
@@ -131,6 +133,8 @@ fn passthrough_copies_everything_except_the_converted_tracks() {
         !out.join("Band/Album/track.mp3").exists(),
         "the audio is written by the encoder, not copied"
     );
+    assert!(!out.join("Band/Album/unselected.flac").exists());
+    assert!(!out.join("Band/Album/Disc 1/unselected.m4a").exists());
 }
 
 /// A folder dropped alongside something inside it must not copy the same
@@ -210,7 +214,7 @@ fn passthrough_does_not_recurse_into_output_inside_input() {
 }
 
 #[test]
-fn passthrough_cannot_overwrite_a_converted_track() {
+fn passthrough_preserves_converted_tracks_and_existing_companion_files() {
     let dir = tempfile::tempdir().unwrap();
     let music = dir.path().join("music");
     let output = dir.path().join("output");
@@ -219,6 +223,8 @@ fn passthrough_cannot_overwrite_a_converted_track() {
     std::fs::write(music.join("track.wav"), b"source").unwrap();
     std::fs::write(music.join("track.flac"), b"neighbour").unwrap();
     std::fs::write(output.join("track.flac"), b"converted audio").unwrap();
+    std::fs::write(music.join("cover.jpg"), b"source artwork").unwrap();
+    std::fs::write(output.join("cover.jpg"), b"existing artwork").unwrap();
     let sources = vec![ConvertSource {
         path: music.join("track.wav"),
         base: music,
@@ -227,6 +233,10 @@ fn passthrough_cannot_overwrite_a_converted_track() {
     assert_eq!(
         std::fs::read(output.join("track.flac")).unwrap(),
         b"converted audio"
+    );
+    assert_eq!(
+        std::fs::read(output.join("cover.jpg")).unwrap(),
+        b"existing artwork"
     );
 }
 

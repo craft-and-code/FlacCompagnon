@@ -115,13 +115,11 @@ fn sweep_roots(sources: &[ConvertSource]) -> HashSet<(PathBuf, PathBuf)> {
         .collect()
 }
 
-/// Copy every file that isn't one of the tracks being converted — covers,
-/// `.m3u` playlists, generated spectrograms, anything else sharing the
-/// folder — to the same relative position under `output_root`.
+/// Copy companion files such as covers, playlists and spectrograms to their
+/// corresponding relative positions under `output_root`.
 ///
-/// "Tout ou rien": there is no per-file choice, by design. The audio files in
-/// `sources` are the exclusion list, so a caller cannot get it out of step
-/// with what was actually converted.
+/// The selected tracks determine where to look for companion files. Other
+/// recognized audio files remain outside the selected conversion.
 ///
 /// ## Overlapping drops
 ///
@@ -141,7 +139,7 @@ pub fn passthrough_files(
     sources: &[ConvertSource],
     output_root: &Path,
 ) -> std::io::Result<Vec<PathBuf>> {
-    let audio: HashSet<&Path> = sources.iter().map(|s| s.path.as_path()).collect();
+    let sources_to_convert: HashSet<&Path> = sources.iter().map(|s| s.path.as_path()).collect();
     let mut written = Vec::new();
     let mut copied: HashSet<PathBuf> = HashSet::new();
 
@@ -174,7 +172,9 @@ pub fn passthrough_files(
                 continue;
             }
             let path = entry.into_path();
-            if audio.contains(path.as_path()) {
+            if sources_to_convert.contains(path.as_path())
+                || flaccompagnon_core::is_supported_audio(&path)
+            {
                 continue;
             }
             let Ok(rel) = path.strip_prefix(&base) else {
@@ -196,8 +196,7 @@ pub fn passthrough_files(
             if let Some(parent) = dest.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            // A converted track can have the same name as a neighbouring
-            // file in another format. Never replace it (or an earlier run).
+            // Keep any file already at the destination, including an earlier copy.
             let mut output = match std::fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)

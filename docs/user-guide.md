@@ -8,7 +8,7 @@ You can drop one audio file or a whole folder. Subfolders are scanned, and files
 
 Analysis never changes your files. Writing to disk always requires a clear action: saving tags or artwork, renaming or renumbering a track, converting, generating spectrograms or saving a report.
 
-WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`), Ogg Speex (`.spx`) and admitted APE files can also be imported, played and measured without FFmpeg. Signal measurements and spectrograms use decoded PCM. Effective integer depth, the complete authenticity verdict and FLAC audio MD5 are unavailable for these profiles and appear as a dash; file MD5/CRC32 still identify the original file bytes. Not every codec profile is supported.
+WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) and admitted APE files can also be imported, played and measured without FFmpeg. Signal measurements and spectrograms use decoded PCM. Effective integer depth, the complete authenticity verdict and FLAC audio MD5 are unavailable for these profiles and appear as a dash; file MD5/CRC32 still identify the original file bytes. Not every codec profile is supported.
 
 ## Analyze files by drag and drop
 
@@ -64,7 +64,7 @@ Drop files or a folder directly on this panel to make an independent conversion 
 
 Choose the output format, then the options available for it. Lossy formats expose a bitrate; FLAC exposes encoding effort. **Also copy other files** keeps covers, playlists and other non-audio files alongside the converted tracks.
 
-When the list and settings are right, select **Convert** and choose a destination folder. FlacCompagnon leaves the analysis list intact: conversion does not erase or replace the originals. Choose an empty folder for a new conversion: existing output files are preserved, duplicate output names are rejected and symbolic links cannot redirect output outside the chosen folder. **Also copy other files** also preserves existing outputs and skips the output folder when it is inside the source folder.
+When the list and settings are right, select **Convert** and choose a destination folder. FlacCompagnon leaves the analysis list intact: conversion does not erase or replace the originals. Choose an empty folder for a new conversion: existing output files are preserved, duplicate output names are rejected and symbolic links cannot redirect output outside the chosen folder. **Also copy other files** preserves existing outputs and skips the output folder when it is inside the source folder. Recognized audio tracks outside the conversion selection stay in the source folder. The app runs one analysis, conversion or spectrogram batch at a time.
 
 ## Playback shortcuts
 
@@ -100,7 +100,7 @@ Use **Save…** to save a report. The JSON keeps analysis results and the displa
 
 For automated use, see [Using the CLI](cli.md). It provides the same analyses from a terminal and can write the same JSON format.
 
-Reports record the decoder provenance used for their measurements. Older reports remain readable. When their audio files are added again, FlacCompagnon refreshes measurements made with an older decoder on affected floating-point WavPack, multichannel ALAC and DSD sources. Album loudness is recalculated when the prior measurement covers a different set of listed tracks. Speex retains coded frame padding and is not qualified for sample-exact gapless joins.
+Reports record the decoder provenance used for their measurements. Older reports remain readable. When their audio files are added again, FlacCompagnon refreshes measurements made with an older decoder on affected floating-point WavPack, multichannel ALAC and DSD sources. Album loudness is recalculated when the prior measurement covers a different set of listed tracks.
 
 Imported reports must be regular files no larger than 64 MiB. Report, playlist and artwork exports replace their destination atomically and reject symbolic links.
 
