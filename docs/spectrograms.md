@@ -2,8 +2,10 @@
 
 Select **Generate spectrograms** to create one PNG per listed track in a
 `spectrograms/` folder beside the audio. Tracks with the same filename stem in a
-folder get separate PNGs, including case and equivalent Unicode spellings of accents. The same names are used when you render a subset of
-the tracks from that folder. The source files are opened read-only.
+folder get separate PNGs, including case and equivalent Unicode spellings of
+accents. The same names are used when you render a subset of the tracks from
+that folder. The source files are opened read-only. The reader chooses the audio
+format from the file contents, even when the extension differs.
 Successful PNGs replace previous images atomically. Errors and cancellation preserve them.
 
 If any track fails, **Spectrogram results** shows its path and the error, along

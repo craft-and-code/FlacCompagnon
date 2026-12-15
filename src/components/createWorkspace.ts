@@ -120,7 +120,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     return ordering ? sortFiles(filtered, ordering) : filtered;
   });
   const displayedPaths = createMemo(() => displayedFiles().map((f) => f.path));
-  const selection = useSelection(() => orderedPaths());
+  const selection = useSelection(orderedPaths, displayedPaths);
   createEffect(
     on(
       () => [presentPaths(), selection.pruneSelection],

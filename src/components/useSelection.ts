@@ -9,7 +9,10 @@ export interface SelectionModifiers {
   metaKey: boolean;
   ctrlKey: boolean;
 }
-export function useSelection(orderedPaths: Accessor<string[]>) {
+export function useSelection(
+  orderedPaths: Accessor<string[]>,
+  displayedPaths: Accessor<string[]>,
+) {
   const [selectedPaths, setSelectedPaths] = createSignal<string[]>([]);
   // The last row clicked without a modifier — Shift+click extends from here.
   const [anchor, setAnchor] = createSignal<string | null>(null);
@@ -25,11 +28,12 @@ export function useSelection(orderedPaths: Accessor<string[]>) {
   const [cursor, setCursor] = createSignal<string | null>(null);
   const selectRow = (path: string, ev: SelectionModifiers) => {
     if (ev.shiftKey && anchor()) {
-      const a = orderedPaths().indexOf(anchor() ?? "");
-      const b = orderedPaths().indexOf(path);
+      const paths = displayedPaths();
+      const a = paths.indexOf(anchor() ?? "");
+      const b = paths.indexOf(path);
       if (a !== -1 && b !== -1) {
         const [lo, hi] = a < b ? [a, b] : [b, a];
-        setSelectedPaths(orderedPaths().slice(lo, hi + 1));
+        setSelectedPaths(paths.slice(lo, hi + 1));
         // The anchor stays put — that is what makes it an anchor — but the
         // cursor follows the row just reached.
         setCursor(path);

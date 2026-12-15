@@ -23,6 +23,7 @@ pub struct SpectroSummary {
     total: usize,
     rendered: usize,
     failed: usize,
+    cancelled: bool,
     spectrogram_dirs: Vec<String>,
     errors: Vec<String>,
 }
@@ -199,10 +200,13 @@ fn render_batch(
         }
     }
 
+    let total = paths.len();
+    let failed = errors.len();
     SpectroSummary {
-        total: paths.len(),
+        total,
         rendered,
-        failed: errors.len(),
+        failed,
+        cancelled: rendered + failed < total && should_cancel(),
         spectrogram_dirs,
         errors,
     }

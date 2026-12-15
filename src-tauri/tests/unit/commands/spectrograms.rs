@@ -141,6 +141,32 @@ fn batch_reports_missing_and_unrenderable_tracks_and_only_successful_folders() {
 }
 
 #[test]
+fn cancelling_a_spectrogram_batch_keeps_finished_pngs_and_reports_the_interruption() {
+    let root = tempfile::tempdir().unwrap();
+    let paths = [root.path().join("01.flac"), root.path().join("02.flac")];
+    let track = include_bytes!(
+        "../../../../core/tests/fixtures/flac-integrity/spectrogram-24-streaminfo.flac"
+    );
+    for path in &paths {
+        std::fs::write(path, track).unwrap();
+    }
+    let output = root.path().join("spectrograms");
+    let first = output.join("01.png");
+
+    let summary = render_batch(
+        &paths,
+        Default::default(),
+        Default::default(),
+        &|| first.is_file(),
+        |_| {},
+    );
+    assert_eq!((summary.total, summary.rendered, summary.failed), (2, 1, 0));
+    assert!(summary.cancelled);
+    assert!(first.is_file());
+    assert!(!output.join("02.png").exists());
+}
+
+#[test]
 fn a_listed_track_replaced_by_a_folder_does_not_render_its_contents() {
     let root = tempfile::tempdir().unwrap();
     let replacement = root.path().join("track.flac");

@@ -34,7 +34,7 @@ pub(crate) fn selected<T>(
     let mut reference_flac = false;
     let (info, frames) = match read(false, &mut |_| Ok(())) {
         Err(AnalysisError::Unsupported(_))
-            if selection.is_none() && super::flac::is_flac_source(path)? =>
+            if selection.is_none() && super::detect_container(path) == Some("FLAC") =>
         {
             reference_flac = true;
             read(true, &mut |_| Ok(()))?

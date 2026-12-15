@@ -92,7 +92,7 @@ Listening is particularly useful after a finding: locate the section an analysis
 
 The **Filter…** field in the upper left narrows the list as you type. It searches the file name, information shown by the analysis and tags already read: artist, album, title, genre, catalogue number and more.
 
-Enter several words to keep tracks containing each word in one piece of information. Clear the field to restore the full list. This filter does not remove a file from an export or report; it only changes the display and playback queue.
+Enter several words to keep tracks containing each word in one piece of information. Clear the field to restore the full list. This filter keeps the full list in exports. Shift-click and Shift-arrow select a range in the displayed table order, including when a filter is active.
 
 ## Save and resume later
 

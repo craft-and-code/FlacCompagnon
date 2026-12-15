@@ -84,7 +84,7 @@ Cette écoute est particulièrement utile après une alerte : repérez le passag
 
 Le champ **Filter…**, en haut à gauche, réduit la liste pendant que vous écrivez. Il cherche dans le nom du fichier, les informations affichées par l’analyse et les tags déjà lus : artiste, album, titre, genre, numéro de catalogue, etc.
 
-Saisissez plusieurs mots pour garder les pistes qui contiennent chacun de ces mots dans une même information. Effacez le champ pour retrouver toute la liste. Ce filtre n’enlève aucun fichier de vos exports ou de votre rapport ; il agit seulement sur l’affichage et sur la file de lecture.
+Saisissez plusieurs mots pour garder les pistes qui contiennent chacun de ces mots dans une même information. Effacez le champ pour retrouver toute la liste. Ce filtre conserve la liste complète dans les exports. Maj+clic et Maj+flèche sélectionnent une plage de lignes dans l’ordre du tableau affiché, y compris lorsqu’un filtre est actif.
 
 ## Enregistrer et reprendre plus tard
 

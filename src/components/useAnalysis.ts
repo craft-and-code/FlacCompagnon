@@ -202,7 +202,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     try {
       const s = await api.generateSpectrograms(paths, size, color);
       const failures = s.failed ? ` (${s.failed} failed)` : "";
-      const message = userCancelled.current
+      const message = s.cancelled
         ? `Spectrograms cancelled — ${s.rendered}/${s.total} rendered${failures}.`
         : `Rendered ${s.rendered}/${s.total} spectrograms${failures}.`;
       if (s.errors.length > 0) {
@@ -211,15 +211,11 @@ export function useAnalysis(props: UseAnalysisArgs) {
         props.onToast(message);
       }
     } catch (e) {
-      if (userCancelled.current || String(e).includes("cancelled")) {
-        props.onToast("Spectrogram generation cancelled.");
-      } else {
-        setSpectrogramReport({
-          message: "Spectrogram generation could not finish.",
-          errors: [String(e)],
-          directories: [],
-        });
-      }
+      setSpectrogramReport({
+        message: "Spectrogram generation could not finish.",
+        errors: [String(e)],
+        directories: [],
+      });
     } finally {
       setBusy(false);
       setCancelling(false);

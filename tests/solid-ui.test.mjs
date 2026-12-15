@@ -94,6 +94,7 @@ const native = {
             rendered: args.targets.length,
             total: args.targets.length,
             failed: 0,
+            cancelled: false,
             errors: [],
             spectrogram_dirs: [],
           }
@@ -286,6 +287,41 @@ test("album loudness never presents an extra track in analysis progress", async 
     assert.equal(root.querySelectorAll("tr[data-path]").length, 14);
   } finally {
     finishAnalysis();
+    dispose();
+    await tick();
+  }
+});
+
+test("extending a selection in the filtered table leaves hidden rows untouched", async () => {
+  const dispose = await appFixture({ fileCount: 6 });
+  try {
+    files = files.map((file, index) =>
+      index % 2 === 0 ? { ...file, detections: { ...file.detections, lossy: true } } : file,
+    );
+    await drop(["/fixture"]);
+    click(button("Filter lossy tracks"));
+
+    const rows = () => [...root.querySelectorAll("tr[data-path]")];
+    click(rows()[0]);
+    root.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    assert.ok(button("Remove 2 selected tracks from the list"));
+    click(rows()[2], { shiftKey: true });
+    click(button("Remove 3 selected tracks from the list"));
+    await tick();
+
+    click(button("Filter lossy tracks"));
+    assert.deepEqual(
+      rows().map((row) => row.dataset.path),
+      [files[1].path, files[3].path, files[5].path],
+    );
+  } finally {
     dispose();
     await tick();
   }
@@ -567,6 +603,27 @@ test("spectrogram rendering uses the listed tracks instead of expanding a droppe
   }
 });
 
+test("a late cancel click does not relabel a completed spectrogram batch", async () => {
+  const dispose = await appFixture();
+  let finish;
+  spectrogramResult = new Promise((resolve) => (finish = resolve));
+  try {
+    await drop(["/fixture"]);
+    click(button("Generate spectrograms"));
+    await tick();
+    click(button("Cancel"));
+    assert.ok(calls.some(([command]) => command === "cancel_task"));
+    finish({ rendered: 3, total: 3, failed: 0, cancelled: false, errors: [], spectrogram_dirs: [] });
+    await tick();
+    assert.match(root.textContent, /Rendered 3\/3 spectrograms/);
+    assert.doesNotMatch(root.textContent, /Spectrograms cancelled/);
+  } finally {
+    finish();
+    dispose();
+    await tick();
+  }
+});
+
 test("spectrogram failures show the reason for each track and where any PNGs were written", async () => {
   const dispose = await appFixture({ fileCount: 12 });
   try {
@@ -578,6 +635,7 @@ test("spectrogram failures show the reason for each track and where any PNGs wer
       rendered: 1,
       total: 12,
       failed: 11,
+      cancelled: false,
       errors,
       spectrogram_dirs: ["/fixture/Disc 2/spectrograms"],
     };

@@ -6,7 +6,7 @@ use crate::AnalysisError;
 use std::path::Path;
 
 /// Visit native-rate PCM packets without retaining the complete file.
-/// FLAC uses its strict claxon path; other formats use the analysis decoder.
+/// Native FLAC uses its strict claxon path; other formats use the analysis decoder.
 /// The returned length counts complete decoded frames, not a duration hint.
 pub fn visit_pcm(
     path: &Path,
@@ -19,10 +19,8 @@ pub fn visit_pcm(
     if let Some(result) = super::additional::visit_pcm(path, sink, cancelled)? {
         return Ok(result);
     }
-    if path
-        .extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("flac"))
-    {
+    let container = super::detect_container(path);
+    if container == Some("FLAC") {
         let mut reader = flac::open_flac(path)?;
         let stream = reader.streaminfo();
         let info = BasicInfo {
@@ -39,10 +37,13 @@ pub fn visit_pcm(
         sample_rate: source.sample_rate()?,
         channels: source.channels()?,
         bits: source.params.bits_per_sample,
-        format: super::container::format_label(
-            path,
-            super::container::codec_label(source.params.codec),
-        ),
+        format: match container {
+            Some(name) if super::container::ext_canonical(path) != Some(name) => name.into(),
+            _ => super::container::format_label(
+                path,
+                super::container::codec_label(source.params.codec),
+            ),
+        },
     };
     let declared = aede_audio::decode::declared_pcm_frames(&source.params)
         .map_err(|e| AnalysisError::Decode(e.to_string()))?;

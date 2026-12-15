@@ -204,6 +204,7 @@ export interface SpectroSummary {
   total: number;
   rendered: number;
   failed: number;
+  cancelled: boolean;
   spectrogram_dirs: string[];
   errors: string[];
 }

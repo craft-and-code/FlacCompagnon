@@ -2,10 +2,12 @@
 
 **Generate spectrograms** crée un PNG par piste présente dans la liste, dans
 un dossier `spectrograms/` à côté des fichiers audio. Les pistes de même nom de
-base dans un dossier reçoivent des PNG distincts, y compris lorsque seule la casse ou l’encodage d’un accent diffère. Les noms restent les mêmes
-lorsque seules certaines pistes du dossier figurent dans la liste. Les sources
-restent en lecture seule. Un rendu réussi remplace l’image précédente de façon
-atomique. Une erreur ou une annulation la préserve.
+base dans un dossier reçoivent des PNG distincts, y compris lorsque la casse ou
+l’encodage d’un accent diffère. Les noms restent les mêmes lorsque seules certaines
+pistes du dossier figurent dans la liste. Les sources restent en lecture seule.
+Le lecteur identifie le format audio d’après le contenu du fichier, même si son
+extension diffère. Un rendu réussi remplace l’image précédente de façon atomique.
+Une erreur ou une annulation la préserve.
 
 Si le rendu échoue pour une piste, **Spectrogram results** indique son chemin
 et la cause de l’échec, ainsi que les dossiers où des PNG ont été créés.
