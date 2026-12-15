@@ -140,3 +140,21 @@ fn explicit_alac_surround_spectrograms_use_native_pcm_without_ffmpeg() {
         assert_eq!(std::fs::read(&path).unwrap(), before);
     }
 }
+
+#[test]
+fn flac_with_a_later_frame_inheriting_streaminfo_depth_renders_all_frames() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("streaminfo-depth.flac");
+    let bytes = include_bytes!("../fixtures/flac-integrity/spectrogram-24-streaminfo.flac");
+    std::fs::write(&path, bytes).unwrap();
+
+    let (data, info) = analyze_file(&path, &AnalysisOptions::default(), None, &|| false).unwrap();
+    assert_eq!(
+        (info.sample_rate, info.channels, info.bits),
+        (96000, 1, Some(24))
+    );
+    assert_eq!(data.signal().frames, 1920);
+
+    std::fs::write(&path, &bytes[..bytes.len() - 3]).unwrap();
+    assert!(analyze_file(&path, &AnalysisOptions::default(), None, &|| false).is_err());
+}

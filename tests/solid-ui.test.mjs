@@ -53,7 +53,7 @@ document.elementFromPoint = (x) =>
   );
 const calls = [],
   listeners = new Map();
-let dropHandler, files, nextCover, saveResult, analysisGate;
+let dropHandler, files, nextCover, saveResult, analysisGate, spectrogramResult;
 const tag = {
   title: "Original title",
   artist: "Example Artist",
@@ -79,7 +79,15 @@ const native = {
         await analysisGate;
         return { root: "/fixture", files, has_flac: true };
       case "generate_spectrograms":
-        return { rendered: args.targets.length, total: args.targets.length, failed: 0 };
+        return (
+          spectrogramResult ?? {
+            rendered: args.targets.length,
+            total: args.targets.length,
+            failed: 0,
+            errors: [],
+            spectrogram_dirs: [],
+          }
+        );
       case "load_report":
         return { root: "/fixture", files, has_flac: true };
       case "read_tags_batch":
@@ -184,6 +192,7 @@ async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   calls.length = 0;
   saveResult = null;
   analysisGate = undefined;
+  spectrogramResult = undefined;
   files = actual.fixtureFiles(fileCount);
   localStorage.clear();
   localStorage.setItem("theme", "light");
@@ -290,6 +299,39 @@ test("spectrogram rendering uses the listed tracks instead of expanding a droppe
       new Set(files.filter((file) => file.path !== removed.dataset.path).map((file) => file.path)),
     );
     assert.match(root.textContent, /Rendered 14\/14 spectrograms/);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("spectrogram failures show the reason for each track and where any PNGs were written", async () => {
+  const dispose = await appFixture({ fileCount: 12 });
+  try {
+    await drop(["/fixture"]);
+    const errors = files
+      .slice(1)
+      .map((file) => `${file.path}: Cannot render the spectrogram: decoder error`);
+    spectrogramResult = {
+      rendered: 1,
+      total: 12,
+      failed: 11,
+      errors,
+      spectrogram_dirs: ["/fixture/Disc 2/spectrograms"],
+    };
+    click(button("Generate spectrograms"));
+    await tick();
+
+    const report = root.querySelector(".spectrogram-report");
+    assert.ok(report, "failures open a persistent report");
+    assert.match(report.textContent, /Rendered 1\/12 spectrograms \(11 failed\)/);
+    assert.deepEqual(
+      [...report.querySelector("ul").querySelectorAll("li")].map((item) => item.textContent),
+      errors,
+    );
+    assert.match(report.textContent, /\/fixture\/Disc 2\/spectrograms/);
+    click(report.querySelector('button[title="Close"]'));
+    assert.equal(root.querySelector(".spectrogram-report"), null);
   } finally {
     dispose();
     await tick();

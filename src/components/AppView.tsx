@@ -1,4 +1,4 @@
-import { lazy } from "solid-js";
+import { lazy, Show } from "solid-js";
 // Application root: owns the state several features share, and wires the
 // pieces together. Anything with real logic of its own lives in a hook or a
 // component under src/components — this file should stay readable as a
@@ -14,6 +14,7 @@ import { Footer } from "./Footer";
 import { DropGuard, Progress } from "./Progress";
 import { ResultsSummary } from "./ResultsSummary";
 import { ResultsTable } from "./ResultsTable";
+import { SpectrogramReport } from "./SpectrogramReport";
 import { TopBar } from "./TopBar";
 // These panels are absent from the initial screen; load their code and CSS
 // only when needed, without delaying window reveal or native event listeners.
@@ -231,6 +232,17 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         onConfirm={props.app.confirmRenumber}
         onCancel={() => props.app.setRenumberConfirmOpen(false)}
       />
+
+      <Show when={props.app.analysis.spectrogramReport}>
+        {(report) => (
+          <SpectrogramReport
+            message={report().message}
+            errors={report().errors}
+            directories={report().directories}
+            onClose={props.app.analysis.dismissSpectrogramReport}
+          />
+        )}
+      </Show>
 
       {props.app.toastState.toast && (
         <div class={`toast ${props.app.toastState.toast.kind}`}>

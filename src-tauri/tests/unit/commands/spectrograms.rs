@@ -60,3 +60,67 @@ fn tracks_with_the_same_stem_get_distinct_spectrograms_in_each_folder() {
         ]
     );
 }
+
+#[test]
+fn batch_reports_missing_and_unrenderable_tracks_and_only_successful_folders() {
+    let root = tempfile::tempdir().unwrap();
+    let album = root.path().join("album");
+    let disc = album.join("Disc 2");
+    let blocked = root.path().join("blocked");
+    std::fs::create_dir_all(&disc).unwrap();
+    std::fs::create_dir(&blocked).unwrap();
+    let missing = album.join("Missing.flac");
+    let malformed = album.join("Damaged.flac");
+    let valid = disc.join("Valid.flac");
+    let unwritable = blocked.join("Valid.flac");
+    let audio = include_bytes!(
+        "../../../../core/tests/fixtures/flac-integrity/spectrogram-24-streaminfo.flac"
+    );
+    std::fs::write(&malformed, b"not a FLAC").unwrap();
+    std::fs::write(&valid, audio).unwrap();
+    std::fs::write(&unwritable, audio).unwrap();
+    std::fs::write(blocked.join("spectrograms"), b"keep").unwrap();
+
+    let paths = spectrogram_inputs(&[
+        album.to_string_lossy().into_owned(),
+        missing.to_string_lossy().into_owned(),
+        unwritable.to_string_lossy().into_owned(),
+        valid.to_string_lossy().into_owned(),
+    ]);
+    let summary = render_batch(
+        &paths,
+        Default::default(),
+        Default::default(),
+        &|| false,
+        |_| {},
+    );
+
+    assert_eq!(
+        (summary.total, summary.rendered, summary.failed),
+        (4, 1, 3),
+        "{:?}",
+        summary.errors
+    );
+    assert!(summary.errors.iter().any(|error| {
+        error.contains(missing.to_str().unwrap()) && error.contains("Cannot access the audio file")
+    }));
+    assert!(summary.errors.iter().any(|error| {
+        error.contains(malformed.to_str().unwrap())
+            && error.contains("Cannot render the spectrogram")
+    }));
+    assert!(summary.errors.iter().any(|error| {
+        error.contains(unwritable.to_str().unwrap())
+            && error.contains("Cannot prepare the output folder")
+    }));
+    let output = disc.join("spectrograms");
+    assert_eq!(summary.spectrogram_dirs, [output.to_string_lossy()]);
+    assert!(std::fs::read(output.join("Valid.png"))
+        .unwrap()
+        .starts_with(b"\x89PNG\r\n\x1a\n"));
+    assert_eq!(
+        std::fs::read_dir(album.join("spectrograms"))
+            .unwrap()
+            .count(),
+        0
+    );
+}

@@ -1,0 +1,28 @@
+.spectrogram-report {
+  width: 620px;
+}
+
+.spectrogram-report-summary {
+  margin: 0;
+}
+
+.spectrogram-report-details {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.spectrogram-report-details h4 {
+  margin: 14px 0 6px;
+}
+
+.spectrogram-report-details ul {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.spectrogram-report-details li {
+  margin-bottom: 6px;
+  -webkit-user-select: text;
+  user-select: text;
+}

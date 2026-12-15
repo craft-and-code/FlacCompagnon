@@ -6,6 +6,9 @@ base dans un dossier reçoivent des PNG distincts dans un même lot. Les sources
 restent en lecture seule. Un rendu réussi remplace l’image précédente de façon
 atomique. Une erreur ou une annulation la préserve.
 
+Si le rendu échoue pour une piste, **Spectrogram results** indique son chemin
+et la cause de l’échec, ainsi que les dossiers où des PNG ont été créés.
+
 Le calcul, la composition, les textes et l’encodage PNG sont entièrement écrits
 en Rust. Aucun processus Python ni moteur graphique externe n’intervient.
 Les profils PCM admis, DSF/DFF DSD64/128/256/512 et DST64/128/256 utilisent le lecteur natif partagé. Les images SACD ISO à secteurs logiques de 2 048 octets sont décodées en DSD brut ou DST. FFmpeg reste optionnel pour les seuls anciens profils DSD non compressés hors admission native ; il ne réalise ni extraction ni rendu d’image.

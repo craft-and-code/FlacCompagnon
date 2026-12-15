@@ -62,6 +62,38 @@ pub fn visit_pcm(
     Ok((info, frames))
 }
 
+pub(super) fn visit_reference_flac(
+    path: &Path,
+    sink: &mut dyn FnMut(&[f32]) -> Result<(), AnalysisError>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(BasicInfo, u64), AnalysisError> {
+    let stream = flac::open_flac(path)?.streaminfo();
+    let decode_error = |error: aede_audio::integer::Error| AnalysisError::Decode(error.to_string());
+    let mut decoder = aede_audio::integer::FlacDecoder::<f32>::open(path)
+        .map_err(decode_error)?
+        .ok_or_else(|| AnalysisError::Decode("not a supported FLAC stream".into()))?;
+    loop {
+        if cancelled() {
+            return Err(AnalysisError::Decode("cancelled".into()));
+        }
+        let Some(samples) = decoder.next_chunk().map_err(decode_error)? else {
+            break;
+        };
+        sink(&samples)?;
+    }
+    let frames = decoder.integrity().decoded_frames;
+    validate_decoded_frames(frames, stream.samples)?;
+    Ok((
+        BasicInfo {
+            sample_rate: stream.sample_rate,
+            channels: stream.channels as usize,
+            bits: Some(stream.bits_per_sample),
+            format: "FLAC".into(),
+        },
+        frames,
+    ))
+}
+
 pub(super) fn visit_flac_reader(
     reader: &mut claxon::FlacReader<std::fs::File>,
     sink: &mut dyn FnMut(&[f32]) -> Result<(), AnalysisError>,
@@ -81,6 +113,9 @@ pub(super) fn visit_flac_reader(
         let block = match blocks.read_next_or_eof(buffer) {
             Ok(Some(block)) => block,
             Ok(None) => break,
+            Err(claxon::Error::Unsupported(feature)) => {
+                return Err(AnalysisError::Unsupported(format!("FLAC: {feature}")));
+            }
             Err(error) => return Err(AnalysisError::Decode(format!("flac decode error: {error}"))),
         };
         flac::validate_block_channels(&block, channels)?;

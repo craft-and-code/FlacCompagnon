@@ -22,13 +22,14 @@ export function useAnalysis(props: UseAnalysisArgs) {
   const [progressLabel, setProgressLabel] = createSignal("Working…");
   const [progressPercent, setProgressPercent] = createSignal(0);
   const [cancelling, setCancelling] = createSignal(false);
-  // True when the current listing came from a reloaded `.json` report rather
-  // than from analyzing files. Only that case can hold paths whose files have
-  // moved since — a fresh analysis just opened every one of them.
+  const [spectrogramReport, setSpectrogramReport] = createSignal<{
+    message: string;
+    errors: string[];
+    directories: string[];
+  } | null>(null);
+  // Imported listings can refer to files that have moved since analysis.
   const [loadedFromReport, setLoadedFromReport] = createSignal(false);
-  // Where that report was read from, so its file can be updated in place after
-  // the listing has been repointed at moved files. `null` for a listing that
-  // never came from a report — there is nothing to overwrite then.
+  // Store the imported report's path so relocation can update it on disk.
   const [reportPath, setReportPath] = createSignal<string | null>(null);
   // Spectrogram rendering works on files already listed, so the table stays up
   // while it runs; an analysis replaces the list, so it doesn't.
@@ -45,11 +46,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
       .map((p) => byPath.get(p))
       .filter((f): f is FolderReport["files"][number] => f != null);
   });
-  /// `explicitOrder` replaces the display order outright instead of merging
-  /// into it — used when re-importing a saved report, whose file order *is* a
-  /// display order the user arranged before exporting. Without it the imported
-  /// rows would be treated like freshly analyzed ones and re-sorted by path,
-  /// silently discarding the arrangement the export was made to preserve.
+  /// Keep the saved display order verbatim when importing a report.
   const applyReport = (next: FolderReport, nextTargets: string[], explicitOrder?: string[]) =>
     batch(() => {
       const present = new Set(next.files.map((f) => f.path));
@@ -98,6 +95,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     setDisplayOrder([]);
     setLoadedFromReport(false);
     setReportPath(null);
+    setSpectrogramReport(null);
     props.onFilesChanged(new Set());
   };
   /// Analyze `paths`, adding to the current list rather than replacing it.
@@ -142,10 +140,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
   };
   /// Re-import a previously-saved JSON report without re-analyzing any audio.
   ///
-  /// Flagged as such (`loadedFromReport`) because it is the one path where the
-  /// listing's file paths were not just read from disk: they were recorded
-  /// whenever the report was saved, and the files may have moved since. That
-  /// is what `useMissingFiles` keys its automatic check on.
+  /// Mark imported listings so `useMissingFiles` checks their saved paths.
   const loadReport = async (path: string) => {
     if (busy()) return;
     startTask("Loading report…");
@@ -194,25 +189,31 @@ export function useAnalysis(props: UseAnalysisArgs) {
   ) => {
     const paths = orderedFiles().map((file) => file.path);
     if (busy() || paths.length === 0) return;
+    setSpectrogramReport(null);
     startTask(
       size === "full" ? "Rendering full-size spectrograms…" : "Rendering spectrograms…",
       true,
     ); // keep the table visible
     try {
       const s = await api.generateSpectrograms(paths, size, color);
-      if (userCancelled.current) {
-        props.onToast(`Spectrograms cancelled — ${s.rendered}/${s.total} rendered.`);
+      const failures = s.failed ? ` (${s.failed} failed)` : "";
+      const message = userCancelled.current
+        ? `Spectrograms cancelled — ${s.rendered}/${s.total} rendered${failures}.`
+        : `Rendered ${s.rendered}/${s.total} spectrograms${failures}.`;
+      if (s.errors.length > 0) {
+        setSpectrogramReport({ message, errors: s.errors, directories: s.spectrogram_dirs });
       } else {
-        props.onToast(
-          `Rendered ${s.rendered}/${s.total} spectrograms${s.failed ? ` (${s.failed} failed)` : ""}.`,
-          s.failed ? "error" : "info",
-        );
+        props.onToast(message);
       }
     } catch (e) {
       if (userCancelled.current || String(e).includes("cancelled")) {
         props.onToast("Spectrogram generation cancelled.");
       } else {
-        props.onToast(String(e), "error");
+        setSpectrogramReport({
+          message: "Spectrogram generation could not finish.",
+          errors: [String(e)],
+          directories: [],
+        });
       }
     } finally {
       setBusy(false);
@@ -234,14 +235,8 @@ export function useAnalysis(props: UseAnalysisArgs) {
     applyReport({ ...current, files, has_flac: files.some((f) => f.flac_md5 != null) }, targets());
   };
   const removeFile = (path: string) => removeFiles([path]);
-  /// Reflects a successful on-disk rename in the file list: the row at
-  /// `oldPath` becomes `newPath`/`newFileName`, in the exact same spot in
-  /// `displayOrder` — nothing else about the row changes, since renaming
-  /// doesn't touch the audio or its tags. Goes through `applyReport` (rather
-  /// than a hand-rolled `setReport`/`setDisplayOrder` pair) so
-  /// `onFilesChanged` fires with the new path already in `present`, which is
-  /// what lets `App.tsx` migrate the selection to `newPath` in the same tick
-  /// instead of it briefly reading as pruned.
+  /// Keep the renamed row in place. Apply the report in one batch so the
+  /// selection can migrate to the new path without seeing a pruned row first.
   const renameFile = (oldPath: string, newPath: string, newFileName: string) => {
     const current = report();
     if (!current) return;
@@ -291,6 +286,10 @@ export function useAnalysis(props: UseAnalysisArgs) {
     },
     relocateFiles,
     generateSpectrograms,
+    get spectrogramReport() {
+      return spectrogramReport();
+    },
+    dismissSpectrogramReport: () => setSpectrogramReport(null),
     cancelTask,
     removeFile,
     renameFile,

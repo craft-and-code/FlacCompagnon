@@ -78,7 +78,8 @@ pub fn render(
     {
         return Err("Spectrogram destination must use a .png extension.".into());
     }
-    flaccompagnon_core::report::validate_destination(output).map_err(|e| e.to_string())?;
+    flaccompagnon_core::report::validate_destination(output)
+        .map_err(|error| format!("Cannot use PNG destination {}: {error}", output.display()))?;
     let (width, height) = size.dimensions();
     let options = AnalysisOptions {
         width,
@@ -98,8 +99,10 @@ pub fn render(
         "FlacCompagnon",
         decoder.as_deref(),
         cancelled,
-    )?;
-    flaccompagnon_core::report::write_atomic_bytes(output, &bytes).map_err(|e| e.to_string())
+    )
+    .map_err(|error| format!("Cannot render the spectrogram: {error}"))?;
+    flaccompagnon_core::report::write_atomic_bytes(output, &bytes)
+        .map_err(|error| format!("Cannot write PNG to {}: {error}", output.display()))
 }
 
 #[cfg(test)]

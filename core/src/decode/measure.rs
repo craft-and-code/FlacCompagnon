@@ -10,9 +10,11 @@ pub(crate) fn selected<T>(
     create: impl FnOnce(&BasicInfo, u64) -> Result<T, AnalysisError>,
     mut push: impl FnMut(&mut T, &[f32]) -> Result<(), AnalysisError>,
 ) -> Result<(T, BasicInfo), AnalysisError> {
-    let read = |sink: &mut dyn FnMut(&[f32]) -> Result<(), AnalysisError>| {
+    let read = |reference_flac, sink: &mut dyn FnMut(&[f32]) -> Result<(), AnalysisError>| {
         if let Some(selection) = selection {
             super::dsd_native::visit_selected(path, selection, sink, cancelled)
+        } else if reference_flac {
+            super::pcm::visit_reference_flac(path, sink, cancelled)
         } else {
             visit(path, ffmpeg, sink, cancelled)
         }
@@ -26,9 +28,21 @@ pub(crate) fn selected<T>(
             "audio source is not a regular file".into(),
         ));
     }
-    let (info, frames) = read(&mut |_| Ok(()))?;
+    // A FLAC frame can inherit its bit depth from STREAMINFO. If Claxon
+    // encounters a feature it cannot decode, retry while the samples are still
+    // being discarded. Both successful passes must then use the same decoder.
+    let mut reference_flac = false;
+    let (info, frames) = match read(false, &mut |_| Ok(())) {
+        Err(AnalysisError::Unsupported(_))
+            if selection.is_none() && super::flac::is_flac_source(path)? =>
+        {
+            reference_flac = true;
+            read(true, &mut |_| Ok(()))?
+        }
+        result => result?,
+    };
     let mut consumer = create(&info, frames)?;
-    let (again, count) = read(&mut |samples| push(&mut consumer, samples))?;
+    let (again, count) = read(reference_flac, &mut |samples| push(&mut consumer, samples))?;
     let after = std::fs::metadata(path)?;
     if cancelled() {
         return Err(AnalysisError::Decode("cancelled".into()));
