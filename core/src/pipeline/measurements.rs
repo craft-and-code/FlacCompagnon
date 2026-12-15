@@ -1,5 +1,5 @@
 //! Map decoded measurements and requested authenticity evidence into a record.
-use crate::analysis::detections;
+use crate::analysis::{detections, lossy};
 use crate::decode;
 use crate::dsd as dsd_format;
 use crate::types::FileAnalysis;
@@ -27,8 +27,8 @@ pub(super) fn apply_outcome(
     result.cutoff_ratio = Some(summary.cutoff_ratio);
     let audio_duration = packets.untrimmed_frames as f64 / f64::from(outcome.sample_rate);
     let audio_bitrate = super::record::bitrate_kbps(packets.audio_bytes, audio_duration);
-    result.lossy_bandwidth_hint =
-        crate::analysis::lossy::bandwidth_hint(result, &summary, audio_bitrate);
+    result.lossy_bandwidth_checked = lossy::supports_bandwidth_check(result.codec.as_deref());
+    result.lossy_bandwidth_hint = lossy::bandwidth_hint(result, &summary, audio_bitrate);
     // The *old* detector's `summary.requant_rate` is no longer surfaced: it
     // came from the spectral machinery this rewrite replaced. What the column
     // shows now is the lattice search's own score.

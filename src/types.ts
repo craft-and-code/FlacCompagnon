@@ -134,6 +134,7 @@ export interface FileAnalysis {
   // Average bitrate in kbps (`size_bytes * 8 / duration_secs`) — `null` when
   // the duration isn't known.
   bitrate_kbps: number | null;
+  lossy_bandwidth_checked?: boolean;
   lossy_bandwidth_hint?: LossyBandwidthHint | null;
   // Filesystem modification time, Unix seconds — `null` if unreadable.
   modified_unix: number | null;

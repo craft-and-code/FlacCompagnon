@@ -1,6 +1,40 @@
 use super::*;
 
 #[test]
+fn legacy_mp3_cache_is_refreshed_only_when_spectrum_is_requested() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../core/tests/fixtures/lossy-bandwidth/full-320.mp3");
+    let file = core::analyze_file(&path, &core::ScanOptions::default());
+    assert!(file.error.is_none());
+    assert!(file.lossy_bandwidth_hint.is_none());
+    let report = core::folder_report(path.parent().unwrap(), vec![file]);
+    let saved = core::report::build_json(&report).unwrap();
+    let current = core::report::parse_json(&saved).unwrap().files.remove(0);
+    let full = Args::default();
+    assert!(matches_requested(&current, &path, &full));
+
+    let legacy_json = saved
+        .lines()
+        .filter(|line| {
+            !line
+                .trim_start()
+                .starts_with("\"lossy_bandwidth_checked\":")
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let legacy = core::report::parse_json(&legacy_json)
+        .unwrap()
+        .files
+        .remove(0);
+    assert!(!matches_requested(&legacy, &path, &full));
+    let loudness = Args {
+        analyses: vec!["loudness".into()],
+        ..Args::default()
+    };
+    assert!(matches_requested(&legacy, &path, &loudness));
+}
+
+#[test]
 fn legacy_wavpack_float_and_multichannel_alac_results_are_not_automatically_reused() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("source.audio");

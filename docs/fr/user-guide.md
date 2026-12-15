@@ -72,7 +72,7 @@ Quand la liste et les réglages vous conviennent, sélectionnez **Convert** et c
 
 La barre inférieure est le lecteur. Cliquez sur le bouton lecture d’une ligne, ou sélectionnez des pistes puis utilisez le bouton principal de la barre.
 
-La file de lecture est fixée au lancement : plusieurs pistes sélectionnées jouent dans l’ordre affiché ; une seule sélection démarre à cette piste puis poursuit la liste ; aucune sélection démarre en haut de la liste. Modifier la sélection pendant la lecture ne change pas la file en cours. Les boutons précédent et suivant suivent cette file. Le curseur permet de régler le volume ; la barre de progression permet de se déplacer dans le morceau.
+La file de lecture est fixée au lancement. Parmi les pistes affichées, plusieurs pistes sélectionnées jouent dans l’ordre du tableau. Une seule piste sélectionnée lance la lecture à cet endroit, puis elle se poursuit dans la liste. Sans sélection visible, la lecture démarre en haut. Le bouton de lecture d’une ligne non sélectionnée lance la lecture à cet endroit et la poursuit dans la liste affichée. Modifier la sélection pendant la lecture ne change pas la file en cours. Les boutons précédent et suivant suivent cette file. Le curseur permet de régler le volume ; la barre de progression permet de se déplacer dans le morceau.
 
 Une piste en cours d’ouverture affiche un indicateur et peut être annulée avec son bouton ou le bouton principal. La barre ne démarre que des pistes visibles dans le filtre courant. Après rechargement de la WebView, la lecture s’arrête et le volume/mute natif conservé est réaffiché correctement.
 

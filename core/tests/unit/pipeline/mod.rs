@@ -20,6 +20,7 @@ fn hires_pcm(codec: Option<&str>) -> FileAnalysis {
         duration_secs: 200.0,
         size_bytes: 40_000_000,
         bitrate_kbps: None,
+        lossy_bandwidth_checked: false,
         lossy_bandwidth_hint: None,
         modified_unix: None,
         modified_subsec_nanos: None,
@@ -124,6 +125,7 @@ fn bandwidth_hint_uses_both_codec_bitrate_and_the_measured_cutoff() {
         let path = lossy_fixture(&format!("lossy-bandwidth/{name}"));
         let file = analyze_file(&path, &ScanOptions::default());
         assert_eq!(file.error, None, "{name}");
+        assert!(file.lossy_bandwidth_checked, "{name}");
         let decoded = decode::decode_and_analyze(&path).unwrap();
         let summary = decoded
             .analyzer

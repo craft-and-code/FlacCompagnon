@@ -291,6 +291,62 @@ test("album loudness never presents an extra track in analysis progress", async 
   }
 });
 
+test("hidden selections do not disable Play or restrict a single displayed selection", async () => {
+  const dispose = await appFixture({ fileCount: 5 });
+  try {
+    files = files.map((file, index) =>
+      index < 2 ? file : { ...file, detections: { ...file.detections, lossy: true } },
+    );
+    await drop(["/fixture"]);
+    const rows = () => [...root.querySelectorAll("tr[data-path]")];
+    click(rows()[0]);
+    click(rows()[1], { ctrlKey: true });
+    click(button("Filter lossy tracks"));
+
+    const plays = () => calls.filter(([name]) => name === "play_track").map(([, args]) => args.path);
+    assert.equal(button("Play").disabled, false);
+    click(button("Play"));
+    await tick();
+    assert.deepEqual(plays(), [files[2].path]);
+    click(rows()[0].querySelector(".play-btn"));
+    await tick();
+
+    click(rows()[1], { ctrlKey: true });
+    click(button("Play"));
+    await tick();
+    assert.deepEqual(plays(), [files[2].path, files[3].path]);
+    assert.equal(button("Next track").disabled, false);
+    click(button("Next track"));
+    await tick();
+    assert.deepEqual(plays(), [files[2].path, files[3].path, files[4].path]);
+  } finally {
+    dispose();
+  }
+});
+
+test("playing a row outside a multi-selection can advance through the table", async () => {
+  const dispose = await appFixture({ fileCount: 4 });
+  try {
+    await drop(["/fixture"]);
+    const rows = [...root.querySelectorAll("tr[data-path]")];
+    click(rows[0]);
+    click(rows[3], { ctrlKey: true });
+    click(rows[1].querySelector(".play-btn"));
+    await tick();
+
+    const plays = () => calls.filter(([name]) => name === "play_track").map(([, args]) => args.path);
+    assert.deepEqual(plays(), [files[1].path]);
+    assert.equal(button("Next track").disabled, false);
+    for (const listener of listeners.get("playback://finished") ?? []) {
+      listener({ payload: { request_id: 42 } });
+    }
+    await tick();
+    assert.deepEqual(plays(), [files[1].path, files[2].path]);
+  } finally {
+    dispose();
+  }
+});
+
 test("lossy and bandwidth chips filter the table without presenting an authenticity verdict", async () => {
   const dispose = await appFixture({ fileCount: 3 });
   try {

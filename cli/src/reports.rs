@@ -9,6 +9,7 @@ use flaccompagnon_core::{self as core, FileAnalysis};
 type Group = (PathBuf, Vec<PathBuf>, Option<PathBuf>);
 
 use core::album_loudness::album_folder;
+use core::analysis::lossy::supports_bandwidth_check;
 
 pub(crate) fn groups(paths: &[PathBuf], args: &Args) -> Vec<Group> {
     if args.json_layout.is_none() {
@@ -62,14 +63,19 @@ pub(crate) fn matches(file: &FileAnalysis, path: &Path) -> bool {
 }
 
 pub(crate) fn matches_requested(file: &FileAnalysis, path: &Path, args: &Args) -> bool {
-    if !matches(file, path)
-        || !file.decoder_is_current()
-        || !file.covers_selection(args.selection())
+    let selection = args.selection();
+    if !matches(file, path) || !file.decoder_is_current() || !file.covers_selection(selection) {
+        return false;
+    }
+    if selection.enabled(core::AnalysisKind::Spectrum)
+        && supports_bandwidth_check(file.codec.as_deref())
+        && !file.lossy_bandwidth_checked
+        && file.lossy_bandwidth_hint.is_none()
     {
         return false;
     }
     let requires_md5 = args.verify_flac_md5
-        && args.selection().enabled(core::AnalysisKind::FlacMd5)
+        && selection.enabled(core::AnalysisKind::FlacMd5)
         && path
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("flac"));

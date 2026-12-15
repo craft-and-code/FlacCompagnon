@@ -8,6 +8,8 @@ fn evidence(path: &Path, has_album_evidence: bool) -> ListedEvidence {
         modified_unix: Some(seconds),
         modified_subsec_nanos: Some(nanos),
         analysis_failed: false,
+        codec: None,
+        lossy_bandwidth_checked: false,
         album_eligible: true,
         has_album_evidence,
         album_evidence_complete: has_album_evidence,
@@ -43,6 +45,27 @@ fn rescanning_a_folder_only_schedules_files_missing_from_the_list() {
         )
         .unwrap(),
         (vec![], vec![new, old])
+    );
+}
+
+#[test]
+fn desktop_reschedules_legacy_lossy_rows_without_repeating_a_completed_bandwidth_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.mp3");
+    std::fs::write(&track, []).unwrap();
+    let mut previous = evidence(&track, true);
+    previous.codec = Some("MP3".into());
+    let mut listed = HashMap::from([(track.clone(), previous)]);
+    let targets = [track.to_str().unwrap().to_string()];
+
+    assert_eq!(
+        analysis_paths(&targets, &listed, true).unwrap(),
+        (vec![track.clone()], vec![])
+    );
+    listed.get_mut(&track).unwrap().lossy_bandwidth_checked = true;
+    assert_eq!(
+        analysis_paths(&targets, &listed, true).unwrap(),
+        (vec![], vec![track])
     );
 }
 

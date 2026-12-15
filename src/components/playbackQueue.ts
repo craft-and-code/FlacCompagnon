@@ -5,7 +5,8 @@
 // would walk a different order than the buttons do, which is confusing in a
 // way neither half would ever surface on its own.
 //
-// - No selection, or exactly one row selected: the full list, in display
+// Only selected rows in the displayed table count toward the queue.
+// - No visible selection, or exactly one displayed row selected: the full list, in display
 //   order. A single selection only changes *where* playback starts — the
 //   caller plays that one path first, but this function still returns the
 //   whole table so playback then continues on to the end rather than
@@ -18,20 +19,23 @@
 // moment it starts (see `usePlayback`'s `activeQueue`) — a selection change
 // made while a track is already playing must not retroactively change what
 // that session was queued to play next.
-export function effectiveQueue(orderedPaths: string[], selectedPaths: string[]): string[] {
-  if (selectedPaths.length > 1) {
-    const selected = new Set(selectedPaths);
-    return orderedPaths.filter((p) => selected.has(p));
-  }
-  return orderedPaths;
+export function effectiveQueue(
+  orderedPaths: string[],
+  selectedPaths: string[],
+  startPath: string,
+): string[] {
+  if (selectedPaths.length <= 1) return orderedPaths;
+  const selected = new Set(selectedPaths);
+  const visibleSelection = orderedPaths.filter((path) => selected.has(path));
+  // A row's Play button can start a track outside the current selection.
+  return visibleSelection.length > 1 && visibleSelection.includes(startPath)
+    ? visibleSelection
+    : orderedPaths;
 }
-// A selection retained by the table can be hidden by its search filter.
-// It must never become a hidden starting track for the displayed queue.
 export function firstPlayablePath(
   orderedPaths: string[],
   selectedPaths: string[],
 ): string | undefined {
-  const queue = effectiveQueue(orderedPaths, selectedPaths);
-  const selected = selectedPaths.length === 1 ? selectedPaths[0] : undefined;
-  return selected && queue.includes(selected) ? selected : queue[0];
+  const selected = new Set(selectedPaths);
+  return orderedPaths.find((path) => selected.has(path)) ?? orderedPaths[0];
 }

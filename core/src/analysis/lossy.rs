@@ -40,6 +40,11 @@ impl FileAnalysis {
     }
 }
 
+/// Whether a decoded codec can be assessed for an unusual bandwidth limit.
+pub fn supports_bandwidth_check(codec: Option<&str>) -> bool {
+    matches!(codec, Some("MP3" | "AAC"))
+}
+
 /// Show an effective-bandwidth measurement only for a clear drop in a narrow
 /// profile. The limits describe the display policy for issue #5.
 pub(crate) fn bandwidth_hint(
@@ -47,7 +52,7 @@ pub(crate) fn bandwidth_hint(
     summary: &AnalysisSummary,
     audio_bitrate_kbps: Option<u32>,
 ) -> Option<BandwidthHint> {
-    if !matches!(file.codec.as_deref(), Some("MP3" | "AAC"))
+    if !supports_bandwidth_check(file.codec.as_deref())
         || !matches!(file.sample_rate, 44_100 | 48_000)
         || file.channels != 2
         || file.duration_secs < 2.0

@@ -51,6 +51,9 @@ export const analyzePaths = (targets: string[], files: FileAnalysis[]) =>
       modified_unix: file.modified_unix,
       modified_subsec_nanos: file.modified_subsec_nanos ?? null,
       analysis_failed: file.error != null,
+      codec: file.codec,
+      lossy_bandwidth_checked:
+        file.lossy_bandwidth_checked === true || file.lossy_bandwidth_hint != null,
       has_album_evidence: file.album_loudness != null,
       album_evidence_complete: albumEvidenceIsComplete(file.album_loudness),
       album_eligible:

@@ -113,7 +113,7 @@ export function usePlayback(
     }
   };
   const play = async (path: string) => {
-    setActiveQueue(effectiveQueue(orderRef.current, selectedRef.current));
+    setActiveQueue(effectiveQueue(orderRef.current, selectedRef.current, path));
     await startTrack(path);
   };
   const togglePlay = (path: string) => {

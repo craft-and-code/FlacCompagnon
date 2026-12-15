@@ -9,7 +9,10 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-use flaccompagnon_core::{self as core, album_loudness, FileAnalysis, FolderReport, ScanOptions};
+use flaccompagnon_core::{
+    self as core, album_loudness, analysis::lossy::supports_bandwidth_check, FileAnalysis,
+    FolderReport, ScanOptions,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter};
@@ -33,6 +36,9 @@ struct ListedEvidence {
     modified_unix: Option<i64>,
     modified_subsec_nanos: Option<u32>,
     analysis_failed: bool,
+    codec: Option<String>,
+    #[serde(default)]
+    lossy_bandwidth_checked: bool,
     album_eligible: bool,
     has_album_evidence: bool,
     album_evidence_complete: bool,
@@ -41,6 +47,7 @@ struct ListedEvidence {
 impl ListedEvidence {
     fn is_current(&self, path: &Path) -> bool {
         !self.analysis_failed
+            && (self.lossy_bandwidth_checked || !supports_bandwidth_check(self.codec.as_deref()))
             && path.metadata().is_ok_and(|metadata| {
                 metadata.is_file()
                     && self.size_bytes == metadata.len()

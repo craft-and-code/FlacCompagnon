@@ -8,7 +8,7 @@ FlacCompagnon recognizes the decoded codec. **Lossy** identifies the format and 
 
 **Bandwidth hint** calls attention to a clear drop around 17 kHz or below in stereo MP3 or AAC at 44.1 or 48 kHz, with at least two seconds of audio and an average audio bitrate of at least 256 kbps. The bitrate is measured from the audio packets alone. These thresholds are a conservative display rule, independent of the authenticity findings.
 
-The tooltip shows the audio bitrate and the effective cutoff. The hint looks for a pronounced drop in the main spectrum, using a floor of −55 dB relative to its peak. The regular cutoff column uses its own lower floor and can include weak residual energy. The source recording, encoder settings and deliberate filtering can all limit bandwidth. Use the hint to decide what to inspect or listen to. Click **lossy** or **bandwidth hints** above the table to filter it, or use those terms in the search field.
+The tooltip shows the audio bitrate and the effective cutoff. The hint looks for a pronounced drop in the main spectrum, using a floor of −55 dB relative to its peak. The regular cutoff column uses its own lower floor and can include weak residual energy. The source recording, encoder settings and deliberate filtering can all limit bandwidth. Use the hint to decide what to inspect or listen to. Click **lossy** or **bandwidth hints** above the table to filter it, or use those terms in the search field. If a saved report predates the bandwidth check, add its audio files again to evaluate the hint. The CLI refreshes the same recordings when its scan requests spectrum analysis.
 
 ## Principle
 

@@ -36,6 +36,7 @@ impl FileAnalysis {
         if !selection.enabled(Kind::Spectrum) {
             self.cutoff_hz = None;
             self.cutoff_ratio = None;
+            self.lossy_bandwidth_checked = false;
             self.lossy_bandwidth_hint = None;
         }
         if !selection.enabled(Kind::BitDepth) {

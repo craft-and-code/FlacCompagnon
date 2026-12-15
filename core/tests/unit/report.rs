@@ -19,6 +19,7 @@ fn sample_file() -> FileAnalysis {
         duration_secs: 183.4,
         size_bytes: 32_345_678,
         bitrate_kbps: Some(1412),
+        lossy_bandwidth_checked: false,
         lossy_bandwidth_hint: None,
         modified_unix: Some(1_700_000_000),
         modified_subsec_nanos: None,

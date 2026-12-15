@@ -86,10 +86,9 @@ export function createAppState() {
   // import order. See `displayedPaths`'s own doc comment above.
   //
   // Playback rules (see `usePlayback`'s own doc comment for the full
-  // rationale): no selection plays the whole table from the top; one row
-  // selected starts there and still plays on to the end; several rows
-  // selected play just that selection, in table order, and stop once it's
-  // exhausted. Whichever applies is decided once, when Play starts a session
+  // rationale): zero or one visible selection plays through the table;
+  // several visible selections restrict the queue when starting within them.
+  // The chosen queue is captured when Play starts a session
   // (`usePlayback`'s `activeQueue`) — changing the selection while a track is
   // already playing has no effect on that session, only on the next one.
   const { playback, playbackOutput } = createPlaybackSession(
