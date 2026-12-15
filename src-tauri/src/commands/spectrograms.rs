@@ -5,7 +5,7 @@
 //! is deliberately a manual action — it writes files, and analysis on its own
 //! never does.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
 use flaccompagnon_core::is_supported_audio;
@@ -89,6 +89,47 @@ fn spectrogram_inputs(targets: &[String]) -> Vec<PathBuf> {
     paths
 }
 
+fn output_plan(paths: &[PathBuf], should_cancel: &dyn Fn() -> bool) -> Vec<(PathBuf, String)> {
+    let requested: HashSet<_> = paths.iter().map(PathBuf::as_path).collect();
+    let parents: HashSet<_> = paths.iter().filter_map(|path| path.parent()).collect();
+    let mut siblings: BTreeSet<_> = paths.iter().cloned().collect();
+    // Reserve names for audio siblings even when their rows have been removed
+    // from the list. This keeps a filtered batch from overwriting their PNGs.
+    for parent in parents {
+        if should_cancel() {
+            break;
+        }
+        let directory = if parent.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            parent
+        };
+        let Ok(entries) = std::fs::read_dir(directory) else {
+            continue;
+        };
+        for entry in entries
+            .take_while(|_| !should_cancel())
+            .filter_map(Result::ok)
+        {
+            let path = parent.join(entry.file_name());
+            if is_supported_audio(&path)
+                && entry
+                    .file_type()
+                    .is_ok_and(|kind| kind.is_file() || kind.is_symlink())
+            {
+                siblings.insert(path);
+            }
+        }
+    }
+    let siblings: Vec<_> = siblings.into_iter().collect();
+    let names = output_names(&siblings);
+    siblings
+        .into_iter()
+        .zip(names)
+        .filter(|(path, _)| requested.contains(path.as_path()))
+        .collect()
+}
+
 fn render_track(
     input: &Path,
     name: String,
@@ -127,17 +168,17 @@ fn render_batch(
     let mut errors = Vec::new();
     let mut spectrogram_dirs = Vec::new();
 
-    for (i, (path, name)) in paths.iter().zip(output_names(paths)).enumerate() {
+    for (i, (path, name)) in output_plan(paths, should_cancel).into_iter().enumerate() {
         if should_cancel() {
             break;
         }
         on_progress(Progress {
             current: i,
             total: paths.len(),
-            file: file_name(path),
+            file: file_name(&path),
         });
 
-        match render_track(path, name, size, color, should_cancel) {
+        match render_track(&path, name, size, color, should_cancel) {
             Ok(directory) => {
                 rendered += 1;
                 let directory = directory.to_string_lossy().into_owned();

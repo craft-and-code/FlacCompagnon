@@ -35,6 +35,7 @@ struct ListedEvidence {
     analysis_failed: bool,
     album_eligible: bool,
     has_album_evidence: bool,
+    album_evidence_complete: bool,
 }
 
 impl ListedEvidence {
@@ -126,7 +127,7 @@ fn update_album_loudness(
     if !skipped.is_empty() && !cancelled() {
         let measured: HashSet<_> = listed
             .iter()
-            .filter(|(_, evidence)| evidence.has_album_evidence)
+            .filter(|(_, evidence)| evidence.album_evidence_complete)
             .map(|(path, _)| album_loudness::album_folder(path))
             .collect();
         for album in skipped

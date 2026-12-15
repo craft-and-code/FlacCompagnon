@@ -141,7 +141,7 @@ fn integrity_only_verifies_reference_encoder_md5_without_analyzer() {
             verify_flac_md5(&path, true).expect("valid FLAC"),
             FlacMd5Status::Match
         );
-        assert!(decode_flac(&path, true, None)
+        assert!(decode_flac(&path, true, None, &|| false)
             .expect("valid FLAC")
             .analyzer
             .is_none());

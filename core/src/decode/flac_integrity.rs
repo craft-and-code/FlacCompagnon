@@ -16,12 +16,18 @@ pub(super) fn signature(path: &Path) -> Result<FlacMd5Status, AnalysisError> {
     })
 }
 
-pub(super) fn verify(path: &Path) -> Result<FlacMd5Status, AnalysisError> {
+pub(super) fn verify(
+    path: &Path,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<FlacMd5Status, AnalysisError> {
     let error = |error: aede_audio::integer::Error| AnalysisError::Decode(error.to_string());
     let mut decoder = FlacDecoder::<f32>::open(path)
         .map_err(error)?
         .ok_or_else(|| AnalysisError::Decode("not a supported FLAC stream".into()))?;
     loop {
+        if cancelled() {
+            return Err(AnalysisError::Decode("cancelled".into()));
+        }
         match decoder.next_chunk() {
             Ok(Some(_)) => {}
             Ok(None) => break,

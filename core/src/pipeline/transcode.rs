@@ -24,7 +24,7 @@
 
 use std::path::Path;
 
-use crate::decode::decode_to_pcm;
+use crate::decode::decode_to_pcm_cancellable;
 use crate::transcode::{
     aac, mp3, supported_rate_khz, AacParams, LatticeResult, LatticeSkip, Mp3Params,
     TranscodeEvidence,
@@ -69,7 +69,11 @@ pub fn detect(
     // Check the decoded rate before either sweep so the reason is
     // the *specific* one: the detectors would refuse an untabulated rate too,
     // but by then it is indistinguishable from every other refusal.
-    let pcm = decode_to_pcm(path).map_err(|e| LatticeSkip::Undecodable(e.to_string()))?;
+    let pcm = match decode_to_pcm_cancellable(path, cancelled) {
+        Ok(pcm) => pcm,
+        Err(_) if cancelled() => return Err(LatticeSkip::Cancelled),
+        Err(error) => return Err(LatticeSkip::Undecodable(error.to_string())),
+    };
     if supported_rate_khz(pcm.sample_rate).is_none() {
         return Err(LatticeSkip::UnsupportedRate(pcm.sample_rate));
     }

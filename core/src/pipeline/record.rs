@@ -15,13 +15,17 @@ use crate::types::{ClippingInfo, FileAnalysis};
 
 /// The record we can already fill in before decoding anything, so an
 /// unreadable file still produces a useful row.
-pub(super) fn skeleton(path: &Path, fingerprints: bool) -> FileAnalysis {
+pub(super) fn skeleton(
+    path: &Path,
+    fingerprints: bool,
+    cancelled: &dyn Fn() -> bool,
+) -> FileAnalysis {
     // Read once, up front, from the filesystem: available even for a file
     // whose audio fails to decode, so an unreadable track still reports an
     // honest size (and modification time) in the table. One `metadata` call
     // rather than two separate ones for size and mtime.
     let meta = std::fs::metadata(path);
-    let digest = fingerprints.then(|| crate::hash::file_digest(path));
+    let digest = fingerprints.then(|| crate::hash::file_digest_cancellable(path, cancelled));
     // A fingerprints-only request has no later decoder to report read failures.
     let error = meta.as_ref().err().map(ToString::to_string).or_else(|| {
         digest

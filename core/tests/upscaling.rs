@@ -10,7 +10,7 @@ use flaccompagnon_core::{
         detections::{classify, Detections},
     },
     decode::{decode_and_analyze, decode_and_analyze_flac, DecodeOutcome, FlacMd5Status},
-    pipeline::analyze_file_cancellable,
+    pipeline::analyze_file_selected,
     transcode::TranscodeEvidence,
     FileAnalysis, ScanOptions,
 };
@@ -238,7 +238,8 @@ fn saved_precision_evidence_round_trips_and_older_reports_still_load() {
     let directory = tempfile::tempdir().expect("fixture directory");
     let path = directory.path().join("export.wav");
     write_wav(&path, 24, 1, &export_24(true));
-    let report = analyze_file_cancellable(&path, &ScanOptions::default(), &|| true);
+    let selection = flaccompagnon_core::AnalysisSelection::from_names(["bit-depth"]).unwrap();
+    let report = analyze_file_selected(&path, &ScanOptions::default(), selection);
     assert!(report.error.is_none(), "{:?}", report.error);
     assert_eq!(report.real_bit_depth, Some(16));
     assert_eq!(

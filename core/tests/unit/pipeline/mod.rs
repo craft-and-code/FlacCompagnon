@@ -179,3 +179,24 @@ fn aac_bandwidth_hint_ignores_weak_residue_beyond_the_effective_cutoff() {
     assert!((15_000.0..=17_000.0).contains(&hint.cutoff_hz));
     assert!((280..=350).contains(&hint.audio_bitrate_kbps));
 }
+
+#[test]
+fn cancelling_during_primary_decode_discards_pcm_and_flac_measurements() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let selection = AnalysisSelection::from_names(["spectrum"]).unwrap();
+    for name in [
+        "native-aac/stereo48.m4a",
+        "flac-integrity/spectrogram-24-streaminfo.flac",
+    ] {
+        let checks = AtomicUsize::new(0);
+        let result = analyze_selected_cancellable(
+            &lossy_fixture(name),
+            &ScanOptions::default(),
+            selection,
+            &|| checks.fetch_add(1, Ordering::Relaxed) >= 2,
+        );
+        assert!(result.error.unwrap().contains("cancelled"), "{name}");
+        assert!(result.cutoff_hz.is_none(), "{name}");
+    }
+}

@@ -403,6 +403,41 @@ test("reanalyzing a changed track replaces its row and refreshes its tags", asyn
   }
 });
 
+test("imported album errors are eligible for a retry without rescanning their tracks", async () => {
+  const dispose = await appFixture();
+  try {
+    files = [
+      { ...files[0], album_loudness: { version: 1, complete: false, error: "Source unavailable" } },
+      {
+        ...files[1],
+        album_loudness: { version: 1, complete: false, files: [{ path: files[1].path }] },
+      },
+      {
+        ...files[2],
+        album_loudness: { version: 1, files: [{ path: files[2].path }], measurement: null },
+      },
+    ];
+    await drop(["/fixture/report.json"]);
+    await drop(["/fixture"]);
+
+    const scan = calls.find(([name]) => name === "analyze_paths");
+    assert.deepEqual(
+      scan[1].listed.map((track) => ({
+        has: track.has_album_evidence,
+        complete: track.album_evidence_complete,
+      })),
+      [
+        { has: true, complete: false },
+        { has: true, complete: false },
+        { has: true, complete: true },
+      ],
+    );
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("cancelling keeps completed rows and adding the same folder resumes with unlisted tracks", async () => {
   const dispose = await appFixture({ fileCount: 5 });
   let finishAnalysis;

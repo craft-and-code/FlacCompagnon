@@ -17,13 +17,18 @@ use crate::AnalysisError;
 
 /// Decode `path` and run streaming analysis over its samples.
 pub fn decode_and_analyze(path: &Path) -> Result<DecodeOutcome, AnalysisError> {
-    decode_and_analyze_selected(path, crate::AnalysisSelection::all()).map(|(outcome, _)| outcome)
+    decode_and_analyze_selected(path, crate::AnalysisSelection::all(), &|| false)
+        .map(|(outcome, _)| outcome)
 }
 
 pub(crate) fn decode_and_analyze_selected(
     path: &Path,
     selection: crate::AnalysisSelection,
+    cancelled: &dyn Fn() -> bool,
 ) -> Result<(DecodeOutcome, PacketStats), AnalysisError> {
+    if cancelled() {
+        return Err(AnalysisError::Decode("cancelled".into()));
+    }
     let mut probed = probe(path, true)?;
     let sample_rate = probed.sample_rate()?;
     let channels = probed.channels()?;
@@ -54,7 +59,7 @@ pub(crate) fn decode_and_analyze_selected(
     let mut int_packet: Vec<i32> = Vec::new();
     let mut saw_integer = false;
 
-    let packets = probed.visit_decoded(&|| false, &mut |decoded| {
+    let packets = probed.visit_decoded(cancelled, &mut |decoded| {
         // Float sources carry no meaningful integer bit depth.
         let is_int = !matches!(&decoded, AudioBufferRef::F32(_) | AudioBufferRef::F64(_));
         if is_int && declared_bits.is_some() && int_shift.is_none() {

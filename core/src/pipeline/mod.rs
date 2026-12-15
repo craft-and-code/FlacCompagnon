@@ -60,9 +60,8 @@ pub fn analyze_file(path: &Path, opts: &ScanOptions) -> FileAnalysis {
     analyze_file_cancellable(path, opts, &|| false)
 }
 
-/// Analyze a file, allowing the expensive codec sweeps to stop between alignments.
-/// Native DSD/additional readers check cancellation during progressive decoding. Other initial
-/// decodes and whole-file fingerprint reads do not yet support interruption.
+/// Analyze a file with cancellation checkpoints during fingerprinting,
+/// progressive decoding and codec sweeps.
 pub fn analyze_file_cancellable(
     path: &Path,
     opts: &ScanOptions,
@@ -87,21 +86,16 @@ fn analyze_selected_cancellable(
     selection: AnalysisSelection,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> FileAnalysis {
-    let dsd_input = decode::has_dsd_signature(path);
-    let native = additional::probe(path, selection, dsd_input);
-    let cancelled_source =
-        (dsd_input || !matches!(&native, Ok(None))) && selection.audio() && cancelled();
-    let mut result = skeleton(
-        path,
-        selection.enabled(Kind::Fingerprints) && !cancelled_source,
-    );
-    if cancelled_source {
+    let fingerprints = selection.enabled(Kind::Fingerprints) && !cancelled();
+    let mut result = skeleton(path, fingerprints, cancelled);
+    if cancelled() {
         result.error = Some("decode error: cancelled".into());
-        flag_container_mismatch(path, &mut result, false);
         result.restrict_to(selection);
         return result;
     }
 
+    let dsd_input = decode::has_dsd_signature(path);
+    let native = additional::probe(path, selection, dsd_input);
     let is_flac = match decode::is_flac_source(path) {
         Ok(value) => value && !dsd_input,
         Err(error) => {
@@ -116,7 +110,7 @@ fn analyze_selected_cancellable(
 
     if !selection.audio() {
         if is_flac && selection.enabled(Kind::FlacMd5) {
-            match decode::verify_flac_md5(path, opts.verify_flac_md5) {
+            match decode::verify_flac_md5_cancellable(path, opts.verify_flac_md5, cancelled) {
                 Ok(status) => result.flac_md5 = Some(status),
                 Err(error) => {
                     result.error = Some(error.to_string());
@@ -163,25 +157,27 @@ fn analyze_selected_cancellable(
             path,
             opts.verify_flac_md5 && selection.enabled(Kind::FlacMd5),
             selection,
+            cancelled,
         ) {
             Ok((outcome, md5)) => {
                 flac_md5_status = Some(md5);
                 Ok((outcome, decode::PacketStats::default()))
             }
+            Err(error) if cancelled() => Err(error),
             Err(e) => {
                 let shared_fallback = matches!(e, crate::AnalysisError::Unsupported(_))
                     || decode::detect_container(path) != Some("FLAC");
                 flac_md5_status = Some(if shared_fallback && selection.enabled(Kind::FlacMd5) {
-                    decode::verify_flac_md5(path, opts.verify_flac_md5)
+                    decode::verify_flac_md5_cancellable(path, opts.verify_flac_md5, cancelled)
                         .unwrap_or_else(|error| FlacMd5Status::Error(error.to_string()))
                 } else {
                     FlacMd5Status::Error(e.to_string())
                 });
-                decode::decode_and_analyze_selected(path, selection)
+                decode::decode_and_analyze_selected(path, selection, cancelled)
             }
         }
     } else {
-        decode::decode_and_analyze_selected(path, selection)
+        decode::decode_and_analyze_selected(path, selection, cancelled)
     };
 
     // Sigma-delta noise heritage of a DSD master, when found in hi-res PCM.

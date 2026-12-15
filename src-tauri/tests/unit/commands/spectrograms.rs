@@ -150,3 +150,17 @@ fn a_listed_track_replaced_by_a_folder_does_not_render_its_contents() {
     assert!(summary.errors[0].contains("not a regular file"));
     assert!(!replacement.join("spectrograms").exists());
 }
+
+#[test]
+fn rendering_only_one_homonymous_track_keeps_its_previous_output_name() {
+    let root = tempfile::tempdir().unwrap();
+    let first = root.path().join("track.flac");
+    let second = root.path().join("track.wav");
+    std::fs::write(&first, []).unwrap();
+    std::fs::write(&second, []).unwrap();
+
+    let together = output_plan(&[first, second.clone()], &|| false);
+    let alone = output_plan(std::slice::from_ref(&second), &|| false);
+    assert_eq!(together[1], (second.clone(), "track (2).png".to_string()));
+    assert_eq!(alone, [together[1].clone()]);
+}

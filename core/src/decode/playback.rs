@@ -34,13 +34,25 @@ pub struct PcmAudio {
 /// declines, so neither library being unhappy with a particular file is on
 /// its own fatal.
 pub fn decode_to_pcm(path: &Path) -> Result<PcmAudio, AnalysisError> {
+    decode_to_pcm_cancellable(path, &|| false)
+}
+
+pub(crate) fn decode_to_pcm_cancellable(
+    path: &Path,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<PcmAudio, AnalysisError> {
+    if cancelled() {
+        return Err(AnalysisError::Decode("cancelled".into()));
+    }
     let is_flac = path
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("flac"));
     if is_flac {
-        if let Ok(pcm) = super::decode_flac_to_pcm(path) {
-            return Ok(pcm);
+        match super::flac::decode_flac_to_pcm_cancellable(path, cancelled) {
+            Ok(pcm) => return Ok(pcm),
+            Err(error) if cancelled() => return Err(error),
+            Err(_) => {}
         }
     }
     let mut decoder = PcmStreamDecoder::open(path)?;
@@ -48,7 +60,7 @@ pub fn decode_to_pcm(path: &Path) -> Result<PcmAudio, AnalysisError> {
     let channels = decoder.channels;
 
     let mut samples: Vec<f32> = Vec::new();
-    while let Some(chunk) = decoder.next_chunk()? {
+    while let Some(chunk) = decoder.next_chunk_cancellable(cancelled)? {
         samples.extend_from_slice(&chunk);
     }
 
@@ -85,8 +97,21 @@ impl PcmStreamDecoder {
     }
     /// Yield finite complete PCM packets using the shared decoder.
     pub fn next_chunk(&mut self) -> Result<Option<Vec<f32>>, AnalysisError> {
+        self.next_chunk_cancellable(&|| false)
+    }
+
+    fn next_chunk_cancellable(
+        &mut self,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Option<Vec<f32>>, AnalysisError> {
         self.inner
-            .next_chunk()
+            .next_chunk_admitted(|| {
+                if cancelled() {
+                    Err(aede_audio::decode::DecodeError("cancelled".into()))
+                } else {
+                    Ok(())
+                }
+            })
             .map_err(|e| AnalysisError::Decode(e.to_string()))
     }
 }

@@ -10,6 +10,7 @@ fn evidence(path: &Path, has_album_evidence: bool) -> ListedEvidence {
         analysis_failed: false,
         album_eligible: true,
         has_album_evidence,
+        album_evidence_complete: has_album_evidence,
     }
 }
 
@@ -88,7 +89,9 @@ fn retry_finishes_missing_album_evidence_without_reanalyzing_listed_tracks() {
         file.to_str().unwrap()
     );
 
-    listed.get_mut(&file).unwrap().has_album_evidence = true;
+    let record = listed.get_mut(&file).unwrap();
+    record.has_album_evidence = true;
+    record.album_evidence_complete = true;
     std::fs::remove_file(file).unwrap();
     assert!(update_album_loudness(&mut [], &listed, &skipped, &|| false).is_empty());
 }
@@ -141,6 +144,28 @@ fn refreshed_album_member_replaces_its_old_failed_evidence() {
     assert!(update_album_loudness(&mut fresh, &listed, &[], &|| false).is_empty());
     assert_eq!(
         fresh[0].album_loudness.as_ref().unwrap()["source_paths"][0],
+        track.to_str().unwrap()
+    );
+}
+
+#[test]
+fn retry_replaces_incomplete_album_evidence_even_when_all_tracks_were_listed() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.flac");
+    std::fs::write(
+        &track,
+        include_bytes!(
+            "../../../../core/tests/fixtures/flac-integrity/spectrogram-24-streaminfo.flac"
+        ),
+    )
+    .unwrap();
+    let mut previous = evidence(&track, true);
+    previous.album_evidence_complete = false;
+    let listed = HashMap::from([(track.clone(), previous)]);
+
+    let updates = update_album_loudness(&mut [], &listed, std::slice::from_ref(&track), &|| false);
+    assert_eq!(
+        updates[track.to_str().unwrap()].as_ref().unwrap()["source_paths"][0],
         track.to_str().unwrap()
     );
 }

@@ -30,6 +30,18 @@ import type {
   TagWriteSummary,
 } from "./types";
 
+function albumEvidenceIsComplete(value: unknown): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !("error" in value) &&
+    !("complete" in value && value.complete === false) &&
+    "files" in value &&
+    Array.isArray(value.files) &&
+    value.files.length > 0
+  );
+}
+
 export const analyzePaths = (targets: string[], files: FileAnalysis[]) =>
   invoke<AnalysisBatch>("analyze_paths", {
     targets,
@@ -40,6 +52,7 @@ export const analyzePaths = (targets: string[], files: FileAnalysis[]) =>
       modified_subsec_nanos: file.modified_subsec_nanos ?? null,
       analysis_failed: file.error != null,
       has_album_evidence: file.album_loudness != null,
+      album_evidence_complete: albumEvidenceIsComplete(file.album_loudness),
       album_eligible:
         file.error == null &&
         file.flac_md5?.state !== "Mismatch" &&
