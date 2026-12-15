@@ -31,7 +31,10 @@ fn ffmpeg_on_path() -> Option<String> {
     None
 }
 
-fn run(args: Args) -> Result<(), String> {
+fn run(mut args: Args) -> Result<(), String> {
+    if args.json.is_some() || args.json_layout.is_some() {
+        reports::resolve_report_paths(&mut args)?;
+    }
     let paths = progress::with_loading("Finding audio files…", || {
         core::gather_targets(&args.targets, args.recursive)
     });
@@ -73,7 +76,16 @@ fn run(args: Args) -> Result<(), String> {
                     paths.len(),
                     path.display()
                 );
-                file.clone()
+                let mut file = file.clone();
+                if destination.is_some() {
+                    file.path = path.to_string_lossy().into_owned();
+                    file.file_name = path
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned();
+                }
+                file
             } else {
                 changed = true;
                 progress::with_analysis(path, index, paths.len(), || {

@@ -11,6 +11,18 @@ type Group = (PathBuf, Vec<PathBuf>, Option<PathBuf>);
 use core::album_loudness::album_folder;
 use core::analysis::lossy::supports_bandwidth_check;
 
+/// Anchor saved reports to the scan directory, regardless of where they are read later.
+pub(crate) fn resolve_report_paths(args: &mut Args) -> Result<(), String> {
+    let absolute = |path: &Path| {
+        std::path::absolute(path).map_err(|error| format!("{}: {error}", path.display()))
+    };
+    for target in &mut args.targets {
+        *target = absolute(Path::new(target))?.to_string_lossy().into_owned();
+    }
+    args.json = args.json.as_deref().map(absolute).transpose()?;
+    Ok(())
+}
+
 pub(crate) fn groups(paths: &[PathBuf], args: &Args) -> Vec<Group> {
     if args.json_layout.is_none() {
         return vec![(

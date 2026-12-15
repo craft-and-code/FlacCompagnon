@@ -18,13 +18,13 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) et les profils APE admis peuv
 
 Le bouton **Add titles…** permet aussi de choisir un dossier dans le sélecteur de fichiers. C’est pratique si vous préférez ne pas utiliser le glisser-déposer.
 
-Cliquez sur **Cancel** pour interrompre une analyse, y compris pendant le parcours des dossiers. Les résultats déjà terminés sont conservés. Ajoutez de nouveau le même dossier pour analyser les pistes restantes, nouvelles ou modifiées. FlacCompagnon compare la taille et la date de modification pour réutiliser les résultats. Pour forcer une nouvelle analyse, retirez d’abord la ligne de la piste.
+Cliquez sur **Cancel** pour interrompre une analyse, y compris pendant le parcours des dossiers. Les résultats déjà terminés sont conservés. Ajoutez de nouveau le même dossier pour analyser les pistes restantes, nouvelles ou modifiées. FlacCompagnon compare la taille et la date de modification pour réutiliser les résultats. Pour forcer une nouvelle analyse, retirez d’abord la ligne de la piste. Si un fichier change pendant son analyse, la ligne signale la modification. Ajoutez de nouveau le fichier une fois la modification terminée.
 
 Chaque ligne représente une piste. Les colonnes visibles décrivent par exemple le format, la fréquence d’échantillonnage, le nombre de bits, une éventuelle détection et les mesures de niveau. Un résultat attire votre attention sur une caractéristique mesurée ; il ne remplace pas l’écoute.
 
 > **Repère à l’écran :** utilisez la petite loupe d’une ligne pour retrouver le fichier dans le Finder ou l’Explorateur. Le bouton de lecture voisin lance directement cette piste.
 
-Pour renommer une piste, sélectionnez sa ligne, puis cliquez à nouveau sur son nom. **Enter** applique le nouveau nom en conservant l’extension ; **Escape** annule. Le renommage ne remplace jamais un fichier de destination existant.
+Pour renommer une piste, sélectionnez sa ligne, puis cliquez à nouveau sur son nom. **Enter** applique le nouveau nom en conservant l’extension ; **Escape** annule. Le renommage ne remplace jamais un fichier de destination existant. Les mesures audio, y compris le niveau sonore de l’album dans les exports, restent associées à la piste renommée.
 
 Pour comprendre une colonne, ouvrez l’article correspondant dans la section [Analyses](index.md). Chaque article explique ce que la mesure regarde et ses limites.
 

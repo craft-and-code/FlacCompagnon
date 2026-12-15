@@ -18,13 +18,13 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) and admitted APE files can al
 
 The **Add titles…** button also opens a folder picker. Use it when you prefer a file dialog to drag and drop.
 
-Select **Cancel** to stop a scan, even while the app is listing files. Any tracks that finished analysis are kept. Add the same folder again to analyze remaining, new or modified tracks. FlacCompagnon compares the file size and modification time to decide whether to reuse an existing result. To force a fresh analysis, remove the track’s row before adding it again.
+Select **Cancel** to stop a scan, even while the app is listing files. Any tracks that finished analysis are kept. Add the same folder again to analyze remaining, new or modified tracks. FlacCompagnon compares the file size and modification time to decide whether to reuse an existing result. To force a fresh analysis, remove the track’s row before adding it again. If a file changes while it is being scanned, its row reports the change. Add the file again after the edit has finished.
 
 Each row represents one track. Visible columns can show the format, sample rate, bit depth, a detection and level measurements. A result calls attention to a measured property; it does not replace listening.
 
 > **On-screen cue:** use the small magnifier on a row to reveal the file in Finder or Explorer. The nearby play button starts that track.
 
-To rename a track, select its row, then click its name again. **Enter** applies the new name while keeping the extension; **Escape** cancels. Renaming never replaces an existing destination.
+To rename a track, select its row, then click its name again. **Enter** applies the new name while keeping the extension; **Escape** cancels. Renaming never replaces an existing destination. Audio measurements, including album loudness in exports, stay associated with the renamed track.
 
 The toolbar trash button removes the selected tracks from the list and clears the selection. With nothing selected, it clears the whole list. After removing a selection, another click clears the remaining list. These actions never delete the audio files from disk.
 

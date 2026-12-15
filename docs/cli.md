@@ -81,7 +81,7 @@ flaccompagnon "Music/Album" --json "Music/Album/FlacCompagnon.json"
 
 Symbolic links and special files are refused as destinations, even with `--force`. Reports are replaced atomically, so a failed write does not truncate the previous report. Imports accept regular files up to 64 MiB; unusable neighbouring JSON files are skipped during cache discovery.
 
-The schema is the desktop app's complete, versioned `flaccompagnon-report` format. Drop the JSON onto the desktop results list to reopen the saved analysis without re-decoding the audio. A report is a snapshot: it does not update itself after audio is edited, and saved paths can become stale when files move. See [file fingerprints](fingerprints.md) for identity and relocation limits.
+The schema is the desktop app's complete, versioned `flaccompagnon-report` format. Drop the JSON onto the desktop results list to reopen the saved analysis without re-decoding the audio. Saved reports store absolute audio paths, including when you scan a relative path such as `./Album`. A report is a snapshot: it does not update itself after audio is edited, and saved paths can become stale when files move. See [file fingerprints](fingerprints.md) for identity and relocation limits.
 
 JSON exports always require all analyses. To display the complete measurements while saving them, use `--show-results`:
 

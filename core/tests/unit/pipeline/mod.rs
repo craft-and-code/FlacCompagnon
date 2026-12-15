@@ -183,6 +183,51 @@ fn aac_bandwidth_hint_ignores_weak_residue_beyond_the_effective_cutoff() {
 }
 
 #[test]
+fn replacing_a_track_between_fingerprinting_and_decoding_discards_mixed_results() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{Duration, UNIX_EPOCH};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("track.mp3");
+    let previous = std::fs::read(lossy_fixture("lossy-bandwidth/limited-320.mp3")).unwrap();
+    let replacement = std::fs::read(lossy_fixture("lossy-bandwidth/full-320.mp3")).unwrap();
+    assert_eq!(previous.len(), replacement.len());
+    let write = |bytes, seconds| {
+        std::fs::write(&path, bytes).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_times(
+                std::fs::FileTimes::new().set_modified(UNIX_EPOCH + Duration::from_secs(seconds)),
+            )
+            .unwrap();
+    };
+    write(&previous, 1_700_000_000);
+    let checks = AtomicUsize::new(0);
+    let result = analyze_file_cancellable(&path, &ScanOptions::default(), &|| {
+        // The small fixture takes one read and an EOF read. Replace it just
+        // after fingerprinting has rechecked the old file, before decoding.
+        if checks.fetch_add(1, Ordering::Relaxed) == 4 {
+            write(&replacement, 1_700_000_001);
+        }
+        false
+    });
+
+    assert!(result
+        .error
+        .as_deref()
+        .unwrap()
+        .contains("changed during analysis"));
+    assert_eq!(result.modified_unix, Some(1_700_000_001));
+    assert!(result.file_md5.is_none());
+    assert!(result.file_crc32.is_none());
+    assert!(result.cutoff_hz.is_none());
+    assert!(result.lossy_bandwidth_hint.is_none());
+    assert_eq!(std::fs::read(path).unwrap(), replacement);
+}
+
+#[test]
 fn cancelling_during_primary_decode_discards_pcm_and_flac_measurements() {
     use std::sync::atomic::{AtomicUsize, Ordering};
 

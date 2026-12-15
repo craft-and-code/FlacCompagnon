@@ -2,6 +2,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
+import { reusableAlbumEvidencePaths } from "./albumEvidence";
 import { analysisWasRun } from "./format";
 import type {
   AddableTag,
@@ -30,28 +31,6 @@ import type {
   TagWriteSummary,
 } from "./types";
 
-function albumEvidencePaths(value: unknown): string[] | null {
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    "error" in value ||
-    ("complete" in value && value.complete === false) ||
-    !("measurement" in value) ||
-    !("files" in value) ||
-    !Array.isArray(value.files) ||
-    value.files.length === 0
-  ) {
-    return null;
-  }
-  const paths =
-    "source_paths" in value ? value.source_paths : value.files.map((file) => file?.path);
-  return Array.isArray(paths) &&
-    paths.length === value.files.length &&
-    paths.every((path) => typeof path === "string" && path.length > 0)
-    ? paths
-    : null;
-}
-
 export const analyzePaths = (targets: string[], files: FileAnalysis[]) =>
   invoke<AnalysisBatch>("analyze_paths", {
     targets,
@@ -69,7 +48,7 @@ export const analyzePaths = (targets: string[], files: FileAnalysis[]) =>
       lossy_bandwidth_checked:
         file.lossy_bandwidth_checked === true || file.lossy_bandwidth_hint != null,
       has_album_evidence: file.album_loudness != null,
-      album_evidence_paths: albumEvidencePaths(file.album_loudness),
+      album_evidence_paths: reusableAlbumEvidencePaths(file.album_loudness),
       album_eligible:
         file.error == null &&
         file.flac_md5?.state !== "Mismatch" &&

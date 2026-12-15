@@ -40,7 +40,7 @@ fn header_only_dsd_work_cannot_complete_after_cancellation() {
         let mut bytes = reference.clone();
         bytes[56..60].copy_from_slice(&rate.to_le_bytes());
         std::fs::write(&path, bytes).unwrap();
-        let mut result = super::super::record::skeleton(&path, false, &|| false);
+        let (mut result, _) = super::super::record::skeleton(&path, false, &|| false);
         let cancelled = AtomicBool::new(false);
         analyze(
             &path,

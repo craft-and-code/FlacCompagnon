@@ -1,5 +1,6 @@
 import { batch, createMemo, createSignal } from "solid-js";
 // Manual display order drives exports and stays independent of path sorting.
+import { renameAlbumEvidencePath } from "../albumEvidence";
 import * as api from "../api";
 import type { FolderReport, Progress, SpectrogramColor, SpectrogramSize } from "../types";
 export interface UseAnalysisArgs {
@@ -235,9 +236,13 @@ export function useAnalysis(props: UseAnalysisArgs) {
   const renameFile = (oldPath: string, newPath: string, newFileName: string) => {
     const current = report();
     if (!current) return;
-    const files = current.files.map((f) =>
-      f.path === oldPath ? { ...f, path: newPath, file_name: newFileName } : f,
-    );
+    const files = current.files.map((file) => {
+      const album_loudness = renameAlbumEvidencePath(file.album_loudness, oldPath, newPath);
+      if (file.path === oldPath) {
+        return { ...file, path: newPath, file_name: newFileName, album_loudness };
+      }
+      return album_loudness === file.album_loudness ? file : { ...file, album_loudness };
+    });
     const order = displayOrder().map((p) => (p === oldPath ? newPath : p));
     applyReport({ ...current, files }, targets(), order);
   };

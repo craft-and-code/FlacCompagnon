@@ -19,7 +19,7 @@ pub(super) fn skeleton(
     path: &Path,
     fingerprints: bool,
     cancelled: &dyn Fn() -> bool,
-) -> FileAnalysis {
+) -> (FileAnalysis, Option<std::fs::Metadata>) {
     // Read once, up front, from the filesystem: available even for a file
     // whose audio fails to decode, so an unreadable track still reports an
     // honest size (and modification time) in the table. One `metadata` call
@@ -38,7 +38,7 @@ pub(super) fn skeleton(
     let size_bytes = meta.as_ref().map(|m| m.len()).unwrap_or(0);
     let modified = meta.as_ref().and_then(crate::source_modified_time);
 
-    FileAnalysis {
+    let result = FileAnalysis {
         album_loudness: None,
         decoder_provenance: Some(crate::provenance::DECODER_PROVENANCE.into()),
         analyses_run: None,
@@ -90,7 +90,8 @@ pub(super) fn skeleton(
         file_md5: digest.as_ref().map(|d| d.md5.clone()),
         file_crc32: digest.as_ref().map(|d| d.crc32.clone()),
         error,
-    }
+    };
+    (result, meta)
 }
 
 /// Average bitrate in kbps from the file's own size and duration — see

@@ -8,7 +8,7 @@ fn a_file_that_cannot_be_decoded_still_gets_size_and_fingerprints() {
     let path = dir.path().join("not-audio.flac");
     std::fs::write(&path, b"this is not a FLAC file").expect("write");
 
-    let r = skeleton(&path, true, &|| false);
+    let (r, _) = skeleton(&path, true, &|| false);
     assert_eq!(r.file_name, "not-audio.flac");
     assert_eq!(r.size_bytes, 23);
     assert!(r.modified_unix.is_some());
@@ -26,7 +26,7 @@ fn a_file_that_cannot_be_decoded_still_gets_size_and_fingerprints() {
 #[test]
 fn a_missing_file_leaves_the_optional_fields_empty() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let r = skeleton(&dir.path().join("absent.flac"), true, &|| false);
+    let (r, _) = skeleton(&dir.path().join("absent.flac"), true, &|| false);
     assert_eq!(r.size_bytes, 0);
     assert!(r.modified_unix.is_none());
     assert!(r.file_md5.is_none());
@@ -54,7 +54,7 @@ fn cancelling_during_fingerprinting_discards_the_incomplete_digest() {
     let path = dir.path().join("large.flac");
     std::fs::write(&path, vec![7; 2 << 20]).unwrap();
     let reads = Cell::new(0);
-    let result = skeleton(&path, true, &|| {
+    let (result, _) = skeleton(&path, true, &|| {
         let n = reads.get() + 1;
         reads.set(n);
         n >= 2

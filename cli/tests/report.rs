@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::process::Command;
 
 use flaccompagnon_core::report;
@@ -86,6 +87,71 @@ fn lowercase_v_shows_version() {
         .unwrap();
     assert!(result.status.success());
     assert!(String::from_utf8_lossy(&result.stdout).starts_with("flaccompagnon "));
+}
+
+#[test]
+fn reports_saved_from_relative_targets_use_absolute_paths_even_when_reusing_legacy_rows() {
+    let dir = tempfile::tempdir().unwrap();
+    let album = dir.path().join("Album");
+    let track = album.join("track.wav");
+    let destination = dir.path().join("report.json");
+    std::fs::create_dir(&album).unwrap();
+    silent_audio(&track);
+    let run_relative = || {
+        let result = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+            .current_dir(dir.path())
+            .args(["--json", "report.json", "./Album"])
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        result
+    };
+
+    let assert_paths = |saved: &flaccompagnon_core::FolderReport| {
+        let root = Path::new(&saved.root);
+        let source = Path::new(&saved.files[0].path);
+        assert!(root.is_absolute());
+        assert!(source.is_absolute());
+        assert_eq!(root.canonicalize().unwrap(), album.canonicalize().unwrap());
+        assert_eq!(
+            source.canonicalize().unwrap(),
+            track.canonicalize().unwrap()
+        );
+    };
+    run_relative();
+    let mut legacy = report::read_json(&destination).unwrap();
+    assert_paths(&legacy);
+    legacy.root = "Album".into();
+    legacy.files[0].path = "Album/track.wav".into();
+    report::write_json(&destination, &legacy).unwrap();
+
+    let result = run_relative();
+    assert!(String::from_utf8_lossy(&result.stderr).contains("Reusing "));
+    assert_paths(&report::read_json(&destination).unwrap());
+}
+
+#[test]
+fn per_album_report_uses_the_folder_name_when_scanning_the_working_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let album = dir.path().join("Album");
+    std::fs::create_dir(&album).unwrap();
+    silent_audio(&album.join("track.wav"));
+    let result = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+        .current_dir(&album)
+        .args(["--json-layout", "album", "."])
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(album.join("Album.json").is_file());
+    assert!(!album.join(".json").exists());
 }
 
 #[test]

@@ -935,11 +935,21 @@ test("bulk selection keeps mixed compilation state and serializes only the expli
   }
 });
 
-test("a completed rename preserves the selected identity and its tag panel", async () => {
+test("renaming a track preserves its selection, tags and historical album loudness in exports", async () => {
   const dispose = await appFixture();
   try {
+    const originalPaths = files.slice(0, 2).map((file) => file.path);
+    files[0] = {
+      ...files[0],
+      album_loudness: {
+        version: 1,
+        files: originalPaths.map((path) => ({ path })),
+        source_paths: originalPaths,
+        measurement: { integrated_lufs: -18.5, true_peak: 0.6 },
+      },
+    };
     await drop(["/fixture"]);
-    const name = root.querySelector("tr[data-path] .fname");
+    const name = root.querySelectorAll("tr[data-path] .fname")[1];
     for (const time of [1000, 2000]) {
       const event = new MouseEvent("click", { bubbles: true });
       Object.defineProperty(event, "timeStamp", { value: time });
@@ -951,8 +961,28 @@ test("a completed rename preserves the selected identity and its tag panel", asy
     input(editor, "Renamed");
     editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await tick();
-    assert.equal(root.querySelector("tr.selected").dataset.path, "/fixture/Renamed.flac");
+    const renamed = "/fixture/Renamed.flac";
+    assert.equal(root.querySelector("tr.selected").dataset.path, renamed);
     assert.ok(root.querySelector(".tag-panel"));
+
+    saveResult = "/fixture/report.csv";
+    click(button("Save…"));
+    await tick();
+    for (const command of ["save_report_csv", "save_report_json"]) {
+      const exported = calls.find(([name]) => name === command)[1].report;
+      const album = exported.files[0].album_loudness;
+      assert.deepEqual(album.source_paths, [originalPaths[0], renamed]);
+      assert.deepEqual(album.files.map((file) => file.path), originalPaths);
+      assert.equal(album.measurement.integrated_lufs, -18.5);
+      assert.equal(album.historical, true);
+      assert.equal(exported.files[1].path, renamed);
+    }
+
+    await drop([renamed]);
+    const [, rescan] = calls.filter(([name]) => name === "analyze_paths").at(-1);
+    const previousAlbum = rescan.listed.find((file) => file.path === originalPaths[0]);
+    assert.equal(previousAlbum.has_album_evidence, true);
+    assert.equal(previousAlbum.album_evidence_paths, null);
   } finally {
     dispose();
     await tick();
