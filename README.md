@@ -549,6 +549,7 @@ On the tagging side: **AcoustID/Chromaprint audio fingerprinting** so a track ca
 ## Projects using FlacCompagnon
 
 - [Aède](https://craft-and-code.github.io/aede/) is a Rust music catalog that integrates `flaccompagnon-core` to analyze tracks and save analysis reports in artist or album folders, as you choose.
+- [Phémios](https://github.com/craft-and-code/phemios) is a desktop music player that displays FlacCompagnon analysis results and spectrograms for tracks in its library through Aède.
 - [Audio Fake Detector PRO](https://github.com/alessandrocomito/audiofakedetectorpro) offers an alternative lossless PCM verification mode through FlacCompagnonCLI, its custom command-line frontend based on FlacCompagnon.
 
 ## References
