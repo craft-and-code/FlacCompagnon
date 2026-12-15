@@ -20,7 +20,8 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
     if args.selected("authenticity") {
         println!(
             "  Authenticity: {} — {}",
-            file.detections.summary, file.detections.detail
+            file.detections.display_status(),
+            file.detections.detail
         );
     }
     if args.selected("bit-depth") {
@@ -31,6 +32,13 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
     }
     if args.selected("spectrum") {
         println!("  Spectral cutoff: {:?} Hz", file.cutoff_hz);
+        if let Some(hint) = file.lossy_bandwidth_hint.as_ref() {
+            println!(
+                "  Bandwidth hint: {} kbps audio, effective cutoff around {:.1} kHz. Source material and encoder settings can affect the cutoff.",
+                hint.audio_bitrate_kbps,
+                hint.cutoff_hz / 1000.0
+            );
+        }
     }
     if args.selected("stereo") {
         println!(

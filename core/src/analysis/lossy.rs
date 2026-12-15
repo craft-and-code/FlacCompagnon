@@ -1,0 +1,74 @@
+//! Codec identity and a limited bandwidth cue for high-bitrate MP3/AAC.
+
+use super::{analyzer::AnalysisSummary, detections::Detections, spectrum};
+use crate::FileAnalysis;
+use serde::{Deserialize, Serialize};
+
+/// Measured values behind the optional bandwidth hint.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BandwidthHint {
+    /// Average bitrate of the audio packets, excluding artwork and tags.
+    pub audio_bitrate_kbps: u32,
+    /// Effective cutoff in Hz at the hint’s spectral floor.
+    pub cutoff_hz: f64,
+}
+
+pub(crate) fn is_lossy_codec(codec: &str) -> bool {
+    matches!(
+        codec,
+        "AAC"
+            | "MP1"
+            | "MP2"
+            | "MP3"
+            | "Opus"
+            | "Vorbis"
+            | "Speex"
+            | "Musepack"
+            | "ADPCM"
+            | "A-law"
+            | "Mu-law"
+    )
+}
+
+impl FileAnalysis {
+    pub(crate) fn mark_lossy_codec(&mut self) {
+        if let Some(codec) = self.codec.as_deref().filter(|codec| is_lossy_codec(codec)) {
+            self.detections = Detections::lossy(codec);
+            self.lattice_score = None;
+            self.badge = None;
+        }
+    }
+}
+
+/// Show an effective-bandwidth measurement only for a clear drop in a narrow
+/// profile. The limits describe the display policy for issue #5.
+pub(crate) fn bandwidth_hint(
+    file: &FileAnalysis,
+    summary: &AnalysisSummary,
+    audio_bitrate_kbps: Option<u32>,
+) -> Option<BandwidthHint> {
+    if !matches!(file.codec.as_deref(), Some("MP3" | "AAC"))
+        || !matches!(file.sample_rate, 44_100 | 48_000)
+        || file.channels != 2
+        || file.duration_secs < 2.0
+        || file.error.is_some()
+    {
+        return None;
+    }
+    let audio_bitrate_kbps = audio_bitrate_kbps.filter(|&bitrate| bitrate >= 256)?;
+    let fft_size = summary.fft_size();
+    // In the resampled AAC reference, very weak residual energy extends
+    // above the strong band edge. Use a higher floor for this cue than for
+    // the general cutoff column, then require a substantial spectral drop.
+    let cutoff_hz =
+        spectrum::cutoff_at_floor(&summary.spectrum_db, file.sample_rate, fft_size, -55.0).0;
+    if !(1.0..=17_000.0).contains(&cutoff_hz) {
+        return None;
+    }
+    let (drop_db, _) =
+        spectrum::cutoff_context(&summary.spectrum_db, file.sample_rate, fft_size, cutoff_hz);
+    (drop_db >= 20.0).then_some(BandwidthHint {
+        audio_bitrate_kbps,
+        cutoff_hz,
+    })
+}

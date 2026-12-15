@@ -26,6 +26,7 @@ impl FileAnalysis {
                 upscaling: false,
                 upsampling: false,
                 transcoding: false,
+                lossy: false,
                 summary: "Not analyzed".into(),
                 detail: "Authenticity analysis was not requested.".into(),
             };
@@ -35,6 +36,7 @@ impl FileAnalysis {
         if !selection.enabled(Kind::Spectrum) {
             self.cutoff_hz = None;
             self.cutoff_ratio = None;
+            self.lossy_bandwidth_hint = None;
         }
         if !selection.enabled(Kind::BitDepth) {
             self.real_bit_depth = None;
@@ -84,5 +86,6 @@ impl FileAnalysis {
             self.file_md5 = None;
             self.file_crc32 = None;
         }
+        self.mark_lossy_codec();
     }
 }

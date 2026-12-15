@@ -46,6 +46,9 @@ pub struct Detections {
     /// `true` when a lossy codec's quantization lattice was found in the
     /// audio. Decided by [`crate::transcode`], not measured here.
     pub transcoding: bool,
+    /// The decoded codec is inherently lossy. Independent of authenticity findings.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lossy: bool,
     /// One-line explanation of the flagged issues (or why the file looks clean).
     pub detail: String,
     /// "Clean" for no findings, "Flagged" for any finding, or "Not analyzed"
@@ -65,6 +68,7 @@ impl Detections {
             upscaling,
             upsampling,
             transcoding,
+            lossy: false,
             detail,
             summary: if upscaling || upsampling || transcoding {
                 "Flagged"
@@ -82,8 +86,29 @@ impl Detections {
             upscaling: false,
             upsampling: false,
             transcoding: false,
+            lossy: false,
             detail: "Not yet analyzed.".to_string(),
             summary: "Not analyzed".to_string(),
+        }
+    }
+    /// Neutral status for a known lossy codec. Keep the report's existing
+    /// status vocabulary for readers that do not display the codec marker.
+    pub(crate) fn lossy(codec: &str) -> Self {
+        Self {
+            lossy: true,
+            detail: format!(
+                "Lossy codec ({codec}). The transcoding check is intended for lossless audio."
+            ),
+            ..Self::not_analyzed()
+        }
+    }
+
+    /// The status displayed by clients that know about the lossy codec marker.
+    pub fn display_status(&self) -> &str {
+        if self.lossy {
+            "Lossy"
+        } else {
+            &self.summary
         }
     }
 }

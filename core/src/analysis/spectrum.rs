@@ -33,6 +33,15 @@ pub fn average_to_db(power_acc: &[f64], window_count: u64) -> Vec<f32> {
 ///
 /// Returns `(cutoff_hz, cutoff_ratio)` where `cutoff_ratio = cutoff / Nyquist`.
 pub fn detect_cutoff(spectrum_db: &[f32], sample_rate: u32, fft_size: usize) -> (f64, f64) {
+    cutoff_at_floor(spectrum_db, sample_rate, fft_size, CONTENT_FLOOR_DB)
+}
+
+pub(super) fn cutoff_at_floor(
+    spectrum_db: &[f32],
+    sample_rate: u32,
+    fft_size: usize,
+    floor_db: f32,
+) -> (f64, f64) {
     let nyquist = sample_rate as f64 / 2.0;
     let n_bins = spectrum_db.len();
     if n_bins < 8 || sample_rate == 0 {
@@ -44,7 +53,7 @@ pub fn detect_cutoff(spectrum_db: &[f32], sample_rate: u32, fft_size: usize) -> 
     // Highest frequency bin still carrying content.
     let mut cutoff_bin = 0usize;
     for bin in (0..n_bins).rev() {
-        if smoothed[bin] > CONTENT_FLOOR_DB {
+        if smoothed[bin] > floor_db {
             cutoff_bin = bin;
             break;
         }

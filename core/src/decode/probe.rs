@@ -23,6 +23,14 @@ pub(super) struct ProbedTrack {
     pub params: CodecParameters,
 }
 
+/// Totals for the selected audio track, excluding container metadata.
+#[derive(Debug, Default)]
+pub(crate) struct PacketStats {
+    pub frames: u64,
+    pub audio_bytes: u64,
+    pub untrimmed_frames: u64,
+}
+
 /// Probe `path` and locate its default track.
 ///
 /// `gapless` mirrors Symphonia's `enable_gapless`: it trims the encoder delay
@@ -61,7 +69,7 @@ impl ProbedTrack {
         &mut self,
         cancelled: &dyn Fn() -> bool,
         sink: &mut dyn FnMut(AudioBufferRef<'_>) -> Result<(), AnalysisError>,
-    ) -> Result<u64, AnalysisError> {
+    ) -> Result<PacketStats, AnalysisError> {
         use symphonia::core::errors::Error as SymError;
         let sample_rate = self.sample_rate()?;
         let channels = self.channels()?;
@@ -74,6 +82,8 @@ impl ProbedTrack {
         };
         let mut decoder = self.make_decoder()?;
         let mut frames = 0_u64;
+        let mut audio_bytes = 0_u64;
+        let mut untrimmed_frames = 0_u64;
         loop {
             if cancelled() {
                 return Err(AnalysisError::Decode("cancelled".into()));
@@ -114,6 +124,18 @@ impl ProbedTrack {
                     "ALAC exceeds declared PCM frame count".into(),
                 ));
             }
+            audio_bytes = audio_bytes
+                .checked_add(packet.buf().len() as u64)
+                .ok_or_else(|| AnalysisError::Decode("encoded audio byte count overflow".into()))?;
+            // The packet bytes include encoder delay and padding. Use the
+            // same clock when estimating their bitrate.
+            untrimmed_frames = untrimmed_frames
+                .checked_add(
+                    decoded.frames() as u64
+                        + u64::from(packet.trim_start())
+                        + u64::from(packet.trim_end()),
+                )
+                .ok_or_else(|| AnalysisError::Decode("encoded audio duration overflow".into()))?;
             sink(decoded)?;
         }
         if cancelled() {
@@ -136,7 +158,11 @@ impl ProbedTrack {
         {
             return Err(AnalysisError::Decode("incomplete Opus stream".into()));
         }
-        Ok(frames)
+        Ok(PacketStats {
+            frames,
+            audio_bytes,
+            untrimmed_frames,
+        })
     }
 
     pub(super) fn sample_rate(&self) -> Result<u32, AnalysisError> {

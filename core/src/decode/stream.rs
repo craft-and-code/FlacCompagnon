@@ -10,20 +10,20 @@ use std::path::Path;
 use symphonia::core::audio::AudioBufferRef;
 
 use super::container::{codec_label, format_label};
-use super::probe::{probe, validate_pcm_samples, InterleavedBuf};
+use super::probe::{probe, validate_pcm_samples, InterleavedBuf, PacketStats};
 use super::{validate_decoded_frames, DecodeOutcome};
 use crate::analysis::analyzer::StreamAnalyzer;
 use crate::AnalysisError;
 
 /// Decode `path` and run streaming analysis over its samples.
 pub fn decode_and_analyze(path: &Path) -> Result<DecodeOutcome, AnalysisError> {
-    decode_and_analyze_selected(path, crate::AnalysisSelection::all())
+    decode_and_analyze_selected(path, crate::AnalysisSelection::all()).map(|(outcome, _)| outcome)
 }
 
 pub(crate) fn decode_and_analyze_selected(
     path: &Path,
     selection: crate::AnalysisSelection,
-) -> Result<DecodeOutcome, AnalysisError> {
+) -> Result<(DecodeOutcome, PacketStats), AnalysisError> {
     let mut probed = probe(path, true)?;
     let sample_rate = probed.sample_rate()?;
     let channels = probed.channels()?;
@@ -54,7 +54,7 @@ pub(crate) fn decode_and_analyze_selected(
     let mut int_packet: Vec<i32> = Vec::new();
     let mut saw_integer = false;
 
-    let frame_count = probed.visit_decoded(&|| false, &mut |decoded| {
+    let packets = probed.visit_decoded(&|| false, &mut |decoded| {
         // Float sources carry no meaningful integer bit depth.
         let is_int = !matches!(&decoded, AudioBufferRef::F32(_) | AudioBufferRef::F64(_));
         if is_int && declared_bits.is_some() && int_shift.is_none() {
@@ -81,6 +81,8 @@ pub(crate) fn decode_and_analyze_selected(
         Ok(())
     })?;
 
+    let frame_count = packets.frames;
+
     // A corrupt or truncated tail may hold the only non-zero low bit.
     // Integer formats have exact frame counts; lossy duration hints may
     // include encoder padding, so those remain presentation metadata.
@@ -105,15 +107,18 @@ pub(crate) fn decode_and_analyze_selected(
         frame_count as f64 / sample_rate as f64
     };
 
-    Ok(DecodeOutcome {
-        format: format_label(path, codec.as_deref()),
-        codec,
-        sample_rate,
-        channels,
-        declared_bits,
-        duration_secs,
-        analyzer,
-    })
+    Ok((
+        DecodeOutcome {
+            format: format_label(path, codec.as_deref()),
+            codec,
+            sample_rate,
+            channels,
+            declared_bits,
+            duration_secs,
+            analyzer,
+        },
+        packets,
+    ))
 }
 
 #[cfg(test)]

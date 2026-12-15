@@ -26,6 +26,7 @@ export function createAppState() {
   const toastState = useToast();
   const {
     searchQuery,
+    detectionFilter,
     setSearchQuery,
     cache,
     analysis,
@@ -53,9 +54,7 @@ export function createAppState() {
   };
   const [playlistModalOpen, setPlaylistModalOpen] = createSignal(false);
   const [renumberConfirmOpen, setRenumberConfirmOpen] = createSignal(false);
-  // Which row's name is currently an editable field — the results table's
-  // "click twice on the name" rename. `null` for every row rendering its
-  // plain name cell as usual.
+  // Track the row currently being renamed inline.
   const [editingPath, setEditingPath] = createSignal<string | null>(null);
   const spectrogram = useSpectrogramSettings();
   const {
@@ -275,6 +274,7 @@ export function createAppState() {
     visiblePaths,
     resultsTableRef,
     searchQuery,
+    detectionFilter,
     playback,
     displayedFiles,
     sort,

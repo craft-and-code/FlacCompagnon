@@ -89,12 +89,14 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   rootPath={commonDir(props.app.analysis.report.files.map((f) => f.path))}
                   selectedCount={props.app.selection.selectedPaths.length}
                   visibleCount={props.app.visiblePaths()?.size ?? null}
+                  lossyFilter={props.app.detectionFilter.value()}
+                  setLossyFilter={props.app.detectionFilter.set}
                   missing={props.app.presence.missing}
                   onToast={props.app.toastState.showToast}
                 />
                 <ResultsTable
                   scrollRef={props.app.resultsTableRef}
-                  filterKey={props.app.searchQuery()}
+                  filterKey={`${props.app.detectionFilter.value()}: ${props.app.searchQuery()}`}
                   files={props.app.analysis.orderedFiles}
                   covers={props.app.cache.covers}
                   tags={props.app.cache.tags}

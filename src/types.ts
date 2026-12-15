@@ -9,11 +9,19 @@ export interface Detections {
   // look like, so it accused a whole genre. Transcoding is now decided only
   // by the codec-lattice detectors, which either find the lattice or don't.
   transcoding: boolean;
+  lossy?: boolean;
   detail: string;
   // "Clean" (no finding), "Flagged", or "Not analyzed" for an empty record.
   // Unavailable checks are explained in detail rather than a third verdict.
   summary: string;
 }
+
+export interface LossyBandwidthHint {
+  audio_bitrate_kbps: number;
+  cutoff_hz: number;
+}
+
+export type LossyFilter = "all" | "lossy" | "bandwidth";
 
 export interface ClippingInfo {
   clipped_samples: number;
@@ -126,6 +134,7 @@ export interface FileAnalysis {
   // Average bitrate in kbps (`size_bytes * 8 / duration_secs`) — `null` when
   // the duration isn't known.
   bitrate_kbps: number | null;
+  lossy_bandwidth_hint?: LossyBandwidthHint | null;
   // Filesystem modification time, Unix seconds — `null` if unreadable.
   modified_unix: number | null;
   detections: Detections;

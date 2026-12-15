@@ -15,3 +15,12 @@
   white-space: nowrap;
   user-select: all;
 }
+
+.bandwidth-hint {
+  margin-inline-start: 4px;
+}
+
+.bandwidth-hint:focus-visible {
+  outline: 1px solid var(--accent);
+  border-radius: var(--radius-xs);
+}

@@ -291,6 +291,66 @@ test("album loudness never presents an extra track in analysis progress", async 
   }
 });
 
+test("lossy and bandwidth chips filter the table without presenting an authenticity verdict", async () => {
+  const dispose = await appFixture({ fileCount: 3 });
+  try {
+    files = [
+      {
+        ...files[0],
+        codec: "MP3",
+        detections: {
+          ...files[0].detections,
+          summary: "Not analyzed",
+          lossy: true,
+        },
+        lossy_bandwidth_hint: { audio_bitrate_kbps: 320, cutoff_hz: 16000 },
+      },
+      {
+        ...files[1],
+        codec: "AAC",
+        detections: {
+          ...files[1].detections,
+          summary: "Not analyzed",
+          lossy: true,
+        },
+      },
+      files[2],
+    ];
+    await drop(["/fixture"]);
+    const rows = () => [...root.querySelectorAll("tr[data-path]")];
+    assert.match(rows()[0].querySelector(".detections").textContent, /Lossy.*Bandwidth hint/);
+    const tooltip = rows()[0].querySelector(".bandwidth-hint").title;
+    assert.match(tooltip, /320 kbps audio.*16\.0 kHz/);
+    assert.match(tooltip, /Source material, encoder settings, and deliberate filtering/);
+    assert.doesNotMatch(rows()[0].querySelector(".detections").textContent, /Clean|Transcoded/);
+
+    click(button("Filter lossy tracks"));
+    assert.deepEqual(
+      rows().map((row) => row.dataset.path),
+      files.slice(0, 2).map((file) => file.path),
+    );
+
+    click(button("Filter by bandwidth hint"));
+    assert.deepEqual(
+      rows().map((row) => row.dataset.path),
+      [files[0].path],
+    );
+    assert.equal(button("Filter by bandwidth hint").getAttribute("aria-pressed"), "true");
+    click(button("Filter by bandwidth hint"));
+    assert.equal(rows().length, 3);
+
+    input(root.querySelector('input[placeholder="Filter…"]'), "bandwidth hint");
+    await tick();
+    assert.deepEqual(
+      rows().map((row) => row.dataset.path),
+      [files[0].path],
+    );
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("cancelling keeps completed rows and adding the same folder resumes with unlisted tracks", async () => {
   const dispose = await appFixture({ fileCount: 5 });
   let finishAnalysis;

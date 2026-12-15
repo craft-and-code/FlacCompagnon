@@ -67,3 +67,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.results-filter-chip {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.results-filter-chip:hover,
+.results-filter-chip:focus-visible,
+.results-filter-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--text);
+}

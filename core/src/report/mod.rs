@@ -153,7 +153,7 @@ fn stable_float(value: f64) -> f64 {
 /// assert!(report::parse_json(r#"{"hello":"world"}"#).is_err());
 /// ```
 pub fn parse_json(text: &str) -> Result<FolderReport, String> {
-    let wrapped: JsonReport = serde_json::from_str(text)
+    let mut wrapped: JsonReport = serde_json::from_str(text)
         .map_err(|e| format!("This doesn't look like a FlacCompagnon JSON report ({e})."))?;
     if wrapped.format != JSON_FORMAT_MARKER {
         return Err("This JSON file wasn't exported by FlacCompagnon.".to_string());
@@ -173,6 +173,9 @@ pub fn parse_json(text: &str) -> Result<FolderReport, String> {
         return Err(
             "This report uses an unsupported detection status. Reanalyze the audio files.".into(),
         );
+    }
+    for file in &mut wrapped.report.files {
+        file.mark_lossy_codec();
     }
     Ok(wrapped.report)
 }

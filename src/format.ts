@@ -5,7 +5,14 @@
 // Components render that markup now, and JSX escapes interpolated values
 // itself, so that whole class of mistake is gone along with the helper.
 
-import type { CoverArt, Detections, FileAnalysis, FlacMd5Status, TagSet } from "./types";
+import type {
+  CoverArt,
+  Detections,
+  FileAnalysis,
+  FlacMd5Status,
+  LossyBandwidthHint,
+  TagSet,
+} from "./types";
 
 /// Audio extensions, stripped when suggesting a file name from a dropped
 /// file and used by [`isAudioPath`]. Mirrors `SUPPORTED_EXTENSIONS` in
@@ -349,12 +356,17 @@ export function playlistNameFrom(
 
 /** Shared detection labels for the table, sorting and search. */
 export function detectionLabels(d: Detections): string[] {
+  if (d.lossy) return ["Lossy"];
   const tags: string[] = [];
   if (d.upscaling) tags.push("Upscaled");
   if (d.upsampling) tags.push("Upsampled");
   if (d.transcoding) tags.push("Transcoded");
   if (tags.length === 0) tags.push(d.summary === "Clean" ? "Clean" : "—");
   return tags;
+}
+
+export function bandwidthHintText(hint: LossyBandwidthHint): string {
+  return `${hint.audio_bitrate_kbps} kbps audio, with an effective cutoff around ${(hint.cutoff_hz / 1000).toFixed(1)} kHz.`;
 }
 
 function md5SearchWords(m: FlacMd5Status | null): string {
@@ -413,6 +425,7 @@ export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null): string[]
   const parts = [
     f.file_name,
     f.format,
+    f.codec ?? "",
     f.ext_mismatch ? "extension mismatch" : "",
     f.declared_bits != null ? `${f.declared_bits}-bit` : "float",
     f.real_bit_depth != null ? `${f.real_bit_depth}-bit real` : "",
@@ -450,6 +463,7 @@ export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null): string[]
       : "",
     detectionLabels(f.detections).join(" ").toLowerCase(),
     f.detections.detail,
+    f.lossy_bandwidth_hint ? `bandwidth hint ${bandwidthHintText(f.lossy_bandwidth_hint)}` : "",
     f.badge ?? "",
     md5SearchWords(f.flac_md5),
     // The whole-file fingerprints, so pasting a CRC32 from an .sfv (or an

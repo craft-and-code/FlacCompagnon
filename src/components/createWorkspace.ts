@@ -4,6 +4,7 @@ import { createEffect, createMemo, createSignal, on } from "solid-js";
 // component under src/components — this file should stay readable as a
 // description of the app's shape.
 import { fileSearchFields, matchesSearch } from "../format";
+import type { LossyFilter } from "../types";
 import { nextSort, sortFiles, type SortColumn, type SortState } from "./tableSort";
 import { useAnalysis } from "./useAnalysis";
 import { useMissingFiles } from "./useMissingFiles";
@@ -13,13 +14,17 @@ import { useToast } from "./useToast";
 /** Own the complete list, its display projection and its path-qualified caches. */
 export function createWorkspace(toastState: ReturnType<typeof useToast>) {
   const [searchQuery, setSearchQuery] = createSignal("");
+  const [lossyFilter, setLossyFilter] = createSignal<LossyFilter>("all");
   const cache = useTagCache();
   // Selection and caches follow the file list: a row that no longer exists
   // can't stay selected, and a cleared list drops its cached tags entirely.
   const [presentPaths, setPresentPaths] = createSignal<Set<string>>(new Set());
   const onFilesChanged = (present: Set<string>) => {
     setPresentPaths(present);
-    if (present.size === 0) cache.clear();
+    if (present.size === 0) {
+      cache.clear();
+      setLossyFilter("all");
+    }
   };
   const analysis = useAnalysis({
     get onToast() {
@@ -64,10 +69,15 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
   // combine into a false match.
   const hasSearchQuery = createMemo(() => searchQuery().trim().length > 0);
   const visiblePaths = createMemo(() => {
-    if (!hasSearchQuery()) return null;
+    const filter = lossyFilter();
+    const query = searchQuery();
+    const searching = hasSearchQuery();
+    if (!searching && filter === "all") return null;
     const matches = new Set<string>();
     for (const f of analysis.orderedFiles) {
-      if (matchesSearch(fileSearchFields(f, cache.tags.get(f.path)), searchQuery())) {
+      if (filter === "lossy" && (f.error || !f.detections.lossy)) continue;
+      if (filter === "bandwidth" && (f.error || !f.lossy_bandwidth_hint)) continue;
+      if (!searching || matchesSearch(fileSearchFields(f, cache.tags.get(f.path)), query)) {
         matches.add(f.path);
       }
     }
@@ -138,6 +148,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
   return {
     searchQuery,
     setSearchQuery,
+    detectionFilter: { value: lossyFilter, set: setLossyFilter },
     cache,
     analysis,
     orderedPaths,

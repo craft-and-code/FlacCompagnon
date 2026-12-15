@@ -24,6 +24,7 @@ pub mod transcode;
 
 use std::path::Path;
 
+use crate::analysis::lossy::is_lossy_codec;
 use crate::decode;
 use crate::decode::FlacMd5Status;
 use crate::types::{FileAnalysis, ScanOptions};
@@ -165,7 +166,7 @@ fn analyze_selected_cancellable(
         ) {
             Ok((outcome, md5)) => {
                 flac_md5_status = Some(md5);
-                Ok(outcome)
+                Ok((outcome, decode::PacketStats::default()))
             }
             Err(e) => {
                 let shared_fallback = matches!(e, crate::AnalysisError::Unsupported(_))
@@ -186,7 +187,7 @@ fn analyze_selected_cancellable(
     // Sigma-delta noise heritage of a DSD master, when found in hi-res PCM.
     let mut dsd_heritage: Option<f32> = None;
     match decoded {
-        Ok(outcome) => {
+        Ok((outcome, packets)) => {
             // Computed here, not inside `apply_outcome`: that function maps a
             // finished decode onto the result and has no business opening a
             // file. This is the only caller that knows the path.
@@ -195,7 +196,9 @@ fn analyze_selected_cancellable(
             // `transcode::detect` is this module's own bridge (decode, then
             // ask), while `crate::transcode` is the detector crate-module it
             // bridges to.
-            let transcoded = if selection.enabled(Kind::Authenticity) {
+            let transcoded = if selection.enabled(Kind::Authenticity)
+                && !outcome.codec.as_deref().is_some_and(is_lossy_codec)
+            {
                 Some(transcode::detect(
                     path,
                     &crate::transcode::AacParams::default(),
@@ -205,7 +208,7 @@ fn analyze_selected_cancellable(
             } else {
                 None
             };
-            dsd_heritage = apply_outcome(outcome, &mut result, transcoded);
+            dsd_heritage = apply_outcome(outcome, &mut result, transcoded, packets);
         }
         Err(e) => result.error = Some(e.to_string()),
     }
@@ -251,24 +254,10 @@ fn flag_container_mismatch(path: &Path, result: &mut FileAnalysis, overwrite_for
     }
 }
 
-/// Codec labels (`FileAnalysis::codec`) that are inherently lossy — a badge
-/// claiming Hi-Res quality must never survive one of these, no matter what
-/// the container or extension implied. This is a backstop alongside the
-/// three detections below, not a replacement for them: those look at the
-/// decoded *audio* and catch a lossy source re-wrapped in a nominally
-/// lossless codec (transcoding); this catches Symphonia's own codec
-/// identification admitting outright that the codec itself is lossy — e.g.
-/// an AAC stream sitting in an `.m4a` container that could equally hold
-/// ALAC (see `codec`'s own doc comment).
-const LOSSY_CODECS: &[&str] = &["AAC", "MP1", "MP2", "MP3", "Opus", "Vorbis"];
-
 /// Verified Hi-Res badge: hi-res specs that no detection contradicts.
 fn hires_badge(result: &FileAnalysis, dsd_heritage: Option<f32>) -> Option<String> {
     let hires_specs = result.sample_rate > 48_000 || result.declared_bits.is_some_and(|b| b > 16);
-    let lossy_codec = result
-        .codec
-        .as_deref()
-        .is_some_and(|c| LOSSY_CODECS.contains(&c));
+    let lossy_codec = result.codec.as_deref().is_some_and(is_lossy_codec);
     if !hires_specs
         || lossy_codec
         || result.error.is_some()

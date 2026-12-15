@@ -20,11 +20,13 @@ fn hires_pcm(codec: Option<&str>) -> FileAnalysis {
         duration_secs: 200.0,
         size_bytes: 40_000_000,
         bitrate_kbps: None,
+        lossy_bandwidth_hint: None,
         modified_unix: None,
         detections: Detections {
             upscaling: false,
             upsampling: false,
             transcoding: false,
+            lossy: false,
             detail: String::new(),
             summary: "Clean".into(),
         },
@@ -77,4 +79,102 @@ fn hires_badge_still_grants_lossless_codecs() {
         hires_badge(&hires_pcm(None), None),
         Some("Hi-Res".to_string())
     );
+}
+
+fn lossy_fixture(name: &str) -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
+}
+
+#[test]
+fn lossy_codec_is_neutral_and_keeps_signal_measurements() {
+    for name in [
+        "lossy-bandwidth/limited-320.mp3",
+        "native-aac/stereo48.m4a",
+        "native-aac/mono441.aac",
+        "native-opus/opus-stereo.opus",
+        "native-extra/tone-sv8.mpc",
+    ] {
+        let file = analyze_file(&lossy_fixture(name), &ScanOptions::default());
+        assert_eq!(file.error, None, "{name}");
+        assert_eq!(file.detections.display_status(), "Lossy", "{name}");
+        assert!(file.cutoff_hz.is_some(), "{name}");
+        assert_eq!(file.lattice_score, None, "{name}");
+        assert!(!file.detections.transcoding, "{name}");
+        assert!(file.badge.is_none(), "{name}");
+    }
+    let file = analyze_file(
+        &lossy_fixture("native-alac/stereo24.m4a"),
+        &ScanOptions::default(),
+    );
+    assert_eq!(file.codec.as_deref(), Some("ALAC"));
+    assert!(!file.detections.lossy);
+    assert!(file.lossy_bandwidth_hint.is_none());
+}
+
+#[test]
+fn bandwidth_hint_uses_both_codec_bitrate_and_the_measured_cutoff() {
+    for (name, expected) in [
+        ("limited-320.mp3", true),
+        ("limited-128.mp3", false),
+        ("full-320.mp3", false),
+    ] {
+        let path = lossy_fixture(&format!("lossy-bandwidth/{name}"));
+        let file = analyze_file(&path, &ScanOptions::default());
+        assert_eq!(file.error, None, "{name}");
+        let decoded = decode::decode_and_analyze(&path).unwrap();
+        let summary = decoded
+            .analyzer
+            .finish(decoded.sample_rate, decoded.declared_bits);
+        assert_eq!(
+            file.lossy_bandwidth_hint.is_some(),
+            expected,
+            "{name}: cutoff {} Hz, drop {} dB, above {} dB",
+            summary.cutoff_hz,
+            summary.cliff_db,
+            summary.above_db
+        );
+        if let Some(hint) = file.lossy_bandwidth_hint {
+            assert!(
+                (319..=321).contains(&hint.audio_bitrate_kbps),
+                "{name}: {} kbps",
+                hint.audio_bitrate_kbps
+            );
+            assert!((15_000.0..=17_000.0).contains(&hint.cutoff_hz), "{name}");
+        }
+    }
+}
+
+#[test]
+fn id3_padding_cannot_turn_a_low_bitrate_stream_into_a_bandwidth_hint() {
+    let source = std::fs::read(lossy_fixture("lossy-bandwidth/limited-128.mp3")).unwrap();
+    assert_eq!(&source[..3], b"ID3");
+    let tag_size = source[6..10]
+        .iter()
+        .fold(0usize, |size, byte| size * 128 + usize::from(*byte));
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("padding.mp3");
+    let new_tag_size = 128 * 1024;
+    let mut padded = b"ID3\x04\x00\x00\x00\x08\x00\x00".to_vec();
+    padded.resize(10 + new_tag_size, 0);
+    padded.extend_from_slice(&source[10 + tag_size..]);
+    std::fs::write(&path, padded).unwrap();
+
+    let file = analyze_file(&path, &ScanOptions::default());
+    assert_eq!(file.error, None);
+    assert!(file.bitrate_kbps.unwrap() >= 320);
+    assert!(file.lossy_bandwidth_hint.is_none());
+}
+
+#[test]
+fn aac_bandwidth_hint_ignores_weak_residue_beyond_the_effective_cutoff() {
+    let path = lossy_fixture("lossy-bandwidth/limited-source-320.aac");
+    let file = analyze_file(&path, &ScanOptions::default());
+    assert_eq!(file.error, None);
+    assert_eq!(file.detections.display_status(), "Lossy");
+    assert!(file.cutoff_hz.unwrap() > 20_000.0);
+    let hint = file.lossy_bandwidth_hint.unwrap();
+    assert!((15_000.0..=17_000.0).contains(&hint.cutoff_hz));
+    assert!((280..=350).contains(&hint.audio_bitrate_kbps));
 }

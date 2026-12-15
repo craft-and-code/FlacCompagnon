@@ -209,7 +209,7 @@ const columns: ColumnDef[] = [
     label: "Detections",
     sort: "detections",
     defaultVisible: true,
-    render: (f) => <DetectionsCell d={f.detections} />,
+    render: (f) => <DetectionsCell file={f} />,
   },
   {
     key: "cutoff",

@@ -10,6 +10,7 @@ pub(super) fn apply_outcome(
     outcome: decode::DecodeOutcome,
     result: &mut FileAnalysis,
     transcoded: Option<crate::transcode::LatticeResult>,
+    packets: decode::PacketStats,
 ) -> Option<f32> {
     result.format = outcome.format;
     result.codec = outcome.codec;
@@ -24,6 +25,10 @@ pub(super) fn apply_outcome(
 
     result.cutoff_hz = Some(summary.cutoff_hz);
     result.cutoff_ratio = Some(summary.cutoff_ratio);
+    let audio_duration = packets.untrimmed_frames as f64 / f64::from(outcome.sample_rate);
+    let audio_bitrate = super::record::bitrate_kbps(packets.audio_bytes, audio_duration);
+    result.lossy_bandwidth_hint =
+        crate::analysis::lossy::bandwidth_hint(result, &summary, audio_bitrate);
     // The *old* detector's `summary.requant_rate` is no longer surfaced: it
     // came from the spectral machinery this rewrite replaced. What the column
     // shows now is the lattice search's own score.

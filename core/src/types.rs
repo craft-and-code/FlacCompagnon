@@ -124,6 +124,9 @@ pub struct FileAnalysis {
     /// when the duration isn't known (e.g. analysis failed before decoding).
     #[serde(default)]
     pub bitrate_kbps: Option<u32>,
+    /// Optional bandwidth hint based on encoded audio packets, separate from authenticity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lossy_bandwidth_hint: Option<crate::analysis::lossy::BandwidthHint>,
     /// Filesystem modification time, as a Unix timestamp (seconds since the
     /// epoch) — read alongside `size_bytes`, from the same `fs::metadata`
     /// call. `None` if the file's metadata couldn't be read, or the platform

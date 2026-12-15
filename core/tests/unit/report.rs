@@ -19,11 +19,13 @@ fn sample_file() -> FileAnalysis {
         duration_secs: 183.4,
         size_bytes: 32_345_678,
         bitrate_kbps: Some(1412),
+        lossy_bandwidth_hint: None,
         modified_unix: Some(1_700_000_000),
         detections: Detections {
             upscaling: false,
             upsampling: false,
             transcoding: false,
+            lossy: false,
             detail: "Clean.".into(),
             summary: "Clean".into(),
         },
@@ -735,4 +737,24 @@ fn old_decoder_rows_stay_readable_while_current_rows_keep_their_provenance() {
         1
     );
     assert!(parse_json(&current).unwrap().files[0].decoder_is_current());
+}
+
+#[test]
+fn reloading_a_legacy_lossy_row_retires_its_old_transcoding_verdict() {
+    let mut file = sample_file();
+    file.codec = Some("MP3".into());
+    file.detections.transcoding = true;
+    file.detections.summary = "Flagged".into();
+    file.lattice_score = Some(0.9);
+    let json = build_json(&crate::folder_report(
+        std::path::Path::new("/album"),
+        vec![file],
+    ))
+    .unwrap();
+    let restored = parse_json(&json).unwrap();
+    let file = &restored.files[0];
+    assert_eq!(file.detections.display_status(), "Lossy");
+    assert!(!file.detections.transcoding);
+    assert_eq!(file.lattice_score, None);
+    assert_eq!(file.detections.summary, "Not analyzed");
 }

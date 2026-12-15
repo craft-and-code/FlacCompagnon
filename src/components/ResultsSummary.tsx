@@ -1,11 +1,11 @@
-import { createMemo } from "solid-js";
+import { createMemo, Show } from "solid-js";
 // The chip strip above the table: how many files, and how many tripped each
 // detection. Only non-zero counts get a chip, so a clean folder shows one
 // chip rather than a row of zeroes.
 import { Folder } from "lucide-solid";
 import * as api from "../api";
 import { detectionLabels } from "../format";
-import type { FolderReport } from "../types";
+import type { FolderReport, LossyFilter } from "../types";
 import { IconButton } from "./IconButton";
 import "./ResultsSummary.css";
 export interface ResultsSummaryProps {
@@ -19,6 +19,8 @@ export interface ResultsSummaryProps {
   /// filter is active, in which case the count line only shows the total —
   /// exactly as before the filter existed.
   visibleCount: number | null;
+  lossyFilter: LossyFilter;
+  setLossyFilter: (filter: LossyFilter) => void;
   /// Paths that no longer resolve on disk. Frontend-only state — never in the
   /// report, never exported (see useMissingFiles.ts).
   missing: Set<string>;
@@ -28,6 +30,8 @@ export function ResultsSummary(props: ResultsSummaryProps) {
   const chips = createMemo(() => {
     let clean = 0;
     let errors = 0;
+    let lossy = 0;
+    let bandwidth = 0;
     let upscaled = 0;
     let upsampled = 0;
     let transcoded = 0;
@@ -37,6 +41,9 @@ export function ResultsSummary(props: ResultsSummaryProps) {
       const d = f.detections;
       if (f.error) {
         errors++;
+      } else if (d.lossy) {
+        lossy++;
+        if (f.lossy_bandwidth_hint) bandwidth++;
       } else {
         if (detectionLabels(d).includes("Clean")) clean++;
         if (d.upscaling) upscaled++;
@@ -64,7 +71,7 @@ export function ResultsSummary(props: ResultsSummaryProps) {
       chips.push({ cls: "v-muted", label: "no MD5", n: md5Missing });
     }
 
-    return chips;
+    return { chips, lossy, bandwidth };
   });
   return (
     <div class="results-head">
@@ -79,12 +86,31 @@ export function ResultsSummary(props: ResultsSummaryProps) {
           )}
         </span>{" "}
         {chips()
-          .filter((c) => c.n > 0)
+          .chips.filter((c) => c.n > 0)
           .map((c) => (
             <span class={`chip ${c.cls}`}>
               {c.n} {c.label}
             </span>
           ))}
+        {(["lossy", "bandwidth"] as const).map((filter) => {
+          const count = () => chips()[filter];
+          const active = () => props.lossyFilter === filter;
+          const label = () =>
+            filter === "lossy" ? "lossy" : `bandwidth hint${count() === 1 ? "" : "s"}`;
+          return (
+            <Show when={count() > 0 || active()}>
+              <button
+                type="button"
+                class="chip v-muted results-filter-chip"
+                aria-pressed={active()}
+                aria-label={filter === "lossy" ? "Filter lossy tracks" : "Filter by bandwidth hint"}
+                onClick={() => props.setLossyFilter(active() ? "all" : filter)}
+              >
+                {count()} {label()}
+              </button>
+            </Show>
+          );
+        })}
       </div>
       <div class="results-meta">
         <span class="muted results-meta-path" title={props.rootPath}>

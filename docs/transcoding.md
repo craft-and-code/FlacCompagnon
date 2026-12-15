@@ -2,6 +2,14 @@
 
 The `Transcoded` finding looks for a codec quantization lattice left in PCM after a lossy AAC or MP3 source is decoded and then stored in a lossless container. It does not rely on a dark spectrum or a brick-wall cutoff. Those features occur in legitimate recordings often enough that they are shown as measurements, not used as a transcoding verdict.
 
+## Files already encoded with a lossy codec
+
+FlacCompagnon recognizes the decoded codec. **Lossy** identifies the format and the authenticity search is skipped for these tracks. Signal measurements such as cutoff, loudness and clipping are still available.
+
+**Bandwidth hint** calls attention to a clear drop around 17 kHz or below in stereo MP3 or AAC at 44.1 or 48 kHz, with at least two seconds of audio and an average audio bitrate of at least 256 kbps. The bitrate is measured from the audio packets alone. These thresholds are a conservative display rule, independent of the authenticity findings.
+
+The tooltip shows the audio bitrate and the effective cutoff. The hint looks for a pronounced drop in the main spectrum, using a floor of −55 dB relative to its peak. The regular cutoff column uses its own lower floor and can include weak residual energy. The source recording, encoder settings and deliberate filtering can all limit bandwidth. Use the hint to decide what to inspect or listen to. Click **lossy** or **bandwidth hints** above the table to filter it, or use those terms in the search field.
+
 ## Principle
 
 Lossy transform codecs quantize transform coefficients. Decoding produces PCM, but recomputing the codec analysis transform at the encoder's alignment can reveal that the coefficients remain unusually close to permitted quantization steps. The detector tests that proximity statistically over selected energetic frames and reports a lattice likelihood. The score is evidence for the tested model, not a probability that the file is lossy and not proof of origin.

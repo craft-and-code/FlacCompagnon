@@ -2,6 +2,14 @@
 
 `Transcoded` recherche une grille de quantification laissée dans le PCM après décodage d’une source AAC ou MP3 puis stockage sans perte. Le test ne prend pas un spectre sombre ou une coupure nette pour un verdict : ces formes existent aussi dans des enregistrements légitimes.
 
+## Fichiers déjà encodés avec pertes
+
+FlacCompagnon reconnaît le codec décodé. Le badge **Lossy** indique le type de format et la recherche de transcodage est ignorée pour ces pistes. La coupure, la sonie, l’écrêtage et les autres mesures du signal restent disponibles.
+
+**Bandwidth hint** signale une chute marquée vers 17 kHz ou en dessous pour un MP3 ou AAC stéréo à 44,1 ou 48 kHz, avec au moins deux secondes de son et un débit audio moyen d’au moins 256 kbit/s. Le calcul du débit se fait sur les paquets audio, indépendamment de la pochette, des tags et de la taille du conteneur. Ces seuils servent à décider quand afficher l’indice.
+
+L’infobulle indique le débit audio et la coupure effective. Cet indice cherche une chute marquée dans la partie principale du spectre, avec un seuil à −55 dB sous son maximum. La colonne de coupure utilise un seuil plus bas et peut inclure des résidus de faible niveau. Le contenu de l’enregistrement, les réglages de l’encodeur et un filtrage volontaire peuvent tous limiter la bande passante. L’indice invite à examiner la piste ou à l’écouter. Cliquez sur **lossy** ou **bandwidth hints** au-dessus du tableau pour le filtrer, ou saisissez ces termes dans le champ de recherche.
+
 ## Principe
 
 Un codec à transformée quantifie ses coefficients. Recalculer la transformée avec l’alignement de l’encodeur peut montrer que les valeurs restent anormalement proches des pas autorisés. Le détecteur évalue statistiquement cette proximité dans des fenêtres énergétiques sélectionnées. Son score est un indice pour le modèle testé, pas une probabilité que le fichier soit lossy ni une preuve d’origine.

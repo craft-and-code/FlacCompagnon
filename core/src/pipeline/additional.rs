@@ -35,13 +35,18 @@ pub(super) fn analyze(
     } else if applicable.audio() {
         match crate::decode::additional::analyze(source, applicable, cancelled) {
             Ok(outcome) => {
-                super::measurements::apply_outcome(outcome, result, None);
+                super::measurements::apply_outcome(
+                    outcome,
+                    result,
+                    None,
+                    crate::decode::PacketStats::default(),
+                );
             }
             Err(error) => result.error = Some(error.to_string()),
         }
     }
     result.restrict_to(applicable);
-    if selection.enabled(AnalysisKind::Authenticity) {
+    if selection.enabled(AnalysisKind::Authenticity) && !result.detections.lossy {
         result.detections = Detections::not_analyzed();
         result.detections.detail = "Signal measurements use decoded PCM. Original integer bit-depth and full authenticity checks are unavailable for this codec profile.".into();
     }

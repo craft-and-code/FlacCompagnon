@@ -95,7 +95,7 @@ pub fn build_csv(report: &FolderReport) -> String {
             opt(f.real_bit_depth),
             format!("{:.3}", f.duration_secs),
             f.size_bytes.to_string(),
-            csv_text(&f.detections.summary),
+            csv_text(f.detections.display_status()),
             f.detections.upscaling.to_string(),
             f.detections.upsampling.to_string(),
             f.detections.transcoding.to_string(),

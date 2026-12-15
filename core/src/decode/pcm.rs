@@ -48,7 +48,7 @@ pub fn visit_pcm(
         .map_err(|e| AnalysisError::Decode(e.to_string()))?;
     let mut integer = false;
     let mut buffer = InterleavedBuf::<f32>::default();
-    let frames = source.visit_decoded(cancelled, &mut |decoded| {
+    let packets = source.visit_decoded(cancelled, &mut |decoded| {
         integer |= !matches!(
             &decoded,
             symphonia::core::audio::AudioBufferRef::F32(_)
@@ -58,8 +58,8 @@ pub fn visit_pcm(
         validate_pcm_samples(samples)?;
         sink(samples)
     })?;
-    validate_decoded_frames(frames, integer.then_some(declared).flatten())?;
-    Ok((info, frames))
+    validate_decoded_frames(packets.frames, integer.then_some(declared).flatten())?;
+    Ok((info, packets.frames))
 }
 
 pub(super) fn visit_reference_flac(

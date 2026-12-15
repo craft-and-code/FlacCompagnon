@@ -57,6 +57,7 @@ pub(super) fn skeleton(path: &Path, fingerprints: bool) -> FileAnalysis {
         duration_secs: 0.0,
         size_bytes,
         bitrate_kbps: None, // filled in once `duration_secs` is known — see `analyze_file`
+        lossy_bandwidth_hint: None,
         modified_unix,
         detections: Detections::not_analyzed(),
         cutoff_hz: None,
