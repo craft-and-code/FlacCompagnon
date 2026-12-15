@@ -1,5 +1,5 @@
 import { Button } from "@phemios/ui";
-import { createMemo } from "solid-js";
+import { createMemo, Show } from "solid-js";
 // The conversion panel: imports audio files/folders independently of the
 // main results table and re-encodes them to another format. Mirrors
 // TagPanel's shape on purpose (same width/radius/close button, a drop target
@@ -7,7 +7,7 @@ import { createMemo } from "solid-js";
 // panel per side of the results table.
 import { X } from "lucide-solid";
 import { baseName } from "../format";
-import type { ConvertFormat, ConvertSource, FlacEffort } from "../types";
+import type { ConvertFormat, ConvertSource, ConvertSummary, FlacEffort } from "../types";
 import { ConvertDropzone } from "./ConvertDropzone";
 import "./ConvertPanel.css";
 import { ConvertSettingsFields } from "./ConvertSettingsFields";
@@ -28,6 +28,7 @@ export interface ConvertPanelProps {
   canConvert: boolean;
   cancelling: boolean;
   progressLabel: string;
+  issues: Pick<ConvertSummary, "errors" | "tag_warnings"> | null;
   dragOver: boolean;
   /// How many rows are selected in the *main* results table right now —
   /// entirely separate from `selected` above (this panel's own list), but
@@ -96,6 +97,17 @@ export function ConvertPanel(props: ConvertPanelProps) {
       </div>
 
       <div class="convert-panel-body">
+        <Show when={props.issues}>
+          {(issue) => (
+            <details class="convert-issues" open>
+              <summary>Conversion details</summary>
+              <ul>
+                {issue().errors.map((error) => <li>{error}</li>)}
+                {issue().tag_warnings.map((warning) => <li>Tags: {warning}</li>)}
+              </ul>
+            </details>
+          )}
+        </Show>
         <ConvertSettingsFields
           format={props.format}
           bitrateKbps={props.bitrateKbps}

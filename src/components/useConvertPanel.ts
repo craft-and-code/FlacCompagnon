@@ -10,7 +10,14 @@ import { createSignal } from "solid-js";
 // file drop), so their hooks should feel like siblings too.
 import { open } from "@tauri-apps/plugin-dialog";
 import * as api from "../api";
-import type { ConvertFormat, ConvertSettings, ConvertSource, FlacEffort, Progress } from "../types";
+import type {
+  ConvertFormat,
+  ConvertSettings,
+  ConvertSource,
+  ConvertSummary,
+  FlacEffort,
+  Progress,
+} from "../types";
 export interface UseConvertPanelArgs {
   blocked: boolean;
   onToast: (msg: string, kind?: "info" | "error") => void;
@@ -40,6 +47,7 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
   const [progressLabel, setProgressLabel] = createSignal("");
   const [progressPercent, setProgressPercent] = createSignal(0);
   const [cancelling, setCancelling] = createSignal(false);
+  const [issues, setIssues] = createSignal<Pick<ConvertSummary, "errors" | "tag_warnings"> | null>(null);
   /// The panel's own × — always "close", never "toggle". Kept separate from
   /// `togglePanel` on purpose: a close button that reopens what it just shut
   /// would be absurd, however tempting the code reuse.
@@ -112,10 +120,11 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
     });
   };
   const updateProgress = (p: Progress) => {
+    if (!busy() || cancelling()) return;
     setProgressPercent(p.total > 0 ? Math.round((p.current / p.total) * 100) : 0);
     setProgressLabel(
       p.file
-        ? `Converting ${p.current + 1}/${p.total} — ${p.file}`
+        ? `Converting ${Math.min(p.current + 1, p.total)}/${p.total} — ${p.file}`
         : `Converting ${p.total}/${p.total}`,
     );
   };
@@ -163,24 +172,23 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
     setCancelling(false);
     setProgressLabel("Converting…");
     setProgressPercent(0);
+    setIssues(null);
     try {
       const summary = await api.convertFiles(effectiveTargets, dir, settings, includeOthers);
-      // Tag warnings are reported, but never as an error and never folded
-      // into the failed count: those files converted. Worth saying out loud
-      // all the same — a track that arrives without its title or cover looks
-      // like the conversion misbehaved, and silence here would leave the user
-      // to discover it in their player.
       const tagged = summary.tag_warnings.length;
+      const copyIncomplete = summary.errors.length > summary.failed;
+      if (summary.errors.length > 0 || tagged > 0) setIssues(summary);
       props.onToast(
         `Converted ${summary.converted}/${summary.total}` +
           (summary.copied > 0 ? `, ${summary.copied} file(s) copied` : "") +
           (summary.failed > 0 ? ` — ${summary.failed} failed` : "") +
+          (copyIncomplete ? " — companion copy incomplete" : "") +
           (tagged > 0 ? ` — ${tagged} without tags` : "") +
           ` → ${summary.output_root}`,
-        summary.failed > 0 ? "error" : "info",
+        summary.errors.length > 0 ? "error" : "info",
       );
     } catch (e) {
-      if (String(e).includes("cancelled")) {
+      if (String(e) === "cancelled") {
         props.onToast("Conversion cancelled.");
       } else {
         props.onToast(String(e), "error");
@@ -228,6 +236,9 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
     },
     get cancelling() {
       return cancelling();
+    },
+    get issues() {
+      return issues();
     },
     get progressLabel() {
       return progressLabel();

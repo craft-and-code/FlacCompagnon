@@ -84,6 +84,53 @@ fn flac_md5_only_distinguishes_unsigned_audio_from_malformed_files() {
 }
 
 #[test]
+fn a_wave_with_a_flac_extension_is_not_reported_as_a_flac_integrity_failure() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("mislabelled.flac");
+    let destination = dir.path().join("report.json");
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: 44_100,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut writer = hound::WavWriter::create(&track, spec).unwrap();
+    for _ in 0..4410 {
+        writer.write_sample(0i16).unwrap();
+    }
+    writer.finalize().unwrap();
+
+    let result = check(&track, true);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&result.stdout).trim(),
+        "FLAC MD5: N/A"
+    );
+
+    let result = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+        .arg("--json")
+        .arg(&destination)
+        .arg(&track)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report = flaccompagnon_core::report::read_json(&destination).unwrap();
+    let file = &report.files[0];
+    assert!(file.ext_mismatch);
+    assert_eq!(file.format, "WAV");
+    assert!(file.error.is_none());
+    assert!(file.flac_md5.is_none());
+}
+
+#[test]
 fn requesting_json_produces_a_complete_analysis_report() {
     let dir = tempfile::tempdir().expect("temporary directory");
     let path = dir.path().join("track.flac");

@@ -179,8 +179,10 @@ pub async fn convert_files(
 
         // A cancelled conversion may already have written some files. Undo those
         // writes before returning the cancellation.
+        let mut created = created
+            .into_inner()
+            .unwrap_or_else(|error| error.into_inner());
         let Some(outcomes) = outcomes else {
-            let created = created.lock().unwrap_or_else(|e| e.into_inner());
             convert::undo_batch(&created, &preexisting, &output_root_path);
             return Err("cancelled".to_string());
         };
@@ -198,16 +200,31 @@ pub async fn convert_files(
         let failed = errors.len();
         let converted = outcomes.len() - failed;
 
-        let mut copied = 0usize;
+        let mut companions = Vec::new();
         if copy_others {
-            // No exclusion list to assemble here anymore: `passthrough_files`
-            // takes the sources themselves and derives both what to sweep and
-            // what to skip, so the two cannot drift apart.
-            match convert::passthrough_files(&sources, &output_root_path) {
-                Ok(written) => copied = written.len(),
-                Err(e) => errors.push(format!("copy: {e}")),
+            let _ = app.emit(
+                "convert://progress",
+                Progress {
+                    current: total,
+                    total,
+                    file: "Copying companion files".into(),
+                },
+            );
+            if let Err(error) = convert::passthrough_files_cancellable(
+                &sources,
+                &output_root_path,
+                &cancelled,
+                &mut companions,
+            ) {
+                errors.push(format!("copy: {error}"));
             }
         }
+        if cancelled() {
+            created.extend(companions);
+            convert::undo_batch(&created, &preexisting, &output_root_path);
+            return Err("cancelled".to_string());
+        }
+        let copied = companions.len();
 
         let _ = app.emit(
             "convert://progress",

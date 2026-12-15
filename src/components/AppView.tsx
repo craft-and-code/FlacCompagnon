@@ -168,6 +168,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
               canConvert={props.app.convert.canConvert}
               cancelling={props.app.convert.cancelling}
               progressLabel={props.app.convert.progressLabel}
+              issues={props.app.convert.issues}
               dragOver={props.app.drop.overConvert}
               mainSelectionCount={props.app.selection.selectedPaths.length}
               onClose={props.app.convert.closePanel}

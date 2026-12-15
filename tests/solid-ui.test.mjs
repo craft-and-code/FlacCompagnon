@@ -53,6 +53,7 @@ document.elementFromPoint = (x) =>
   );
 const calls = [],
   listeners = new Map();
+let conversionResult;
 let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, spectrogramResult;
 const tag = {
   title: "Original title",
@@ -117,7 +118,7 @@ const native = {
       case "list_addable_tags":
         return [];
       case "convert_files":
-        return {
+        return conversionResult ?? {
           total: args.targets.length,
           converted: args.targets.length,
           failed: 0,
@@ -215,6 +216,7 @@ function button(text) {
 async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   calls.length = 0;
   openResult = null;
+  conversionResult = null;
   saveResult = null;
   analysisGate = undefined;
   analysisResult = undefined;
@@ -846,6 +848,36 @@ test("conversion waits for analysis even when the destination picker was already
   } finally {
     chooseOutput?.();
     finishScan?.();
+    dispose();
+    await tick();
+  }
+});
+
+test("companion copy errors stay visible even when every audio track converted", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector('[title="Convert files…"]'));
+    await tick();
+    await drop(["/fixture/another.flac"], 250);
+    openResult = "/export";
+    conversionResult = {
+      total: 1,
+      converted: 1,
+      failed: 0,
+      copied: 1,
+      output_root: "/export",
+      errors: ["copy: /fixture/booklet.pdf → /export/booklet.pdf: Permission denied"],
+      tag_warnings: [],
+    };
+    click(root.querySelector(".convert-panel-actions button"));
+    await tick();
+
+    assert.match(root.querySelector(".toast.error").textContent, /Converted 1\/1.*companion copy incomplete/);
+    const details = root.querySelector(".convert-issues");
+    assert.equal(details.open, true);
+    assert.match(details.textContent, /booklet.pdf.*Permission denied/);
+  } finally {
     dispose();
     await tick();
   }

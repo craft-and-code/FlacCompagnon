@@ -35,7 +35,7 @@ use serde::{Deserialize, Serialize};
 use crate::decode;
 
 pub use cleanup::undo_batch;
-pub use layout::{passthrough_files, plan_batch, ConvertSource};
+pub use layout::{passthrough_files, passthrough_files_cancellable, plan_batch, ConvertSource};
 pub(crate) use pcm::{f32_to_ints, resample_pcm};
 
 /// A conversion target format.

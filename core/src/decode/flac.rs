@@ -141,18 +141,24 @@ pub(crate) fn decode_and_analyze_flac_selected(
 /// Identify native or Ogg FLAC, retaining the declared `.flac` contract for malformed inputs.
 /// Ogg codec admission reuses the shared container probe rather than inspecting packet bytes here.
 pub fn is_flac_source(path: &Path) -> Result<bool, AnalysisError> {
-    if path
+    let declared_flac = path
         .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("flac"))
-        || super::detect_container(path) == Some("FLAC")
-    {
-        return Ok(true);
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("flac"));
+    if !path.metadata().is_ok_and(|metadata| metadata.is_file()) {
+        return Ok(declared_flac);
     }
-    if super::detect_container(path) == Some("OGG") {
-        return Ok(super::probe::probe(path, false)?.params.codec
-            == symphonia::core::codecs::CODEC_TYPE_FLAC);
+    let probe_is_flac = || {
+        super::probe::probe(path, false)
+            .map(|source| source.params.codec == symphonia::core::codecs::CODEC_TYPE_FLAC)
+    };
+    match super::detect_container(path) {
+        Some("FLAC") => Ok(true),
+        Some("OGG") => probe_is_flac(),
+        // An ID3 prefix can precede FLAC. If the codec cannot be identified,
+        // keep the declared FLAC validation so a malformed file still fails.
+        Some("MP3") | None if declared_flac => Ok(probe_is_flac().unwrap_or(true)),
+        _ => Ok(false),
     }
-    Ok(false)
 }
 
 /// Verify only the decoded FLAC audio signature, without spectral analysis or

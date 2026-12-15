@@ -24,6 +24,7 @@
 //! no longer get forced under whatever distant ancestor they happen to share.
 
 use std::collections::HashSet;
+use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
 use super::paths::{resolve_output_root, validate_output_directory};
@@ -139,9 +140,22 @@ pub fn passthrough_files(
     sources: &[ConvertSource],
     output_root: &Path,
 ) -> std::io::Result<Vec<PathBuf>> {
-    let sources_to_convert: HashSet<&Path> = sources.iter().map(|s| s.path.as_path()).collect();
     let mut written = Vec::new();
+    passthrough_files_cancellable(sources, output_root, &|| false, &mut written)?;
+    Ok(written)
+}
+
+/// Copy companions until cancelled, recording each published path even if a later copy fails.
+pub fn passthrough_files_cancellable(
+    sources: &[ConvertSource],
+    output_root: &Path,
+    cancelled: &dyn Fn() -> bool,
+    written: &mut Vec<PathBuf>,
+) -> io::Result<()> {
+    check_cancelled(cancelled)?;
+    let sources_to_convert: HashSet<&Path> = sources.iter().map(|s| s.path.as_path()).collect();
     let mut copied: HashSet<PathBuf> = HashSet::new();
+    let mut buffer = vec![0_u8; 128 * 1024];
 
     // A path sorts after every prefix of itself, so ordering by base puts the
     // outermost (shortest) one first; the root breaks ties between two sweeps
@@ -165,6 +179,7 @@ pub fn passthrough_files(
                         .map_or(true, |p| p != resolved_output))
         });
         for entry in entries {
+            check_cancelled(cancelled)?;
             let entry = entry?;
             // Do not follow file symlinks either: neighbouring files are
             // copies of the selected folder, not arbitrary linked targets.
@@ -192,31 +207,65 @@ pub fn passthrough_files(
                 continue;
             }
             let dest = output_root.join(rel);
-            validate_output_directory(output_root, &dest)?;
-            if let Some(parent) = dest.parent() {
-                std::fs::create_dir_all(parent)?;
+            let published = copy_companion(&path, &dest, output_root, cancelled, &mut buffer)
+                .map_err(|error| {
+                    io::Error::new(
+                        error.kind(),
+                        format!("{} → {}: {error}", path.display(), dest.display()),
+                    )
+                })?;
+            if published {
+                written.push(dest);
             }
-            // Keep any file already at the destination, including an earlier copy.
-            let mut output = match std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&dest)
-            {
-                Ok(file) => file,
-                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(error) => return Err(error),
-            };
-            let copy_result = std::fs::File::open(&path)
-                .and_then(|mut input| std::io::copy(&mut input, &mut output));
-            if let Err(error) = copy_result {
-                drop(output);
-                let _ = std::fs::remove_file(&dest);
-                return Err(error);
-            }
-            written.push(dest);
         }
     }
-    Ok(written)
+    Ok(())
+}
+
+fn check_cancelled(cancelled: &dyn Fn() -> bool) -> io::Result<()> {
+    if cancelled() {
+        return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+    }
+    Ok(())
+}
+
+fn copy_companion(
+    source: &Path,
+    dest: &Path,
+    output_root: &Path,
+    cancelled: &dyn Fn() -> bool,
+    buffer: &mut [u8],
+) -> io::Result<bool> {
+    validate_output_directory(output_root, dest)?;
+    match dest.symlink_metadata() {
+        Ok(_) => return Ok(false),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
+    }
+    let parent = dest.parent().unwrap_or(output_root);
+    std::fs::create_dir_all(parent)?;
+    let mut input = flaccompagnon_core::report::open_regular_file(source)?;
+    let mut staged = tempfile::NamedTempFile::new_in(parent)?;
+    loop {
+        check_cancelled(cancelled)?;
+        let count = match input.read(buffer) {
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            result => result?,
+        };
+        if count == 0 {
+            break;
+        }
+        let chunk = buffer
+            .get(..count)
+            .ok_or_else(|| io::Error::other("invalid copy read length"))?;
+        staged.write_all(chunk)?;
+    }
+    check_cancelled(cancelled)?;
+    match staged.persist_noclobber(dest) {
+        Ok(_) => Ok(true),
+        Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => Ok(false),
+        Err(error) => Err(error.error),
+    }
 }
 
 #[cfg(test)]

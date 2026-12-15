@@ -137,6 +137,48 @@ fn copying_companion_files_leaves_unselected_audio_in_the_source_folder() {
     assert!(!out.join("Band/Album/Disc 1/unselected.m4a").exists());
 }
 
+#[test]
+fn cancelling_a_companion_copy_leaves_only_complete_outputs_for_rollback() {
+    use std::cell::Cell;
+
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("Album");
+    let output = dir.path().join("out");
+    std::fs::create_dir_all(&source).unwrap();
+    std::fs::create_dir_all(&output).unwrap();
+    let track = source.join("track.flac");
+    std::fs::write(&track, b"source audio").unwrap();
+    std::fs::write(source.join("01-cover.jpg"), b"cover").unwrap();
+    std::fs::write(source.join("02-booklet.pdf"), vec![1; 512 * 1024]).unwrap();
+    let existing = output.join("existing.txt");
+    std::fs::write(&existing, b"previous output").unwrap();
+
+    let first = output.join("01-cover.jpg");
+    let checkpoints = Cell::new(0);
+    let cancel_mid_copy = || {
+        if first.is_file() {
+            checkpoints.set(checkpoints.get() + 1);
+        }
+        // The second file has written one chunk into its temporary destination.
+        checkpoints.get() >= 3
+    };
+    let sources = [ConvertSource {
+        path: track,
+        base: source,
+    }];
+    let mut written = Vec::new();
+    let error = passthrough_files_cancellable(&sources, &output, &cancel_mid_copy, &mut written)
+        .unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::Interrupted);
+    assert_eq!(written, [first]);
+    assert!(!output.join("02-booklet.pdf").exists());
+    assert_eq!(std::fs::read_dir(&output).unwrap().count(), 2);
+
+    super::super::undo_batch(&written, &HashSet::new(), &output);
+    assert_eq!(std::fs::read_dir(&output).unwrap().count(), 1);
+    assert_eq!(std::fs::read(existing).unwrap(), b"previous output");
+}
+
 /// A folder dropped alongside something inside it must not copy the same
 /// neighbour twice.
 ///

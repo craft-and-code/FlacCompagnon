@@ -17,6 +17,12 @@
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
+.convert-issues {
+  overflow-wrap: anywhere;
+}
+.convert-issues ul {
+  padding-inline-start: 1.25rem;
+}
 .convert-panel-head {
   display: flex;
   align-items: baseline;
