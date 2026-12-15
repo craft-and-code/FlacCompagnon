@@ -470,7 +470,12 @@ test("imported album errors are eligible for a retry without rescanning their tr
       },
       {
         ...files[2],
-        album_loudness: { version: 1, files: [{ path: files[2].path }], measurement: null },
+        album_loudness: {
+          version: 1,
+          files: [{ path: "/canonical/album/track.flac" }],
+          source_paths: [files[2].path],
+          measurement: null,
+        },
       },
     ];
     await drop(["/fixture/report.json"]);
@@ -480,12 +485,12 @@ test("imported album errors are eligible for a retry without rescanning their tr
     assert.deepEqual(
       scan[1].listed.map((track) => ({
         has: track.has_album_evidence,
-        complete: track.album_evidence_complete,
+        paths: track.album_evidence_paths,
       })),
       [
-        { has: true, complete: false },
-        { has: true, complete: false },
-        { has: true, complete: true },
+        { has: true, paths: null },
+        { has: true, paths: null },
+        { has: true, paths: [files[2].path] },
       ],
     );
   } finally {

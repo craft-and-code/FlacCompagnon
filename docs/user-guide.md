@@ -100,7 +100,7 @@ Use **Save…** to save a report. The JSON keeps analysis results and the displa
 
 For automated use, see [Using the CLI](cli.md). It provides the same analyses from a terminal and can write the same JSON format.
 
-Reports record the decoder provenance used for their measurements. Older reports remain readable; automatic CLI reuse requires fresh analysis for affected floating WavPack or multichannel ALAC rows after a decoder correction. Speex retains coded frame padding and is not qualified for sample-exact gapless joins.
+Reports record the decoder provenance used for their measurements. Older reports remain readable. When their audio files are added again, FlacCompagnon refreshes measurements made with an older decoder on affected floating-point WavPack, multichannel ALAC and DSD sources. Album loudness is recalculated when the prior measurement covers a different set of listed tracks. Speex retains coded frame padding and is not qualified for sample-exact gapless joins.
 
 Imported reports must be regular files no larger than 64 MiB. Report, playlist and artwork exports replace their destination atomically and reject symbolic links.
 

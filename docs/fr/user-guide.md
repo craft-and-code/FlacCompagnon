@@ -88,7 +88,7 @@ Saisissez plusieurs mots pour garder les pistes qui contiennent chacun de ces mo
 
 ## Enregistrer et reprendre plus tard
 
-Utilisez **Save…** pour enregistrer un rapport. Le JSON conserve les résultats d’analyse et l’ordre affiché des pistes ; il peut être rouvert par glisser-déposer dans FlacCompagnon sans relancer l’analyse.
+Utilisez **Save…** pour enregistrer un rapport. Le JSON conserve les résultats d’analyse et l’ordre affiché des pistes. Un glisser-déposer dans FlacCompagnon permet de le rouvrir directement. Si vous ajoutez ensuite les fichiers audio, FlacCompagnon actualise les mesures faites avec un ancien décodeur pour les profils concernés de WavPack flottant, d’ALAC multicanal et de DSD. Le niveau sonore de l’album est recalculé si la mesure précédente porte sur un ensemble de pistes différent.
 
 Pour les traitements automatisés, consultez aussi [Utiliser la CLI](cli.md). Elle permet les mêmes analyses depuis un terminal et peut écrire ce même format JSON.
 

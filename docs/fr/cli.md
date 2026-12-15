@@ -176,4 +176,4 @@ flaccompagnon "Musique/Groupe" --json-layout album --force
 
 Aède accepte les mêmes options `--force`, `--show-results` et `--json-layout album|artist` avec `aede analyze`. `--json` conserve l’enregistrement dans chaque album.
 
-La vérification MD5 reconnaît le FLAC natif et le FLAC dans Ogg (`.oga`/`.ogg`) par leur codec réel. Les profils FLAC 32 bits qualifiés réutilisent le même vérificateur entier lorsque le lecteur d’analyse fusionné ne les prend pas en charge. Un Ogg Vorbis/Opus ne possède pas de signature MD5 FLAC.
+La vérification MD5 reconnaît le FLAC natif et le FLAC dans Ogg (`.oga`/`.ogg`) par leur codec réel. Lorsqu’elle est activée, la CLI vérifie aussi un FLAC dont l’ancien rapport indiquait seulement la présence de la signature. Les profils FLAC 32 bits qualifiés réutilisent le même vérificateur entier lorsque le lecteur d’analyse fusionné ne les prend pas en charge. Un Ogg Vorbis/Opus ne possède pas de signature MD5 FLAC.

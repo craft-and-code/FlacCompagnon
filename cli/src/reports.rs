@@ -76,9 +76,9 @@ pub(crate) fn matches_requested(file: &FileAnalysis, path: &Path, args: &Args) -
     }
     let requires_md5 = args.verify_flac_md5
         && selection.enabled(core::AnalysisKind::FlacMd5)
-        && path
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("flac"));
+        && (file.flac_md5.is_some()
+            || file.codec.as_deref() == Some("FLAC")
+            || file.format.eq_ignore_ascii_case("flac"));
     !requires_md5
         || matches!(
             file.flac_md5,

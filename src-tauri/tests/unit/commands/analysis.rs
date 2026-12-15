@@ -8,11 +8,15 @@ fn evidence(path: &Path, has_album_evidence: bool) -> ListedEvidence {
         modified_unix: Some(seconds),
         modified_subsec_nanos: Some(nanos),
         analysis_failed: false,
+        format: "FLAC".into(),
         codec: None,
+        channels: 2,
+        declared_bits: Some(24),
+        decoder_provenance: None,
         lossy_bandwidth_checked: false,
         album_eligible: true,
         has_album_evidence,
-        album_evidence_complete: has_album_evidence,
+        album_evidence_paths: has_album_evidence.then(|| vec![path.to_path_buf()]),
     }
 }
 
@@ -91,6 +95,30 @@ fn desktop_reschedules_legacy_lossy_rows_without_repeating_a_completed_bandwidth
 }
 
 #[test]
+fn desktop_reanalyzes_an_unchanged_track_measured_with_a_superseded_decoder() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.wv");
+    std::fs::write(&track, []).unwrap();
+    let mut previous = evidence(&track, false);
+    previous.format = "WavPack".into();
+    previous.codec = Some("WavPack".into());
+    previous.declared_bits = None;
+    let mut listed = HashMap::from([(track.clone(), previous)]);
+    let targets = [track.to_str().unwrap().to_string()];
+
+    assert_eq!(
+        analysis_paths(&targets, &listed, true, &|| false).unwrap(),
+        (vec![track.clone()], vec![])
+    );
+    listed.get_mut(&track).unwrap().decoder_provenance =
+        Some(core::provenance::DECODER_PROVENANCE.into());
+    assert_eq!(
+        analysis_paths(&targets, &listed, true, &|| false).unwrap(),
+        (vec![], vec![track])
+    );
+}
+
+#[test]
 fn adding_a_track_updates_the_album_proof_on_its_already_listed_first_track() {
     let dir = tempfile::tempdir().unwrap();
     let first = dir.path().join("01.flac");
@@ -135,9 +163,33 @@ fn retry_finishes_missing_album_evidence_without_reanalyzing_listed_tracks() {
 
     let record = listed.get_mut(&file).unwrap();
     record.has_album_evidence = true;
-    record.album_evidence_complete = true;
+    record.album_evidence_paths = Some(vec![file.clone()]);
     std::fs::remove_file(file).unwrap();
     assert!(update_album_loudness(&mut [], &listed, &skipped, &|| false).is_empty());
+}
+
+#[test]
+fn rescanning_a_shortened_album_replaces_proof_for_the_previous_track_set() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = dir.path().join("01.flac");
+    let discarded = dir.path().join("02.flac");
+    std::fs::write(
+        &first,
+        include_bytes!(
+            "../../../../core/tests/fixtures/flac-integrity/spectrogram-24-streaminfo.flac"
+        ),
+    )
+    .unwrap();
+    let mut previous = evidence(&first, true);
+    previous.album_evidence_paths = Some(vec![first.clone(), discarded]);
+    let listed = HashMap::from([(first.clone(), previous)]);
+    let targets = [first.to_str().unwrap().to_string()];
+    let (fresh, skipped) = analysis_paths(&targets, &listed, true, &|| false).unwrap();
+    assert!(fresh.is_empty(), "the track analysis is still current");
+
+    let updates = update_album_loudness(&mut [], &listed, &skipped, &|| false);
+    let proof = updates[first.to_str().unwrap()].as_ref().unwrap();
+    assert_eq!(proof["source_paths"], serde_json::json!([first]));
 }
 
 #[test]
@@ -204,7 +256,7 @@ fn retry_replaces_incomplete_album_evidence_even_when_all_tracks_were_listed() {
     )
     .unwrap();
     let mut previous = evidence(&track, true);
-    previous.album_evidence_complete = false;
+    previous.album_evidence_paths = None;
     let listed = HashMap::from([(track.clone(), previous)]);
 
     let updates = update_album_loudness(&mut [], &listed, std::slice::from_ref(&track), &|| false);

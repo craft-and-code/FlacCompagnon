@@ -30,16 +30,26 @@ import type {
   TagWriteSummary,
 } from "./types";
 
-function albumEvidenceIsComplete(value: unknown): boolean {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !("error" in value) &&
-    !("complete" in value && value.complete === false) &&
-    "files" in value &&
-    Array.isArray(value.files) &&
-    value.files.length > 0
-  );
+function albumEvidencePaths(value: unknown): string[] | null {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    "error" in value ||
+    ("complete" in value && value.complete === false) ||
+    !("measurement" in value) ||
+    !("files" in value) ||
+    !Array.isArray(value.files) ||
+    value.files.length === 0
+  ) {
+    return null;
+  }
+  const paths =
+    "source_paths" in value ? value.source_paths : value.files.map((file) => file?.path);
+  return Array.isArray(paths) &&
+    paths.length === value.files.length &&
+    paths.every((path) => typeof path === "string" && path.length > 0)
+    ? paths
+    : null;
 }
 
 export const analyzePaths = (targets: string[], files: FileAnalysis[]) =>
@@ -51,11 +61,15 @@ export const analyzePaths = (targets: string[], files: FileAnalysis[]) =>
       modified_unix: file.modified_unix,
       modified_subsec_nanos: file.modified_subsec_nanos ?? null,
       analysis_failed: file.error != null,
+      format: file.format,
       codec: file.codec,
+      channels: file.channels,
+      declared_bits: file.declared_bits,
+      decoder_provenance: file.decoder_provenance ?? null,
       lossy_bandwidth_checked:
         file.lossy_bandwidth_checked === true || file.lossy_bandwidth_hint != null,
       has_album_evidence: file.album_loudness != null,
-      album_evidence_complete: albumEvidenceIsComplete(file.album_loudness),
+      album_evidence_paths: albumEvidencePaths(file.album_loudness),
       album_eligible:
         file.error == null &&
         file.flac_md5?.state !== "Mismatch" &&

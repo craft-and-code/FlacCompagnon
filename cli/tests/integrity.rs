@@ -225,6 +225,48 @@ fn ogg_and_32_bit_flac_integrity_is_verified_in_partial_cli_analyses() {
 }
 
 #[test]
+fn full_scan_verifies_ogg_flac_previously_saved_without_md5_verification() {
+    use flaccompagnon_core::{report::read_json, FlacMd5Status};
+
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.oga");
+    let report = dir.path().join("album.json");
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../core/tests/fixtures/flac-integrity/playback-ogg-flac.oga"),
+        &track,
+    )
+    .unwrap();
+    let scan = |extra: &[&str]| {
+        let result = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+            .args(extra)
+            .arg("--json")
+            .arg(&report)
+            .arg(&track)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        result
+    };
+
+    scan(&["--no-flac-md5"]);
+    assert_eq!(
+        read_json(&report).unwrap().files[0].flac_md5,
+        Some(FlacMd5Status::Present)
+    );
+    scan(&[]);
+    assert_eq!(
+        read_json(&report).unwrap().files[0].flac_md5,
+        Some(FlacMd5Status::Match)
+    );
+    assert!(String::from_utf8_lossy(&scan(&[]).stderr).contains("Reusing "));
+}
+
+#[test]
 fn native_32_bit_and_ogg_flac_can_inspect_signatures_without_claiming_verification() {
     let fixtures =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/flac-integrity");

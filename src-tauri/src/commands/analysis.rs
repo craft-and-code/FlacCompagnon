@@ -4,7 +4,7 @@
 //! `core`, and nothing here writes anything.
 
 use std::{
-    collections::{BTreeMap, HashMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashMap},
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
 };
@@ -34,17 +34,28 @@ struct ListedEvidence {
     modified_unix: Option<i64>,
     modified_subsec_nanos: Option<u32>,
     analysis_failed: bool,
+    format: String,
     codec: Option<String>,
+    channels: usize,
+    declared_bits: Option<u32>,
+    decoder_provenance: Option<String>,
     #[serde(default)]
     lossy_bandwidth_checked: bool,
     album_eligible: bool,
     has_album_evidence: bool,
-    album_evidence_complete: bool,
+    album_evidence_paths: Option<Vec<PathBuf>>,
 }
 
 impl ListedEvidence {
     fn is_current(&self, path: &Path) -> bool {
         !self.analysis_failed
+            && core::provenance::decoder_is_current(
+                &self.format,
+                self.codec.as_deref(),
+                self.channels,
+                self.declared_bits,
+                self.decoder_provenance.as_deref(),
+            )
             && (self.lossy_bandwidth_checked || !supports_bandwidth_check(self.codec.as_deref()))
             && path.metadata().is_ok_and(|metadata| {
                 metadata.is_file()
@@ -120,71 +131,85 @@ fn analyze_track(
     (!interrupted.load(Ordering::Relaxed)).then_some(result)
 }
 
+#[derive(Default)]
+struct AlbumWork<'a> {
+    members: BTreeMap<PathBuf, bool>,
+    previous: Vec<(&'a Path, &'a ListedEvidence)>,
+    changed: bool,
+}
+
 fn update_album_loudness(
     fresh: &mut [FileAnalysis],
     listed: &HashMap<PathBuf, ListedEvidence>,
     skipped: &[PathBuf],
     cancelled: &dyn Fn() -> bool,
 ) -> HashMap<String, Option<Value>> {
-    let mut albums = BTreeMap::<PathBuf, BTreeMap<PathBuf, bool>>::new();
+    let mut albums = BTreeMap::<PathBuf, AlbumWork>::new();
     let mut fresh_rows = HashMap::new();
     for (index, file) in fresh.iter().enumerate() {
         let path = PathBuf::from(&file.path);
-        albums
+        let album = albums
             .entry(album_loudness::album_folder(&path))
-            .or_default()
+            .or_default();
+        album
+            .members
             .insert(path.clone(), album_loudness::can_measure(file));
+        album.changed = true;
         fresh_rows.insert(path, index);
     }
 
-    let mut updates = HashMap::new();
-    if fresh.is_empty() && (skipped.is_empty() || cancelled()) {
-        return updates;
-    }
     // A previous scan may have been interrupted before the album pass.
-    // Finish missing album evidence without repeating track analysis.
-    if !skipped.is_empty() && !cancelled() {
-        let measured: HashSet<_> = listed
-            .iter()
-            .filter(|(_, evidence)| evidence.album_evidence_complete)
-            .map(|(path, _)| album_loudness::album_folder(path))
-            .collect();
-        for album in skipped
-            .iter()
-            .map(|path| album_loudness::album_folder(path))
-        {
-            if !measured.contains(&album) {
-                albums.entry(album).or_default();
-            }
+    if !cancelled() {
+        for path in skipped {
+            albums
+                .entry(album_loudness::album_folder(path))
+                .or_default();
         }
     }
+    let mut updates = HashMap::new();
     if albums.is_empty() {
         return updates;
     }
 
-    // Include every listed member of an affected album. Any previous proof
-    // for a changed membership is superseded even if this pass is interrupted.
     for (path, evidence) in listed {
         if fresh_rows.contains_key(path) {
             continue;
         }
-        if let Some(members) = albums.get_mut(&album_loudness::album_folder(path)) {
-            members.insert(path.clone(), evidence.album_eligible);
+        if let Some(album) = albums.get_mut(&album_loudness::album_folder(path)) {
+            album.members.insert(path.clone(), evidence.album_eligible);
             if evidence.has_album_evidence {
-                updates.insert(path.to_string_lossy().into_owned(), None);
+                album.previous.push((path, evidence));
             }
         }
     }
-    for members in albums.into_values() {
-        if cancelled() {
-            break;
-        }
-        if !members.values().all(|eligible| *eligible) {
+    for album in albums.into_values() {
+        // Finding a proof in the folder does not mean it covers the current listing.
+        let has_matching_proof = || {
+            let [(_, evidence)] = album.previous.as_slice() else {
+                return false;
+            };
+            evidence.album_evidence_paths.as_ref().is_some_and(|paths| {
+                paths.len() == album.members.len()
+                    && paths
+                        .iter()
+                        .collect::<BTreeSet<_>>()
+                        .into_iter()
+                        .eq(album.members.keys())
+            })
+        };
+        if !album.changed && (cancelled() || has_matching_proof()) {
             continue;
         }
-        let paths = members.into_keys().collect::<Vec<_>>();
+        // Supersede proofs for updated tracks even if the new measurement is interrupted.
+        for (path, _) in album.previous {
+            updates.insert(path.to_string_lossy().into_owned(), None);
+        }
+        if cancelled() || !album.members.values().all(|eligible| *eligible) {
+            continue;
+        }
+        let paths = album.members.into_keys().collect::<Vec<_>>();
         let Ok(proof) = album_loudness::measure(&paths, [], cancelled) else {
-            break;
+            continue;
         };
         if let Some(first) = paths.first() {
             if let Some(&index) = fresh_rows.get(first) {
