@@ -107,6 +107,8 @@ struct Channel {
 pub struct TruePeak {
     channels: Vec<Channel>,
     peak: f32,
+    frames: u64,
+    location: (usize, f64),
 }
 
 impl TruePeak {
@@ -120,14 +122,21 @@ impl TruePeak {
                 })
                 .collect(),
             peak: 0.0,
+            frames: 0,
+            location: (0, 0.0),
         }
     }
 
     /// Feed one frame (one sample per channel).
     pub fn push_frame(&mut self, samples: &[f32]) {
-        for (ch, &s) in self.channels.iter_mut().zip(samples.iter()) {
+        let frame = self.frames as f64;
+        self.frames += 1;
+        for (index, (ch, &s)) in self.channels.iter_mut().zip(samples.iter()).enumerate() {
             // Interpolation must never hide a larger stored sample peak.
-            self.peak = self.peak.max(s.abs());
+            if s.abs() > self.peak {
+                self.peak = s.abs();
+                self.location = (index, frame);
+            }
             // Shift the delay line (newest sample at index 0).
             ch.delay.copy_within(0..PHASE_LEN - 1, 1);
             ch.delay[0] = s;
@@ -141,6 +150,12 @@ impl TruePeak {
                 let a = acc.abs();
                 if a > self.peak {
                     self.peak = a;
+                    // Align the centre of the symmetric FIR with the original sample timeline.
+                    let delay = (TP_TAPS.len() - 1) as f64 / 2.0;
+                    self.location = (
+                        index,
+                        (frame + (p as f64 - delay) / TP_FACTOR as f64).max(0.0),
+                    );
                 }
             }
         }
@@ -153,6 +168,11 @@ impl TruePeak {
         for _ in 0..PHASE_LEN - 1 {
             self.push_frame(&silence);
         }
+    }
+
+    /// Zero-based channel and fractional source frame at the peak.
+    pub fn location(&self) -> (usize, f64) {
+        self.location
     }
 
     /// Highest oversampled magnitude seen so far (linear, can exceed 1.0).

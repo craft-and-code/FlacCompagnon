@@ -52,6 +52,8 @@ pub enum Window {
     /// Periodic Hann; the general-purpose default.
     #[default]
     Hann,
+    /// Periodic Hamming taper.
+    Hamming,
     /// Four-term minimum-sidelobe Blackman-Harris; broader main lobe.
     BlackmanHarris,
     /// No taper; suitable for exact bin-centered synthetic references.

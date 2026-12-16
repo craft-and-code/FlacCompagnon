@@ -10,6 +10,7 @@ pub(super) fn window(kind: Window, size: usize) -> Vec<f64> {
         .map(|i| {
             let angle = TAU * i as f64 / size as f64;
             match kind {
+                Window::Hamming => 0.54 - 0.46 * angle.cos(),
                 Window::Hann => 0.5 - 0.5 * angle.cos(),
                 // Standard four-term minimum-sidelobe coefficients; F. J. Harris,
                 // "On the Use of Windows for Harmonic Analysis", Proc. IEEE, 1978.
@@ -32,36 +33,34 @@ impl SpectrogramBuilder {
             _ => channels,
         };
         self.bins.fill(0.0);
+        let half = size / 2;
+        let first = center.saturating_sub(half as u64);
+        let end = center.saturating_add(half as u64).min(self.received);
+        let padding = half - (center - first) as usize;
+        let ring_start = (first as usize & (size - 1)) * channels;
         for channel in 0..channels {
             if matches!(self.result.options.channels, Channels::Single(selected) if channel != selected)
             {
                 continue;
             }
-            for (i, value) in self.buffer.iter_mut().enumerate() {
-                let frame = center
-                    .checked_add(i as u64)
-                    .and_then(|n| n.checked_sub(size as u64 / 2));
-                let sample = frame
-                    .filter(|&n| n < self.received)
-                    .and_then(|n| {
-                        self.ring
-                            .get((n % size as u64) as usize * channels + channel)
-                    })
-                    .copied()
-                    .unwrap_or(0.0);
-                *value = Complex::new(f64::from(sample) * self.window[i], 0.0);
+            let (leading, rest) = self.buffer.split_at_mut(padding);
+            let (signal, trailing) = rest.split_at_mut((end - first) as usize);
+            leading.fill(Complex::default());
+            trailing.fill(Complex::default());
+            let window = &self.window[padding..padding + signal.len()];
+            let samples = self.ring[ring_start..]
+                .chunks_exact(channels)
+                .chain(self.ring.chunks_exact(channels));
+            for ((value, &weight), frame) in signal.iter_mut().zip(window).zip(samples) {
+                *value = Complex::new(f64::from(frame[channel]) * weight, 0.0);
             }
             self.fft
                 .process_with_scratch(&mut self.buffer, &mut self.scratch);
             for (bin, (value, power)) in self.buffer.iter().zip(&mut self.bins).enumerate() {
                 // Coherent-gain correction: a bin-centered full-scale sine is
                 // 0 dBFS/bin. DC/Nyquist have no negative-frequency partner.
-                let factor = if bin == 0 || bin == size / 2 {
-                    1.0
-                } else {
-                    2.0
-                };
-                let measured = value.norm_sqr() * (factor / self.window_sum).powi(2);
+                let gain = self.bin_gain[usize::from(bin != 0 && bin != half)];
+                let measured = value.norm_sqr() * gain;
                 match self.result.options.channels {
                     Channels::MaximumPower => *power = power.max(measured),
                     _ => *power += measured / count as f64,
@@ -91,6 +90,15 @@ impl SpectrogramBuilder {
         let last = (u128::from(end_frame) * width as u128)
             .div_ceil(frames)
             .min(width as u128) as usize;
+        // Every window contributes once to each row in the same columns,
+        // including rows filled by the nearest bin.
+        if mean {
+            for count in &mut self.column_counts[first..last] {
+                *count = count
+                    .checked_add(1)
+                    .ok_or_else(|| Error::Audio("too many observations per pixel".into()))?;
+            }
+        }
         for (row, (&power, &count)) in self.rows.iter().zip(&self.row_counts).enumerate() {
             // If more rows than FFT bins were requested, paint the nearest bin
             // explicitly rather than suggesting that unmeasured rows are silent.
@@ -116,15 +124,12 @@ impl SpectrogramBuilder {
             } else {
                 power
             };
-            for x in first..last {
-                let index = row * width + x;
+            let offset = row * width;
+            for pixel in &mut self.result.power[offset + first..offset + last] {
                 if mean {
-                    self.result.power[index] += power as f32;
-                    self.counts[index] = self.counts[index]
-                        .checked_add(1)
-                        .ok_or_else(|| Error::Audio("too many observations per pixel".into()))?;
+                    *pixel += power as f32;
                 } else {
-                    self.result.power[index] = self.result.power[index].max(power as f32);
+                    *pixel = pixel.max(power as f32);
                 }
             }
         }

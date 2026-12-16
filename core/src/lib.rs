@@ -84,6 +84,7 @@ pub mod decode;
 pub mod dsd;
 pub mod eac;
 pub mod hash;
+pub mod inspection;
 pub mod pipeline;
 pub mod provenance;
 pub mod report;

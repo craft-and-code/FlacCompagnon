@@ -41,7 +41,7 @@ use crate::{AnalysisKind as Kind, AnalysisSelection, ClippingInfo};
 
 /// Full-scale detection threshold (normalized). Samples with |value| at or
 /// above this are treated as clipped.
-const CLIP_THRESHOLD: f32 = 0.9997;
+pub(crate) const CLIP_THRESHOLD: f32 = 0.9997;
 /// FFT window size. 8192 gives ~5.4 Hz resolution at 44.1 kHz.
 const FFT_SIZE: usize = 8192;
 

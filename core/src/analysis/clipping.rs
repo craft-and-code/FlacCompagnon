@@ -36,17 +36,24 @@ impl ClipState {
     /// Feed a complete frame, counting runs independently on each channel.
     /// Simultaneous clipping on two channels counts as two channel events.
     pub fn push_frame(&mut self, samples: &[f32]) {
+        self.observe_frame(samples, |_, _| {});
+    }
+
+    /// The inspector needs positions as well as counts. Report the first confirmed
+    /// frame of a run with the offset back to its first clipped sample.
+    pub(crate) fn observe_frame(&mut self, samples: &[f32], mut hit: impl FnMut(usize, u32)) {
         if self.current_runs.len() != samples.len() {
             self.current_runs.clear();
             self.current_runs.resize(samples.len(), 0);
         }
-        for (&sample, run) in samples.iter().zip(&mut self.current_runs) {
+        for (channel, (&sample, run)) in samples.iter().zip(&mut self.current_runs).enumerate() {
             let magnitude = sample.abs();
             self.peak = self.peak.max(magnitude);
             if magnitude >= self.threshold {
                 self.clipped_samples += 1;
                 if *run == MIN_RUN - 1 {
                     self.clip_events += 1;
+                    hit(channel, MIN_RUN - 1);
                 }
                 // Once counted, a long run only needs to retain its minimum
                 // length; saturating there also prevents hours of DC clipping

@@ -30,6 +30,7 @@ pub mod batch;
 pub mod convert;
 pub mod credentials;
 pub mod files;
+pub mod inspection;
 pub mod lookup;
 pub mod player;
 pub mod rename;

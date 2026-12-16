@@ -38,6 +38,11 @@ impl Spectrogram {
     pub fn duration(&self) -> f64 {
         self.info.frames as f64 / f64::from(self.info.sample_rate)
     }
+    /// Contiguous linear power rows, lowest to highest frequency, left to right.
+    pub fn power_rows(&self) -> &[f32] {
+        &self.power
+    }
+
     /// Peak-amplitude-referenced dBFS/bin at a pixel, with row zero at the bottom.
     /// Silence is negative infinity; coordinates outside the plot return `None`.
     pub fn level_db(&self, column: u32, row: u32) -> Option<f64> {
@@ -65,7 +70,7 @@ pub struct SpectrogramBuilder {
     last_center: Option<u64>,
     ring: Vec<f32>,
     window: Vec<f64>,
-    window_sum: f64,
+    bin_gain: [f64; 2],
     fft: Arc<dyn Fft<f64>>,
     buffer: Vec<Complex<f64>>,
     scratch: Vec<Complex<f64>>,
@@ -74,7 +79,7 @@ pub struct SpectrogramBuilder {
     row_counts: Vec<u32>,
     bin_rows: Vec<Option<usize>>,
     valid_bins: (usize, usize),
-    counts: Vec<u32>,
+    column_counts: Vec<u32>,
 }
 
 impl SpectrogramBuilder {
@@ -87,7 +92,7 @@ impl SpectrogramBuilder {
         let mut planner = FftPlanner::<f64>::new();
         let fft = planner.plan_fft_forward(fft_size);
         let window = transform::window(options.window, fft_size);
-        let window_sum = window.iter().sum();
+        let window_sum: f64 = window.iter().sum();
         let result = Spectrogram {
             info,
             options,
@@ -122,9 +127,13 @@ impl SpectrogramBuilder {
             bins: zeroed(fft_size / 2 + 1)?,
             rows: zeroed(height)?,
             row_counts: zeroed(height)?,
-            counts: zeroed(if mean { pixels } else { 0 })?,
+            column_counts: zeroed(if mean {
+                result.options.width as usize
+            } else {
+                0
+            })?,
             window,
-            window_sum,
+            bin_gain: [(1.0 / window_sum).powi(2), (2.0 / window_sum).powi(2)],
             fft,
             result,
             bin_rows,
@@ -158,15 +167,21 @@ impl SpectrogramBuilder {
                 "stream exceeds the declared frame count".into(),
             ));
         }
-        for frame in samples.chunks_exact(channels) {
-            let start = (self.received % self.result.fft_size as u64) as usize * channels;
-            self.ring[start..start + channels].copy_from_slice(frame);
-            self.received += 1;
-            if self.received
-                >= self
-                    .next_center
-                    .saturating_add(self.result.fft_size as u64 / 2)
-            {
+        let fft = self.result.fft_size;
+        let mut remaining = samples;
+        while !remaining.is_empty() {
+            let ready = self.next_center.saturating_add(fft as u64 / 2);
+            let index = self.received as usize & (fft - 1);
+            // The ring only needs updating up to the next wrap or FFT center.
+            let frames = (remaining.len() / channels)
+                .min(fft - index)
+                .min((ready - self.received).min(fft as u64) as usize);
+            let start = index * channels;
+            let (block, tail) = remaining.split_at(frames * channels);
+            self.ring[start..start + block.len()].copy_from_slice(block);
+            remaining = tail;
+            self.received += frames as u64;
+            if self.received == ready {
                 if cancelled() {
                     return Err(Error::Cancelled);
                 }
@@ -205,10 +220,12 @@ impl SpectrogramBuilder {
             }
             self.transform(self.received - 1)?;
         }
-        if matches!(self.result.options.aggregation, Aggregation::MeanPower) {
-            for (power, count) in self.result.power.iter_mut().zip(&self.counts) {
-                if *count > 0 {
-                    *power /= *count as f32;
+        if !self.column_counts.is_empty() {
+            for row in self.result.power.chunks_exact_mut(self.column_counts.len()) {
+                for (power, &count) in row.iter_mut().zip(&self.column_counts) {
+                    if count > 0 {
+                        *power /= count as f32;
+                    }
                 }
             }
         }

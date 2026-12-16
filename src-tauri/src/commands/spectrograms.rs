@@ -31,7 +31,7 @@ pub struct SpectroSummary {
 
 // This generated directory is chosen by the app, not by a destination picker.
 // A pre-existing link must not redirect output into another folder.
-fn output_directory(parent: &Path) -> std::io::Result<PathBuf> {
+pub(super) fn output_directory(parent: &Path) -> std::io::Result<PathBuf> {
     let directory = parent.join("spectrograms");
     match std::fs::create_dir(&directory) {
         Ok(()) => {}

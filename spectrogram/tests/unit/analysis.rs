@@ -230,3 +230,20 @@ fn mean_power_pooling_keeps_the_reference_level_on_an_exact_bin() {
     );
     assert!((data.level_db(40, 32).unwrap() + 12.041199826559248).abs() < 0.001);
 }
+
+#[test]
+fn bulk_ring_writes_preserve_distinct_levels_on_each_side_of_a_transition() {
+    let mut samples = tone(2, false);
+    for sample in &mut samples[4096..] {
+        *sample *= 2.0;
+    }
+    let settings = AnalysisOptions {
+        aggregation: Aggregation::MeanPower,
+        hop_size: Some(301),
+        ..options()
+    };
+    let data = compute(&samples, 2, settings);
+    let expected = |amplitude: f64| 20.0 * amplitude.log10();
+    assert!((data.level_db(18, 32).unwrap() - expected(0.25)).abs() < 0.001);
+    assert!((data.level_db(62, 32).unwrap() - expected(0.50)).abs() < 0.001);
+}

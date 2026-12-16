@@ -49,6 +49,7 @@ mod spectrogram;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(commands::inspection::Inspection::default())
         .manage(credentials::CredentialStore::default())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
@@ -67,6 +68,13 @@ pub fn run() {
             commands::convert::convert_files,
             commands::convert::list_convert_sources,
             commands::spectrograms::generate_spectrograms,
+            commands::inspection::open_inspection,
+            commands::inspection::close_inspection,
+            commands::inspection::inspection_spectrum,
+            commands::inspection::inspection_waveform,
+            commands::inspection::images::inspection_versions,
+            commands::inspection::images::inspection_image,
+            commands::inspection::images::save_inspection,
             commands::report::save_report_csv,
             commands::report::save_report_json,
             commands::report::save_playlist,
