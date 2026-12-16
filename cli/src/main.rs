@@ -95,13 +95,14 @@ fn run(mut args: Args) -> Result<(), String> {
             let original_coverage = file.analyses_run.clone();
             file.restrict_to(args.selection());
             changed |= original_coverage != file.analyses_run;
-            failed |= file.error.is_some()
-                || matches!(file.flac_md5, Some(core::FlacMd5Status::Mismatch));
+            failed |= file.error.is_some() || integrity::check_failed(file.flac_md5.as_ref());
             if args.show_results || !args.analyses.is_empty() {
                 display::display(&file, &args);
             }
             if let Some(error) = &file.error {
                 eprintln!("{}: {error}", path.display());
+            } else if let Some(core::FlacMd5Status::Error(error)) = &file.flac_md5 {
+                eprintln!("{}: FLAC MD5 check error: {error}", path.display());
             }
             files.push(file);
         }

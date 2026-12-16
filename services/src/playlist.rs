@@ -5,6 +5,8 @@
 //! folders after a multi-drop), so the playlist opens correctly from
 //! anywhere, at the cost of breaking if the files are later moved.
 
+use std::{io, path::Path};
+
 use serde::{Deserialize, Serialize};
 
 /// One playlist entry. `title`/`artist` are `None` when tags weren't
@@ -37,7 +39,29 @@ pub enum PlaylistFormat {
     Extended,
 }
 
-/// Build the playlist text in the requested format.
+/// Write an M3U playlist without replacing a previous export if a path spans multiple lines.
+pub fn write_playlist(
+    dest: &Path,
+    entries: &[PlaylistEntry],
+    format: PlaylistFormat,
+) -> io::Result<()> {
+    if let Some(entry) = entries
+        .iter()
+        .find(|entry| entry.path.contains(['\r', '\n']))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "M3U cannot represent a file path containing a line break: {:?}",
+                entry.path
+            ),
+        ));
+    }
+    let content = build_playlist(entries, format);
+    flaccompagnon_core::report::write_atomic_bytes(dest, content.as_bytes())
+}
+
+/// Build playlist text for paths that each fit on a single line.
 pub fn build_playlist(entries: &[PlaylistEntry], format: PlaylistFormat) -> String {
     match format {
         PlaylistFormat::Simple => build_simple_m3u(entries),
@@ -65,6 +89,16 @@ pub fn build_extended_m3u(entries: &[PlaylistEntry]) -> String {
             (_, Some(t)) if !t.is_empty() => t.clone(),
             (Some(a), _) if !a.is_empty() => format!("{a} - {}", file_stem(&e.path)),
             _ => file_stem(&e.path),
+        };
+        let label = if label.contains(['\r', '\n']) {
+            label
+                .split(['\r', '\n'])
+                .map(str::trim)
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ")
+        } else {
+            label
         };
         out.push_str(&format!(
             "#EXTINF:{},{}\n{}\n",

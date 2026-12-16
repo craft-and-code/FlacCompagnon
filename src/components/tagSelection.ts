@@ -84,12 +84,10 @@ export function applyExtraEdits(
   out.sort((a, b) => a.key.localeCompare(b.key));
   return out;
 }
-/// A MusicBrainz Release ID every tagged file agrees on (the normal case for a
-/// whole album ripped together), letting the online lookup skip the fuzzy text
-/// search and jump straight to that release — the shortcut Picard takes.
-export function commonReleaseId(tagSets: TagSet[]): string | null {
-  const ids = new Set(
-    tagSets.map((t) => t.musicbrainz_release_id).filter((id): id is string => !!id),
-  );
-  return ids.size === 1 ? [...ids][0] : null;
+/// Skip text search only when every selected file identifies the same release.
+export function commonReleaseId(tagSets: TagSet[], selectedCount: number): string | null {
+  if (tagSets.length !== selectedCount) return null;
+  const ids = new Set(tagSets.map((tag) => tag.musicbrainz_release_id?.trim().toLowerCase()));
+  const [id] = ids;
+  return ids.size === 1 && id ? id : null;
 }

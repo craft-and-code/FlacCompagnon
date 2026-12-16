@@ -88,6 +88,7 @@ function Fixture() {
           )
         }
         renumberBusy={false}
+        renumberCount={selected().length}
         onRenumberTracks={noop}
         onPick={noop}
         onSave={noop}

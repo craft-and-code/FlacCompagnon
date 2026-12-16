@@ -1,6 +1,6 @@
 import { PlaybackOutputControls } from "../src/components/PlaybackOutputControls";
 import { ConvertSettingsFields } from "../src/components/ConvertSettingsFields";
-import type { PlaybackDevice, ConvertFormat } from "../src/types";
+import type { PlaybackDevice, PlaybackOutputSettings, ConvertFormat } from "../src/types";
 import { createComponent, createSignal, mergeProps } from "solid-js";
 import { render } from "solid-js/web";
 import { App } from "../src/App";
@@ -94,16 +94,21 @@ export function mountOutput(element: HTMLElement) {
   let update!: (devices: PlaybackDevice[]) => void;
   const dispose = render(() => {
     const [devices, setDevices] = createSignal<PlaybackDevice[]>([]);
+    const [settings, setSettings] = createSignal<PlaybackOutputSettings>({
+      mode: "dop",
+      device_id: "saved-dac",
+      dop_compatible: true,
+    });
     update = setDevices;
     return (
       <PlaybackOutputControls
-        settings={{ mode: "dop", device_id: "saved-dac", dop_compatible: true }}
+        settings={settings()}
         devices={devices()}
         loading={false}
         opening={false}
         paused={false}
         transport={null}
-        onChange={() => {}}
+        onChange={setSettings}
         onRefresh={() => {}}
       />
     );

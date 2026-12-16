@@ -27,7 +27,7 @@ export interface TopBarProps {
   /// touches playback, selection, drag order or exports, which all keep
   /// working off the full list.
   onSearchChange: (query: string) => void;
-  /// The trash action targets this selection; renumbering needs at least two tracks.
+  /// The trash action targets the full selection.
   selectedCount: number;
   /// Selecting, deselecting or inverting can each discard an unsaved tag edit
   /// the same way clicking a different row does, so App.tsx routes all three
@@ -38,6 +38,7 @@ export interface TopBarProps {
   onDeselectAll: () => void;
   onInvertSelection: () => void;
   renumberBusy: boolean;
+  renumberCount: number;
   /// Opens the confirmation dialog; the actual write happens after the user
   /// confirms (see App.tsx) since it overwrites Track/Track Total tags.
   onRenumberTracks: () => void;
@@ -141,12 +142,12 @@ export function TopBar(props: TopBarProps) {
       <IconButton
         icon={<ListOrdered size={20} strokeWidth={1.6} />}
         title={
-          props.selectedCount < 2
-            ? "Select at least two tracks to renumber"
-            : `Renumber ${props.selectedCount} selected tracks 1–${props.selectedCount}`
+          props.renumberCount < 2
+            ? "Select at least two visible tracks to renumber"
+            : `Renumber ${props.renumberCount} visible selected tracks 1–${props.renumberCount}`
         }
         class="topbar-toolbtn"
-        disabled={props.busy || props.renumberBusy || props.selectedCount < 2}
+        disabled={props.busy || props.renumberBusy || props.renumberCount < 2}
         onClick={props.onRenumberTracks}
       />
       <IconButton

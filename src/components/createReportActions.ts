@@ -12,9 +12,17 @@ interface Options {
   cache: ReturnType<typeof useTagCache>;
   selection: ReturnType<typeof useSelection>;
   toastState: ReturnType<typeof useToast>;
+  guardTagDraft: (run: () => void, discards?: boolean) => void;
 }
 /** ReportActions retains the existing native interaction contract. */
-export function createReportActions({ analysis, presence, cache, selection, toastState }: Options) {
+export function createReportActions({
+  analysis,
+  presence,
+  cache,
+  selection,
+  toastState,
+  guardTagDraft,
+}: Options) {
   let active = true;
   let relocation = 0;
   onCleanup(() => {
@@ -44,30 +52,29 @@ export function createReportActions({ analysis, presence, cache, selection, toas
         title: "Where did these files move to?",
       });
       if (!current() || typeof root !== "string") return;
-      const moves = await api.relocatePaths(missing, root);
+      const candidates = await api.relocatePaths(missing, root);
       if (!current()) return;
+      const listed = new Set(report.files.map((file) => file.path));
+      const moves = candidates.filter((move) => !listed.has(move.to));
       if (moves.length === 0) {
-        toastState.showToast("No matching file names under that folder.", "error");
+        toastState.showToast("No unambiguous matches under that folder.", "error");
         return;
       }
-      analysis.relocateFiles(moves);
-      report = analysis.report;
-      // The selected rows are keyed by path, and their paths just changed, so
-      // the selection now points at rows that no longer exist. Dropping it
-      // outright — rather than remapping it — also closes the tag panel,
-      // which would otherwise sit open over files it can no longer write to.
-      selection.clearSelection();
-      // The rows now point somewhere new: their tags and covers were never
-      // read from there, and the presence check is about paths that no longer
-      // exist in the listing.
-      cache.invalidate(moves.map((m) => m.to));
-      void presence.refresh();
-      const rest = missing.length - moves.length;
-      toastState.showToast(
-        rest === 0
-          ? `Relocated all ${moves.length} file${moves.length === 1 ? "" : "s"}.`
-          : `Relocated ${moves.length} of ${missing.length} — ${rest} still missing.`,
-      );
+      guardTagDraft(() => {
+        if (!current()) return;
+        analysis.relocateFiles(moves);
+        report = analysis.report;
+        // File paths key both the selection and the metadata caches.
+        selection.clearSelection();
+        cache.invalidate(moves.map((move) => move.to));
+        void presence.refresh();
+        const rest = missing.length - moves.length;
+        toastState.showToast(
+          rest === 0
+            ? `Relocated all ${moves.length} file${moves.length === 1 ? "" : "s"}.`
+            : `Relocated ${moves.length} of ${missing.length} — ${rest} still missing.`,
+        );
+      });
     } catch (e) {
       if (current()) toastState.showToast(String(e), "error");
     }

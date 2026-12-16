@@ -148,13 +148,10 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     );
     return [...formats];
   });
-  // `selection.selectedPaths` is in click order (see useSelection's doc
-  // comment), not display order — renumbering has to follow the table's
-  // order instead, or the assigned track numbers wouldn't match what the
-  // user sees top to bottom.
+  // Renumber in table order and leave any selected rows hidden by a filter alone.
   const selectedPathSet = createMemo(() => new Set(selection.selectedPaths));
-  const orderedSelectedPaths = createMemo(() =>
-    analysis.orderedFiles.filter((f) => selectedPathSet().has(f.path)).map((f) => f.path),
+  const visibleSelectedPaths = createMemo(() =>
+    displayedPaths().filter((path) => selectedPathSet().has(path)),
   );
   return {
     searchQuery,
@@ -173,6 +170,6 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     hasResults,
     selectedTagSets,
     selectedFormats,
-    orderedSelectedPaths,
+    visibleSelectedPaths,
   };
 }

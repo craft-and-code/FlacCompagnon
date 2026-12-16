@@ -102,10 +102,10 @@ pub async fn save_playlist(
     };
     let out_path = stem_with_ext(&dest, ext)?;
 
-    let content = flaccompagnon_services::playlist::build_playlist(&entries, format);
     let written = out_path.to_string_lossy().to_string();
     tauri::async_runtime::spawn_blocking(move || {
-        core::report::write_atomic_bytes(&out_path, content.as_bytes()).map_err(|e| e.to_string())
+        flaccompagnon_services::playlist::write_playlist(&out_path, &entries, format)
+            .map_err(|error| error.to_string())
     })
     .await
     .map_err(|e| e.to_string())??;

@@ -55,14 +55,14 @@ export function LookupDetailView(props: LookupDetailViewProps) {
 
         {props.matchedByExistingId && (
           <p class="lookup-note lookup-note-match">
-            Matched via the MusicBrainz ID already in this file's tags — no search needed.
+            Matched via the MusicBrainz release ID in the selected tags.
           </p>
         )}
 
         <p class="lookup-note">
           {singleFile()
-            ? "Click a track to also fill in its title and track number — or just apply the album info below."
-            : `${props.selectionCount} files selected — only album, album artist, year and cover will be applied. Select a single file to also match track titles.`}
+            ? "Pick a track to fill in its title and track number when available. You can also apply the album details on their own."
+            : `${props.selectionCount} files selected. Apply the album, album artist, year and front cover where available. Select a single file to match a track title.`}
         </p>
 
         {props.release.tracks.length === 0 ? (

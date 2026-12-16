@@ -131,6 +131,45 @@ fn a_wave_with_a_flac_extension_is_not_reported_as_a_flac_integrity_failure() {
 }
 
 #[test]
+fn a_retained_flac_integrity_error_fails_even_with_other_valid_measurements() {
+    use flaccompagnon_core::{
+        report::{read_json, write_json},
+        FlacMd5Status,
+    };
+
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.flac");
+    let destination = dir.path().join("report.json");
+    std::fs::write(&track, flac_fixture()).unwrap();
+    let scan = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+            .args(args)
+            .arg("--json")
+            .arg(&destination)
+            .arg(&track)
+            .output()
+            .unwrap()
+    };
+    assert!(scan(&["--force"]).status.success());
+
+    // A report can retain usable PCM measurements after a separate check
+    // fails. Reusing the report without re-verifying MD5 must still flag it.
+    let mut report = read_json(&destination).unwrap();
+    assert!(report.files[0].error.is_none());
+    report.files[0].flac_md5 = Some(FlacMd5Status::Error("integrity read failed".into()));
+    write_json(&destination, &report).unwrap();
+
+    let result = scan(&["--no-flac-md5"]);
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(stderr.contains("Reusing "), "{stderr}");
+    assert_eq!(result.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("FLAC MD5 check error: integrity read failed"),
+        "{stderr}"
+    );
+}
+
+#[test]
 fn requesting_json_produces_a_complete_analysis_report() {
     let dir = tempfile::tempdir().expect("temporary directory");
     let path = dir.path().join("track.flac");

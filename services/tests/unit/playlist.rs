@@ -94,3 +94,17 @@ fn build_playlist_dispatches_on_format() {
     );
     assert!(build_playlist(&entries, PlaylistFormat::Extended).starts_with("#EXTM3U"));
 }
+
+#[test]
+fn multiline_tags_do_not_add_extra_lines_to_the_playlist() {
+    let entries = [PlaylistEntry {
+        path: "/music/song.flac".into(),
+        duration_secs: 42.0,
+        title: Some("First line\r\nSecond line".into()),
+        artist: Some("First artist\nSecond artist".into()),
+    }];
+    assert_eq!(
+        build_extended_m3u(&entries),
+        "#EXTM3U\n#EXTINF:42,First artist Second artist - First line Second line\n/music/song.flac\n"
+    );
+}

@@ -26,7 +26,7 @@ Each row represents one track. Visible columns can show the format, sample rate,
 
 To rename a track, select its row, then click its name again. **Enter** applies the new name while keeping the extension; **Escape** cancels. Renaming never replaces an existing destination. Audio measurements, including album loudness in exports, stay associated with the renamed track.
 
-The toolbar trash button removes the selected tracks from the list and clears the selection. With nothing selected, it clears the whole list. After removing a selection, another click clears the remaining list. These actions never delete the audio files from disk.
+The toolbar trash button removes the selected tracks from the list and clears the selection. With nothing selected, it clears the whole list. After removing a selection, another click clears the remaining list. These actions never delete the audio files from disk. FlacCompagnon asks before discarding unsaved tags when you remove selected rows or replace the report.
 
 To understand a column, open its article in [Analyses](index.md). Every article explains what the measurement observes and its limitations.
 
@@ -39,7 +39,7 @@ It contains the album artwork and the common fields: title, artist, album, album
 Artwork follows the role chosen in the list beneath the cover, such as _Front cover_ or _Back cover_. Change the role to display the matching image. You can:
 
 - drop an image on the cover to stage it for the selected tracks;
-- use the export button below the image to extract it next to the audio files;
+- use the export button below the image to extract it next to the audio files. When exporting several images, the export uses the picture role selected at the start.
 - use the trash button to stage its deletion.
 
 Local, downloaded and embedded artwork is limited to 16 MiB (about 16.78 MB) and 64 megapixels. This byte budget covers the maximum size of a FLAC picture block. Resize an oversized image before adding it. An unavailable embedded preview does not prevent editing the file's text tags or remove its original picture data.
@@ -48,7 +48,11 @@ Image headers must provide valid dimensions. Classic TIFF is supported; BigTIFF,
 
 Changes remain pending until you select **Save**. **Reset** only cancels pending changes.
 
+**Renumber** updates the track number and track total for selected rows visible in the table, in the current sort order.
+
 ### Look up tags online
+
+Applying a release stages the album title, album artist, year and front cover when available. It preserves each track’s artist, track total and other picture roles. Select one file and pick a track from the release to fill its title and, when available, its track number. FlacCompagnon opens a saved MusicBrainz release directly when all selected files share its ID.
 
 **Search online** searches MusicBrainz without a key. To include Discogs, open **Discogs token** in the search pop-in, enter a personal access token from Discogs settings and select **Save token**. The saved token lives in macOS Keychain, Windows Credential Manager or Linux Secret Service; the input never displays an existing secret. Linux needs an unlocked Secret Service provider.
 
@@ -60,11 +64,13 @@ Tokens saved by older versions migrate automatically at startup. A failed migrat
 
 The two-arrow button in the top bar opens the **Convert** panel on the right.
 
-Drop files or a folder directly on this panel to make an independent conversion list. If tracks are already analyzed and selected, use **Add selected** to add them to that list.
+Drop files or a folder directly on this panel to make an independent conversion list. Conversion becomes available when the imports finish. Clearing the list also discards pending imports. If tracks are already analyzed and selected, use **Add selected** to add them to that list.
 
 Choose the output format, then the options available for it. Lossy formats expose a bitrate; FLAC exposes encoding effort. **Also copy other files** keeps covers, playlists and other non-audio files alongside the converted tracks.
 
 When the list and settings are right, select **Convert** and choose a destination folder. FlacCompagnon leaves the analysis list intact: conversion does not erase or replace the originals. Choose an empty folder for a new conversion: existing output files are preserved, duplicate output names are rejected and symbolic links cannot redirect output outside the chosen folder. **Also copy other files** preserves existing outputs and skips the output folder when it is inside the source folder. Recognized audio tracks outside the conversion selection stay in the source folder. The app runs one analysis, conversion or spectrogram batch at a time. **Cancel** also stops the companion copy and removes the outputs created by that batch. The conversion panel keeps details of failed files and tag warnings after the batch ends.
+
+A preview paused by conversion resumes when the batch ends.
 
 ## Playback shortcuts
 
@@ -80,11 +86,11 @@ Select **Generate spectrograms** for native Rust PNGs. In **Spectrograms → Siz
 
 The bottom bar is the player. Click a row’s play button, or select tracks and use the main button in the bar.
 
-The playback queue is captured when playback starts. Of the tracks shown in the table, several selected tracks play in display order, one selected track starts there and continues down the list, and no selection starts at the top. Clicking Play on an unselected row starts there and continues through the displayed list. Changing the selection while playing does not change that queue. Previous and next follow the captured queue. Use the slider for volume and the progress bar to move through the track.
+The playback queue is captured when playback starts. Of the tracks shown in the table, several selected tracks play in display order, one selected track starts there and continues down the list, and no selection starts at the top. Clicking Play on an unselected row starts there and continues through the displayed list. Changing the selection while playing does not change that queue. Previous and next follow the captured queue. Use the slider for volume and the progress bar to move through the track. The mute button preserves the slider level, including zero.
 
 A row being opened shows a loading indicator and can be cancelled with its button or the main transport button. The footer starts only tracks visible through the current filter. A WebView reload stops playback and restores the retained native volume/mute instead of showing an inaccurate unmuted slider.
 
-**Playback output** defaults to **PCM (DSD converted)**. For uncompressed DSF/DFF DSD64/128 mono/stereo, choose **Original DSD (DoP)**, select a compatible DAC and confirm its DoP support. Device enumeration is not proof of compatibility. DoP bypasses software volume: set the DAC level before Play. Mute, pause and seek remain available. Other sources and unavailable routes fail explicitly; there is no silent PCM fallback. Settings apply to the next track; the status names the transport actually opened. Native DAC/platform qualification remains separate from software tests.
+**Playback output** defaults to **PCM (DSD converted)**. For uncompressed DSF/DFF DSD64/128 mono/stereo, choose **Original DSD (DoP)**, select a compatible DAC and confirm its DoP support. Selecting another DAC clears that confirmation, including when you change devices in integer PCM mode. Device enumeration is not proof of compatibility. DoP bypasses software volume: set the DAC level before Play. Mute, pause and seek remain available. Other sources and unavailable routes fail explicitly; there is no silent PCM fallback. Settings apply to the next track; the status names the transport actually opened. Native DAC/platform qualification remains separate from software tests.
 
 Listening is particularly useful after a finding: locate the section an analysis highlights, then compare it with what you actually hear.
 
@@ -98,10 +104,12 @@ Enter several words to keep tracks containing each word in one piece of informat
 
 Use **Save…** to save a CSV and a JSON report. If the CSV is saved and the JSON export fails, FlacCompagnon reports both outcomes. The JSON keeps analysis results and the displayed track order; you can drop it back into FlacCompagnon later without running the analysis again.
 
+M3U exports put multiline tags on one line. If a file path contains a line break, FlacCompagnon reports it and preserves any existing playlist at the destination.
+
 For automated use, see [Using the CLI](cli.md). It provides the same analyses from a terminal and can write the same JSON format.
 
 Reports record the decoder provenance used for their measurements. Older reports remain readable. When their audio files are added again, FlacCompagnon refreshes measurements made with an older decoder on affected floating-point WavPack, multichannel ALAC and DSD sources. Album loudness is recalculated when the prior measurement covers a different set of listed tracks.
 
 JSON reports have a 64 MiB size limit for import and export. FlacCompagnon saves large JSON reports without indentation when that brings them within the limit. Imported reports must be regular files. Report, playlist and artwork exports replace their destination atomically and reject symbolic links.
 
-If tracks are missing, use the presence check, then the **Locate** folder button that appears, to search another folder. Matching uses file names and folder suffixes, not audio fingerprints; equal-ranking candidates remain missing. Reanalyze relocated files before trusting their old measurements.
+If tracks are missing, use the presence check, then the **Locate** folder button that appears, to search another folder. Matching uses file names and folder suffixes, not audio fingerprints; ambiguous matches and files already listed under another row remain unresolved. To verify the old measurements, remove each relocated row and add its file again for a fresh analysis.

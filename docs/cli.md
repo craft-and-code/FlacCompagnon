@@ -141,7 +141,7 @@ flaccompagnon [OPTIONS] <FILE|FOLDER>...
 | `1`  | Processing, report writing or one or more audio files failed |
 | `2`  | Invalid command-line arguments                               |
 
-An authenticity finding or a clipping event does **not** cause exit code 1. Inspect the JSON results if a script needs to react to those findings. A report may contain error entries and still be written before the process exits with code 1. Do not treat its existence alone as success.
+An authenticity finding or a clipping event does **not** cause exit code 1. Inspect the JSON results if a script needs to react to those findings. A report may contain error entries and still be written before the process exits with code 1. This includes a FLAC integrity check error even if the remaining measurements succeeded. Do not treat its existence alone as success.
 
 ## Build from source and use the Rust library
 

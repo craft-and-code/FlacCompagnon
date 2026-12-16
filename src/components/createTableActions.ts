@@ -16,6 +16,7 @@ interface ShortcutOptions {
   guardedSelectRow: (path: string, event: SelectionModifiers) => void;
   guardedSelectAll: () => void;
   guardedDeselectAll: () => void;
+  guardTagDraft: (run: () => void, discards?: boolean) => void;
   resetSearch: () => void;
 }
 /** TableActions retains the existing native interaction contract. */
@@ -29,18 +30,18 @@ export function createTableActions({
   guardedSelectRow,
   guardedSelectAll,
   guardedDeselectAll,
+  guardTagDraft,
   resetSearch,
 }: ShortcutOptions) {
   const deleteSelected = () => {
     const paths = selection.selectedPaths;
     if (paths.length === 0) return;
-    paths.forEach((path) => playback.stopIfPlaying(path));
-    // One call for every path, not a loop of single removals: `removeFile`
-    // in a loop would read the same stale report on each iteration and lose
-    // all but the last removal (see `removeFiles`'s doc comment).
-    batch(() => {
-      analysis.removeFiles(paths);
-      selection.clearSelection();
+    guardTagDraft(() => {
+      paths.forEach((path) => playback.stopIfPlaying(path));
+      batch(() => {
+        analysis.removeFiles(paths);
+        selection.clearSelection();
+      });
     });
   };
   const reset = () => {
@@ -58,8 +59,10 @@ export function createTableActions({
     if (isSelected && selection.selectedPaths.length > 1) {
       deleteSelected();
     } else {
-      playback.stopIfPlaying(path);
-      analysis.removeFile(path);
+      guardTagDraft(() => {
+        playback.stopIfPlaying(path);
+        analysis.removeFile(path);
+      }, isSelected);
     }
   };
   // DEL (or Backspace on Mac) removes all selected rows.

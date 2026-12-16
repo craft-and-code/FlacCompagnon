@@ -40,9 +40,9 @@ struct Candidate<'a> {
 
 /// Match each of `missing` against the files under `root`.
 ///
-/// Only unambiguous, same-name matches are returned; a file with no candidate
-/// is simply absent from the result, and the caller reports how many were
-/// found rather than failing the whole operation. That matters for a listing
+/// Only unambiguous, same-name matches with distinct destinations are returned.
+/// A file with no candidate is absent from the result. The caller reports
+/// how many were found rather than failing the whole operation. That matters for a listing
 /// spanning several folders: pointing at one of them should fix that folder's
 /// files and leave the rest alone.
 ///
@@ -65,6 +65,7 @@ pub fn match_moved_files(missing: &[String], candidates: &[PathBuf]) -> Vec<Relo
         }
     }
 
+    let mut claims = HashMap::new();
     let mut out = Vec::new();
     for from in missing {
         let old = Path::new(from);
@@ -103,6 +104,7 @@ pub fn match_moved_files(missing: &[String], candidates: &[PathBuf]) -> Vec<Relo
             // the folder being chosen, and reporting it as relocated would be
             // a lie in the toast.
             if to != from {
+                *claims.entry(to).or_insert(0) += 1;
                 out.push(Relocation {
                     from: from.clone(),
                     to: to.to_string(),
@@ -110,6 +112,8 @@ pub fn match_moved_files(missing: &[String], candidates: &[PathBuf]) -> Vec<Relo
             }
         }
     }
+    // Two old rows cannot both describe the same file in the relocated listing.
+    out.retain(|relocation| claims.get(relocation.to.as_str()) == Some(&1));
     out
 }
 

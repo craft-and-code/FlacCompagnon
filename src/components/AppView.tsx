@@ -38,6 +38,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         onDeselectAll={props.app.guardedDeselectAll}
         onInvertSelection={props.app.guardedInvertSelection}
         renumberBusy={props.app.renumberTracks.busy}
+        renumberCount={props.app.visibleSelectedPaths().length}
         onRenumberTracks={() => props.app.setRenumberConfirmOpen(true)}
         onPick={() => void props.app.pickFolder()}
         onSave={() => void props.app.exports.saveReport()}
@@ -221,7 +222,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
       <ConfirmDialog
         open={props.app.pendingAction() != null}
         title="Discard changes?"
-        message="This track has unsaved tag changes. Selecting another one will discard them."
+        message="Continue and discard the unsaved tag changes?"
         confirmLabel="Discard"
         danger
         onConfirm={props.app.confirmPendingAction}
@@ -231,7 +232,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
       <ConfirmDialog
         open={props.app.renumberConfirmOpen()}
         title="Renumber tracks?"
-        message={`Sets Track to 1–${props.app.orderedSelectedPaths().length} and Track Total to ${props.app.orderedSelectedPaths().length} for the ${props.app.orderedSelectedPaths().length} selected tracks, in the order shown in the table — overwriting any existing values.`}
+        message={`Sets Track to 1–${props.app.visibleSelectedPaths().length} and Track Total to ${props.app.visibleSelectedPaths().length} for the selected tracks visible in the table, in the order shown. Existing values will be overwritten.`}
         confirmLabel="Renumber"
         onConfirm={props.app.confirmRenumber}
         onCancel={() => props.app.setRenumberConfirmOpen(false)}

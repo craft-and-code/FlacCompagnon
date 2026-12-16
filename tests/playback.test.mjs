@@ -192,6 +192,23 @@ test("a WebView reload restores retained native mute and volume before Play", as
   );
   f.unmount();
 });
+test("mute and unmute leave a silent PCM volume at zero", async () => {
+  const f = await playbackFixture({ nativeGain: { volume: 0, muted: false } });
+  try {
+    await flushPlayback();
+    f.view.toggleMute();
+    assert.equal(f.view.muted, true);
+    f.view.toggleMute();
+    assert.equal(f.view.muted, false);
+    assert.equal(f.view.volume, 0);
+    assert.deepEqual(
+      f.calls.filter(([name]) => name === "volume" || name === "mute"),
+      [["mute", true], ["mute", false]],
+    );
+  } finally {
+    f.unmount();
+  }
+});
 test("an in-flight native gain read cannot undo newer user edits", async () => {
   const gainGate = deferred();
   const f = await playbackFixture({ gainGate });

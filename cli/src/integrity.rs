@@ -10,6 +10,13 @@ use flaccompagnon_core::{
 
 use crate::{args::Args, display::flac_md5_label, progress, reports};
 
+pub(crate) fn check_failed(status: Option<&FlacMd5Status>) -> bool {
+    matches!(
+        status,
+        Some(FlacMd5Status::Mismatch | FlacMd5Status::Error(_))
+    )
+}
+
 pub(crate) fn run(
     paths: &[PathBuf],
     cached: &BTreeMap<PathBuf, FileAnalysis>,
@@ -42,10 +49,7 @@ pub(crate) fn run(
                 Err(error) => Some(FlacMd5Status::Error(error.to_string())),
             })
         };
-        failed |= matches!(
-            status,
-            Some(FlacMd5Status::Mismatch | FlacMd5Status::Error(_))
-        );
+        failed |= check_failed(status.as_ref());
         println!("  FLAC MD5: {}", flac_md5_label(status.as_ref()));
     }
     if failed {

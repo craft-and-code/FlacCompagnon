@@ -66,17 +66,6 @@ export function usePlaybackControls(props: Options) {
   };
   const toggleMute = () => {
     if (props.current.current?.transport?.mode === "integer") return;
-    if (props.current.current?.transport?.mode !== "dop" && Math.round(volume() * 100) === 0) {
-      volumeEdits.current++;
-      setVolumeState(1);
-      void api.setVolume(1).catch((error) => props.onToast(String(error), "error"));
-      if (muted()) {
-        muteEdits.current++;
-        setMuted(false);
-        void api.setMuted(false).catch((error) => props.onToast(String(error), "error"));
-      }
-      return;
-    }
     muteEdits.current++;
     const next = !muted();
     setMuted(next);

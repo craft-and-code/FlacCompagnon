@@ -108,6 +108,26 @@ fn equally_plausible_tracks_are_left_missing() {
 }
 
 #[test]
+fn two_missing_tracks_never_claim_the_same_destination() {
+    let missing = vec![
+        "/old/Album A/Intro.flac".into(),
+        "/old/Album B/Intro.flac".into(),
+        "/old/Album B/Other.flac".into(),
+    ];
+    let got = match_moved_files(
+        &missing,
+        &paths(&["/new/Album C/Intro.flac", "/new/Album B/Other.flac"]),
+    );
+    assert_eq!(
+        got,
+        vec![Relocation {
+            from: "/old/Album B/Other.flac".into(),
+            to: "/new/Album B/Other.flac".into(),
+        }]
+    );
+}
+
+#[test]
 fn a_windows_report_can_be_relocated_on_another_platform() {
     let missing = vec!["C:\\Music\\Album\\TRACK.FLAC".into()];
     let got = match_moved_files(

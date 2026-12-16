@@ -141,7 +141,7 @@ flaccompagnon [OPTIONS] <FILE|FOLDER>...
 | `1`  | Échec du traitement, de l’écriture du rapport ou d’au moins un fichier audio |
 | `2`  | Arguments de commande invalides                                              |
 
-Une détection d’authenticité ou un événement de clipping ne provoque **pas** le code 1. Un script doit consulter les résultats JSON pour réagir à ces observations. Un rapport peut contenir des lignes en erreur et être écrit avant la sortie avec le code 1. Sa seule existence ne garantit donc pas la réussite.
+Une détection d’authenticité ou un événement de clipping ne provoque **pas** le code 1. Un script doit consulter les résultats JSON pour réagir à ces observations. Un rapport peut être écrit avant une sortie avec le code 1. Une erreur de contrôle d’intégrité FLAC renvoie ce code même quand les autres mesures ont abouti.
 
 ## Compiler et utiliser la bibliothèque Rust
 

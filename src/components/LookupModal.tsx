@@ -19,7 +19,7 @@ export interface LookupModalProps {
   /// Paths in the current selection — drives the single-file/multi-file rules
   /// and the file-name fallback query.
   selectedPaths: string[];
-  /// A MusicBrainz Release ID every tagged file in the selection agrees on, if
+  /// A MusicBrainz Release ID shared by every file in the selection, if
   /// any (e.g. left by Picard) — lets the fuzzy text search be skipped.
   existingReleaseId: string | null;
   /// Current tag panel values, used to prefill the query.
@@ -79,6 +79,7 @@ export function LookupModal(props: LookupModalProps) {
         if (!props.open) return;
         let closed = false;
         lookup.reset();
+        setQuery("");
         setMatchedByExistingId(false);
         setSelectedTrackIndex(null);
         // Already tagged with a MusicBrainz Release ID? Skip the text search and

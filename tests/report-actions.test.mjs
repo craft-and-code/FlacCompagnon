@@ -34,9 +34,9 @@ const deferred = () => {
   });
   return { promise, resolve, reject };
 };
-function fixture() {
+function fixture(additionalPaths = [], guardTagDraft = (run) => run()) {
   const calls = [];
-  let report = { files: [{ path: "/old/song.flac" }] };
+  let report = { files: ["/old/song.flac", ...additionalPaths].map((path) => ({ path })) };
   const replace = () => {
     report = { files: [{ path: "/old/song.flac" }] };
   };
@@ -55,6 +55,7 @@ function fixture() {
       cache: { invalidate: (paths) => calls.push(["invalidate", paths]) },
       selection: { clearSelection: () => calls.push(["clear"]) },
       toastState: { showToast: (...args) => calls.push(["toast", ...args]) },
+      guardTagDraft,
     });
   });
   return { actions, calls, replace, dispose };
@@ -128,6 +129,41 @@ test("a current relocation updates its selected report and refreshes its paths",
     ]);
     assert.equal(f.calls[4][0], "toast");
     assert.match(f.calls[4][1], /Relocated all 1 file/);
+  } finally {
+    f.dispose();
+  }
+});
+
+test("relocation never repoints a missing row at another row's path", async () => {
+  const destination = "/new/song.flac";
+  const f = fixture([destination]);
+  globalThis.__reportNative = {
+    open: async () => "/new",
+    relocatePaths: async () => [{ from: "/old/song.flac", to: destination }],
+  };
+  try {
+    await f.actions.relocateMissing();
+    assert.deepEqual(f.calls, [["toast", "No unambiguous matches under that folder.", "error"]]);
+  } finally {
+    f.dispose();
+  }
+});
+
+test("relocation waiting on a tag draft cannot update a replacement report", async () => {
+  let confirm;
+  const f = fixture([], (run) => {
+    confirm = run;
+  });
+  globalThis.__reportNative = {
+    open: async () => "/new",
+    relocatePaths: async () => [{ from: "/old/song.flac", to: "/new/song.flac" }],
+  };
+  try {
+    await f.actions.relocateMissing();
+    assert.deepEqual(f.calls, []);
+    f.replace();
+    confirm();
+    assert.deepEqual(f.calls, []);
   } finally {
     f.dispose();
   }

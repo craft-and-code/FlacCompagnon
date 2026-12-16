@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { batch, createSignal } from "solid-js";
 // The conversion panel's own session: which tracks/folders were imported
 // into it (entirely separate from the main results table — dropping a file
 // here never analyzes it), the chosen output format/bitrate/copy-others
@@ -21,9 +21,6 @@ import type {
 export interface UseConvertPanelArgs {
   blocked: boolean;
   onToast: (msg: string, kind?: "info" | "error") => void;
-  /// Called right before a batch starts — the caller uses this to pause
-  /// playback, since this hook has no idea whether anything is playing.
-  onBeforeStart: () => void;
 }
 export function useConvertPanel(props: UseConvertPanelArgs) {
   const [panelOpen, setPanelOpen] = createSignal(false);
@@ -40,10 +37,13 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
   const [flacEffort, setFlacEffort] = createSignal<FlacEffort>("balanced");
   const [preserveModtime, setPreserveModtime] = createSignal(false);
   const [copyOthers, setCopyOthers] = createSignal(false);
-  const [importing, setImporting] = createSignal(false);
+  const [pendingImports, setPendingImports] = createSignal(0);
+  const importing = () => pendingImports() > 0;
+  let importGeneration = 0;
   const [busy, setBusy] = createSignal(false);
   const [choosingOutput, setChoosingOutput] = createSignal(false);
-  const canConvert = () => !props.blocked && !busy() && !choosingOutput() && targets().length > 0;
+  const canConvert = () =>
+    !props.blocked && !busy() && !choosingOutput() && !importing() && targets().length > 0;
   const [progressLabel, setProgressLabel] = createSignal("");
   const [progressPercent, setProgressPercent] = createSignal(0);
   const [cancelling, setCancelling] = createSignal(false);
@@ -65,38 +65,33 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
   /// album), and left the tracks inside it unselectable and unremovable
   /// individually. Everything in `targets` is therefore a real file.
   const addTargets = async (paths: string[]) => {
-    if (paths.length === 0) return;
-    // Walking a deep folder takes long enough to notice, and until it
-    // returns nothing on screen has changed — which reads as a drop the app
-    // missed. `importing` gives the drop zone something to say meanwhile.
-    setImporting(true);
-    let files: ConvertSource[];
+    if (paths.length === 0 || busy()) return;
+    const generation = importGeneration;
+    setPendingImports((count) => count + 1);
     try {
-      files = await api.listConvertSources(paths);
-    } catch (e) {
-      props.onToast(String(e), "error");
-      return;
-    } finally {
-      setImporting(false);
-    }
-    if (files.length === 0) {
-      props.onToast("No supported audio files in what you dropped.", "error");
-      return;
-    }
-    setTargets((prev) => {
-      const next = [...prev];
-      const known = new Set(prev.map((t) => t.path));
-      // Re-importing the same file keeps the base it first arrived with,
-      // rather than letting a later, differently-rooted drop silently move
-      // where its output lands.
-      for (const f of files) {
-        if (!known.has(f.path)) {
-          known.add(f.path);
-          next.push(f);
-        }
+      const files = await api.listConvertSources(paths);
+      if (generation !== importGeneration) return;
+      if (files.length === 0) {
+        props.onToast("No supported audio files in what you dropped.", "error");
+        return;
       }
-      return next;
-    });
+      setTargets((prev) => {
+        const next = [...prev];
+        const known = new Set(prev.map((track) => track.path));
+        // Re-importing a listed track keeps the output layout it already has.
+        for (const file of files) {
+          if (!known.has(file.path)) {
+            known.add(file.path);
+            next.push(file);
+          }
+        }
+        return next;
+      });
+    } catch (error) {
+      if (generation === importGeneration) props.onToast(String(error), "error");
+    } finally {
+      if (generation === importGeneration) setPendingImports((count) => count - 1);
+    }
   };
   const removeTarget = (path: string) => {
     setTargets((prev) => prev.filter((t) => t.path !== path));
@@ -108,8 +103,13 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
     });
   };
   const clearTargets = () => {
-    setTargets([]);
-    setSelected(new Set<string>());
+    // A folder walk from before Clear must not repopulate the list.
+    importGeneration++;
+    batch(() => {
+      setPendingImports(0);
+      setTargets([]);
+      setSelected(new Set<string>());
+    });
   };
   const toggleSelected = (path: string) => {
     setSelected((prev) => {
@@ -167,7 +167,10 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
       props.onToast("Wait for the current batch before converting.", "error");
       return;
     }
-    props.onBeforeStart();
+    if (importing()) {
+      props.onToast("Wait for the track import to finish before converting.", "error");
+      return;
+    }
     setBusy(true);
     setCancelling(false);
     setProgressLabel("Converting…");

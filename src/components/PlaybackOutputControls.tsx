@@ -19,6 +19,29 @@ export function PlaybackOutputControls(props: Props) {
       props.settings.device_id != null &&
       !props.devices.some((device) => device.id === props.settings.device_id),
   );
+  const selectDevice = (value: string) => {
+    const deviceId = value || null;
+    if (deviceId === props.settings.device_id) return;
+    props.onChange({ ...props.settings, device_id: deviceId, dop_compatible: false });
+  };
+  const deviceOptions = (placeholder: string) => (
+    <>
+      <option value="" selected={props.settings.device_id == null}>
+        {placeholder}
+      </option>
+      {missing() && (
+        <option value={props.settings.device_id ?? ""} selected disabled>
+          Saved DAC unavailable
+        </option>
+      )}
+      {/* Bind options too: an asynchronously replaced list must retain the saved DAC. */}
+      {props.devices.map((device) => (
+        <option value={device.id} selected={device.id === props.settings.device_id}>
+          {device.name}
+        </option>
+      ))}
+    </>
+  );
   return (
     <div class="playback-output-controls">
       <label>
@@ -51,28 +74,9 @@ export function PlaybackOutputControls(props: Props) {
               aria-label="DoP DAC"
               value={props.settings.device_id ?? ""}
               disabled={props.loading}
-              onInput={(event) =>
-                props.onChange({
-                  ...props.settings,
-                  device_id: event.target.value || null,
-                  dop_compatible: false,
-                })
-              }
+              onInput={(event) => selectDevice(event.target.value)}
             >
-              <option value="" selected={props.settings.device_id == null}>
-                Select a DoP-compatible DAC
-              </option>
-              {missing() && (
-                <option value={props.settings.device_id ?? ""} selected disabled>
-                  Saved DAC unavailable
-                </option>
-              )}
-              {/* Bind options too: an asynchronously replaced list must retain the saved DAC. */}
-              {props.devices.map((device) => (
-                <option value={device.id} selected={device.id === props.settings.device_id}>
-                  {device.name}
-                </option>
-              ))}
+              {deviceOptions("Select a DoP-compatible DAC")}
             </select>
           </label>
           <Button
@@ -107,14 +111,10 @@ export function PlaybackOutputControls(props: Props) {
             <select
               aria-label="Integer PCM output"
               value={props.settings.device_id ?? ""}
-              onInput={(e) =>
-                props.onChange({ ...props.settings, device_id: e.target.value || null })
-              }
+              disabled={props.loading}
+              onInput={(event) => selectDevice(event.target.value)}
             >
-              <option value="">Select an explicit output</option>
-              {props.devices.map((d) => (
-                <option value={d.id}>{d.name}</option>
-              ))}
+              {deviceOptions("Select an explicit output")}
             </select>
           </label>
           <Button onClick={props.onRefresh} disabled={props.loading}>

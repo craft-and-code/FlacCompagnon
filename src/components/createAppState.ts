@@ -41,7 +41,7 @@ export function createAppState() {
     hasResults,
     selectedTagSets,
     selectedFormats,
-    orderedSelectedPaths,
+    visibleSelectedPaths,
   } = createWorkspace(toastState);
   const discogsCredential = useDiscogsCredential(
     () => (message) => toastState.showToast(message, "error"),
@@ -59,6 +59,7 @@ export function createAppState() {
   const spectrogram = useSpectrogramSettings();
   const {
     pendingAction,
+    guardTagDraft,
     setPendingAction,
     guardedSelectRow,
     guardedSelectAll,
@@ -79,6 +80,7 @@ export function createAppState() {
     cache,
     selection,
     toastState,
+    guardTagDraft,
   });
   // `displayedPaths`, not `orderedPaths`: both the natural end-of-track
   // auto-advance and the footer's transport buttons should walk the table
@@ -167,9 +169,7 @@ export function createAppState() {
     get onAnalyze() {
       return analysis.analyze;
     },
-    get onLoadReport() {
-      return analysis.loadReport;
-    },
+    onLoadReport: (path) => guardTagDraft(() => void analysis.loadReport(path)),
     get onImportForConvert() {
       return convert.addTargets;
     },
@@ -190,6 +190,7 @@ export function createAppState() {
     guardedSelectRow,
     guardedSelectAll,
     guardedDeselectAll,
+    guardTagDraft,
     resetSearch: () => setSearchQuery(""),
   });
   const menuActions = createMemo(() => ({
@@ -219,7 +220,7 @@ export function createAppState() {
   });
   const confirmRenumber = () => {
     setRenumberConfirmOpen(false);
-    void renumberTracks.renumber(orderedSelectedPaths());
+    void renumberTracks.renumber(visibleSelectedPaths());
   };
   // Batch path, selection and cache changes before pruning can retire the old identity.
   const renameFileState = useRenameFile({
@@ -293,7 +294,7 @@ export function createAppState() {
     confirmPendingAction,
     setPendingAction,
     renumberConfirmOpen,
-    orderedSelectedPaths,
+    visibleSelectedPaths,
     confirmRenumber,
   };
 }
