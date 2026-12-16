@@ -1,6 +1,5 @@
-import { createMemo } from "solid-js";
-// Everything that writes a file the user picked a location for: the CSV/JSON
-// report and the M3U playlist.
+import { createMemo, createSignal } from "solid-js";
+// Writes reports and playlists to the chosen destination or the opened report.
 //
 // Report saving is two backend commands rather than one that always writes
 // both, so the menu's standalone "Export CSV"/"Export JSON" can produce a
@@ -12,6 +11,7 @@ import { commonDir, pathSeparator, playlistNameFrom, reportNameFrom } from "../f
 import type { FileAnalysis, FolderReport, PlaylistEntry, PlaylistFormat, TagSet } from "../types";
 export interface UseExportsArgs {
   report: FolderReport | null;
+  reportPath: string | null;
   /// The table's sort order, including rows hidden by a filter.
   orderedFiles: FileAnalysis[];
   targets: string[];
@@ -20,9 +20,22 @@ export interface UseExportsArgs {
   onToast: (msg: string, kind?: "info" | "error") => void;
 }
 export function useExports(props: UseExportsArgs) {
+  const [exporting, setExporting] = createSignal(false);
+  // Toolbar and native menu actions can target the same report. Hold the
+  // write through both formats of Save so their snapshots cannot interleave.
+  const withExport = <Args extends unknown[]>(write: (...args: Args) => Promise<void>) =>
+    async (...args: Args) => {
+      if (props.busy || exporting()) return;
+      setExporting(true);
+      try {
+        await write(...args);
+      } finally {
+        setExporting(false);
+      }
+    };
   /// Snapshot the entire list in export order. `null` means there is no report to save.
   const reportToSave = (): FolderReport | null => {
-    if (props.busy || !props.report) return null;
+    if (!props.report) return null;
     return { ...props.report, files: [...props.orderedFiles] };
   };
   const defaultPath = (name: string): string => {
@@ -82,7 +95,7 @@ export function useExports(props: UseExportsArgs) {
   /// title/artist from the tag cache — falling back to the plain file name for
   /// anything untagged, same as any player would.
   const exportPlaylist = async (format: PlaylistFormat) => {
-    if (props.busy || !props.report) return;
+    if (!props.report) return;
     // Capture order and metadata before the native destination picker yields to other actions.
     const entries: PlaylistEntry[] = props.orderedFiles.map((file) => {
       const tags = props.tags.get(file.path);
@@ -111,9 +124,22 @@ export function useExports(props: UseExportsArgs) {
       props.onToast(String(e), "error");
     }
   };
+  const updateLoadedReport = async () => {
+    const dest = props.reportPath;
+    const payload = reportToSave();
+    if (!dest || !payload) return;
+    try {
+      await api.saveReportJson(dest, payload);
+      props.onToast("Report updated.");
+    } catch (error) {
+      props.onToast(String(error), "error");
+    }
+  };
   return {
-    saveReport,
-    exportReport,
-    exportPlaylist,
+    exporting,
+    saveReport: withExport(saveReport),
+    exportReport: withExport(exportReport),
+    exportPlaylist: withExport(exportPlaylist),
+    updateLoadedReport: withExport(updateLoadedReport),
   };
 }

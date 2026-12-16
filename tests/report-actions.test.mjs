@@ -17,7 +17,7 @@ const actual = await loadSolid(
             loader: "js",
             contents:
               path === "../api"
-                ? "export const relocatePaths = (...args) => globalThis.__reportNative.relocatePaths(...args); export const saveReportJson = async () => {};"
+                ? "export const relocatePaths = (...args) => globalThis.__reportNative.relocatePaths(...args);"
                 : "export const open = (...args) => globalThis.__reportNative.open(...args);",
           }));
         },
@@ -55,7 +55,6 @@ function fixture(additionalPaths = [], guardTagDraft = (run) => run()) {
         analyze: async (paths) => calls.push(["analyze", paths]),
       },
       busy: () => busy,
-      filesInTableOrder: () => report.files,
       presence: { missing, refresh: () => calls.push(["refresh"]) },
       cache: { invalidate: (paths) => calls.push(["invalidate", paths]) },
       selection: { clearSelection: () => calls.push(["clear"]) },

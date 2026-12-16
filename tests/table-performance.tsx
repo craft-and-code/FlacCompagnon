@@ -71,6 +71,7 @@ function Fixture() {
     <div id="app" style={{ width: width ? `${width}px` : undefined }}>
       <TopBar
         busy={false}
+        exportBusy={false}
         hasReport
         selectionEnabled
         searchQuery={query()}

@@ -1,4 +1,4 @@
-import { createEffect, createSignal, on, onCleanup } from "solid-js";
+import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 // Online lookup pop-in (MusicBrainz + Discogs). Only ever runs on the tag
 // panel's explicit "Search online" click, never automatically.
 //
@@ -48,6 +48,7 @@ export function LookupModal(props: LookupModalProps) {
   const [matchedByExistingId, setMatchedByExistingId] = createSignal(false);
   const [selectedTrackIndex, setSelectedTrackIndex] = createSignal<number | null>(null);
   const lookup = useLookup(() => props.discogsCredential);
+  const selectionKey = createMemo(() => JSON.stringify(props.selectedPaths));
   const runSearch = async (q: string) => {
     const partialFailure = await lookup.search(q);
     if (partialFailure?.isCurrent()) props.onToast(partialFailure.message, "error");
@@ -69,14 +70,18 @@ export function LookupModal(props: LookupModalProps) {
     setQuery(guessed);
     if (guessed) lookup.setStatus("Guessed from the file name — check it before searching.");
   };
-  // Opening starts a fresh session. Deliberately keyed on `open` alone: the
-  // prefill sources are read once at open time, so editing the tag fields
-  // behind an open pop-in can't retrigger a search.
+  // Keep the lookup tied to the tracks it opened for. Tag changes on those
+  // tracks do not restart the lookup, but loading another report can prune
+  // the selection even while the dialog is open.
   createEffect(
     on(
-      () => [props.open],
-      () => {
-        if (!props.open) return;
+      () => [props.open, selectionKey()] as const,
+      ([open, paths], previous) => {
+        if (!open) return;
+        if (previous?.[0] && paths !== previous[1]) {
+          props.onClose();
+          return;
+        }
         let closed = false;
         lookup.reset();
         setQuery("");

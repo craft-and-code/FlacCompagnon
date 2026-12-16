@@ -64,7 +64,7 @@ export async function searchLookupProviders(
   }
   const musicbrainz = read("MusicBrainz", () => providers.lookupMusicbrainz(query));
   const discogs = (async () => {
-    if (await readyForLookup().catch(() => false)) {
+    if ((await readyForLookup().catch(() => false)) && (progress?.isCurrent() ?? true)) {
       await read("Discogs", () => providers.lookupDiscogs(query));
     }
   })();
@@ -75,9 +75,11 @@ export async function lookupCandidateDetail(
   candidate: LookupCandidate,
   readyForLookup: () => Promise<boolean>,
   providers: LookupProviders,
+  isCurrent?: () => boolean,
 ): Promise<LookupRelease> {
   if (candidate.source === "MusicBrainz") return providers.lookupMusicbrainzDetail(candidate.id);
   const configured = await readyForLookup().catch(() => false);
+  if (isCurrent && !isCurrent()) throw new Error("Lookup was superseded.");
   if (!configured)
     throw new Error(
       "Discogs is unavailable. Save a token in system credential storage, then retry.",

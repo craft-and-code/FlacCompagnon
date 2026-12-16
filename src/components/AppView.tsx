@@ -31,6 +31,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
     <div id="app">
       <TopBar
         busy={props.app.appBusy()}
+        exportBusy={props.app.exports.exporting()}
         hasReport={props.app.hasResults()}
         selectionEnabled={props.app.canSelectResults()}
         searchQuery={props.app.searchQuery()}
@@ -58,7 +59,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         missingCount={props.app.presence.missing.size}
         onRelocateMissing={() => void props.app.relocateMissing()}
         canUpdateReport={props.app.analysis.reportPath != null}
-        onUpdateReport={() => void props.app.updateLoadedReport()}
+        onUpdateReport={() => void props.app.exports.updateLoadedReport()}
       />
 
       <div class="main-row">

@@ -114,10 +114,9 @@ export function createAppState() {
   const convert = createConversionSession(playback, toastState, listBusy);
   // Pointer overlays do not intercept native menu events or keyboard input.
   const appBusy = createMemo(() => listBusy() || convert.busy);
-  const { relocateMissing, updateLoadedReport, pickFolder } = createReportActions({
+  const { relocateMissing, pickFolder } = createReportActions({
     analysis,
     busy: appBusy,
-    filesInTableOrder,
     presence,
     cache,
     selection,
@@ -165,6 +164,9 @@ export function createAppState() {
   const exports = useExports({
     get report() {
       return analysis.report;
+    },
+    get reportPath() {
+      return analysis.reportPath;
     },
     get orderedFiles() {
       return filesInTableOrder();
@@ -283,7 +285,6 @@ export function createAppState() {
     convert,
     presence,
     relocateMissing,
-    updateLoadedReport,
     tagPanelRef,
     selectedTagSets,
     selectedFormats,

@@ -60,11 +60,11 @@ Changes remain pending until you select **Save**. **Reset** discards the draft, 
 
 ### Look up tags online
 
-Applying a release stages the album title, album artist, year and front cover when available. It preserves each track’s artist, track total and other picture roles. Select one file and pick a track from the release to fill its title and, when available, its track number. FlacCompagnon opens a saved MusicBrainz release directly when all selected files share its ID.
+Applying a release stages the album title, album artist, year and front cover when available. It preserves each track’s artist, track total and other picture roles. Select one file and pick a track from the release to fill its title and, when available, its track number. FlacCompagnon opens a saved MusicBrainz release directly when all selected files share its ID. Changing the selection closes the lookup so that its result stays tied to the tracks it was opened for.
 
 **Search online** searches MusicBrainz without a key. To include Discogs, open **Discogs token** in the search pop-in, enter a personal access token from Discogs settings and select **Save token**. The saved token lives in macOS Keychain, Windows Credential Manager or Linux Secret Service; the input never displays an existing secret. Linux needs an unlocked Secret Service provider.
 
-**Forget token** removes the app's saved credential. To revoke the token itself, use Discogs settings. MusicBrainz remains available if the credential store is locked or unavailable.
+**Forget token** removes the app's saved credential. To revoke the token itself, use Discogs settings. MusicBrainz remains available if the credential store is locked or unavailable. Closing or replacing a lookup while it is still waiting for the store cancels the pending Discogs request.
 
 Tokens saved by older versions migrate automatically at startup. A failed migration keeps a recovery copy only in memory for the current session: unlock the system store and select **Retry secure storage** before closing the app. If browser cleanup fails, the panel warns that an old plaintext copy may remain; **Forget token** stays incomplete until cleanup succeeds. Removing the active browser entry cannot erase copies in older backups.
 
@@ -110,7 +110,7 @@ Enter several words to keep tracks containing each word in one piece of informat
 
 ## Save and resume later
 
-Use **Save…** to save a CSV and a JSON report. If the CSV is saved and the JSON export fails, FlacCompagnon reports both outcomes. The JSON keeps analysis results and the displayed track order; you can drop it back into FlacCompagnon later without running the analysis again. If a saved report fails to open, the current list and the error message stay visible.
+Use **Save…** to save a CSV and a JSON report. Report updates and exports run one at a time so their writes cannot overlap. If the CSV is saved and the JSON export fails, FlacCompagnon reports both outcomes. The JSON keeps analysis results and the displayed track order; you can drop it back into FlacCompagnon later without running the analysis again. If a saved report fails to open, the current list and the error message stay visible.
 
 Extended M3U keeps tag labels on one line and uses the filename when the title tag is empty. If a file path contains a line break, FlacCompagnon reports it and preserves any existing playlist at the destination.
 

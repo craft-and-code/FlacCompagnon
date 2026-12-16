@@ -82,8 +82,8 @@ export function useLookup(credential: Accessor<DiscogsCredential>) {
     setSearching(false);
     setStatusState({ msg: "", kind: "info" });
     setLoading({ on: true, label: "Loading track list…" });
-    const result = await requests.current.run(() =>
-      lookupCandidateDetail(candidate, credential().readyForLookup, api),
+    const result = await requests.current.run((isCurrent) =>
+      lookupCandidateDetail(candidate, credential().readyForLookup, api, isCurrent),
     );
     if (result.status === "superseded" || !result.isCurrent()) return false;
     setLoading({ on: false, label: "" });

@@ -18,6 +18,7 @@ import { IconButton } from "./IconButton";
 import "./TopBar.css";
 export interface TopBarProps {
   busy: boolean;
+  exportBusy: boolean;
   hasReport: boolean;
   selectionEnabled: boolean;
   searchQuery: string;
@@ -147,7 +148,7 @@ export function TopBar(props: TopBarProps) {
         icon={<ListMusic size={19} strokeWidth={1.6} />}
         title="Export playlist…"
         class="topbar-toolbtn"
-        disabled={props.busy || !props.hasReport}
+        disabled={props.busy || props.exportBusy || !props.hasReport}
         onClick={props.onExportPlaylist}
       />
       <IconButton
@@ -188,7 +189,7 @@ export function TopBar(props: TopBarProps) {
           icon={<Save size={16} strokeWidth={1.7} />}
           title="Write the current listing back over the report it was loaded from"
           class="topbar-toolbtn"
-          disabled={props.busy}
+          disabled={props.busy || props.exportBusy}
           onClick={props.onUpdateReport}
         />
       )}
@@ -209,7 +210,11 @@ export function TopBar(props: TopBarProps) {
         <Button disabled={props.busy} onClick={props.onPick} tone="primary">
           Add titles…
         </Button>
-        <Button disabled={props.busy || !props.hasReport} onClick={props.onSave} tone="secondary">
+        <Button
+          disabled={props.busy || props.exportBusy || !props.hasReport}
+          onClick={props.onSave}
+          tone="secondary"
+        >
           Save…
         </Button>
         <Button

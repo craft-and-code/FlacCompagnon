@@ -53,7 +53,7 @@ document.elementFromPoint = (x) =>
   );
 const calls = [],
   listeners = new Map();
-let conversionResult, jsonExportError, convertImportGates;
+let conversionResult, jsonExportError, jsonExportGate, convertImportGates;
 let trackTags, lookupCandidates, lookupRelease, coverExtraction, tagWriteResult;
 let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, spectrogramResult;
 let albumGate, albumResult;
@@ -167,6 +167,7 @@ const native = {
         return { path, file_name: `${args.newStem}.flac` };
       }
       case "save_report_json":
+        await jsonExportGate;
         if (jsonExportError) throw jsonExportError;
         return args.dest;
       case "read_cover_image":
@@ -252,6 +253,7 @@ async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   conversionResult = null;
   convertImportGates = new Map();
   jsonExportError = null;
+  jsonExportGate = undefined;
   saveResult = null;
   lastSaveOptions = undefined;
   analysisGate = undefined;
@@ -1496,6 +1498,39 @@ test("one tagged track does not imply a common MusicBrainz release for a selecti
   }
 });
 
+test("replacing a report closes the online result when the selection shrinks", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  try {
+    lookupCandidates = [onlineAlbum];
+    lookupRelease = { ...onlineAlbum, tracks: [], cover: null };
+    await drop(["/fixture"]);
+    click(button("Select all tracks"));
+    await tick();
+    click(button("Search online…"));
+    await tick();
+    click(root.querySelector(".lookup-candidate"));
+    await tick();
+    assert.ok(button("Apply to tag panel"));
+
+    await drop(["/fixture/same-selection.json"]);
+    assert.ok(button("Apply to tag panel"));
+    assert.equal(calls.filter(([command]) => command === "lookup_musicbrainz").length, 1);
+
+    files = [files[1]];
+    await drop(["/fixture/replacement.json"]);
+
+    assert.ok(root.querySelector(".tag-panel"));
+    assert.deepEqual([...root.querySelectorAll("tr.selected")].map((row) => row.dataset.path), [
+      files[0].path,
+    ]);
+    assert.equal(root.querySelector(".lookup-inner"), null);
+    assert.equal(button("Save").disabled, true);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("going back from a saved MusicBrainz release uses the current selection's query", async () => {
   const dispose = await appFixture({ fileCount: 2 });
   try {
@@ -2383,6 +2418,43 @@ test("a failed native save dialog shows the error before any report is written",
   }
 });
 
+test("an in-place report update prevents overlapping writes from toolbar and native menu", async () => {
+  const dispose = await appFixture();
+  let finishUpdate;
+  try {
+    await drop(["/fixture/report.json"]);
+    const update = button("Write the current listing back over the report it was loaded from");
+    const writes = () => calls.filter(([command]) => command.startsWith("save_report_"));
+    jsonExportGate = new Promise((resolve) => (finishUpdate = resolve));
+    saveResult = "/fixture/report.json";
+    click(update);
+    await tick();
+    assert.equal(writes().length, 1);
+
+    click(update);
+    click(button("Save…"));
+    for (const listener of listeners.get("menu://action") ?? []) {
+      listener({ payload: "export_json" });
+    }
+    await tick();
+    assert.equal(writes().length, 1);
+    assert.equal(update.disabled, true);
+    assert.equal(button("Save…").disabled, true);
+
+    finishUpdate();
+    await tick();
+    assert.equal(update.disabled, false);
+    click(update);
+    await tick();
+    assert.equal(writes().length, 2);
+  } finally {
+    finishUpdate?.();
+    await tick();
+    dispose();
+    await tick();
+  }
+});
+
 test("combined report export acknowledges the saved CSV if JSON export fails", async () => {
   const dispose = await appFixture();
   try {
@@ -2446,6 +2518,7 @@ test("a native export captures manual order before the destination picker yields
     reorder = setOrder;
     return actual.useExports({
       report: { root: "/fixture", files: before, has_flac: true },
+      reportPath: null,
       get orderedFiles() {
         return order();
       },

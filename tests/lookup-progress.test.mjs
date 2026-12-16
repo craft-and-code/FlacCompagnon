@@ -146,6 +146,42 @@ test("Reset suppresses every late provider notification and the final search res
   assert.deepEqual(f.progress, []);
 });
 
+test("closing the lookup before Discogs readiness does not send the old query", async () => {
+  const f = fixture();
+  const search = f.search();
+  f.requests.cancel();
+  f.ready.resolve(true);
+  f.musicbrainz.resolve([]);
+  f.discogs.resolve([]);
+
+  assert.equal((await search).status, "superseded");
+  assert.deepEqual(f.calls, [["MusicBrainz", "album"]]);
+});
+
+test("a retired Discogs detail does not start after credential storage becomes available", async () => {
+  const f = fixture();
+  const detail = f.requests.run((isCurrent) =>
+    lookupCandidateDetail(
+      candidate("Discogs", "123"),
+      () => f.ready.promise,
+      {
+        ...f.providers,
+        lookupDiscogsDetail(id) {
+          f.calls.push(["Discogs detail", id]);
+          return f.detail.promise;
+        },
+      },
+      isCurrent,
+    ),
+  );
+  f.requests.cancel();
+  f.ready.resolve(true);
+  f.detail.resolve({ title: "Retired album" });
+
+  assert.equal((await detail).status, "superseded");
+  assert.deepEqual(f.calls, []);
+});
+
 test("a newer search keeps its results when both old provider responses arrive later", async () => {
   const f = fixture();
   const old = f.search();
