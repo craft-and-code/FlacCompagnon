@@ -51,6 +51,25 @@ export function albumLoudnessByPath(files: FileAnalysis[]): Map<string, AlbumLou
   return values;
 }
 
+/** Keep the original programme evidence if another measured member is still listed. */
+export function removeRowsKeepingAlbumEvidence(files: FileAnalysis[], removedPaths: Set<string>) {
+  const remaining = files.filter(({ path }) => !removedPaths.has(path));
+  const detached = files.filter((file) => removedPaths.has(file.path) && file.album_loudness != null);
+  if (!detached.length || !remaining.length) return remaining;
+
+  const rows = new Map(remaining.map((file) => [file.path, file]));
+  for (const { album_loudness: evidence } of detached) {
+    for (const path of albumEvidencePaths(evidence) ?? []) {
+      const row = rows.get(path);
+      if (row && !albumEvidencePaths(row.album_loudness)) {
+        rows.set(path, { ...row, album_loudness: evidence });
+        break;
+      }
+    }
+  }
+  return [...rows.values()];
+}
+
 /** Update display paths while retaining the original measured file identities. */
 export function repointAlbumEvidencePaths(value: unknown, moves: ReadonlyMap<string, string>): unknown {
   if (typeof value !== "object" || value === null) return value;

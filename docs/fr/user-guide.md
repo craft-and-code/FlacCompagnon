@@ -34,7 +34,7 @@ Pour comprendre une colonne, ouvrez l’article correspondant dans la section [A
 
 Choisissez **Analysis → Measure Album Loudness**. Sélectionnez une ou plusieurs pistes pour mesurer leurs albums. Sans sélection, la commande mesure tous les albums de la liste. Elle prend en compte toutes les pistes présentes dans la liste pour chaque dossier d’album, y compris les sous-dossiers de disques numérotés. Importez toutes les pistes de l’album avant de le mesurer pour Phémios.
 
-La colonne **Album LUFS** affiche la mesure sur chacune des pistes qu’elle couvre. Un tiret indique qu’aucune valeur d’album n’est disponible pour la piste. Vous pouvez trier ou filtrer la liste selon cette valeur.
+La colonne **Album LUFS** affiche la mesure sur chacune des pistes qu’elle couvre. Un tiret indique qu’aucune valeur d’album n’est disponible pour la piste. Vous pouvez trier ou filtrer la liste selon cette valeur. Le retrait d’une ligne conserve la mesure sur les autres pistes qu’elle couvre.
 
 Vous pouvez sélectionner des pistes et consulter leurs tags pendant la mesure. **Cancel album measurement** conserve les albums déjà mesurés pendant cette opération. Utilisez **Save…** ou **File → Export → JSON** pour garder les mesures dans le rapport.
 

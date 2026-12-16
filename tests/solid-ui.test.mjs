@@ -1724,6 +1724,46 @@ test("bulk selection keeps mixed compilation state and serializes only the expli
   }
 });
 
+test("removing the row that holds album evidence keeps it on a remaining member", async () => {
+  const dispose = await appFixture();
+  try {
+    const members = files.slice(0, 2).map((file) => file.path);
+    const proof = {
+      version: 1,
+      files: members.map((path) => ({ path })),
+      source_paths: members,
+      measurement: { integrated_lufs: -19, true_peak: 0.6 },
+    };
+    files[0] = { ...files[0], album_loudness: proof };
+    files[1] = {
+      ...files[1],
+      album_loudness: { version: 1, complete: false, error: "Previous measurement failed" },
+    };
+    await drop(["/fixture/report.json"]);
+    const rows = () => [...root.querySelectorAll("tr[data-path]")];
+    const column = [...root.querySelectorAll(".results th")].findIndex(
+      (header) => header.textContent.trim() === "Album LUFS",
+    );
+    assert.ok(column >= 0);
+    assert.deepEqual(rows().map((row) => row.cells[column].textContent), ["-19.0", "-19.0", "—"]);
+
+    click(rows()[0].querySelector(".rowdel button"));
+    await tick();
+    assert.deepEqual(rows().map((row) => row.cells[column].textContent), ["-19.0", "—"]);
+
+    saveResult = "/fixture/remaining.csv";
+    click(button("Save…"));
+    await tick();
+    const saved = calls.find(([name]) => name === "save_report_json")[1].report.files;
+    assert.equal(saved[0].path, members[1]);
+    assert.deepEqual(saved[0].album_loudness, proof);
+    assert.equal(saved[1].album_loudness, undefined);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("renaming a track preserves its selection, tags and historical album loudness in exports", async () => {
   const dispose = await appFixture();
   try {

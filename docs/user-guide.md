@@ -34,7 +34,7 @@ To understand a column, open its article in [Analyses](index.md). Every article 
 
 Choose **Analysis → Measure Album Loudness**. Selecting tracks chooses their albums. With no selection, the command measures every album in the list. Each measurement uses all listed tracks in the album’s folder, including those in numbered disc subfolders. Import every track before measuring an album for use in Phémios.
 
-The **Album LUFS** column shows the measurement on each track it covers. It shows a dash when a track has no album reading. You can sort or filter by the album value.
+The **Album LUFS** column shows the measurement on each track it covers. It shows a dash when a track has no album reading. You can sort or filter by the album value. Removing a track from the list keeps the measurement on its remaining tracks.
 
 You can select tracks and inspect their tags during the measurement. **Cancel album measurement** keeps the albums already measured in this run. Use **Save…** or **File → Export → JSON** to keep the measurement with the report.
 

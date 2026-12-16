@@ -92,6 +92,49 @@ fn omitted_loudness_and_failed_members_do_not_create_partial_album_evidence() {
 }
 
 #[test]
+fn csv_uses_album_source_aliases_and_prefers_current_complete_evidence() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.wav");
+    wave(&track, 0.1);
+    let mut current = crate::analyze_file(&track, &Default::default());
+    let current_path = current.path.clone();
+    let actual_stamped_path = dir.path().join("canonical.wav");
+    current.album_loudness = Some(serde_json::json!({
+        "measurement": {"integrated_lufs": -18.5},
+        "files": [{"path": actual_stamped_path}],
+        "source_paths": [current_path],
+    }));
+
+    let mut canonical = current.clone();
+    canonical.path = actual_stamped_path.to_str().unwrap().into();
+    canonical.album_loudness = None;
+    let mut historical = current.clone();
+    historical.path = dir.path().join("historical.wav").to_str().unwrap().into();
+    historical.album_loudness = Some(serde_json::json!({
+        "measurement": {"integrated_lufs": -22.0},
+        "files": [{"path": canonical.path}, {"path": historical.path}],
+        "source_paths": [current_path, historical.path],
+        "historical": true,
+    }));
+    let mut failed = current.clone();
+    failed.path = dir.path().join("failed.wav").to_str().unwrap().into();
+    failed.album_loudness = Some(serde_json::json!({
+        "measurement": {"integrated_lufs": -55.0},
+        "files": [{"path": failed.path}],
+        "complete": false,
+    }));
+
+    let report = crate::folder_report(dir.path(), vec![current, canonical, historical, failed]);
+    let csv = crate::report::build_csv(&report);
+    let album_values: Vec<_> = csv
+        .lines()
+        .skip(1)
+        .map(|row| row.rsplit(',').next().unwrap())
+        .collect();
+    assert_eq!(album_values, ["-18.5", "", "-22.0", ""]);
+}
+
+#[test]
 fn a_new_track_at_a_relocated_path_does_not_inherit_the_historical_album_level() {
     let dir = tempfile::tempdir().unwrap();
     let original = dir.path().join("original.wav");

@@ -1,6 +1,6 @@
 import { batch, createMemo, createSignal } from "solid-js";
 // Manual display order drives exports and stays independent of path sorting.
-import { repointAlbumEvidencePaths } from "../albumEvidence";
+import { removeRowsKeepingAlbumEvidence, repointAlbumEvidencePaths } from "../albumEvidence";
 import * as api from "../api";
 import { baseName } from "../format";
 import type {
@@ -213,8 +213,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
   const removeFiles = (paths: string[]) => {
     const current = report();
     if (!current || paths.length === 0) return;
-    const toRemove = new Set(paths);
-    const files = current.files.filter((f) => !toRemove.has(f.path));
+    const files = removeRowsKeepingAlbumEvidence(current.files, new Set(paths));
     applyReport({ ...current, files, has_flac: files.some((f) => f.flac_md5 != null) }, targets());
   };
   const removeFile = (path: string) => removeFiles([path]);

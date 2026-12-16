@@ -2,7 +2,7 @@
 use crate::{AnalysisSelection, FileAnalysis};
 use aede_audio::loudness::ProgrammeCache;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap},
     path::{Path, PathBuf},
 };
 /// Album report grouping: numbered CD/Disc/Disk folders share their parent.
@@ -104,29 +104,42 @@ fn check_cancelled(cancelled: &dyn Fn() -> bool) -> Result<(), String> {
     }
 }
 
+/// Use the report's row paths; older reports only have canonical member paths.
+fn display_paths(proof: &serde_json::Value) -> Option<Vec<&str>> {
+    let members = proof["files"].as_array()?;
+    let paths = match proof.get("source_paths") {
+        Some(aliases) => aliases
+            .as_array()?
+            .iter()
+            .map(serde_json::Value::as_str)
+            .collect::<Option<Vec<_>>>()?,
+        None => members
+            .iter()
+            .map(|member| member["path"].as_str())
+            .collect::<Option<Vec<_>>>()?,
+    };
+    (!paths.is_empty() && paths.len() == members.len() && paths.iter().all(|path| !path.is_empty()))
+        .then_some(paths)
+}
+
 /// Historical display only; source freshness is checked by Aède's shared report admission.
-pub(crate) fn integrated_by_source(
-    files: &[FileAnalysis],
-) -> std::collections::HashMap<std::path::PathBuf, f64> {
-    let mut values = std::collections::HashMap::new();
+pub(crate) fn integrated_by_source(files: &[FileAnalysis]) -> HashMap<PathBuf, f64> {
+    let mut values = HashMap::new();
     for proof in files.iter().filter_map(|f| f.album_loudness.as_ref()) {
+        if proof.get("error").is_some() || proof["complete"].as_bool() == Some(false) {
+            continue;
+        }
         let Some(lufs) = proof["measurement"]["integrated_lufs"].as_f64() else {
             continue;
         };
-        let Some(members) = proof["files"].as_array() else {
+        let Some(paths) = display_paths(proof) else {
             continue;
         };
-        // Relocation aliases identify the current rows of an old measurement.
-        // Another recording may now occupy one of the original measured paths.
-        if proof["historical"].as_bool() != Some(true) {
-            for member in members {
-                if let Some(path) = member["path"].as_str() {
-                    values.insert(path.into(), lufs);
-                }
-            }
-        }
-        if let Some(aliases) = proof["source_paths"].as_array() {
-            for path in aliases.iter().filter_map(|v| v.as_str()) {
+        let historical = proof["historical"].as_bool() == Some(true);
+        for path in paths {
+            if historical {
+                values.entry(path.into()).or_insert(lufs);
+            } else {
                 values.insert(path.into(), lufs);
             }
         }
