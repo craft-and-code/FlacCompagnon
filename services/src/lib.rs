@@ -6,6 +6,7 @@
 #![warn(missing_docs)]
 
 pub mod convert;
+pub mod export_names;
 pub mod playlist;
 pub mod relocate;
 pub mod rename;

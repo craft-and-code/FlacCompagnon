@@ -6,10 +6,11 @@
 //! never does.
 
 use std::collections::{BTreeSet, HashSet};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use flaccompagnon_core::is_supported_audio;
-use icu_normalizer::ComposingNormalizerBorrowed;
+use flaccompagnon_services::export_names::portable_file_name_key;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
@@ -46,13 +47,6 @@ fn output_directory(parent: &Path) -> std::io::Result<PathBuf> {
     Ok(directory)
 }
 
-fn output_name_key(stem: &str) -> String {
-    let lower = stem.to_lowercase();
-    ComposingNormalizerBorrowed::new_nfc()
-        .normalize(&lower)
-        .into_owned()
-}
-
 // A source name can already fill a filesystem component. Keep room for
 // both the disambiguating suffix and the extension without splitting UTF-8.
 fn output_stem(stem: &str, suffix: &str) -> String {
@@ -76,20 +70,25 @@ fn output_names(paths: &[PathBuf]) -> Vec<String> {
     // different track's name. Account for case and equivalent Unicode spellings.
     let reserved: HashSet<_> = tracks
         .iter()
-        .map(|&(parent, stem)| (parent, output_name_key(&output_stem(stem, ""))))
+        .map(|&(parent, stem)| {
+            (
+                parent,
+                portable_file_name_key(OsStr::new(&output_stem(stem, ""))),
+            )
+        })
         .collect();
     let mut used = HashSet::new();
     tracks
         .into_iter()
         .map(|(parent, stem)| {
             let ordinary = output_stem(stem, "");
-            if used.insert((parent, output_name_key(&ordinary))) {
+            if used.insert((parent, portable_file_name_key(OsStr::new(&ordinary)))) {
                 return format!("{ordinary}.png");
             }
             let mut suffix = 2;
             loop {
                 let name = output_stem(stem, &format!(" ({suffix})"));
-                let key = (parent, output_name_key(&name));
+                let key = (parent, portable_file_name_key(OsStr::new(&name)));
                 if !reserved.contains(&key) && used.insert(key) {
                     return format!("{name}.png");
                 }

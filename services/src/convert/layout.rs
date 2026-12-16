@@ -23,9 +23,13 @@
 //! per batch, which also fixes a second-order oddity: two unrelated folders
 //! no longer get forced under whatever distant ancestor they happen to share.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
+
+use flaccompagnon_core::scan::is_generated_spectrogram_dir;
+
+use crate::export_names::portable_file_name_key;
 
 use super::paths::{resolve_output_root, validate_output_directory};
 use super::{ConvertError, ConvertFormat};
@@ -75,10 +79,14 @@ pub fn plan_batch(
                     "invalid relative output path".to_string(),
                 ));
             }
-            let dest = output_root.join(rel).with_extension(format.extension());
+            let relative_output = rel.with_extension(format.extension());
+            let dest = output_root.join(&relative_output);
             validate_output_directory(output_root, &dest)
                 .map_err(|error| ConvertError::Io(dest.display().to_string(), error.to_string()))?;
-            if !destinations.insert(dest.clone()) {
+            // Detect aliases before parallel workers can race for a filename
+            // on a case-insensitive or normalization-insensitive volume.
+            let key: PathBuf = relative_output.iter().map(portable_file_name_key).collect();
+            if !destinations.insert(key) {
                 return Err(ConvertError::Io(
                     dest.display().to_string(),
                     "multiple sources have the same output path".to_string(),
@@ -89,15 +97,16 @@ pub fn plan_batch(
         .collect()
 }
 
-/// The folders to sweep for non-audio files, paired with the base each one's
-/// contents are mirrored against.
+/// Companion sweeps in base/root order, with recursion only for dropped folders.
+///
+/// The outer base sorts first so overlapping drops use the deeper output layout.
 ///
 /// Recovered from the sources rather than passed in: a source's first path
 /// component under its base *is* what was dropped. `Band/Album/01.flac`
 /// relative to `/music` means `/music/Band` was dropped, so that is the
 /// folder to sweep — sweeping `/music` itself would drag in every other band
 /// sitting beside it.
-fn sweep_roots(sources: &[ConvertSource]) -> HashSet<(PathBuf, PathBuf)> {
+fn sweep_roots(sources: &[ConvertSource]) -> BTreeSet<(PathBuf, PathBuf, bool)> {
     sources
         .iter()
         .filter_map(|s| {
@@ -106,12 +115,13 @@ fn sweep_roots(sources: &[ConvertSource]) -> HashSet<(PathBuf, PathBuf)> {
             let first = comps.next()?;
             // A single component means the file sits directly in `base` — it
             // was dropped as a loose file, so the folder to sweep is `base`.
-            let root = if comps.next().is_none() {
-                s.base.clone()
-            } else {
+            let recursive = comps.next().is_some();
+            let root = if recursive {
                 s.base.join(first)
+            } else {
+                s.base.clone()
             };
-            Some((root, s.base.clone()))
+            Some((s.base.clone(), root, recursive))
         })
         .collect()
 }
@@ -145,7 +155,8 @@ pub fn passthrough_files(
     Ok(written)
 }
 
-/// Copy companions until cancelled, recording each published path even if a later copy fails.
+/// Copy companions until cancelled, recording each published path. Report the
+/// first error after attempting the remaining copies.
 pub fn passthrough_files_cancellable(
     sources: &[ConvertSource],
     output_root: &Path,
@@ -156,31 +167,36 @@ pub fn passthrough_files_cancellable(
     let sources_to_convert: HashSet<&Path> = sources.iter().map(|s| s.path.as_path()).collect();
     let mut copied: HashSet<PathBuf> = HashSet::new();
     let mut buffer = vec![0_u8; 128 * 1024];
-
-    // A path sorts after every prefix of itself, so ordering by base puts the
-    // outermost (shortest) one first; the root breaks ties between two sweeps
-    // sharing a base.
-    let mut roots: Vec<(PathBuf, PathBuf)> = sweep_roots(sources).into_iter().collect();
-    roots.sort_by(|(a_root, a_base), (b_root, b_base)| {
-        a_base.cmp(b_base).then_with(|| a_root.cmp(b_root))
-    });
+    let mut first_error = None;
 
     // Resolve the existing prefix even when the chosen output does not exist
     // yet, so aliases through a symlink do not bypass the subtree exclusion.
     let resolved_output = resolve_output_root(output_root)?;
-    for (root, base) in roots {
+    for (base, root, recursive) in sweep_roots(sources) {
         let walk = walkdir::WalkDir::new(&root).sort_by_file_name();
         let entries = walk.into_iter().filter_entry(|entry| {
-            !entry.file_type().is_dir()
-                || (entry.path() != output_root
-                    && entry
-                        .path()
-                        .canonicalize()
-                        .map_or(true, |p| p != resolved_output))
+            if !entry.file_type().is_dir() {
+                return true;
+            }
+            if !recursive && entry.depth() == 1 && !is_generated_spectrogram_dir(entry.file_name())
+            {
+                return false;
+            }
+            entry.path() != output_root
+                && entry
+                    .path()
+                    .canonicalize()
+                    .map_or(true, |p| p != resolved_output)
         });
         for entry in entries {
             check_cancelled(cancelled)?;
-            let entry = entry?;
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(error) => {
+                    first_error.get_or_insert_with(|| error.into());
+                    continue;
+                }
+            };
             // Do not follow file symlinks either: neighbouring files are
             // copies of the selected folder, not arbitrary linked targets.
             if !entry.file_type().is_file() {
@@ -207,19 +223,22 @@ pub fn passthrough_files_cancellable(
                 continue;
             }
             let dest = output_root.join(rel);
-            let published = copy_companion(&path, &dest, output_root, cancelled, &mut buffer)
-                .map_err(|error| {
-                    io::Error::new(
-                        error.kind(),
-                        format!("{} → {}: {error}", path.display(), dest.display()),
-                    )
-                })?;
-            if published {
-                written.push(dest);
+            match copy_companion(&path, &dest, output_root, cancelled, &mut buffer) {
+                Ok(true) => written.push(dest),
+                Ok(false) => {}
+                Err(error) => {
+                    first_error.get_or_insert_with(|| {
+                        io::Error::new(
+                            error.kind(),
+                            format!("{} → {}: {error}", path.display(), dest.display()),
+                        )
+                    });
+                }
             }
         }
     }
-    Ok(())
+    check_cancelled(cancelled)?;
+    first_error.map_or(Ok(()), Err)
 }
 
 fn check_cancelled(cancelled: &dyn Fn() -> bool) -> io::Result<()> {

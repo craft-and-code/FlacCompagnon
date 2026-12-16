@@ -26,6 +26,11 @@ pub const SUPPORTED_EXTENSIONS: &[&str] = &[
 /// already has — the kind of regression nobody thinks to test for.
 const GENERATED_DIRS: [&str; 2] = ["spectrograms", "spectres"];
 
+/// Whether a directory name is used for generated spectrograms.
+pub fn is_generated_spectrogram_dir(name: &std::ffi::OsStr) -> bool {
+    GENERATED_DIRS.iter().any(|generated| name == *generated)
+}
+
 /// Returns `true` if `path` has an extension FlacCompagnon knows how to decode.
 ///
 /// The extension check is case-insensitive and excludes AppleDouble `._` sidecars.
@@ -84,7 +89,7 @@ fn append_audio_files(
         let Ok(entry) = result else { continue };
         if entry.depth() != 0
             && entry.file_type().is_dir()
-            && GENERATED_DIRS.iter().any(|name| entry.file_name() == *name)
+            && is_generated_spectrogram_dir(entry.file_name())
         {
             entries.skip_current_dir();
             continue;

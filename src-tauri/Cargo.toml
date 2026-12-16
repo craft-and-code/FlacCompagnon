@@ -29,7 +29,6 @@ serde_json = "1"
 flaccompagnon-core = { path = "../core" }
 flaccompagnon-spectrogram = { path = "../spectrogram" }
 flaccompagnon-services = { path = "../services" }
-icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 # Minimal local audio output; no server, normalization or crossfade.
 aede-audio = { workspace = true, features = ["output", "room-capture", "profiles-json", "loudness", "integer-output"] }
 # HTTP client for the tag panel's optional "Search online" lookup

@@ -16,6 +16,7 @@ serde = { version = "1", features = ["derive"] }
 thiserror = "1"
 flacenc = "0.5"
 hound = "3"
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 audiopus = "0.2"
 ogg = "0.9"
 mp3lame-encoder = "0.2"

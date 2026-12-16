@@ -90,7 +90,7 @@ fn sweep_root_is_the_dropped_folder_not_its_parent() {
     let roots = sweep_roots(&sources);
     assert_eq!(
         roots.into_iter().collect::<Vec<_>>(),
-        vec![(PathBuf::from("/music/Band"), PathBuf::from("/music"))]
+        vec![(PathBuf::from("/music"), PathBuf::from("/music/Band"), true)]
     );
 }
 
@@ -100,8 +100,73 @@ fn sweep_root_of_a_loose_file_is_its_own_folder() {
     let roots = sweep_roots(&sources);
     assert_eq!(
         roots.into_iter().collect::<Vec<_>>(),
-        vec![(PathBuf::from("/music/Album"), PathBuf::from("/music/Album"))]
+        vec![(
+            PathBuf::from("/music/Album"),
+            PathBuf::from("/music/Album"),
+            false
+        )]
     );
+}
+
+#[test]
+fn a_loose_track_copies_its_neighbours_and_spectrograms_without_other_albums() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("music");
+    let output = dir.path().join("out");
+    for folder in ["spectrograms", "spectres", "Other Album"] {
+        std::fs::create_dir_all(source.join(folder)).unwrap();
+    }
+    for path in [
+        "Track.flac",
+        "cover.jpg",
+        "spectrograms/Track.png",
+        "spectres/Track.png",
+        "Other Album/booklet.pdf",
+    ] {
+        std::fs::write(source.join(path), b"fixture").unwrap();
+    }
+    let sources = [ConvertSource {
+        path: source.join("Track.flac"),
+        base: source,
+    }];
+
+    let written = passthrough_files(&sources, &output).unwrap();
+    assert_eq!(
+        written,
+        [
+            output.join("cover.jpg"),
+            output.join("spectres/Track.png"),
+            output.join("spectrograms/Track.png"),
+        ],
+    );
+    assert!(!output.join("Other Album").exists());
+}
+
+#[test]
+fn a_blocked_companion_does_not_stop_later_copies() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("music");
+    let output = dir.path().join("out");
+    std::fs::create_dir_all(source.join("Album/Blocked")).unwrap();
+    std::fs::create_dir_all(output.join("Album")).unwrap();
+    for path in ["Track.flac", "Blocked/notes.txt", "cover.jpg"] {
+        std::fs::write(source.join("Album").join(path), b"fixture").unwrap();
+    }
+    let blocker = output.join("Album/Blocked");
+    std::fs::write(&blocker, b"keep old output").unwrap();
+    let sources = [ConvertSource {
+        path: source.join("Album/Track.flac"),
+        base: source,
+    }];
+
+    let mut written = Vec::new();
+    let error =
+        passthrough_files_cancellable(&sources, &output, &|| false, &mut written).unwrap_err();
+
+    assert!(error.to_string().contains("notes.txt"), "{error}");
+    assert_eq!(written, [output.join("Album/cover.jpg")]);
+    assert_eq!(std::fs::read(&blocker).unwrap(), b"keep old output");
+    assert_eq!(std::fs::read(&written[0]).unwrap(), b"fixture");
 }
 
 #[test]
@@ -236,6 +301,18 @@ fn sources_with_the_same_output_name_are_rejected() {
 }
 
 #[test]
+fn case_and_unicode_variants_cannot_race_for_the_same_conversion_output() {
+    let sources = [
+        src("/music/Album/Café.flac", "/music"),
+        src("/elsewhere/ALBUM/CAFE\u{301}.wav", "/elsewhere"),
+    ];
+
+    let error = plan_batch(&sources, Path::new("/export"), ConvertFormat::Mp3).unwrap_err();
+
+    assert!(error.to_string().contains("same output path"), "{error}");
+}
+
+#[test]
 fn passthrough_does_not_recurse_into_output_inside_input() {
     let dir = tempfile::tempdir().unwrap();
     let music = dir.path().join("music");
@@ -246,13 +323,13 @@ fn passthrough_does_not_recurse_into_output_inside_input() {
     std::fs::write(output.join("earlier.txt"), b"prior output").unwrap();
     let sources = vec![ConvertSource {
         path: music.join("track.wav"),
-        base: music,
+        base: dir.path().to_path_buf(),
     }];
     assert_eq!(
         passthrough_files(&sources, &output).unwrap(),
-        vec![output.join("cover.jpg")]
+        vec![output.join("music/cover.jpg")]
     );
-    assert!(!output.join("export").exists());
+    assert!(!output.join("music/export").exists());
 }
 
 #[test]
