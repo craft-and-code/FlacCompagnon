@@ -326,6 +326,32 @@ test("album loudness never presents an extra track in analysis progress", async 
   }
 });
 
+test("DoP and integer output share a compact device refresh action", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    const mode = root.querySelector('select[aria-label="Playback output"]');
+    assert.equal(button("Refresh output devices"), undefined);
+    for (const output of ["dop", "integer"]) {
+      input(mode, output);
+      await tick();
+      const refresh = button("Refresh output devices");
+      assert.ok(refresh?.classList.contains("phemios-icon-compact"), output);
+      assert.equal(refresh.textContent.trim(), "", output);
+      assert.equal(refresh.disabled, false, output);
+      const before = calls.filter(([name]) => name === "playback_devices").length;
+      click(refresh);
+      await tick();
+      assert.equal(calls.filter(([name]) => name === "playback_devices").length, before + 1);
+    }
+    input(mode, "pcm");
+    assert.equal(button("Refresh output devices"), undefined);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("extending a selection in the filtered table leaves hidden rows untouched", async () => {
   const dispose = await appFixture({ fileCount: 6 });
   try {

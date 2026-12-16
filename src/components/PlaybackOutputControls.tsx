@@ -1,7 +1,8 @@
-import { Button } from "@phemios/ui";
+import { RefreshCw } from "lucide-solid";
 import { createMemo } from "solid-js";
 // Settings are desired output for the next track; the status is native evidence.
 import type { PlaybackDevice, PlaybackOutputSettings, PlaybackTransport } from "../types";
+import { IconButton } from "./IconButton";
 import "./PlaybackOutputControls.css";
 interface Props {
   settings: PlaybackOutputSettings;
@@ -14,6 +15,7 @@ interface Props {
   onRefresh: () => void;
 }
 export function PlaybackOutputControls(props: Props) {
+  const dop = () => props.settings.mode === "dop";
   const missing = createMemo(
     () =>
       props.settings.device_id != null &&
@@ -66,28 +68,29 @@ export function PlaybackOutputControls(props: Props) {
           <option value="integer">Original integer PCM (macOS USB)</option>
         </select>
       </label>
-      {props.settings.mode === "dop" && (
+      {props.settings.mode !== "pcm" && (
         <>
           <label>
-            DAC{" "}
+            {dop() ? "DAC" : "Integer output"}{" "}
             <select
-              aria-label="DoP DAC"
+              aria-label={dop() ? "DoP DAC" : "Integer PCM output"}
               value={props.settings.device_id ?? ""}
               disabled={props.loading}
               onInput={(event) => selectDevice(event.target.value)}
             >
-              {deviceOptions("Select a DoP-compatible DAC")}
+              {deviceOptions(dop() ? "Select a DoP-compatible DAC" : "Select an explicit output")}
             </select>
           </label>
-          <Button
-            type="button"
-            class="btn"
+          <IconButton
+            icon={<RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" />}
+            title={props.loading ? "Reading output devices…" : "Refresh output devices"}
             onClick={props.onRefresh}
             disabled={props.loading}
-            tone="primary"
-          >
-            {props.loading ? "Reading devices…" : "Refresh"}
-          </Button>
+          />
+        </>
+      )}
+      {dop() && (
+        <>
           <label class="playback-output-confirm">
             <input
               type="checkbox"
@@ -105,26 +108,10 @@ export function PlaybackOutputControls(props: Props) {
         </>
       )}
       {props.settings.mode === "integer" && (
-        <>
-          <label>
-            Integer output{" "}
-            <select
-              aria-label="Integer PCM output"
-              value={props.settings.device_id ?? ""}
-              disabled={props.loading}
-              onInput={(event) => selectDevice(event.target.value)}
-            >
-              {deviceOptions("Select an explicit output")}
-            </select>
-          </label>
-          <Button onClick={props.onRefresh} disabled={props.loading}>
-            Refresh
-          </Button>
-          <span>
-            Original rate/precision; DSP and software gain are disabled. Device qualification
-            remains separate.
-          </span>
-        </>
+        <span>
+          Original rate/precision; DSP and software gain are disabled. Device qualification
+          remains separate.
+        </span>
       )}
       <span class="playback-output-status" role="status">
         {props.opening

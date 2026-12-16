@@ -26,10 +26,6 @@
   box-shadow: none;
   border-color: var(--accent);
 }
-.playback-output-controls .btn {
-  padding: 3px 7px;
-  font-size: inherit;
-}
 .playback-output-note {
   color: var(--muted);
 }
