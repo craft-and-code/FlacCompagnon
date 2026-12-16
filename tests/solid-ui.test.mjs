@@ -158,9 +158,14 @@ const native = {
           bit_depth: 16,
           size_bytes: 20000000,
         }));
-      case "rename_file":
+      case "rename_file": {
         await renameGate;
-        return { path: `/fixture/${args.newStem}.flac`, file_name: `${args.newStem}.flac` };
+        const path = `/fixture/${args.newStem}.flac`;
+        if (path !== args.path && args.listedPaths?.includes(path)) {
+          throw new Error("A track with that path is already listed.");
+        }
+        return { path, file_name: `${args.newStem}.flac` };
+      }
       case "save_report_json":
         if (jsonExportError) throw jsonExportError;
         return args.dest;
@@ -1956,6 +1961,34 @@ test("a pending rename protects the list from an import using the old path", asy
     assert.ok(rowPaths().includes("/extra/New.flac"));
   } finally {
     finishRename();
+    dispose();
+    await tick();
+  }
+});
+
+test("renaming a track cannot take the path of a missing report row", async () => {
+  const dispose = await appFixture();
+  try {
+    const original = files.map((file) => file.path);
+    missingFixtures.add(original[1]);
+    await drop(["/fixture/report.json"]);
+    const name = root.querySelector("tr[data-path] .fname");
+    for (const time of [1000, 2000]) {
+      const event = new MouseEvent("click", { bubbles: true });
+      Object.defineProperty(event, "timeStamp", { value: time });
+      name.dispatchEvent(event);
+      await tick();
+    }
+    const editor = root.querySelector(".fname-input");
+    assert.ok(editor);
+    input(editor, original[1].slice("/fixture/".length, -".flac".length));
+    editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await tick();
+
+    assert.deepEqual([...root.querySelectorAll("tr[data-path]")].map((row) => row.dataset.path), original);
+    assert.match(root.querySelector(".toast.error").textContent, /already listed/);
+    assert.ok(root.querySelector(".fname-input"), "the name stays editable after the refusal");
+  } finally {
     dispose();
     await tick();
   }

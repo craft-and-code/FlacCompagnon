@@ -118,9 +118,9 @@ export const relocatePaths = (missing: string[], root: string) =>
 // backend re-appends the extension itself rather than trusting a full name
 // from the frontend, so the results table's inline rename can never smuggle
 // a different one through even if this wrapper were bypassed. Returns the
-// new path and file name.
-export const renameFile = (path: string, newStem: string) =>
-  invoke<RenameResult>("rename_file", { path, newStem });
+// new path and file name. Listed paths reserve names even for missing tracks.
+export const renameFile = (path: string, newStem: string, listedPaths: string[]) =>
+  invoke<RenameResult>("rename_file", { path, newStem, listedPaths });
 
 // Tags: read-only batch used to pre-fill the thumbnail column and (later)
 // the tag panel. Errors are per-file (e.g. DSD isn't taggable), not thrown.

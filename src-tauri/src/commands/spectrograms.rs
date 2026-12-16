@@ -53,6 +53,15 @@ fn output_name_key(stem: &str) -> String {
         .into_owned()
 }
 
+// A source name can already fill a filesystem component. Keep room for
+// both the disambiguating suffix and the extension without splitting UTF-8.
+fn output_stem(stem: &str, suffix: &str) -> String {
+    const MAX_FILENAME_BYTES: usize = 255;
+    let budget = MAX_FILENAME_BYTES - ".png".len() - suffix.len();
+    let end = stem.floor_char_boundary(budget);
+    format!("{}{suffix}", &stem[..end])
+}
+
 fn output_names(paths: &[PathBuf]) -> Vec<String> {
     let tracks: Vec<_> = paths
         .iter()
@@ -67,18 +76,19 @@ fn output_names(paths: &[PathBuf]) -> Vec<String> {
     // different track's name. Account for case and equivalent Unicode spellings.
     let reserved: HashSet<_> = tracks
         .iter()
-        .map(|&(parent, stem)| (parent, output_name_key(stem)))
+        .map(|&(parent, stem)| (parent, output_name_key(&output_stem(stem, ""))))
         .collect();
     let mut used = HashSet::new();
     tracks
         .into_iter()
         .map(|(parent, stem)| {
-            if used.insert((parent, output_name_key(stem))) {
-                return format!("{stem}.png");
+            let ordinary = output_stem(stem, "");
+            if used.insert((parent, output_name_key(&ordinary))) {
+                return format!("{ordinary}.png");
             }
             let mut suffix = 2;
             loop {
-                let name = format!("{stem} ({suffix})");
+                let name = output_stem(stem, &format!(" ({suffix})"));
                 let key = (parent, output_name_key(&name));
                 if !reserved.contains(&key) && used.insert(key) {
                     return format!("{name}.png");

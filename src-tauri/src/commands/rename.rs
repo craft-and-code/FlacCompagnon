@@ -76,15 +76,23 @@ fn renamed_path(path: &Path, new_stem: &str) -> PathBuf {
 /// folder. Returns the new path and file name. A `new_stem` that produces the
 /// exact same path as `path` is a no-op (not an error) — the user
 /// re-confirmed the name they already had, most likely by pressing Enter
-/// without changing anything.
+/// without changing anything. Another report row reserves its path even if the
+/// corresponding file is currently missing.
 #[tauri::command]
-pub async fn rename_file(path: String, new_stem: String) -> Result<RenameResult, String> {
+pub async fn rename_file(
+    path: String,
+    new_stem: String,
+    listed_paths: Vec<String>,
+) -> Result<RenameResult, String> {
     let stem = validate_stem(&new_stem)?.to_string();
     let src = PathBuf::from(path);
     let dest = renamed_path(&src, &stem);
 
     if dest == src {
         return Ok(to_result(&src));
+    }
+    if listed_paths.iter().any(|path| Path::new(path) == dest) {
+        return Err("A track with that path is already listed.".into());
     }
 
     tauri::async_runtime::spawn_blocking(move || {

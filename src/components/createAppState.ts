@@ -93,6 +93,9 @@ export function createAppState() {
   );
   // Batch path, selection and cache changes before pruning can retire the old identity.
   const renameFileState = useRenameFile({
+    get listedPaths() {
+      return orderedPaths();
+    },
     get onRenamed() {
       return (oldPath: string, newPath: string, newFileName: string) =>
         batch(() => {

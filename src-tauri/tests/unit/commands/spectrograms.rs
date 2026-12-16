@@ -193,6 +193,61 @@ fn a_listed_track_replaced_by_a_folder_does_not_render_its_contents() {
 }
 
 #[test]
+fn long_homonymous_track_names_can_both_be_rendered() {
+    let root = tempfile::tempdir().unwrap();
+    let stem = "a".repeat(250);
+    let paths = [
+        root.path().join(format!("{stem}.flac")),
+        root.path().join(format!("{stem}.wav")),
+    ];
+    let audio = include_bytes!(
+        "../../../../core/tests/fixtures/flac-integrity/spectrogram-24-streaminfo.flac"
+    );
+    for path in &paths {
+        std::fs::write(path, audio).unwrap();
+    }
+
+    let summary = render_batch(
+        &paths,
+        Default::default(),
+        Default::default(),
+        &|| false,
+        |_| {},
+    );
+
+    assert_eq!(summary.rendered, 2, "{:?}", summary.errors);
+    let images = std::fs::read_dir(root.path().join("spectrograms"))
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(images.len(), 2);
+    for image in images {
+        assert!(std::fs::read(image.path())
+            .unwrap()
+            .starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
+}
+
+#[test]
+fn shortening_a_spectrogram_filename_keeps_complete_utf8_characters() {
+    let stem = "é".repeat(125);
+    let tracks = [
+        PathBuf::from(format!("{stem}.flac")),
+        PathBuf::from(format!("{stem}.wav")),
+    ];
+
+    let names = output_names(&tracks);
+
+    assert_eq!(
+        names,
+        [
+            format!("{stem}.png"),
+            format!("{} (2).png", "é".repeat(123))
+        ]
+    );
+}
+
+#[test]
 fn rendering_only_one_homonymous_track_keeps_its_previous_output_name() {
     let root = tempfile::tempdir().unwrap();
     let first = root.path().join("track.flac");

@@ -29,6 +29,27 @@ fn a_dotfile_style_name_has_no_extension_to_keep() {
 }
 
 #[test]
+fn refusing_another_listed_path_keeps_the_source_file_in_place() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source.flac");
+    let missing = dir.path().join("missing.flac");
+    std::fs::write(&source, b"original audio").unwrap();
+
+    let result = tauri::async_runtime::block_on(rename_file(
+        source.to_str().unwrap().into(),
+        "missing".into(),
+        vec![
+            source.to_str().unwrap().into(),
+            missing.to_str().unwrap().into(),
+        ],
+    ));
+
+    assert!(matches!(result, Err(error) if error.contains("already listed")));
+    assert_eq!(std::fs::read(&source).unwrap(), b"original audio");
+    assert!(!missing.exists());
+}
+
+#[test]
 fn rejects_empty_or_whitespace_only_names() {
     assert!(validate_stem("").is_err());
     assert!(validate_stem("   ").is_err());

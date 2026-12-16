@@ -7,6 +7,7 @@ import { createSignal } from "solid-js";
 // `useRenumberTracks` versus `write_tags_batch`.
 import * as api from "../api";
 export interface UseRenameFileArgs {
+  listedPaths: string[];
   /// Called once the file has actually been renamed on disk, with its old and
   /// new path plus the new file name — everything that needs to follow the
   /// identity change (the file list, the selection, the tag cache) reacts to
@@ -20,7 +21,7 @@ export function useRenameFile(props: UseRenameFileArgs) {
     if (busy()) return;
     setBusy(true);
     try {
-      const result = await api.renameFile(path, newStem);
+      const result = await api.renameFile(path, newStem, props.listedPaths);
       // Same path back out means the trimmed stem matched what the file
       // was already called (e.g. Enter pressed without changing anything)
       // — nothing actually changed on disk, so nothing downstream needs

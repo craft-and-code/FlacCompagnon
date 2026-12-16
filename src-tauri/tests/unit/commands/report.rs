@@ -23,6 +23,28 @@ fn a_hostile_extension_cannot_survive() {
 }
 
 #[test]
+fn updating_an_open_report_preserves_the_original_json_extension() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Album.JSON");
+    let mut report = FolderReport {
+        root: "/old".into(),
+        files: Vec::new(),
+        has_flac: false,
+    };
+    core::report::write_json(&path, &report).unwrap();
+    report.root = "/new".into();
+
+    let written = tauri::async_runtime::block_on(save_report_json(
+        path.to_string_lossy().into_owned(),
+        report,
+    ))
+    .unwrap();
+
+    assert_eq!(Path::new(&written), path);
+    assert_eq!(core::report::read_json(&path).unwrap().root, "/new");
+}
+
+#[test]
 fn rejects_a_destination_with_no_file_name() {
     assert!(stem_with_ext("", "csv").is_err());
     assert!(stem_with_ext("/", "csv").is_err());
