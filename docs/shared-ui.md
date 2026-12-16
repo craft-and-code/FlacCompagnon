@@ -40,7 +40,7 @@ Missing-file relocation captures its current report before opening a folder dial
 
 ### Shared album evidence
 
-Full analyses persist optional `album_loudness` once per complete album (numbered disc folders group under the parent). The Aède `loudness-json` codec records ordered canonical source identities, decoder/method provenance and whole-programme measurement; it owns freshness admission for both report reuse and preview. Reports without the field remain readable. Failed/incomplete groups supply no usable result. CSV adds an optional `album_integrated_lufs` column; historical export requires no source-file reads. Preview sends retained proofs with its frozen queue, reuses an exact current match, and otherwise uses the same shared meter. Presets never contain source measurements.
+Full analyses can record an optional `album_loudness` value for each complete album. Numbered disc folders group under the parent. The Aède `loudness-json` codec records ordered canonical source identities, decoder and method provenance, and whole-album measurement. Saved JSON reports preserve this evidence for reuse, including for normalized playback in Phémios when Aède validates a current match. CSV adds an optional `album_integrated_lufs` column. Incomplete groups remain unavailable, and older reports without this measurement remain readable. The current FlacCompagnon preview sends audio output settings only.
 
 ### Equalization editor
 

@@ -100,9 +100,10 @@ export function createAppState() {
   );
   const convert = createConversionSession(playback, toastState, () => analysis.busy);
   // Pointer overlays do not intercept native menu events or keyboard input.
-  // All entry points share the toolbar's availability state.
   const appBusy = createMemo(() => analysis.busy || convert.busy);
-  const shortcutOptions = createMemo(() => ({ enabled: !appBusy() }));
+  const canSelectResults = createMemo(
+    () => !convert.busy && (!analysis.busy || analysis.keepResultsWhileBusy),
+  );
   // What the footer's transport buttons show/trigger — see the hook's own
   // doc comment for why it reads `activeQueue` rather than recomputing.
   const playbackQueue = usePlaybackQueue({
@@ -185,7 +186,8 @@ export function createAppState() {
     playback,
     selection,
     displayedPaths,
-    shortcutOptions,
+    busy: appBusy,
+    canSelect: canSelectResults,
     resultsTableRef,
     guardedSelectRow,
     guardedSelectAll,
@@ -238,6 +240,7 @@ export function createAppState() {
     },
   });
   const submitRename = (path: string, newStem: string) => {
+    if (appBusy()) return;
     // A rename mid-playback would leave `nowPlaying` pointing at a path
     // that no longer exists — sidestepped by just stopping first, the same
     // way deleting the currently-playing row already does.
@@ -246,6 +249,7 @@ export function createAppState() {
   };
   return {
     appBusy,
+    canSelectResults,
     hasResults,
     analysis,
     setSearchQuery,

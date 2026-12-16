@@ -301,9 +301,6 @@ export function useAnalysis(props: UseAnalysisArgs) {
     get keepResultsWhileBusy() {
       return keepResultsWhileBusy();
     },
-    get previewingResults() {
-      return previewingResults();
-    },
     get importError() {
       return importError();
     },

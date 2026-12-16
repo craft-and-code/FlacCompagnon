@@ -58,6 +58,8 @@ export interface TagPanelProps {
   formats: string[];
   coverDragOver: boolean;
   discogsCredential: DiscogsCredential;
+  /// A scan may still read the selected files while their staged edits are visible.
+  savingBlocked: boolean;
   onClose: () => void;
   onSaved: (paths: string[]) => void;
   onToast: (msg: string, kind?: "info" | "error") => void;
@@ -247,8 +249,10 @@ export function TagPanel(props: TagPanelProps) {
         </Button>
         <Button
           class="btn"
-          disabled={!editor.dirty || editor.saving}
-          onClick={editor.save}
+          disabled={props.savingBlocked || !editor.dirty || editor.saving}
+          onClick={() => {
+            if (!props.savingBlocked) void editor.save();
+          }}
           tone="primary"
         >
           Save

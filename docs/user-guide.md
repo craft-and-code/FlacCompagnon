@@ -14,7 +14,7 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) and admitted APE files can al
 
 1. Open FlacCompagnon.
 2. Drop a folder or audio files on the large central area.
-3. The list shows the files and their findings as soon as the track analyses finish. The status below the list names the album being measured and its position in the batch. **Skip album loudness** ends the remaining album measurement and keeps the track results. If the import fails, the reason stays visible and completed tracks already shown stay in the list.
+3. The list shows the files and their findings as soon as the track analyses finish. You can select tracks and inspect their tags while album loudness is being measured. The status below the list names the album and its position in the batch. **Skip album loudness** ends the remaining album measurement and keeps the track results. If the import fails, the reason stays visible and completed tracks already shown stay in the list.
 
 The **Add titles…** button also opens a folder picker. Use it when you prefer a file dialog to drag and drop.
 
@@ -108,7 +108,7 @@ M3U exports put multiline tags on one line. If a file path contains a line break
 
 For automated use, see [Using the CLI](cli.md). It provides the same analyses from a terminal and can write the same JSON format.
 
-Reports record the decoder provenance used for their measurements. Older reports remain readable. When their audio files are added again, FlacCompagnon refreshes measurements made with an older decoder on affected floating-point WavPack, multichannel ALAC and DSD sources. Album loudness is recalculated when the prior measurement covers a different set of listed tracks.
+Reports record the decoder provenance used for their measurements. Older reports remain readable. When their audio files are added again, FlacCompagnon refreshes measurements made with an older decoder on affected floating-point WavPack, multichannel ALAC and DSD sources. A completed album loudness measurement stays in the list for the current session. Saving a report preserves the album measurement in JSON and adds an `album_integrated_lufs` column to CSV. Aède can use matching JSON measurements for normalized playback in Phémios. Album loudness is recalculated when the prior measurement covers a different set of listed tracks.
 
 JSON reports have a 64 MiB size limit for import and export. FlacCompagnon saves large JSON reports without indentation when that brings them within the limit. Imported reports must be regular files. Report, playlist and artwork exports replace their destination atomically and reject symbolic links.
 

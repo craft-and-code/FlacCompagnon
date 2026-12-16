@@ -50,6 +50,8 @@ export interface ResultsTableProps {
   /// The one row currently showing an editable name field, or `null`.
   editingPath: string | null;
   renameBusy: boolean;
+  /// Playback and mutations stay gated while an analysis updates the report.
+  trackActionsDisabled: boolean;
   /// Paths that no longer resolve on disk — see useMissingFiles.ts.
   missing: Set<string>;
   onSelectRow: (path: string, ev: SelectionModifiers) => void;

@@ -67,6 +67,7 @@ export function mountTable(element: HTMLElement, files = fixtureFiles(10000)) {
     sort: null,
     editingPath: null,
     renameBusy: false,
+    trackActionsDisabled: false,
     missing: new Set(),
     scrollRef,
     onSelectRow: (path) => update({ selectedPaths: [path] }),

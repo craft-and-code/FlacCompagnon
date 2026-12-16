@@ -72,7 +72,8 @@ function Fixture() {
       <TopBar
         busy={false}
         hasReport
-        canGenerateSpectrograms
+        selectionEnabled
+        searchQuery={query()}
         selectedCount={selected().length}
         onSearchChange={(value) => {
           start = performance.now();
@@ -135,6 +136,7 @@ function Fixture() {
               onSortChange={(column) => setSort((value) => nextSort(value, column))}
               editingPath={editing()}
               renameBusy={false}
+              trackActionsDisabled={false}
               missing={missing}
               onSelectRow={(path, event) =>
                 setSelected(event.metaKey || event.ctrlKey ? [...selected(), path] : [path])

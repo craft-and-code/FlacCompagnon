@@ -1,7 +1,5 @@
 import { Button } from "@phemios/ui";
-import { createSignal } from "solid-js";
-// The action bar. Buttons report upwards; only the search input's text is
-// local so it stays responsive while the parent filters a large table.
+// The action bar reads the workspace query so clearing the list also clears the input.
 import {
   ArrowLeftRight,
   CheckSquare,
@@ -21,6 +19,8 @@ import "./TopBar.css";
 export interface TopBarProps {
   busy: boolean;
   hasReport: boolean;
+  selectionEnabled: boolean;
+  searchQuery: string;
   /// Filters which rows the table *renders* — see ResultsTable's
   /// `visiblePaths`. Matches everything a row displays (format, bit depth,
   /// detections, tags, ...), not just the file name — see `fileSearchFields`. Never
@@ -70,13 +70,6 @@ export function TopBar(props: TopBarProps) {
   const searchInputRef = { current: null } as {
     current: HTMLInputElement | null;
   };
-  const [searchText, setSearchText] = createSignal("");
-  // The input can repaint before a large results table is filtered or restored.
-  // Its own text stays urgent; only the parent-owned filter is deferred.
-  const changeSearch = (value: string) => {
-    setSearchText(value);
-    (() => props.onSearchChange(value))();
-  };
   return (
     <header class="topbar">
       <div class="topbar-search">
@@ -87,9 +80,9 @@ export function TopBar(props: TopBarProps) {
           }}
           type="text"
           placeholder="Filter…"
-          value={searchText()}
+          value={props.searchQuery}
           disabled={!props.hasReport}
-          onInput={(ev) => changeSearch(ev.target.value)}
+          onInput={(ev) => props.onSearchChange(ev.currentTarget.value)}
         />
         {/* Only rendered once there's something to clear, and even then only
             revealed on hover (see .topbar-search:hover in TopBar.css) — a
@@ -97,14 +90,14 @@ export function TopBar(props: TopBarProps) {
             this isn't: it just resets the display filter. Refocusing the
             field afterwards (rather than leaving focus on the now-vanished
             button) means typing a new query doesn't need an extra click. */}
-        {searchText() && (
+        {props.searchQuery && (
           <IconButton
             icon={<X size={12} strokeWidth={2} />}
             title="Clear filter"
             variant="close"
             class="topbar-search-clear"
             onClick={() => {
-              changeSearch("");
+              props.onSearchChange("");
               searchInputRef.current?.focus();
             }}
           />
@@ -121,21 +114,21 @@ export function TopBar(props: TopBarProps) {
           icon={<CheckSquare size={17} strokeWidth={1.7} />}
           title="Select all tracks"
           class="topbar-toolbtn"
-          disabled={props.busy || !props.hasReport}
+          disabled={!props.selectionEnabled || !props.hasReport}
           onClick={props.onSelectAll}
         />
         <IconButton
           icon={<Square size={17} strokeWidth={1.7} />}
           title="Deselect all"
           class="topbar-toolbtn"
-          disabled={props.busy || props.selectedCount === 0}
+          disabled={!props.selectionEnabled || props.selectedCount === 0}
           onClick={props.onDeselectAll}
         />
         <IconButton
           icon={<ArrowLeftRight size={16} strokeWidth={1.7} />}
           title="Invert selection"
           class="topbar-toolbtn"
-          disabled={props.busy || !props.hasReport}
+          disabled={!props.selectionEnabled || !props.hasReport}
           onClick={props.onInvertSelection}
         />
       </div>

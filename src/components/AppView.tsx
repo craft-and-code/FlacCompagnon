@@ -32,6 +32,8 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
       <TopBar
         busy={props.app.appBusy()}
         hasReport={props.app.hasResults()}
+        selectionEnabled={props.app.canSelectResults()}
+        searchQuery={props.app.searchQuery()}
         onSearchChange={props.app.setSearchQuery}
         selectedCount={props.app.selection.selectedPaths.length}
         onSelectAll={props.app.guardedSelectAll}
@@ -69,6 +71,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
               formats={props.app.selectedFormats()}
               coverDragOver={props.app.drop.overCover}
               discogsCredential={props.app.discogsCredential}
+              savingBlocked={props.app.appBusy()}
               onClose={props.app.guardedDeselectAll}
               onSaved={props.app.cache.invalidate}
               onToast={props.app.toastState.showToast}
@@ -89,7 +92,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
           {props.app.hasResults() &&
             (!props.app.analysis.busy || props.app.analysis.keepResultsWhileBusy) &&
             props.app.analysis.report && (
-              <section class="results" inert={props.app.analysis.previewingResults}>
+              <section class="results">
                 <ResultsSummary
                   report={props.app.analysis.report}
                   rootPath={commonDir(props.app.analysis.report.files.map((f) => f.path))}
@@ -112,7 +115,8 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   sort={props.app.sort()}
                   onSortChange={props.app.onSortChange}
                   editingPath={props.app.editingPath()}
-                  renameBusy={props.app.renameFileState.busy}
+                  renameBusy={props.app.appBusy() || props.app.renameFileState.busy}
+                  trackActionsDisabled={props.app.appBusy()}
                   missing={props.app.presence.missing}
                   onSelectRow={props.app.guardedSelectRow}
                   onStartRename={props.app.guardedStartRename}

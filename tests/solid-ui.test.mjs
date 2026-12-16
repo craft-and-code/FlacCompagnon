@@ -414,6 +414,56 @@ test("album loudness shows the active album and can be skipped without losing tr
   }
 });
 
+test("tracks stay selectable by mouse, keyboard and toolbar during album loudness", async () => {
+  const dispose = await appFixture();
+  let finishAlbum;
+  analysisGate = new Promise((resolve) => (finishAlbum = resolve));
+  analysisPreview = {
+    report: { root: "/fixture", files, has_flac: true },
+    album_updates: {},
+  };
+  const selected = () => [...root.querySelectorAll("tr.selected")].map((row) => row.dataset.path);
+  try {
+    await drop(["/fixture"]);
+    const updates = calls.find(([name]) => name === "analyze_paths")[1].onUpdate;
+    updates.onmessage({ kind: "album_progress", position: 1, total: 1, album: "Album" });
+    const table = root.querySelector(".results");
+    const rows = table.querySelectorAll("tr[data-path]");
+    assert.equal(table.hasAttribute("inert"), false);
+    assert.equal(button("Select all tracks").disabled, false);
+    click(button("Select all tracks"));
+    assert.deepEqual(selected(), files.map((file) => file.path));
+    click(button("Deselect all"));
+    click(rows[0].querySelector(".fname"));
+    assert.deepEqual(selected(), [files[0].path]);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    assert.deepEqual(selected(), [files[1].path]);
+
+    await tick();
+    const title = root.querySelector(".tag-panel input");
+    assert.ok(title, "selection opens the tags");
+    assert.equal(rows[1].querySelector(".play-btn").disabled, true);
+    assert.equal(rows[1].querySelector(".rowdel button").disabled, true);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+    assert.equal(table.querySelectorAll("tr[data-path]").length, files.length);
+    const titleInput = [...root.querySelectorAll(".tag-panel input")].find((item) => item.value === tag.title);
+    assert.ok(titleInput, "title is loaded");
+    input(titleInput, "Pending title");
+    assert.equal(root.querySelector(".tag-panel-actions button:last-child").disabled, true);
+
+    finishAlbum();
+    await tick();
+    assert.equal(root.querySelector(".progress"), null);
+    assert.deepEqual(selected(), [files[1].path]);
+    assert.equal(titleInput.value, "Pending title");
+    assert.equal(root.querySelector(".tag-panel-actions button:last-child").disabled, false);
+  } finally {
+    finishAlbum();
+    dispose();
+    await tick();
+  }
+});
+
 test("an import keeps completed tracks if album finalization fails", async () => {
   const dispose = await appFixture();
   analysisPreview = {
@@ -988,6 +1038,30 @@ test("the toolbar trash action stays visible and clears only the loaded listing"
     );
   } finally {
     dispose();
+  }
+});
+
+test("clearing the list also clears the filter shown in the toolbar", async () => {
+  const dispose = await appFixture();
+  try {
+    const filter = root.querySelector('input[placeholder="Filter…"]');
+    await drop(["/fixture"]);
+    const query = files[0].file_name;
+    input(filter, query);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 1);
+    click(button("Clear the list"));
+    assert.equal(filter.value, "");
+    assert.equal(button("Clear filter"), undefined);
+    await drop(["/fixture"]);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
+
+    input(filter, query);
+    for (const listener of listeners.get("menu://action") ?? []) listener({ payload: "reset" });
+    assert.equal(filter.value, "");
+    assert.equal(button("Clear filter"), undefined);
+  } finally {
+    dispose();
+    await tick();
   }
 });
 

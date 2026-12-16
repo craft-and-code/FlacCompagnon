@@ -43,6 +43,7 @@ export interface ResultRowProps {
   /// read-only (not `disabled`: a disabled input forces a blur in most
   /// browsers, which would fire `onCancelRename` mid-request).
   renameBusy: boolean;
+  trackActionsDisabled: boolean;
   /// The file is no longer at `file.path`. Frontend-only, never part of the
   /// analysis or of any export — see useMissingFiles.ts.
   missing: boolean;
@@ -116,13 +117,14 @@ export function ResultRow(props: ResultRowProps) {
     <td class="thumb">
       <button
         class={props.playing ? "play-btn playing" : "play-btn"}
+        disabled={props.trackActionsDisabled}
         title={
           props.playing ? (props.playingRequestId == null ? "Cancel opening" : "Stop") : "Play"
         }
         onMouseDown={stop}
         onClick={(ev) => {
           stop(ev);
-          props.onTogglePlay();
+          if (!props.trackActionsDisabled) props.onTogglePlay();
         }}
       >
         {url() ? (
@@ -166,6 +168,7 @@ export function ResultRow(props: ResultRowProps) {
         icon={<Trash2 size={14} strokeWidth={1.6} />}
         title="Remove this row"
         variant="danger"
+        disabled={props.trackActionsDisabled}
         onMouseDown={stop}
         onClick={(ev) => {
           stop(ev);

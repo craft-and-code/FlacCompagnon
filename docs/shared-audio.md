@@ -150,6 +150,8 @@ Speex was withdrawn from the shared native reader before this alignment. `.spx` 
 
 ## Shared DSP preview profiles
 
+The profile integration below describes the earlier player. The current FlacCompagnon toolbar sends only the selected audio output settings. Album measurements remain available in saved analysis reports.
+
 The reviewed shared source is the immutable Aède revision recorded in the root Cargo manifest and lockfile. These commits are local until explicitly pushed; rebuilding uses the retained source rather than silently selecting a newer release.
 
 Preview accepts one optional opaque Aède JSON profile through `OutputSettings::profile_json`. Parsing, bounds, version migration, preamp/tone/headroom, resampling, equalizer, convolution, crossfeed, final protection and causal-tail handling belong to `aede-audio::playback`, not to this App. The Rust preview adapter supplies source identity and current analysis evidence, and `MinimalPlayer::open_profile_admitted` uses the same session as Aède's CLI. Its local volume is applied once before protection; native mute remains immediate. The default without a profile preserves the existing volume/mute preview.

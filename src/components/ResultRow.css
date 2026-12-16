@@ -18,6 +18,9 @@
   align-items: center;
   justify-content: center;
 }
+.play-btn:disabled {
+  cursor: default;
+}
 .play-btn.playing {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -51,7 +54,7 @@
 /* A playing row keeps its overlay visible at rest (the equalizer bars are the
    "now playing" indicator, not just a hover affordance); every other row
    only reveals its overlay (a plain Play icon) on hover. */
-.play-btn:hover .play-overlay,
+.play-btn:enabled:hover .play-overlay,
 .play-btn.playing .play-overlay {
   opacity: 1;
 }
@@ -62,10 +65,10 @@
 .play-overlay-hover {
   display: none;
 }
-.play-btn.playing:hover .play-overlay-idle {
+.play-btn.playing:enabled:hover .play-overlay-idle {
   display: none;
 }
-.play-btn.playing:hover .play-overlay-hover {
+.play-btn.playing:enabled:hover .play-overlay-hover {
   display: flex;
 }
 

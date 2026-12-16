@@ -14,7 +14,7 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) et les profils APE admis peuv
 
 1. Ouvrez FlacCompagnon.
 2. Glissez un dossier ou des fichiers audio sur la grande zone centrale.
-3. Attendez la fin de l’analyse. La liste indique les fichiers, leurs caractéristiques et les résultats utiles.
+3. Les pistes et leurs résultats apparaissent dès la fin de leur analyse. Vous pouvez les sélectionner et consulter leurs tags pendant la mesure du niveau sonore de l’album. Le statut sous la liste indique le nom de l’album et sa position dans le lot. **Skip album loudness** interrompt la mesure des albums restants et conserve les résultats des pistes.
 
 Le bouton **Add titles…** permet aussi de choisir un dossier dans le sélecteur de fichiers. C’est pratique si vous préférez ne pas utiliser le glisser-déposer.
 
@@ -94,7 +94,7 @@ Saisissez plusieurs mots pour garder les pistes qui contiennent chacun de ces mo
 
 ## Enregistrer et reprendre plus tard
 
-Utilisez **Save…** pour enregistrer un rapport CSV et un rapport JSON. Si le CSV est enregistré et que l’export JSON échoue, FlacCompagnon indique les deux résultats. Le JSON conserve les résultats d’analyse et l’ordre affiché des pistes. Un glisser-déposer dans FlacCompagnon permet de le rouvrir directement. Si vous ajoutez ensuite les fichiers audio, FlacCompagnon actualise les mesures faites avec un ancien décodeur pour les profils concernés de WavPack flottant, d’ALAC multicanal et de DSD. Le niveau sonore de l’album est recalculé si la mesure précédente porte sur un ensemble de pistes différent.
+Utilisez **Save…** pour enregistrer un rapport CSV et un rapport JSON. Si le CSV est enregistré et que l’export JSON échoue, FlacCompagnon indique les deux résultats. Le JSON conserve les résultats d’analyse et l’ordre affiché des pistes. Un glisser-déposer dans FlacCompagnon permet de le rouvrir directement. Si vous ajoutez ensuite les fichiers audio, FlacCompagnon actualise les mesures faites avec un ancien décodeur pour les profils concernés de WavPack flottant, d’ALAC multicanal et de DSD. Le niveau sonore mesuré pour l’album reste associé à la liste pendant la session. Enregistrer un rapport conserve la mesure dans le JSON et ajoute la colonne `album_integrated_lufs` au CSV. Aède peut réutiliser une mesure JSON qui correspond à l’album pour la lecture normalisée dans Phémios. Le niveau sonore de l’album est recalculé si la mesure précédente porte sur un ensemble de pistes différent.
 
 L’export M3U ramène les tags sur une seule ligne. Si un chemin de fichier contient un saut de ligne, FlacCompagnon le signale et conserve la playlist qui existe déjà à cet emplacement.
 

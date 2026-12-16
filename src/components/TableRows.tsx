@@ -14,6 +14,7 @@ type Props = Pick<
   | "sort"
   | "editingPath"
   | "renameBusy"
+  | "trackActionsDisabled"
   | "missing"
   | "onSelectRow"
   | "onStartRename"
@@ -88,6 +89,7 @@ export function TableRows(props: Props) {
               }
               editing={props.editingPath === path}
               renameBusy={props.renameBusy}
+              trackActionsDisabled={props.trackActionsDisabled}
               missing={props.missing.has(path)}
               onReveal={() => props.onReveal(path)}
               onTogglePlay={() => props.onTogglePlay(path)}
@@ -103,12 +105,15 @@ export function TableRows(props: Props) {
                 const second =
                   lastNameClick?.path === path &&
                   event.timeStamp - lastNameClick.time > RENAME_CLICK_GAP_MS;
-                lastNameClick = clickedName ? { path, time: event.timeStamp } : null;
+                lastNameClick = clickedName && !props.trackActionsDisabled
+                  ? { path, time: event.timeStamp }
+                  : null;
                 if (
                   clickedName &&
                   selected().has(path) &&
                   props.selectedPaths.length === 1 &&
                   second &&
+                  !props.trackActionsDisabled &&
                   props.editingPath !== path
                 ) {
                   props.onStartRename(path);
