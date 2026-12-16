@@ -145,6 +145,33 @@ fn same_size_edit_within_one_second_is_scheduled_again() {
 }
 
 #[test]
+fn a_seconds_only_report_does_not_hide_a_same_size_edit_in_the_same_second() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.flac");
+    let write_at = |bytes: &[u8], nanos| {
+        std::fs::write(&track, bytes).unwrap();
+        let time = std::time::UNIX_EPOCH + std::time::Duration::new(1_700_000_000, nanos);
+        std::fs::File::options()
+            .write(true)
+            .open(&track)
+            .unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(time))
+            .unwrap();
+    };
+    write_at(b"before", 100_000_000);
+    let mut previous = evidence(&track, false);
+    previous.modified_subsec_nanos = None;
+    write_at(b"edited", 200_000_000);
+
+    let targets = [track.to_str().unwrap().to_string()];
+    let listed = HashMap::from([(track.clone(), previous)]);
+    assert_eq!(
+        analysis_paths(&targets, &listed, true, &|| false).unwrap(),
+        (vec![track], 0)
+    );
+}
+
+#[test]
 fn desktop_import_measures_track_lufs_and_retires_only_the_changed_album_proof() {
     let dir = tempfile::tempdir().unwrap();
     let album = dir.path().join("Album");

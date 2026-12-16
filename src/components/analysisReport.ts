@@ -1,3 +1,4 @@
+import { albumEvidencePaths } from "../albumEvidence";
 import type { AlbumUpdates, AnalysisBatch, FileAnalysis, FolderReport } from "../types";
 
 export function applyAlbumUpdates(files: FileAnalysis[], updates: AlbumUpdates) {
@@ -14,8 +15,16 @@ export function mergeAnalysisReport(previous: FolderReport | null, update: Analy
   if (previous && fresh.files.length === 0 && Object.keys(albumUpdates).length === 0) {
     return { report: previous, refreshed: [], added: 0 };
   }
+  const scanned = new Set(fresh.files.map((file) => file.path));
+  // A relocated member may be measured in another folder from the row that
+  // holds its old proof. The proof's member paths survive such moves.
+  const previousFiles = (previous?.files ?? []).map((file) =>
+    albumEvidencePaths(file.album_loudness)?.some((path) => scanned.has(path))
+      ? { ...file, album_loudness: null }
+      : file,
+  );
   const filesByPath = new Map(
-    applyAlbumUpdates(previous?.files ?? [], albumUpdates).map((file) => [file.path, file]),
+    applyAlbumUpdates(previousFiles, albumUpdates).map((file) => [file.path, file]),
   );
   const refreshed: string[] = [];
   for (const file of fresh.files) {

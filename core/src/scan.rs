@@ -144,6 +144,20 @@ pub fn source_modified_time(metadata: &std::fs::Metadata) -> Option<(i64, u32)> 
     ))
 }
 
+/// Check whether a cached analysis identifies the current regular file.
+///
+/// Reports that stored only whole seconds cannot distinguish same-size edits
+/// within that second.
+pub fn matches_source_metadata(
+    metadata: &std::fs::Metadata,
+    size_bytes: u64,
+    modified: Option<(i64, u32)>,
+) -> bool {
+    metadata.is_file()
+        && metadata.len() == size_bytes
+        && modified.is_some_and(|expected| source_modified_time(metadata) == Some(expected))
+}
+
 /// Report root for a folder or the first individual file's parent.
 pub fn display_root(targets: &[String]) -> String {
     let Some(first) = targets.first() else {

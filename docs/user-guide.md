@@ -18,7 +18,7 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) and admitted APE files can al
 
 The **Add titles…** button also opens a folder picker. Use it when you prefer a file dialog to drag and drop.
 
-Select **Cancel** to stop a scan, even while the app is listing files. Any tracks that finished analysis are kept. Add the same folder again to analyze remaining, new or modified tracks. FlacCompagnon compares the file size and modification time to decide whether to reuse an existing result. To force a fresh analysis, remove the track’s row before adding it again. If a file changes while it is being scanned, its row reports the change. Add the file again after the edit has finished.
+Select **Cancel** to stop a scan, even while the app is listing files. Any tracks that finished analysis are kept. Add the same folder again to analyze remaining, new or modified tracks. FlacCompagnon reuses results when the file size and full modification timestamp match. An older report that stores only whole seconds stays readable and its tracks are analyzed again when added. To force a fresh analysis, remove the track’s row before adding it again. If a file changes while it is being scanned, its row reports the change. Add the file again after the edit has finished.
 
 Each row represents one track. Visible columns can show the format, sample rate, bit depth, a detection and level measurements. A result calls attention to a measured property; it does not replace listening.
 
@@ -116,7 +116,7 @@ Extended M3U keeps tag labels on one line and uses the filename when the title t
 
 For automated use, see [Using the CLI](cli.md). It provides the same analyses from a terminal and can write the same JSON format.
 
-Reports record the decoder provenance used for their measurements. Older reports remain readable. When their audio files are added again, FlacCompagnon refreshes measurements made with an older decoder on affected floating-point WavPack, multichannel ALAC and DSD sources. A completed album loudness measurement stays in the list for the current session. Saving a report preserves the album measurement in JSON and adds an `album_integrated_lufs` column to CSV. Aède can use matching JSON measurements for normalized playback in Phémios. Adding or refreshing tracks retires the previous measurements for affected albums. Use **Measure Album Loudness** to refresh them.
+Reports record the decoder provenance used for their measurements. Older reports remain readable. When their audio files are added again, FlacCompagnon refreshes measurements made with an older decoder on affected floating-point WavPack, multichannel ALAC and DSD sources. A completed album loudness measurement stays in the list for the current session. Saving a report preserves the album measurement in JSON and adds an `album_integrated_lufs` column to CSV. Aède can use matching JSON measurements for normalized playback in Phémios. Adding tracks retires the previous measurements for affected albums. Analyzing a track again also retires any measurement that still includes it after relocation. Use **Measure Album Loudness** to refresh them.
 
 JSON reports have a 64 MiB size limit for import and export. FlacCompagnon saves large JSON reports without indentation when that brings them within the limit. Imported reports must be regular files. Updating an opened report preserves its filename, including a capitalized `.JSON` extension. Report, playlist and artwork exports replace their destination atomically and reject symbolic links.
 

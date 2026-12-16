@@ -5,7 +5,8 @@ export interface AlbumLoudness {
   historical: boolean;
 }
 
-function albumEvidencePaths(value: unknown): string[] | null {
+/** Read the display paths of a complete measurement, including relocated members. */
+export function albumEvidencePaths(value: unknown): string[] | null {
   if (
     typeof value !== "object" ||
     value === null ||

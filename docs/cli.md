@@ -165,6 +165,6 @@ flaccompagnon "Music/Album" --show-results
 
 `album` saves `<album>.json` inside each album folder; `artist` saves the same separate album reports in their parent folder. Audio files are grouped by directory; numbered `CD`, `Disc` and `Disk` subfolders share their parent album. This filesystem grouping does not use tags. `--json-layout` enables saving and cannot be combined with `--json PATH` or `--analysis`.
 
-Even without saving, existing FlacCompagnon reports beside albums or in their parent folders can supply successful results. Files absent from reports, changed files and previous errors are analyzed. Reports are snapshots checked by path, size and modification time; use `--force` if those metadata stayed unchanged despite an audio edit or to recompute with a newer engine. `--analysis` also enables terminal results and filters their fields.
+Even without saving, existing FlacCompagnon reports beside albums or in their parent folders can supply successful results. Files absent from reports, changed files and previous errors are analyzed. Cached measurements require a matching path, size and full modification timestamp. Reports that store only whole seconds stay readable and are refreshed when their tracks are analyzed. Use `--force` if the metadata stayed unchanged despite an audio edit or to recompute with a newer engine. `--analysis` also enables terminal results and filters their fields.
 
 Aède accepts the same `--force`, `--show-results` and `--json-layout album|artist` options for `aede analyze`; `--json` retains its default album placement.

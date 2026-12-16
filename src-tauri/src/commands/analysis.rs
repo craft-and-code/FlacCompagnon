@@ -54,17 +54,18 @@ impl ListedEvidence {
                 self.declared_bits,
                 self.decoder_provenance.as_deref(),
             )
-            && (self.lossy_bandwidth_checked || !supports_bandwidth_check(self.codec.as_deref()))
             && path.metadata().is_ok_and(|metadata| {
-                metadata.is_file()
-                    && self.size_bytes == metadata.len()
-                    && core::source_modified_time(&metadata).is_some_and(|(seconds, nanos)| {
-                        self.modified_unix == Some(seconds)
-                            && self
-                                .modified_subsec_nanos
-                                .is_none_or(|saved| saved == nanos)
-                    })
+                core::matches_source_metadata(
+                    &metadata,
+                    self.size_bytes,
+                    self.modified_unix.zip(self.modified_subsec_nanos),
+                )
             })
+    }
+
+    fn can_reuse_analysis(&self, path: &Path) -> bool {
+        (self.lossy_bandwidth_checked || !supports_bandwidth_check(self.codec.as_deref()))
+            && self.is_current(path)
     }
 }
 
@@ -97,7 +98,7 @@ fn analysis_paths(
         }
         if listed
             .get(&path)
-            .is_some_and(|record| record.is_current(&path))
+            .is_some_and(|record| record.can_reuse_analysis(&path))
         {
             skipped += 1;
         } else {

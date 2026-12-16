@@ -35,6 +35,18 @@ fn legacy_mp3_cache_is_refreshed_only_when_spectrum_is_requested() {
 }
 
 #[test]
+fn a_seconds_only_report_cannot_supply_a_cached_cli_analysis() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../core/tests/fixtures/lossy-bandwidth/full-320.mp3");
+    let mut file = core::analyze_file(&path, &core::ScanOptions::default());
+    let args = Args::default();
+    assert!(matches_requested(&file, &path, &args));
+
+    file.modified_subsec_nanos = None;
+    assert!(!matches_requested(&file, &path, &args));
+}
+
+#[test]
 fn legacy_wavpack_float_and_multichannel_alac_results_are_not_automatically_reused() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("source.audio");

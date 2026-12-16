@@ -12,9 +12,13 @@ fn write_track(root: &Path, relative_path: &str) -> PathBuf {
 }
 
 fn listed_track(path: &Path, proof: Option<Value>) -> AlbumTrack {
+    serde_json::from_value(listed_track_data(path, proof)).unwrap()
+}
+
+fn listed_track_data(path: &Path, proof: Option<Value>) -> Value {
     let metadata = path.metadata().unwrap();
     let (seconds, nanos) = core::source_modified_time(&metadata).unwrap();
-    serde_json::from_value(json!({
+    json!({
         "path": path,
         "size_bytes": metadata.len(),
         "modified_unix": seconds,
@@ -29,8 +33,7 @@ fn listed_track(path: &Path, proof: Option<Value>) -> AlbumTrack {
         "has_album_evidence": proof.is_some(),
         "album_eligible": true,
         "album_loudness": proof,
-    }))
-    .unwrap()
+    })
 }
 
 #[test]
@@ -115,6 +118,23 @@ fn unavailable_members_do_not_publish_partial_evidence_or_prevent_other_albums()
     assert!(result.errors[1].contains("Add 01.mp3 again"));
     assert_eq!(result.album_updates.len(), 1);
     assert!(result.album_updates[good.to_str().unwrap()].is_some());
+}
+
+#[test]
+fn a_current_lossy_track_can_contribute_to_album_loudness_without_a_bandwidth_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = write_track(dir.path(), "Album/01.mp3");
+    let mut payload = listed_track_data(&path, None);
+    payload["lossy_bandwidth_checked"] = json!(false);
+    let track = serde_json::from_value(payload).unwrap();
+
+    let result = measure_listed_albums(vec![track], &[], &|| false, |_| {});
+
+    assert_eq!(result.measured, 1, "{:?}", result.errors);
+    let proof = result.album_updates[path.to_str().unwrap()]
+        .as_ref()
+        .unwrap();
+    assert!(proof["measurement"]["integrated_lufs"].is_number());
 }
 
 #[test]

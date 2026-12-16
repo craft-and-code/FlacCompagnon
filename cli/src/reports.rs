@@ -65,13 +65,11 @@ pub(crate) fn matches(file: &FileAnalysis, path: &Path) -> bool {
     let Ok(metadata) = path.metadata() else {
         return false;
     };
-    same && file.size_bytes == metadata.len()
-        && core::source_modified_time(&metadata).is_some_and(|(seconds, nanos)| {
-            file.modified_unix == Some(seconds)
-                && file
-                    .modified_subsec_nanos
-                    .is_none_or(|saved| saved == nanos)
-        })
+    same && core::matches_source_metadata(
+        &metadata,
+        file.size_bytes,
+        file.modified_unix.zip(file.modified_subsec_nanos),
+    )
 }
 
 pub(crate) fn matches_requested(file: &FileAnalysis, path: &Path, args: &Args) -> bool {

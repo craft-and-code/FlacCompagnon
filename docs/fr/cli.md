@@ -166,7 +166,7 @@ flaccompagnon "Musique/Album" --json "Musique/Album/rapport.json"
 
 ## Réutiliser ou refaire une analyse
 
-Les résultats réussis présents dans les rapports d’album ou de leur dossier parent sont réutilisés lorsque le chemin, la taille et la date de modification correspondent. Cela fonctionne aussi sans option d’enregistrement. Les fichiers nouveaux, modifiés ou précédemment en erreur sont analysés.
+Les résultats réussis présents dans les rapports d’album ou de leur dossier parent sont réutilisés lorsque le chemin, la taille et l’horodatage complet correspondent. Un rapport qui ne conserve que les secondes reste lisible et ses pistes sont réanalysées. Cela fonctionne aussi sans option d’enregistrement. Les fichiers nouveaux, modifiés ou précédemment en erreur sont analysés.
 
 ```sh
 flaccompagnon "Musique/Groupe" --json-layout album --force

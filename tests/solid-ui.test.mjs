@@ -2147,6 +2147,53 @@ test("relocation exports the new filename and keeps album evidence historical", 
   }
 });
 
+test("rescanning a relocated album member retires the proof held by a different folder", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  try {
+    const original = files.map((file) => file.path);
+    files[0] = {
+      ...files[0],
+      album_loudness: {
+        version: 1,
+        files: original.map((path) => ({ path })),
+        source_paths: original,
+        measurement: { integrated_lufs: -19, true_peak: 0.6 },
+      },
+    };
+    const moved = "/new/Archive/track-1.flac";
+    missingFixtures.add(original[1]);
+    relocationFixtures = [{ from: original[1], to: moved }];
+    await drop(["/fixture/report.json"]);
+    openResult = "/new";
+    click(button("Locate the 1 missing file in another folder"));
+    await tick();
+    const albumColumn = [...root.querySelectorAll("thead th")].findIndex(
+      (header) => header.textContent.trim() === "Album LUFS",
+    );
+    const levels = () => [...root.querySelectorAll("tr[data-path]")]
+      .map((row) => row.cells[albumColumn].textContent);
+    assert.deepEqual(levels(), ["-19.0", "-19.0"]);
+
+    analysisResult = {
+      report: { root: "/new/Archive", files: [{ ...files[1], path: moved }], has_flac: true },
+      skipped: 0,
+      cancelled: false,
+      album_updates: {},
+    };
+    await drop([moved]);
+
+    assert.deepEqual(levels(), ["—", "—"]);
+    saveResult = "/fixture/updated.csv";
+    click(button("Save…"));
+    await tick();
+    const saved = calls.find(([name]) => name === "save_report_json")[1].report.files;
+    assert.ok(saved.every((file) => file.album_loudness == null));
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("resetting a tag draft also discards a pending cover import", async () => {
   const dispose = await appFixture();
   let finish;
