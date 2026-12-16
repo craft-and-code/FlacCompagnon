@@ -36,6 +36,7 @@ export function createAppState() {
     sort,
     onSortChange,
     displayedFiles,
+    filesInTableOrder,
     albumLevels,
     displayedPaths,
     selection,
@@ -114,6 +115,7 @@ export function createAppState() {
   const { relocateMissing, updateLoadedReport, pickFolder } = createReportActions({
     analysis,
     busy: appBusy,
+    filesInTableOrder,
     presence,
     cache,
     selection,
@@ -163,7 +165,7 @@ export function createAppState() {
       return analysis.report;
     },
     get orderedFiles() {
-      return analysis.orderedFiles;
+      return filesInTableOrder();
     },
     get targets() {
       return analysis.targets;

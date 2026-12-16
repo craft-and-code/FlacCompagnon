@@ -1,6 +1,7 @@
 import { onCleanup } from "solid-js";
 import { open } from "@tauri-apps/plugin-dialog";
 import * as api from "../api";
+import type { FileAnalysis } from "../types";
 import { LatestRequest } from "./latestRequest";
 import type { useAnalysis } from "./useAnalysis";
 import type { useMissingFiles } from "./useMissingFiles";
@@ -10,6 +11,7 @@ import type { useToast } from "./useToast";
 interface Options {
   analysis: ReturnType<typeof useAnalysis>;
   busy: () => boolean;
+  filesInTableOrder: () => FileAnalysis[];
   presence: ReturnType<typeof useMissingFiles>;
   cache: ReturnType<typeof useTagCache>;
   selection: ReturnType<typeof useSelection>;
@@ -20,6 +22,7 @@ interface Options {
 export function createReportActions({
   analysis,
   busy,
+  filesInTableOrder,
   presence,
   cache,
   selection,
@@ -104,7 +107,7 @@ export function createReportActions({
     const dest = analysis.reportPath;
     if (busy() || !dest || !analysis.report) return;
     try {
-      await api.saveReportJson(dest, { ...analysis.report, files: analysis.orderedFiles });
+      await api.saveReportJson(dest, { ...analysis.report, files: filesInTableOrder() });
       toastState.showToast("Report updated.");
     } catch (e) {
       toastState.showToast(String(e), "error");

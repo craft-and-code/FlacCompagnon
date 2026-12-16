@@ -22,14 +22,17 @@ export function createSelectionActions({
     if (discards && tagPanelRef.current?.isDirty()) setPendingAction(() => run);
     else run();
   };
-  const guardedSelectRow = (path: string, event: SelectionModifiers) => {
+  const guardedSelectRow = (path: string, event: SelectionModifiers, onSelected?: () => void) => {
     const unchanged =
       !event.shiftKey &&
       !event.metaKey &&
       !event.ctrlKey &&
       selection.selectedPaths.length === 1 &&
       selection.selectedPaths[0] === path;
-    guardTagDraft(() => selection.selectRow(path, event), !unchanged);
+    guardTagDraft(() => {
+      selection.selectRow(path, event);
+      onSelected?.();
+    }, !unchanged);
   };
   const guardedSelectAll = () => {
     if (orderedPaths().length) guardTagDraft(selection.selectAll);

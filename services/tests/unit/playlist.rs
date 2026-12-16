@@ -27,6 +27,50 @@ fn falls_back_to_file_stem_without_tags() {
 }
 
 #[test]
+fn fallback_labels_preserve_unix_backslashes_and_split_windows_paths() {
+    let entries = [
+        PlaylistEntry {
+            path: r"/music/Suite\Take.flac".into(),
+            duration_secs: 1.0,
+            title: None,
+            artist: None,
+        },
+        PlaylistEntry {
+            path: r"\\server\Music\Take.flac".into(),
+            duration_secs: 2.0,
+            title: None,
+            artist: None,
+        },
+    ];
+
+    let output = build_extended_m3u(&entries);
+    assert_eq!(
+        output.lines().collect::<Vec<_>>(),
+        [
+            "#EXTM3U",
+            r"#EXTINF:1,Suite\Take",
+            &entries[0].path,
+            "#EXTINF:2,Take",
+            &entries[1].path
+        ]
+    );
+}
+
+#[test]
+fn whitespace_only_tags_fall_back_to_the_filename() {
+    let entries = [PlaylistEntry {
+        path: "/music/Song.flac".into(),
+        duration_secs: 4.0,
+        title: Some(" \n\t".into()),
+        artist: Some(" \r\n ".into()),
+    }];
+    assert_eq!(
+        build_extended_m3u(&entries),
+        "#EXTM3U\n#EXTINF:4,Song\n/music/Song.flac\n"
+    );
+}
+
+#[test]
 fn falls_back_to_artist_plus_file_stem_without_a_title() {
     let entries = vec![PlaylistEntry {
         path: "/music/c.flac".into(),

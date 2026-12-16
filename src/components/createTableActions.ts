@@ -13,7 +13,7 @@ interface ShortcutOptions {
   busy: Accessor<boolean>;
   canSelect: Accessor<boolean>;
   resultsTableRef: MutableRef<TableScrollHandle | null>;
-  guardedSelectRow: (path: string, event: SelectionModifiers) => void;
+  guardedSelectRow: (path: string, event: SelectionModifiers, onSelected?: () => void) => void;
   guardedSelectAll: () => void;
   guardedDeselectAll: () => void;
   guardTagDraft: (run: () => void, discards?: boolean) => void;
@@ -109,13 +109,11 @@ export function createTableActions({
       // Already at the end of the list: nothing to move to, and re-selecting
       // the same row would collapse a Shift-extended selection back to one.
       if (path == null || path === selection.cursor) return;
-      guardedSelectRow(path, {
-        shiftKey: ev.shiftKey,
-        metaKey: false,
-        ctrlKey: false,
-      });
-      // Offscreen rows need not have a DOM node: the table knows their offsets.
-      resultsTableRef.current?.scrollToPath(path);
+      guardedSelectRow(
+        path,
+        { shiftKey: ev.shiftKey, metaKey: false, ctrlKey: false },
+        () => resultsTableRef.current?.scrollToPath(path),
+      );
     },
     () => ({ enabled: canSelect() }),
   );

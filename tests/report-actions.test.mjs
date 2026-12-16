@@ -55,6 +55,7 @@ function fixture(additionalPaths = [], guardTagDraft = (run) => run()) {
         analyze: async (paths) => calls.push(["analyze", paths]),
       },
       busy: () => busy,
+      filesInTableOrder: () => report.files,
       presence: { missing, refresh: () => calls.push(["refresh"]) },
       cache: { invalidate: (paths) => calls.push(["invalidate", paths]) },
       selection: { clearSelection: () => calls.push(["clear"]) },

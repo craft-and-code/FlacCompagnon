@@ -98,13 +98,13 @@ Cette écoute est particulièrement utile après une alerte : repérez le passag
 
 Le champ **Filter…**, en haut à gauche, réduit la liste pendant que vous écrivez. Il cherche dans le nom du fichier, les informations affichées par l’analyse et les tags déjà lus : artiste, album, titre, genre, numéro de catalogue, etc.
 
-Saisissez plusieurs mots pour garder les pistes qui contiennent chacun de ces mots dans une même information. Effacez le champ pour retrouver toute la liste. Ce filtre conserve la liste complète dans les exports. Maj+clic et Maj+flèche sélectionnent une plage de lignes dans l’ordre du tableau affiché, y compris lorsqu’un filtre est actif.
+Saisissez plusieurs mots pour garder les pistes qui contiennent chacun de ces mots dans une même information. Effacez le champ pour retrouver toute la liste. Les exports conservent la liste complète et suivent le tri courant du tableau. Maj+clic et Maj+flèche sélectionnent une plage de lignes dans l’ordre du tableau affiché, y compris lorsqu’un filtre est actif.
 
 ## Enregistrer et reprendre plus tard
 
 Utilisez **Save…** pour enregistrer un rapport CSV et un rapport JSON. Si le CSV est enregistré et que l’export JSON échoue, FlacCompagnon indique les deux résultats. Le JSON conserve les résultats d’analyse et l’ordre affiché des pistes. Un glisser-déposer dans FlacCompagnon permet de le rouvrir directement. Si vous ajoutez ensuite les fichiers audio, FlacCompagnon actualise les mesures faites avec un ancien décodeur pour les profils concernés de WavPack flottant, d’ALAC multicanal et de DSD. Le niveau sonore mesuré pour l’album reste associé à la liste pendant la session. Enregistrer un rapport conserve la mesure dans le JSON et ajoute la colonne `album_integrated_lufs` au CSV. Aède peut réutiliser une mesure JSON qui correspond à l’album pour la lecture normalisée dans Phémios. L’ajout ou la réanalyse de pistes invalide les anciennes mesures des albums concernés. Utilisez **Measure Album Loudness** pour les recalculer.
 
-L’export M3U ramène les tags sur une seule ligne. Si un chemin de fichier contient un saut de ligne, FlacCompagnon le signale et conserve la playlist qui existe déjà à cet emplacement.
+Le M3U étendu ramène les tags sur une seule ligne et utilise le nom du fichier si le tag du titre est vide. Si un chemin de fichier contient un saut de ligne, FlacCompagnon le signale et conserve la playlist qui existe déjà à cet emplacement.
 
 Pour les traitements automatisés, consultez aussi [Utiliser la CLI](cli.md). Elle permet les mêmes analyses depuis un terminal et peut écrire ce même format JSON.
 

@@ -106,13 +106,13 @@ Listening is particularly useful after a finding: locate the section an analysis
 
 The **Filter…** field in the upper left narrows the list as you type. It searches the file name, information shown by the analysis and tags already read: artist, album, title, genre, catalogue number and more.
 
-Enter several words to keep tracks containing each word in one piece of information. Clear the field to restore the full list. This filter keeps the full list in exports. Shift-click and Shift-arrow select a range in the displayed table order, including when a filter is active.
+Enter several words to keep tracks containing each word in one piece of information. Clear the field to restore the full list. Exports keep the full list and apply the table’s current sort order. Shift-click and Shift-arrow select a range in the displayed table order, including when a filter is active.
 
 ## Save and resume later
 
 Use **Save…** to save a CSV and a JSON report. If the CSV is saved and the JSON export fails, FlacCompagnon reports both outcomes. The JSON keeps analysis results and the displayed track order; you can drop it back into FlacCompagnon later without running the analysis again. If a saved report fails to open, the current list and the error message stay visible.
 
-M3U exports put multiline tags on one line. If a file path contains a line break, FlacCompagnon reports it and preserves any existing playlist at the destination.
+Extended M3U keeps tag labels on one line and uses the filename when the title tag is empty. If a file path contains a line break, FlacCompagnon reports it and preserves any existing playlist at the destination.
 
 For automated use, see [Using the CLI](cli.md). It provides the same analyses from a terminal and can write the same JSON format.
 

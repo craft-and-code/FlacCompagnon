@@ -84,21 +84,10 @@ pub fn build_simple_m3u(entries: &[PlaylistEntry]) -> String {
 pub fn build_extended_m3u(entries: &[PlaylistEntry]) -> String {
     let mut out = String::from("#EXTM3U\n");
     for e in entries {
-        let label = match (&e.artist, &e.title) {
-            (Some(a), Some(t)) if !a.is_empty() && !t.is_empty() => format!("{a} - {t}"),
-            (_, Some(t)) if !t.is_empty() => t.clone(),
-            (Some(a), _) if !a.is_empty() => format!("{a} - {}", file_stem(&e.path)),
-            _ => file_stem(&e.path),
-        };
-        let label = if label.contains(['\r', '\n']) {
-            label
-                .split(['\r', '\n'])
-                .map(str::trim)
-                .filter(|part| !part.is_empty())
-                .collect::<Vec<_>>()
-                .join(" ")
-        } else {
-            label
+        let title = playlist_tag(e.title.as_deref()).unwrap_or_else(|| file_stem(&e.path).into());
+        let label = match playlist_tag(e.artist.as_deref()) {
+            Some(artist) => format!("{artist} - {title}"),
+            None => title,
         };
         out.push_str(&format!(
             "#EXTINF:{},{}\n{}\n",
@@ -110,11 +99,34 @@ pub fn build_extended_m3u(entries: &[PlaylistEntry]) -> String {
     out
 }
 
-fn file_stem(path: &str) -> String {
-    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+fn playlist_tag(tag: Option<&str>) -> Option<String> {
+    let tag = tag?.trim();
+    if tag.is_empty() {
+        return None;
+    }
+    Some(if tag.contains(['\r', '\n']) {
+        tag.split(['\r', '\n'])
+            .map(str::trim)
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+    } else {
+        tag.into()
+    })
+}
+
+fn file_stem(path: &str) -> &str {
+    // Reports can contain Windows paths on Unix, where a backslash in an
+    // absolute slash-prefixed path is also a valid part of the filename.
+    let name = if path.starts_with('/') {
+        path.rsplit('/').next()
+    } else {
+        path.rsplit(['/', '\\']).next()
+    }
+    .unwrap_or(path);
     match name.rfind('.') {
-        Some(i) if i > 0 => name[..i].to_string(),
-        _ => name.to_string(),
+        Some(i) if i > 0 => &name[..i],
+        _ => name,
     }
 }
 

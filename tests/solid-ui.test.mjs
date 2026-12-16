@@ -1159,6 +1159,47 @@ test("removing a selected row asks before discarding its tag draft", async () =>
   }
 });
 
+test("keyboard selection scrolls only after the tag draft is discarded", async () => {
+  const dispose = await appFixture({ fileCount: 120 });
+  try {
+    await drop(["/fixture"]);
+    const rows = [...root.querySelectorAll("tr[data-path]")];
+    const target = rows[1].dataset.path;
+    click(rows[0]);
+    await tick();
+    const title = [...root.querySelectorAll(".tag-field")]
+      .find((field) => field.textContent.includes("Title"))
+      .querySelector("input");
+    input(title, "Unsaved");
+    const viewport = root.querySelector(".table-wrap");
+    viewport.scrollTop = 1800;
+    viewport.dispatchEvent(new Event("scroll"));
+    await tick();
+    const top = viewport.scrollTop;
+    assert.ok(top > 0);
+    const move = () => document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+    );
+
+    move();
+    await tick();
+    assert.ok(button("Discard"));
+    assert.equal(viewport.scrollTop, top);
+    click(button("Cancel"));
+    assert.equal(viewport.scrollTop, top);
+    assert.equal(title.value, "Unsaved");
+
+    move();
+    click(button("Discard"));
+    await tick();
+    assert.equal(root.querySelector("tr.selected")?.dataset.path, target);
+    assert.ok(viewport.scrollTop < top);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("opening a saved report asks before discarding unsaved tags", async () => {
   const dispose = await appFixture();
   try {
@@ -2100,6 +2141,43 @@ test("combined report export acknowledges the saved CSV if JSON export fails", a
     assert.match(root.querySelector(".toast.error").textContent, /CSV saved.*JSON report exceeds/);
     const writes = calls.filter(([name]) => name.startsWith("save_report_"));
     assert.deepEqual(writes.map(([name]) => name), ["save_report_csv", "save_report_json"]);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("reports and playlists export the full list in the active table sort order", async () => {
+  const dispose = await appFixture();
+  try {
+    files[0] = { ...files[0], file_name: "C Folk.flac" };
+    files[1] = { ...files[1], file_name: "A Jazz.flac" };
+    files[2] = { ...files[2], file_name: "B Folk.flac" };
+    await drop(["/fixture/report.json"]);
+    const sortFile = root.querySelector("thead .th-sort");
+    assert.equal(sortFile.textContent.trim(), "File");
+    click(sortFile);
+    input(root.querySelector('input[placeholder="Filter…"]'), "Folk");
+    assert.deepEqual(
+      [...root.querySelectorAll("tr[data-path]")].map((row) => row.dataset.path),
+      [files[2].path, files[0].path],
+    );
+    saveResult = "/fixture/sorted.csv";
+    click(button("Save…"));
+    await tick();
+    for (const listener of listeners.get("menu://action") ?? []) listener({ payload: "export_m3u" });
+    await tick();
+    click(button("Write the current listing back over the report it was loaded from"));
+    await tick();
+
+    const expected = [files[1].path, files[2].path, files[0].path];
+    const exports = calls
+      .filter(([name]) => ["save_report_csv", "save_report_json", "save_playlist"].includes(name));
+    assert.deepEqual(exports.map(([name]) => name), ["save_report_csv", "save_report_json", "save_playlist", "save_report_json"]);
+    for (const [command, args] of exports) {
+      const entries = command === "save_playlist" ? args.entries : args.report.files;
+      assert.deepEqual(entries.map((file) => file.path), expected, command);
+    }
   } finally {
     dispose();
     await tick();

@@ -62,11 +62,8 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
       return toastState.showToast;
     },
   });
-  // Search box in the top bar: a pure display filter over the table. The
-  // selection, drag-reorder and every export read from
-  // `analysis.orderedFiles`/`orderedPaths` directly and never learn this
-  // filter exists, so hiding a row here can't drop it from a CSV/JSON/M3U
-  // export. Playback is the one exception — see `displayedPaths` below.
+  // Search only filters the table and playback. Exports retain every track
+  // in the table's sort order, including tracks hidden by the filter.
   //
   // Matches against the row data and the embedded tags already held by the
   // shared cache, not just the file name — so "24-bit", "transcoded", an
@@ -109,23 +106,16 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
   const onSortChange = (column: SortColumn) => {
     setSort((s) => nextSort(s, column));
   };
-  // What the table is actually showing right now — filtered by the search
-  // box, then sorted if a column sort is active. Unlike `visiblePaths`
-  // above, this *does* drive playback: the footer's Play button starting
-  // "the wrong track" (the first one in import order, not the first one on
-  // screen) is confusing in a way dropping a hidden row from a CSV export
-  // never would be, so Play/Previous/Next (usePlaybackQueue) and the natural
-  // end-of-track auto-advance (usePlayback) both walk this list instead of
-  // the raw `orderedPaths`. Exports and drag-reorder are unaffected — they
-  // never read this.
+  const filesInTableOrder = createMemo(() => {
+    const files = analysis.orderedFiles;
+    const ordering = sort();
+    return ordering ? sortFiles(files, ordering, albumLevels()) : files;
+  });
+  // Playback follows the view. Report and playlist writers use the full sorted list.
   const displayedFiles = createMemo(() => {
     const paths = visiblePaths();
-    const ordering = sort();
-    const filtered =
-      paths == null
-        ? analysis.orderedFiles
-        : analysis.orderedFiles.filter((f) => paths.has(f.path));
-    return ordering ? sortFiles(filtered, ordering, albumLevels()) : filtered;
+    const files = filesInTableOrder();
+    return paths == null ? files : files.filter((file) => paths.has(file.path));
   });
   const displayedPaths = createMemo(() => displayedFiles().map((f) => f.path));
   const selection = useSelection(orderedPaths, displayedPaths);
@@ -173,6 +163,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     sort,
     onSortChange,
     displayedFiles,
+    filesInTableOrder,
     albumLevels,
     displayedPaths,
     selection,

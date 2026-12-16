@@ -12,7 +12,7 @@ import { commonDir, pathSeparator, playlistNameFrom, reportNameFrom } from "../f
 import type { FileAnalysis, FolderReport, PlaylistEntry, PlaylistFormat, TagSet } from "../types";
 export interface UseExportsArgs {
   report: FolderReport | null;
-  /// The table's display order — what every export follows.
+  /// The table's sort order, including rows hidden by a filter.
   orderedFiles: FileAnalysis[];
   targets: string[];
   busy: boolean;
@@ -20,8 +20,7 @@ export interface UseExportsArgs {
   onToast: (msg: string, kind?: "info" | "error") => void;
 }
 export function useExports(props: UseExportsArgs) {
-  /// The report as it should be written: display order, not the backend's own
-  /// path-sorted order. `null` means "nothing to save", a no-op for callers.
+  /// Snapshot the entire list in export order. `null` means there is no report to save.
   const reportToSave = (): FolderReport | null => {
     if (props.busy || !props.report) return null;
     return { ...props.report, files: [...props.orderedFiles] };
