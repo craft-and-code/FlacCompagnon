@@ -11,7 +11,7 @@ import type {
   SpectrogramColor,
   SpectrogramSize,
 } from "../types";
-import { mergeAnalysisReport } from "./analysisReport";
+import { filesInDisplayOrder, mergeAnalysisReport } from "./analysisReport";
 import { useAlbumMeasurement } from "./useAlbumMeasurement";
 import { useBatchCancellation } from "./useBatchCancellation";
 export interface UseAnalysisArgs {
@@ -40,17 +40,13 @@ export function useAnalysis(props: UseAnalysisArgs) {
   } | null>(null);
   const [reportLoadVersion, setReportLoadVersion] = createSignal(0);
   const [reportPath, setReportPath] = createSignal<string | null>(null);
+  // Appending audio clears reportPath, but previously imported paths still
+  // need an explicit request before the inspector may decode them.
+  let imported = new Set<string>();
   const [importError, setImportError] = createSignal<string | null>(null);
   const showImportError = (error: unknown) =>
     setImportError(error instanceof Error ? error.message : String(error));
-  const orderedFiles = createMemo(() => {
-    const current = report();
-    if (!current) return [];
-    const byPath = new Map(current.files.map((f) => [f.path, f]));
-    return displayOrder()
-      .map((p) => byPath.get(p))
-      .filter((f): f is FolderReport["files"][number] => f != null);
-  });
+  const orderedFiles = createMemo(() => filesInDisplayOrder(report(), displayOrder()));
   const applyReport = (next: FolderReport, nextTargets: string[], explicitOrder?: string[]) =>
     batch(() => {
       const present = new Set(next.files.map((f) => f.path));
@@ -88,6 +84,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     });
   };
   const reset = () => {
+    imported.clear();
     setReport(null);
     setTargets([]);
     setDisplayOrder([]);
@@ -105,6 +102,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     try {
       const result = await api.analyzePaths(paths, previous?.files ?? []);
       const { added, refreshed, report: merged } = mergeAnalysisReport(previous, result);
+      for (const file of result.report.files) imported.delete(file.path);
       batch(() => {
         if (added) setReportPath(null);
         if (result.report.files.length || Object.keys(result.album_updates).length > 0) {
@@ -147,6 +145,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     try {
       const loaded = await api.loadReport(path);
       const order = loaded.files.map((f) => f.path);
+      imported = new Set(order);
       batch(() => {
         applyReport(loaded, order, order);
         setReportPath(path);
@@ -282,6 +281,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     get reportPath() {
       return reportPath();
     },
+    isImported: (path: string) => imported.has(path),
     relocateFiles,
     generateSpectrograms,
     get spectrogramReport() {

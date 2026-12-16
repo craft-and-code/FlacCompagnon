@@ -30,6 +30,18 @@ The toolbar trash button removes the selected tracks from the list and clears th
 
 To understand a column, open its article in [Analyses](index.md). Every article explains what the measurement observes and its limitations.
 
+### Inspect a track
+
+After an album scan, the verdict and measurements for the first available track appear above the table. The spectrogram appears as soon as it is ready. Click another row to preview that track. A JSON report shows its results immediately and waits for you to open the inspector before decoding audio.
+
+Click the spectrogram or **Full analysis**, or double-click a row. Two spaced clicks on the filename still start a rename. The arrows in the inspector follow the current sort and filter. **Back to table** or **Escape** returns to the list.
+
+Both views show the file quality, alerts and key measurements. **Advanced** adds the graph and its tools. Expand **Full analysis results** to see measurements even if their columns are hidden. If an explicit quality tag is present, FlacCompagnon compares it with the file specifications and the available checks. A missing recording leaves its report readable. If the file checksum has changed, analyze the track again before comparing it with the graph.
+
+Choose **Spectrogram** or **Waveform**. Click a finding to see the relevant view. Some findings describe a whole track. Only timed events have a location. Drag on the graph to zoom, then drag the frame in **Overview** to pan. A click on the playback bar moves the native player without changing its play or pause state. The channel setting changes the graph. Playback follows the configured output.
+
+Use **Marker** or **Area** to add notes. **Save view** creates a numbered PNG in the adjacent `spectrograms/` folder. Choose **Versions** to open a saved view and **Resume** to restore its settings and annotations. Older plain PNGs are previews only.
+
 ### Measure album loudness
 
 Choose **Analysis → Measure Album Loudness**. Selecting tracks chooses their albums. With no selection, the command measures every album in the list. Each measurement uses all listed tracks in the album’s folder, including those in numbered disc subfolders. Import every track before measuring an album for use in Phémios.

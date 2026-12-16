@@ -4,6 +4,7 @@
    last thing in that stack. Same surface/tier otherwise, as if this were
    simply `.table-wrap`'s own footer row. */
 .footer {
+  container-type: inline-size;
   flex: none;
   display: flex;
   flex-direction: column;

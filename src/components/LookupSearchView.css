@@ -12,10 +12,6 @@
   font-size: 13px;
   color: var(--text);
 }
-.lookup-search-row input:focus {
-  outline: none;
-  border-color: var(--accent);
-}
 .lookup-status {
   margin: 0;
   display: flex;

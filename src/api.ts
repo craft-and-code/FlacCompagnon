@@ -15,6 +15,9 @@ import type {
   DiscogsCredentialStatus,
   FileAnalysis,
   FolderReport,
+  InspectionEnvelope,
+  InspectionOverview,
+  InspectionTransform,
   LookupCandidate,
   LookupRelease,
   PlaybackDevice,
@@ -270,4 +273,20 @@ export const convertFiles = (
     outputRoot,
     settings,
     copyOthers,
+  });
+
+export const openInspection = (id: number, path: string) =>
+  invoke<InspectionOverview>("open_inspection", { id, path });
+export const closeInspection = (id: number) => invoke<void>("close_inspection", { id });
+export const inspectionSpectrum = (id: number, request: InspectionTransform) =>
+  invoke<ArrayBuffer>("inspection_spectrum", { id, request });
+export const inspectionWaveform = (id: number, start: number, end: number, channel: string, split: boolean) =>
+  invoke<InspectionEnvelope[]>("inspection_waveform", { id, start, end, channel, split });
+export const inspectionVersions = (id: number, prefix: string) =>
+  invoke<string[]>("inspection_versions", { id, prefix });
+export const inspectionImage = (id: number, prefix: string, name: string) =>
+  invoke<ArrayBuffer>("inspection_image", { id, prefix, name });
+export const saveInspection = (id: number, stem: string, bytes: ArrayBuffer) =>
+  invoke<string>("save_inspection", bytes, {
+    headers: { "x-inspection-id": String(id), "x-inspection-stem": stem },
   });

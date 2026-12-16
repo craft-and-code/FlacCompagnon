@@ -59,10 +59,6 @@
   font-size: 13px;
   color: var(--text);
 }
-.topbar-search input:focus {
-  outline: none;
-  border-color: var(--accent);
-}
 /* `:has()` reaches "backwards" to a preceding sibling — the icon sits before
    the input in the markup so it visually reads as inside the field's left
    edge — the same trick already used for the radio cards in

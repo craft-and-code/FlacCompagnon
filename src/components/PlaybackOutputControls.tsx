@@ -1,5 +1,5 @@
 import { RefreshCw } from "lucide-solid";
-import { createMemo } from "solid-js";
+import { createMemo, createUniqueId } from "solid-js";
 // Settings are desired output for the next track; the status is native evidence.
 import type { PlaybackDevice, PlaybackOutputSettings, PlaybackTransport } from "../types";
 import { IconButton } from "./IconButton";
@@ -16,6 +16,28 @@ interface Props {
 }
 export function PlaybackOutputControls(props: Props) {
   const dop = () => props.settings.mode === "dop";
+  const pcm = () => props.settings.mode === "pcm";
+  const helpId = createUniqueId();
+  const help = () => {
+    if (dop())
+      return "DSF/DFF DSD64/128 only. DoP bypasses software volume; set the DAC level before Play.";
+    if (pcm()) return "Output changes apply at the next track start.";
+    return "Original rate/precision; DSP and software gain are disabled. Device qualification remains separate.";
+  };
+  const playbackStatus = () => {
+    if (props.opening) return "Opening audio…";
+    const transport = props.transport;
+    if (!transport) return "Stopped";
+    const verb = props.paused ? "Paused" : "Playing";
+    switch (transport.mode) {
+      case "dop":
+        return `${verb} original DSD${(transport.source_rate / 2822400) * 64} via DoP · ${transport.carrier_rate / 1000} kHz carrier`;
+      case "integer":
+        return `${verb} integer PCM · ${transport.source_bits} bit · ${transport.source_rate / 1000} kHz`;
+      case "pcm":
+        return `${verb} PCM`;
+    }
+  };
   const missing = createMemo(
     () =>
       props.settings.device_id != null &&
@@ -46,10 +68,11 @@ export function PlaybackOutputControls(props: Props) {
   );
   return (
     <div class="playback-output-controls">
-      <label>
-        Playback output{" "}
+      <label class="playback-output-mode">
+        <span>Playback output</span>
         <select
           aria-label="Playback output"
+          title="Output changes apply at the next track start."
           value={props.settings.mode}
           onInput={(event) =>
             props.onChange({
@@ -68,65 +91,51 @@ export function PlaybackOutputControls(props: Props) {
           <option value="integer">Original integer PCM (macOS USB)</option>
         </select>
       </label>
-      {props.settings.mode !== "pcm" && (
-        <>
-          <label>
-            {dop() ? "DAC" : "Integer output"}{" "}
-            <select
-              aria-label={dop() ? "DoP DAC" : "Integer PCM output"}
-              value={props.settings.device_id ?? ""}
+      <div class="playback-output-device">
+        {!pcm() && (
+          <>
+            <label title={help()}>
+              <span>{dop() ? "DAC" : "Integer output"}</span>
+              <select
+                aria-label={dop() ? "DoP DAC" : "Integer PCM output"}
+                aria-describedby={helpId}
+                value={props.settings.device_id ?? ""}
+                disabled={props.loading}
+                onInput={(event) => selectDevice(event.target.value)}
+              >
+                {deviceOptions(dop() ? "Select a DoP-compatible DAC" : "Select an explicit output")}
+              </select>
+            </label>
+            <IconButton
+              icon={<RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" />}
+              title={props.loading ? "Reading output devices…" : "Refresh output devices"}
+              onClick={props.onRefresh}
               disabled={props.loading}
-              onInput={(event) => selectDevice(event.target.value)}
-            >
-              {deviceOptions(dop() ? "Select a DoP-compatible DAC" : "Select an explicit output")}
-            </select>
-          </label>
-          <IconButton
-            icon={<RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" />}
-            title={props.loading ? "Reading output devices…" : "Refresh output devices"}
-            onClick={props.onRefresh}
-            disabled={props.loading}
-          />
-        </>
-      )}
-      {dop() && (
-        <>
-          <label class="playback-output-confirm">
-            <input
-              type="checkbox"
-              checked={props.settings.dop_compatible}
-              disabled={!props.settings.device_id}
-              onInput={(event) =>
-                props.onChange({ ...props.settings, dop_compatible: event.target.checked })
-              }
             />
-            My DAC supports DoP
-          </label>
-          <span class="playback-output-note">
-            DSF/DFF DSD64/128 only. DoP bypasses software volume; set the DAC level before Play.
-          </span>
-        </>
+          </>
+        )}
+      </div>
+      {dop() && (
+        <label class="playback-output-confirm" title={`My DAC supports DoP. ${help()}`}>
+          <input
+            type="checkbox"
+            aria-label="My DAC supports DoP"
+            aria-describedby={helpId}
+            checked={props.settings.dop_compatible}
+            disabled={!props.settings.device_id}
+            onInput={(event) =>
+              props.onChange({ ...props.settings, dop_compatible: event.target.checked })
+            }
+          />
+          <span>My DAC supports DoP</span>
+        </label>
       )}
-      {props.settings.mode === "integer" && (
-        <span>
-          Original rate/precision; DSP and software gain are disabled. Device qualification
-          remains separate.
-        </span>
-      )}
-      <span class="playback-output-status" role="status">
-        {props.opening
-          ? "Opening audio…"
-          : props.transport?.mode === "dop"
-            ? `${props.paused ? "Paused" : "Playing"} original DSD${(props.transport.source_rate / 2822400) * 64} via DoP · ${props.transport.carrier_rate / 1000} kHz carrier`
-            : props.transport?.mode === "integer"
-              ? `${props.paused ? "Paused" : "Playing"} integer PCM · ${props.transport.source_bits} bit · ${props.transport.source_rate / 1000} kHz`
-              : props.transport?.mode === "pcm"
-                ? props.paused
-                  ? "Paused PCM"
-                  : "Playing PCM"
-                : "Stopped"}
+      <span class="playback-output-status" role="status" title={playbackStatus()}>
+        {playbackStatus()}
       </span>
-      <span class="playback-output-note">Output changes apply at the next track start.</span>
+      <span class="playback-output-note" id={helpId} title={help()}>
+        {help()}
+      </span>
     </div>
   );
 }

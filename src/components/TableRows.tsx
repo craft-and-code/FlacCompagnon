@@ -1,4 +1,5 @@
 import { For, createMemo } from "solid-js";
+import { RENAME_CLICK_GAP_MS } from "./useTrackInspection";
 import { ResultRow } from "./ResultRow";
 import type { ResultsTableProps } from "./ResultsTable";
 import type { ColumnDef } from "./resultColumns";
@@ -17,6 +18,7 @@ type Props = Pick<
   | "trackActionsDisabled"
   | "missing"
   | "onSelectRow"
+  | "onInspect"
   | "onStartRename"
   | "onCancelRename"
   | "onSubmitRename"
@@ -30,7 +32,6 @@ type Props = Pick<
   totalColumns: number;
   drag: ReturnType<typeof useRowDrag>;
 };
-const RENAME_CLICK_GAP_MS = 500;
 
 /** Path-keyed rows preserve an active editor when selection, tags or the viewport change. */
 export function TableRows(props: Props) {
@@ -99,10 +100,15 @@ export function TableRows(props: Props) {
               onMouseDown={(event) => {
                 if (!props.sort) props.drag.onRowMouseDown(path, event);
               }}
+              onInspect={() => {
+                lastNameClick = null;
+                if (!props.trackActionsDisabled && !props.editingPath) props.onInspect(path);
+              }}
               onRowClick={(event) => {
                 if (props.drag.consumeClickSuppression()) return;
                 const clickedName = (event.target as HTMLElement).closest(".fname") != null;
                 const second =
+                  event.detail < 2 &&
                   lastNameClick?.path === path &&
                   event.timeStamp - lastNameClick.time > RENAME_CLICK_GAP_MS;
                 lastNameClick = clickedName && !props.trackActionsDisabled

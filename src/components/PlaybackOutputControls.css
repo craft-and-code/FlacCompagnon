@@ -1,35 +1,85 @@
 .playback-output-controls {
+  --output-control-height: 23px;
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 12px;
+  /* The separator is anchored by the select's height, independent of status,
+     device names and which controls the chosen output needs. */
+  block-size: calc(var(--output-control-height) + 16px + 1px);
   padding: 8px 0;
   border-top: 1px solid var(--border);
   font-size: 11px;
+  white-space: nowrap;
 }
 .playback-output-controls label {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
 }
 .playback-output-controls select {
+  min-width: 60px;
   max-width: 260px;
+  height: var(--output-control-height);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--radius-xs);
   padding: 3px 5px;
+  text-overflow: ellipsis;
 }
-/* Compact selects use their own border for focus instead of the offset page outline. */
-.playback-output-controls select:focus {
-  outline: none;
-  box-shadow: none;
-  border-color: var(--accent);
+.playback-output-device {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
 }
+.playback-output-device:empty {
+  display: none;
+}
+.playback-output-confirm {
+  flex: none;
+}
+.playback-output-status,
 .playback-output-note {
   color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .playback-output-status {
-  margin-left: auto;
-  color: var(--muted);
+  margin-inline-start: auto;
+  min-width: 4ch;
+}
+.playback-output-note {
+  flex: 1 1 0;
+  max-width: max-content;
+}
+@container (max-width: 560px) {
+  .playback-output-controls {
+    gap: 6px;
+  }
+  .playback-output-mode,
+  .playback-output-device,
+  .playback-output-device label {
+    flex: 1;
+  }
+  .playback-output-mode select,
+  .playback-output-device select {
+    width: 100%;
+  }
+  .playback-output-status {
+    max-width: 20%;
+  }
+  .playback-output-note,
+  .playback-output-device label > span,
+  .playback-output-confirm > span {
+    display: none;
+  }
+}
+@container (max-width: 430px) {
+  .playback-output-mode > span {
+    display: none;
+  }
 }

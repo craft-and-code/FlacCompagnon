@@ -1,6 +1,12 @@
 import { albumEvidencePaths } from "../albumEvidence";
 import type { AlbumUpdates, AnalysisBatch, FileAnalysis, FolderReport } from "../types";
 
+export function filesInDisplayOrder(report: FolderReport | null, order: string[]) {
+  if (!report) return [];
+  const byPath = new Map(report.files.map((file) => [file.path, file]));
+  return order.map((path) => byPath.get(path)).filter((file): file is FileAnalysis => file != null);
+}
+
 export function applyAlbumUpdates(files: FileAnalysis[], updates: AlbumUpdates) {
   return files.map((file) =>
     Object.prototype.hasOwnProperty.call(updates, file.path)

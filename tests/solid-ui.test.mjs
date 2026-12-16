@@ -177,6 +177,18 @@ const native = {
         return coverExtraction(args);
       case "play_track":
         return 42;
+      case "open_inspection":
+        return {
+          duration: 180, sampleRate: 44100, numberOfChannels: 2, digest: args.path, crc: "12345678",
+          overview: { min: [-1], max: [1], rms: [0.5] },
+          peaks: { peak: 0.9, truePeak: 0.95, time: 12, channel: 1, count: 0, clips: [] },
+        };
+      case "inspection_versions":
+        return [];
+      case "inspection_spectrum":
+        return new Float32Array(args.request.fft / 2 + 1).buffer;
+      case "inspection_waveform":
+        return [{ min: [-1], max: [1], rms: [0.5] }];
       default:
         return undefined;
     }
@@ -287,6 +299,125 @@ async function drop(paths, x = 30) {
   await tick();
 }
 
+async function inspectionFixture() {
+  const dispose = await appFixture();
+  const canvas = dom.window.HTMLCanvasElement.prototype;
+  const old = canvas.getContext;
+  const css = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window);
+  canvas.getContext = () => ({ fillRect() {} });
+  return () => {
+    dispose();
+    canvas.getContext = old;
+    globalThis.getComputedStyle = css;
+  };
+}
+
+test("dropping an album shows a verdict and spectrum before any selection", async () => {
+  const dispose = await inspectionFixture();
+  const sent = (command) => calls.filter(([name]) => name === command).map(([, args]) => args);
+  try {
+    files[0].clipping.clip_events = 3;
+    files[0].clipping.clipped = true;
+    files[1].lattice_score = 0.001;
+    await drop(["/fixture"]);
+    const preview = () => root.querySelector(".track-preview");
+    assert.ok(preview(), "the table needs a visible track preview on drop");
+    assert.match(preview().textContent, /Track 0.flac/);
+    assert.match(preview().textContent, /Clipping/);
+    assert.equal(button("Full analysis").disabled, false);
+    assert.equal(button("Inspect track"), undefined);
+    assert.equal(root.querySelector(".tag-panel"), null);
+    assert.equal(root.querySelector(".track-inspector"), null);
+    await new Promise(resolve => setTimeout(resolve, 350));
+    assert.ok(preview().querySelector("canvas"));
+    assert.deepEqual(sent("open_inspection").map(a => a.path), [files[0].path]);
+    assert.equal(sent("inspection_spectrum").length, 1);
+    assert.equal(sent("play_track").length, 0);
+    assert.equal(sent("save_inspection").length, 0);
+    click(button("Full analysis"));
+    await new Promise(resolve => setTimeout(resolve, 120));
+    assert.ok(root.querySelector(".track-inspector"));
+    assert.equal(sent("open_inspection").length, 1, "expanding reuses the decoded audio");
+    assert.equal(sent("inspection_spectrum").length, 1, "expanding reuses the spectrum");
+    click(button("Back to table"));
+    click(root.querySelectorAll("tr[data-path] .fname")[1]);
+    assert.match(preview().textContent, /Track 1.flac/);
+    assert.match(preview().textContent, /No alerts detected/);
+    input(root.querySelector(".topbar-search input"), "Track 2");
+    assert.match(preview().textContent, /Track 2.flac/);
+    input(root.querySelector(".topbar-search input"), "zzzzzz");
+    assert.equal(preview(), null);
+  } finally {
+    dispose();
+  }
+});
+
+test("track inspection keeps the table, exposes the report and seeks without pausing", async () => {
+  const dispose = await inspectionFixture();
+  const sent = (command) => calls.filter(([name]) => name === command).map(([, args]) => args);
+  try {
+    trackTags.set(files[0].path, { extra: [["QUALITY", "Hi-Res"]] });
+    await drop(["/fixture"]);
+    const row = root.querySelector("tr[data-path]");
+    const name = row.querySelector(".fname");
+    click(name, { detail: 1 });
+    await tick();
+    assert.ok(button("Full analysis"));
+    assert.equal(root.querySelector(".tag-panel"), null, "the first click keeps the cell in place");
+    row.querySelector("button").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    assert.equal(root.querySelector(".track-inspector"), null);
+    click(name, { detail: 2 });
+    name.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    await tick();
+    assert.deepEqual(sent("open_inspection").map(a => a.path), [files[0].path]);
+    assert.match(root.querySelector(".inspect-results").textContent, /12.0 dB/);
+    assert.match(root.querySelector(".inspect-report").textContent, /Full analysis results/);
+    assert.equal(root.querySelector(".track-groups tbody tr") != null, true);
+    const report = root.querySelector(".inspect-report");
+    click(button("Simple"));
+    assert.match(root.querySelector(".inspect-results").textContent, /12.0 dB/);
+    assert.match(root.querySelector(".inspect-source-quality").textContent, /CD quality/);
+    assert.match(root.querySelector(".inspect-source-quality").textContent, /Hi-Res.*Does not match/);
+    click(report.querySelector("summary"));
+    assert.ok(report.open);
+    click(button("Advanced"));
+    assert.equal(root.querySelector(".inspect-report"), report);
+    assert.ok(report.open);
+    click(report.querySelector("summary"));
+    click(button("Play selection"));
+    await tick();
+    for (const listener of listeners.get("playback://started") ?? [])
+      listener({ payload: { request_id: 42, transport: { mode: "pcm" } } });
+    await tick();
+    const slider = root.querySelector('.inspect-player input[type="range"]');
+    input(slider, "36");
+    assert.deepEqual(sent("seek_playback").at(-1), { requestId: 42, seconds: 36 });
+    assert.deepEqual(sent("pause_playback"), []);
+    assert.equal(sent("play_track").length, 1);
+    click(root.querySelector('.inspect-player [aria-label="Pause"]'));
+    input(slider, "25");
+    assert.deepEqual(sent("pause_playback"), [{ requestId: 42 }]);
+    assert.deepEqual(sent("resume_playback"), []);
+    click(button("Waveform"));
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(sent("inspection_waveform").length, 1);
+    click(button("Inspect next track"));
+    await tick();
+    assert.equal(sent("open_inspection").at(-1).path, files[1].path);
+    assert.equal(sent("close_inspection").length, 1);
+    click(button("Back to table"));
+    assert.equal(root.querySelector("tr[data-path]"), row);
+    click(button("Full analysis"));
+    await tick();
+    assert.equal(sent("open_inspection").at(-1).path, files[0].path);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    assert.equal(root.querySelector(".track-inspector"), null);
+  } finally {
+    dispose();
+  }
+});
+
 test("Solid startup preserves native drop, report loading and the single palette", async () => {
   const dispose = await appFixture();
   try {
@@ -297,6 +428,10 @@ test("Solid startup preserves native drop, report loading and the single palette
     assert.equal(calls.filter(([name]) => name === "load_report").length, 1);
     assert.equal(calls.filter(([name]) => name === "analyze_paths").length, 0);
     assert.equal(root.querySelectorAll("tr[data-path]").length, 3);
+    await new Promise(resolve => setTimeout(resolve, 230));
+    assert.ok(root.querySelector(".track-preview .inspect-verdict"));
+    assert.equal(calls.some(([name]) => name === "open_inspection"), false,
+      "an imported report must not automatically open audio paths");
     assert.match(root.textContent, /3 files/);
     assert.ok(root.querySelector(".phemios-play-button"));
   } finally {
@@ -654,6 +789,16 @@ test("DoP and integer output share a compact device refresh action", async () =>
     }
     input(mode, "pcm");
     assert.equal(button("Refresh output devices"), undefined);
+    const output = mode.closest(".playback-output-controls");
+    const help = output.querySelector(".playback-output-note");
+    assert.equal(output.querySelector(".playback-output-confirm input"), null);
+    assert.match(help.textContent, /next track start/);
+    input(mode, "dop");
+    await tick();
+    const confirmation = output.querySelector(".playback-output-confirm input");
+    assert.ok(confirmation.disabled);
+    assert.equal(confirmation.getAttribute("aria-describedby"), help.id);
+    assert.match(help.textContent, /DAC level before Play/);
   } finally {
     dispose();
     await tick();

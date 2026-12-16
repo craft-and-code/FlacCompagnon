@@ -116,6 +116,11 @@ export function usePlayback(
     setActiveQueue(effectiveQueue(orderRef.current, selectedRef.current, path));
     await startTrack(path);
   };
+  // A bounded inspection must not advance into the next song on natural completion.
+  const audition = async (path: string) => {
+    setActiveQueue([path]);
+    await startTrack(path);
+  };
   const togglePlay = (path: string) => {
     if (current.current?.path === path) {
       stop();
@@ -134,6 +139,13 @@ export function usePlayback(
     if (index === -1) return;
     const target = queue[index + delta];
     if (target) void startTrack(target);
+  };
+  // Only a natural end can repeat an excerpt. Stop and device errors also
+  // clear nowPlaying, so observing that signal alone would restart on failure.
+  let onEnd: ((path: string) => boolean) | undefined;
+  const observeEnd = (listener: (path: string) => boolean) => {
+    onEnd = listener;
+    return () => { if (onEnd === listener) onEnd = undefined; };
   };
   const handleEvent = (event: PlaybackEvent) => {
     const playing = current.current;
@@ -154,6 +166,7 @@ export function usePlayback(
       onToast()(event.payload.message, "error");
       return;
     }
+    if (onEnd?.(playing.path)) return;
     const queue = activeQueueRef.current;
     const index = queue?.indexOf(playing.path) ?? -1;
     const next = index === -1 ? undefined : queue?.[index + 1];
@@ -207,6 +220,8 @@ export function usePlayback(
     },
     play,
     togglePlay,
+    audition,
+    observeEnd,
     stopIfPlaying,
     stop,
     stepQueue,

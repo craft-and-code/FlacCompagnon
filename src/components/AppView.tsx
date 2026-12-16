@@ -15,9 +15,12 @@ import { DropGuard, Progress } from "./Progress";
 import { ResultsSummary } from "./ResultsSummary";
 import { ResultsTable } from "./ResultsTable";
 import { SpectrogramReport } from "./SpectrogramReport";
+import { useTrackInspection } from "./useTrackInspection";
+import { TrackPreview } from "../inspection/TrackPreview";
 import { TopBar } from "./TopBar";
 // These panels are absent from the initial screen; load their code and CSS
 // only when needed, without delaying window reveal or native event listeners.
+const TrackInspector = lazy(() => import("../inspection/TrackInspector"));
 const TagPanel = lazy(() => import("./TagPanel").then((m) => ({ default: m.TagPanel })));
 const ConvertPanel = lazy(() =>
   import("./ConvertPanel").then((m) => ({ default: m.ConvertPanel })),
@@ -27,6 +30,7 @@ const PlaylistFormatModal = lazy(() =>
 );
 /** Desktop layout reads the live session without owning backend state. */
 export function AppView(props: { app: ReturnType<typeof createAppState> }) {
+  const inspection = useTrackInspection(props.app);
   return (
     <div id="app">
       <TopBar
@@ -63,7 +67,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
       />
 
       <div class="main-row">
-        {props.app.selection.selectedPaths.length > 0 && (
+        {inspection.showTags() && (
           <DeferredPanel>
             <TagPanel
               handleRef={props.app.tagPanelRef}
@@ -104,6 +108,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   missing={props.app.presence.missing}
                   onToast={props.app.toastState.showToast}
                 />
+                <TrackPreview inspection={inspection} />
                 <ResultsTable
                   scrollRef={props.app.resultsTableRef}
                   filterKey={`${props.app.detectionFilter.value()}: ${props.app.searchQuery()}`}
@@ -120,7 +125,8 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   renameBusy={props.app.appBusy()}
                   trackActionsDisabled={props.app.appBusy()}
                   missing={props.app.presence.missing}
-                  onSelectRow={props.app.guardedSelectRow}
+                  onSelectRow={inspection.select}
+                  onInspect={inspection.open}
                   onStartRename={props.app.guardedStartRename}
                   onCancelRename={props.app.cancelRename}
                   onSubmitRename={props.app.submitRename}
@@ -252,6 +258,17 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         onCancel={props.app.renumberTracks.cancel}
       />
 
+      <Show when={inspection.path()}>
+        <DeferredPanel>
+          <TrackInspector
+            app={props.app}
+            audio={inspection.audio()}
+            path={inspection.path()!}
+            choose={inspection.choose}
+            close={() => inspection.choose(undefined)}
+          />
+        </DeferredPanel>
+      </Show>
       <Show when={props.app.analysis.spectrogramReport}>
         {(report) => (
           <SpectrogramReport

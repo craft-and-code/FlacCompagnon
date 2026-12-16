@@ -13,7 +13,6 @@ import { useColumnDrag } from "./useColumnDrag";
 import { useColumnPrefs } from "./useColumnPrefs";
 import type { NowPlaying } from "./usePlayback";
 import { useRowDrag } from "./useRowDrag";
-import type { SelectionModifiers } from "./useSelection";
 import { useTableColumnWidths } from "./useTableColumnWidths";
 import { useTableWindow, type TableScrollHandle } from "./useTableWindow";
 // Columns that precede the reorderable ones and never move: the drag handle,
@@ -57,10 +56,11 @@ export interface ResultsTableProps {
   trackActionsDisabled: boolean;
   /// Paths that no longer resolve on disk — see useMissingFiles.ts.
   missing: Set<string>;
-  onSelectRow: (path: string, ev: SelectionModifiers) => void;
+  onSelectRow: (path: string, ev: MouseEvent) => void;
   /// Opens the rename field for `path` — only ever called for the sole
   /// selected row, well after the click that selected it (see
   /// `RENAME_CLICK_GAP_MS`).
+  onInspect: (path: string) => void;
   onStartRename: (path: string) => void;
   onCancelRename: () => void;
   onSubmitRename: (path: string, newStem: string) => void;

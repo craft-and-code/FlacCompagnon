@@ -151,10 +151,6 @@ tbody tr.selected:hover {
   -webkit-user-select: text;
   user-select: text;
 }
-.fname-input:focus {
-  outline: none;
-  border-color: var(--accent);
-}
 /* `readonly`, not `disabled`, while a submitted rename is still in flight
    (see the .tsx comment on `renameBusy`) — this is purely the visual side of
    that choice. */

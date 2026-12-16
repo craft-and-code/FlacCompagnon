@@ -33,11 +33,6 @@
   font-family: inherit;
   resize: vertical;
 }
-.tag-field input[type="text"]:focus,
-.tag-field textarea:focus {
-  outline: none;
-  border-color: var(--accent);
-}
 .tag-field input::placeholder,
 .tag-field textarea::placeholder {
   color: var(--muted);

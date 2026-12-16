@@ -32,10 +32,6 @@
   border: 1px solid var(--border);
   background: var(--bg-elev2);
 }
-.convert-field select:focus {
-  outline: none;
-  border-color: var(--accent);
-}
 .convert-field select:disabled {
   opacity: 0.55;
   cursor: not-allowed;

@@ -64,6 +64,7 @@ export interface ResultRowProps {
   /// from them. A dedicated handle removes the ambiguity: it's the only
   /// place the cursor changes, and the only place a drag can start.
   onMouseDown: (ev: MouseEvent) => void;
+  onInspect: () => void;
   onRowClick: (ev: MouseEvent) => void;
 }
 /// Row buttons must not also start a drag or change the selection, so they
@@ -184,6 +185,11 @@ export function ResultRow(props: ResultRowProps) {
       aria-rowindex={props.rowIndex}
       class={rowClass(props.selected, props.dragging, props.dropEdge)}
       onClick={props.onRowClick}
+      onDblClick={(event) => {
+        if (event.button || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+        if ((event.target as Element).closest("button, a, input, select, textarea, .drag-handle")) return;
+        props.onInspect();
+      }}
     >
       {dragHandleCell()}
       {revealCell()}

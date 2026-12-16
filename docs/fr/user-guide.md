@@ -30,6 +30,18 @@ Le bouton corbeille de la barre d’outils retire les pistes sélectionnées de 
 
 Pour comprendre une colonne, ouvrez l’article correspondant dans la section [Analyses](index.md). Chaque article explique ce que la mesure regarde et ses limites.
 
+### Examiner une piste
+
+Après l’analyse d’un album, le verdict et les mesures de la première piste disponible apparaissent au-dessus du tableau. Le spectrogramme s’affiche dès qu’il est prêt. Cliquez sur une autre ligne pour changer de piste. Si vous chargez un rapport JSON, les résultats apparaissent immédiatement et le décodage du son attend l’ouverture de la vue détaillée.
+
+Cliquez sur le spectrogramme ou sur **Full analysis**, ou double-cliquez sur une ligne. Deux clics espacés sur le nom permettent toujours de renommer le fichier. Les flèches suivent le tri et le filtre du tableau. **Back to table** ou **Échap** ramène à la liste.
+
+Les deux vues affichent la qualité du fichier, les alertes et les mesures clés. **Advanced** ajoute le graphique et ses outils. Dépliez **Full analysis results** pour consulter les résultats, y compris ceux des colonnes masquées. Si un tag indique explicitement une qualité, FlacCompagnon la compare aux caractéristiques du fichier et aux mesures disponibles. Le rapport reste lisible si le fichier manque. Si son empreinte a changé, relancez l’analyse avant de comparer le son au rapport.
+
+Choisissez **Spectrogram** ou **Waveform**. Cliquez sur une alerte pour examiner la vue correspondante. Certaines observations concernent toute la piste. Seuls les événements datés sont localisés. Tracez une sélection pour zoomer, puis déplacez le cadre dans **Overview**. Un clic sur la barre de lecture déplace le curseur du lecteur natif en conservant la lecture ou la pause. Le canal choisi modifie le graphique. L’écoute suit la sortie audio configurée.
+
+Utilisez **Marker** ou **Area** pour annoter le signal. **Save view** crée un PNG numéroté dans le dossier `spectrograms/` voisin. Ouvrez **Versions** puis **Resume** pour retrouver les réglages et les annotations. Les anciens PNG sans ces données restent consultables comme images.
+
 ### Mesurer le niveau sonore d’un album
 
 Choisissez **Analysis → Measure Album Loudness**. Sélectionnez une ou plusieurs pistes pour mesurer leurs albums. Sans sélection, la commande mesure tous les albums de la liste. Elle prend en compte toutes les pistes présentes dans la liste pour chaque dossier d’album, y compris les sous-dossiers de disques numérotés. Importez toutes les pistes de l’album avant de le mesurer pour Phémios.

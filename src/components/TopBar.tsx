@@ -133,6 +133,7 @@ export function TopBar(props: TopBarProps) {
           onClick={props.onInvertSelection}
         />
       </div>
+
       <IconButton
         icon={<ListOrdered size={20} strokeWidth={1.6} />}
         title={
