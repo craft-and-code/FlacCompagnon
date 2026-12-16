@@ -1,0 +1,63 @@
+.inspect-overview {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.inspect-overview strong {
+  color: var(--text);
+  font-size: 14px;
+}
+.inspect-overview output {
+  font-family: var(--mono);
+}
+.inspect-track {
+  position: relative;
+  height: 56px;
+  background: var(--background);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.inspect-track canvas {
+  display: block;
+  color: var(--accent);
+  width: 100%;
+  height: 100%;
+}
+.inspect-track[data-zoomed="true"] {
+  cursor: crosshair;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.inspect-track button {
+  position: absolute;
+  inset-block: 0;
+  min-width: 2px;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  box-shadow: 0 0 0 100vw var(--image-veil);
+  cursor: grab;
+  touch-action: none;
+}
+.inspect-track button:disabled {
+  visibility: hidden;
+}
+.inspect-track button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -3px;
+}
+.inspect-track[data-dragging="true"],
+.inspect-track[data-dragging="true"] button {
+  cursor: grabbing;
+}
+.inspect-overview .inspect-line:last-child {
+  flex-wrap: nowrap;
+  text-align: center;
+  font-size: 11px;
+}
+.inspect-overview .inspect-line:last-child > span:is(:first-child, :last-child) {
+  white-space: nowrap;
+}

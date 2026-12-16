@@ -27,6 +27,10 @@ export function createReportImport({ show, clear, state }) {
           });
       }
     },
+    cancel() {
+      generation++;
+      state({ busy: false, error: null });
+    },
     reset() {
       generation++;
       clear();

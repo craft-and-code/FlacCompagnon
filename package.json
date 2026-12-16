@@ -12,7 +12,7 @@
     "check:markdown": "prettier --check README.md AGENTS.md CLAUDE.md \"docs/**/*.md\"",
     "check:tauri": "node scripts/check-tauri-versions.mjs",
     "test": "node --test tests/*.test.mjs",
-    "test:site": "node --test tests/site-markdown.test.mjs tests/site-seo.test.mjs",
+    "test:site": "node --test tests/site-*.test.mjs tests/inspection.test.mjs",
     "test:search": "node --test tests/search.test.mjs",
     "test:table": "node --test tests/table-window.test.mjs",
     "preview": "vite preview",

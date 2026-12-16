@@ -1,0 +1,361 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadSolid } from "./solid-build.mjs";
+import { JSDOM } from "jsdom";
+import { loadTypeScript } from "./load-typescript.mjs";
+
+const { pan, windowAt, position, frequency } = await loadTypeScript(
+  new URL("../src/inspection/geometry.ts", import.meta.url),
+);
+
+const { sourceQuality, compareQualityTags } = await loadSolid(
+  'export { sourceQuality, compareQualityTags } from "./src/inspection/qualityEvidence.ts";',
+);
+
+test("the quality summary distinguishes CD, Hi-Res, lossy codecs and flagged conversions", () => {
+  const cd = {
+    format: "FLAC", channels: 2, sample_rate: 44100, declared_bits: 16,
+    detections: { summary: "Clean" }, lattice_score: 0.001,
+  };
+  const hiRes = { ...cd, sample_rate: 96000, declared_bits: 24, badge: "Hi-Res" };
+  assert.deepEqual(sourceQuality(cd), { quality: "cd", evidence: "consistent" });
+  assert.deepEqual(sourceQuality(hiRes), { quality: "hires", evidence: "consistent" });
+  assert.equal(sourceQuality({ ...cd, channels: 1 }).quality, "other");
+  assert.equal(sourceQuality({ ...hiRes, format: "MP4", codec: "AAC" }).quality, "lossy");
+  assert.equal(sourceQuality({ ...hiRes, detections: { transcoding: true } }).evidence, "transcode");
+  assert.equal(sourceQuality({ ...hiRes, detections: { upsampling: true } }).evidence, "resolution");
+  assert.equal(sourceQuality({ ...hiRes, analyses_run: ["spectrum"] }).evidence, "unchecked");
+  assert.equal(sourceQuality({ ...hiRes, format: "DSD64", badge: "DSD64 (unverified)" }).evidence, "unchecked");
+});
+
+test("explicit quality tags compare with the measured source rather than its filename", () => {
+  const file = {
+    file_name: "Master (24-96).flac", format: "FLAC", channels: 2,
+    sample_rate: 44100, declared_bits: 16, lattice_score: 0.001,
+    detections: { summary: "Clean" },
+  };
+  const tag = (key, value) => ({ extra: [[key, value]] });
+  assert.equal(compareQualityTags(file, tag("SOURCE", "CD")), undefined);
+  assert.equal(compareQualityTags(file, tag("Audio Quality", "CD")).match, "matches");
+  assert.equal(compareQualityTags(file, tag("Resolution", "24/96")).match, "differs");
+  assert.equal(compareQualityTags(file, tag("Sample rate", "44,1 kHz")).match, "matches");
+  assert.equal(compareQualityTags({ ...file, error: "Decode failed" }, tag("QUALITY", "CD")).match, "unverified");
+  assert.equal(compareQualityTags({ ...file, detections: { transcoding: true } }, tag("QUALITY", "CD")).match, "unverified");
+  assert.equal(compareQualityTags({ ...file, codec: "AAC" }, tag("QUALITY", "MP3")).match, "differs");
+});
+
+test("an off-centre grab keeps the original zoom and anchor, even after reaching an edge", () => {
+  const view = { start: 20, end: 40 };
+  const move = (x) => pan(view, 36, x, 100);
+  assert.deepEqual(move(36), view);
+  assert.deepEqual(move(46), { start: 30, end: 50 });
+  assert.deepEqual(move(-40), { start: 0, end: 20 });
+  assert.deepEqual(move(150), { start: 80, end: 100 });
+  assert.deepEqual(move(35), { start: 19, end: 39 });
+  assert.deepEqual(windowAt(100, 20, 100), move(150));
+});
+
+test("a marker stays at its frequency when switching scales and zoom", () => {
+  for (const log of [true, false]) {
+    const band = { low: 0, high: 22050 };
+    for (const hz of [20, 1400, 17000, 22050]) {
+      assert.ok(Math.abs(frequency(position(hz, band, log), band, log) - hz) < 1e-6);
+    }
+  }
+});
+
+const { spectrum, locate, envelope } = await loadTypeScript(
+  new URL("../src/inspection/signal.ts", import.meta.url),
+);
+test("window normalization preserves a known sinusoid and antiphase stereo power at all FFT sizes", () => {
+  for (const fft of [1024, 4096, 8192, 16384]) {
+    const left = Float32Array.from(
+      { length: fft },
+      (_, i) => 0.5 * Math.sin((2 * Math.PI * 121 * i) / fft),
+    );
+    const right = left.map((x) => -0.5 * x);
+    for (const window of ["Hann", "Hamming", "Blackman-Harris"]) {
+      for (const [channel, expected] of [
+        ["left", 0.25],
+        ["right", 0.0625],
+        ["mix", 0.15625],
+      ]) {
+        const { mean } = spectrum(
+          [left, right],
+          fft,
+          { start: 0, end: 1, fft, window, channel },
+          1,
+        );
+        assert.ok(Math.abs(mean[121] - expected) < 1e-6);
+      }
+    }
+  }
+});
+
+test("clipping runs are channel-specific and the overview retains a short impulse", () => {
+  const left = Float32Array.of(0, 0, 1, 1, 1, 0, 0, 0);
+  const right = Float32Array.of(0, 1, 1, 0, 0, 0, 0, 0);
+  const { clips, count } = locate([left, right], 8000);
+  assert.equal(count, 1);
+  assert.deepEqual(clips, [{ channel: 1, start: 2 / 8000, end: 5 / 8000 }]);
+  assert.equal(envelope([left, right], 0, 8, 1).max[0], 1);
+});
+
+test("true peak recovers the intersample crest of a quarter-rate tone", () => {
+  const tone = Float32Array.from(
+    { length: 2048 },
+    (_, i) => 0.98 * Math.sin((Math.PI * i) / 2 + Math.PI / 4),
+  );
+  const result = locate([tone], 44100);
+  assert.ok(result.peak < 0.7);
+  assert.ok(result.truePeak > 0.95 && result.truePeak < 1.01);
+});
+
+const lib = await loadSolid(`
+export * from "./site/reader/files.ts";
+export * from "./site/reader/versions.ts";
+export {defaults} from "./src/inspection/model.ts";
+`);
+const source = {
+  name: "Track.flac",
+  size: 123,
+  crc: "cbf43926",
+  digest: "digest",
+  buffer: { duration: 6, sampleRate: 48000, numberOfChannels: 2 },
+};
+const snapshot = {
+  span: { start: 1, end: 3 },
+  band: { low: 20, high: 20000 },
+  options: lib.defaults,
+  notes: [{ start: 2, end: 2, low: 4000, high: 4000, ink: "gold", text: "Écho" }],
+};
+
+test("a report filename alone cannot attach findings to replacement audio", () => {
+  assert.equal(lib.crc32(new TextEncoder().encode("123456789")).toString(16), source.crc);
+  const track = { file_name: source.name, size_bytes: source.size, file_crc32: source.crc };
+  assert.ok(lib.matches(track, source));
+  for (const different of [
+    { size_bytes: 122 },
+    { file_crc32: null },
+    { file_crc32: "00000000" },
+    { file_name: "New.flac" },
+  ])
+    assert.equal(lib.matches({ ...track, ...different }, source), false);
+  assert.equal(lib.describe(new Uint8Array([0x66, 0x4c, 0x61, 0x43])), undefined);
+});
+
+test("PNG metadata links an editable view to the exact audio and rejects invalid settings", async () => {
+  const image = new Blob([
+    Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  ]);
+  const name = lib.versionName(source.name, snapshot, "Clipping") + "_v01.png";
+  const encode = async (value) => new File([await lib.embed(image, source.digest, value)], name);
+  const version = await lib.readVersion(await encode(snapshot), source);
+  assert.deepEqual(version.view, snapshot);
+  assert.match(name, /fft4096_hann.*clipping.*echo_v01.png/);
+  assert.equal(
+    await lib.readVersion(await encode(snapshot), { ...source, digest: "different" }),
+    undefined,
+  );
+  for (const corrupt of [
+    { options: { ...lib.defaults, fft: 2 ** 30 } },
+    { notes: [{ ...snapshot.notes[0], waveY: -1 }] },
+    { span: { start: 0, end: 8 } },
+  ]) {
+    assert.equal(
+      await lib.readVersion(await encode({ ...snapshot, ...corrupt }), source),
+      undefined,
+    );
+  }
+  assert.equal((await lib.readVersion(new File([image], "Track.png"), source)).view, undefined);
+});
+
+test("existing spectrograms are preserved and each save reserves the next free filename", async () => {
+  const files = new Map([["track_v01.png", new Blob(["original"])]]);
+  const dir = {
+    getDirectoryHandle: async (name) => {
+      assert.equal(name, "spectrograms");
+      return {
+        getFileHandle: async (name, options) => {
+          if (!files.has(name) && !options?.create)
+            throw new DOMException("Missing", "NotFoundError");
+          return {
+            getFile: async () => files.get(name) ?? new Blob([]),
+            createWritable: async () => ({
+              write: async (blob) => files.set(name, blob),
+              close: async () => {},
+            }),
+          };
+        },
+      };
+    },
+  };
+  for (const n of [2, 3]) {
+    const record = await lib.storeVersion(dir, [], "track", new Blob(["new"]), snapshot);
+    assert.equal(record.name, "track_v0" + n + ".png");
+  }
+  assert.equal(await files.get("track_v01.png").text(), "original");
+});
+
+test("the overview handles off-centre pointer capture, cancellation, taps and keyboard panning", async () => {
+  const { window } = new JSDOM("<div id='root'></div>");
+  for (const key of ["window", "document", "Node", "Element", "HTMLElement", "getComputedStyle"])
+    globalThis[key] = window[key];
+  window.HTMLCanvasElement.prototype.getContext = () => ({ fillRect() {} });
+  const { mount } = await loadSolid(
+    `
+    import {createSignal,createComponent} from "solid-js";
+    import {render} from "solid-js/web";
+    import {Overview} from "./src/inspection/Overview.tsx";
+    export function mount(root){
+      const [span,move]=createSignal({start:20,end:40});
+      const dispose=render(()=>createComponent(Overview,{
+        get span(){return span()},summary:{min:[0],max:[1]},duration:100,move
+      }),root);
+      return {dispose,span};
+    }
+  `,
+    {},
+    "dom",
+  );
+  const { dispose, span } = mount(document.getElementById("root"));
+  const button = document.querySelector("button"),
+    track = button.parentElement;
+  track.getBoundingClientRect = () => ({ left: 10, width: 100 });
+  let captured;
+  track.setPointerCapture = (id) => {
+    captured = id;
+  };
+  const pointer = (type, x) => {
+    const event = new window.Event(type, { bubbles: true });
+    Object.assign(event, { isPrimary: true, pointerId: 6, button: 0, clientX: x + 10 });
+    button.dispatchEvent(event);
+  };
+  pointer("pointerdown", 36);
+  assert.equal(captured, 6);
+  assert.deepEqual(span(), { start: 20, end: 40 });
+  pointer("pointermove", 46);
+  assert.deepEqual(span(), { start: 30, end: 50 });
+  pointer("lostpointercapture", 46);
+  pointer("pointermove", 80);
+  assert.deepEqual(span(), { start: 30, end: 50 });
+  pointer("pointerdown", 77);
+  pointer("pointerup", 77);
+  assert.deepEqual(span(), { start: 67, end: 87 });
+  button.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  assert.deepEqual(span(), { start: 69, end: 89 });
+  dispose();
+  window.close();
+});
+
+test("area editor precedes the note list and deleting an earlier note preserves the active edit", async () => {
+  const { window } = new JSDOM("<div id='root'></div>");
+  for (const key of ["window", "document", "Node", "Element", "HTMLElement", "getComputedStyle"])
+    globalThis[key] = window[key];
+  const { mount } = await loadSolid(
+    `
+    import {createSignal,createComponent} from "solid-js";
+    import {render} from "solid-js/web";
+    import {Notes} from "./src/inspection/Notes.tsx";
+    export function mount(root){
+      const initial=[{start:0,end:0,text:"Pin",ink:"blue"},{start:1,end:3,text:"Area",ink:"gold",low:200,high:1000}];
+      const [notes,save]=createSignal(initial);
+      const [draft,change]=createSignal({index:1,note:initial[1]});
+      const dispose=render(()=>createComponent(Notes,{
+        get notes(){return notes()},get draft(){return draft()},duration:5,nyquist:22050,
+        change,save,edit:()=>{},add:()=>{}
+      }),root);
+      return {dispose,draft,notes};
+    }
+  `,
+    {},
+    "dom",
+  );
+  const { dispose, draft, notes } = mount(document.getElementById("root"));
+  assert.deepEqual(
+    [...document.querySelectorAll("h3")].map((e) => e.textContent),
+    ["Edit area", "My notes"],
+  );
+  const remove = document.querySelector('[aria-label="Delete note Pin"]');
+  assert.equal(remove.type, "button");
+  const input = document.querySelector('input[type="text"]');
+  input.value = "Transient";
+  input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  remove.click();
+  assert.equal(notes().length, 1);
+  assert.equal(draft().index, 0);
+  assert.equal(draft().note.text, "Transient");
+  document
+    .querySelector("form")
+    .dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+  assert.deepEqual(
+    notes().map((n) => n.text),
+    ["Transient"],
+  );
+  dispose();
+  window.close();
+});
+
+test("browser seeking keeps the current play intent through rapid inputs and respects pause", async () => {
+  const { mount } = await loadSolid(
+    `
+    import {createRoot} from "solid-js";
+    import {useListen} from "./src/inspection/useListen";
+    export const mount=()=> createRoot(dispose=>({dispose, player:useListen({numberOfChannels:1},()=>"mix",()=>{throw Error("Playback failed")})}));
+  `,
+    {},
+    "dom",
+  );
+  const starts = [];
+  const old = [
+    globalThis.AudioContext,
+    globalThis.requestAnimationFrame,
+    globalThis.cancelAnimationFrame,
+  ];
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.AudioContext = class {
+    currentTime = 0;
+    async resume() {}
+    async close() {}
+    createGain() {
+      return { gain: {}, connect() {} };
+    }
+    createBufferSource() {
+      return {
+        connect() {},
+        stop() {},
+        disconnect() {},
+        start(...args) {
+          starts.push(args);
+        },
+      };
+    }
+  };
+  const { dispose, player } = mount();
+  try {
+    const span = { start: 5, end: 15 };
+    await player.play(span);
+    player.seek(8, span);
+    player.seek(12, span);
+    await Promise.resolve();
+    assert.deepEqual(starts, [
+      [0, 5, 10],
+      [0, 12, 3],
+    ]);
+    assert.equal(player.playing(), true);
+    player.stop();
+    player.seek(6, span);
+    await Promise.resolve();
+    assert.equal(player.playing(), false);
+    assert.equal(player.cursor(), 6);
+    assert.equal(starts.length, 2);
+  } finally {
+    dispose();
+    [globalThis.AudioContext, globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] =
+      old;
+  }
+});

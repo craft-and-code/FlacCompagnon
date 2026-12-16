@@ -1,0 +1,121 @@
+import { Button, IconButton } from "@phemios/ui";
+import {
+  AudioLines,
+  ChartNoAxesColumn,
+  MapPin,
+  Maximize2,
+  SlidersHorizontal,
+  SquareDashed,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-solid";
+import { createSignal, Show } from "solid-js";
+import { channels, type Options, type Tool, type Channel, type AudioSource } from "./model";
+import { useLanguage } from "./translation";
+import { SelectField } from "./SelectField";
+import { Settings } from "./Settings";
+
+export function PlotToolbar(props: {
+  options: Options;
+  tool: Tool;
+  select: (tool: Tool) => void;
+  editing: boolean;
+  update: (change: Partial<Options>) => void;
+  zoom: (factor: number) => void;
+  reset: () => void;
+  buffer: AudioSource["buffer"];
+  width: number;
+  names: Record<Channel, string>;
+}) {
+  const t = useLanguage(),
+    [settings, setSettings] = createSignal(false);
+  const spec = () => props.options.graph === "spectrum";
+  return (
+    <>
+      <div class="inspect-line">
+        <div class="inspect-actions">
+          <Button
+            icon={<ChartNoAxesColumn />}
+            aria-pressed={spec()}
+            onClick={() => props.update({ graph: "spectrum" })}
+          >
+            {t("Spectrogram", "Spectrogramme")}
+          </Button>
+          <Button
+            icon={<AudioLines />}
+            aria-pressed={!spec()}
+            onClick={() => props.update({ graph: "waveform" })}
+          >
+            {t("Waveform", "Forme d’onde")}
+          </Button>
+        </div>
+        <Button
+          icon={<SlidersHorizontal />}
+          aria-expanded={settings()}
+          onClick={() => setSettings(!settings())}
+        >
+          {t("Settings", "Réglages")}
+        </Button>
+      </div>
+      <Show when={settings()}>
+        <Settings rate={props.buffer.sampleRate} options={props.options} update={props.update} />
+      </Show>
+      <div class="inspect-line">
+        <div class="inspect-actions">
+          <Button
+            icon={<ZoomIn />}
+            aria-pressed={props.tool === "zoom"}
+            onClick={() => props.select("zoom")}
+          >
+            Zoom
+          </Button>
+          <Button
+            icon={<MapPin />}
+            aria-pressed={props.tool === "marker"}
+            disabled={props.editing}
+            onClick={() => props.select("marker")}
+          >
+            {t("Marker", "Repère")}
+          </Button>
+          <Button
+            icon={<SquareDashed />}
+            aria-pressed={props.tool === "area"}
+            disabled={props.editing}
+            onClick={() => props.select("area")}
+          >
+            {t("Area", "Zone")}
+          </Button>
+        </div>
+        <Show when={props.buffer.numberOfChannels > 1}>
+          <SelectField
+            inline
+            label={t("Channel", "Canal")}
+            choices={channels}
+            value={props.options.channel}
+            format={(v) => props.names[v]}
+            onSelect={(channel) => props.update({ channel })}
+          />
+        </Show>
+        <div class="inspect-actions">
+          <IconButton
+            label={t("Zoom out", "Dézoomer")}
+            icon={<ZoomOut size={18} />}
+            disabled={props.width >= props.buffer.duration}
+            onClick={() => props.zoom(0.5)}
+          />
+          <IconButton
+            label={t("Full track", "Afficher toute la piste")}
+            icon={<Maximize2 size={18} />}
+            onClick={props.reset}
+          />
+          <IconButton
+            label={t("Zoom in", "Zoomer")}
+            icon={<ZoomIn size={18} />}
+            disabled={props.width <= 0.00401}
+            onClick={() => props.zoom(2)}
+          />
+        </div>
+      </div>
+    </>
+  );
+}

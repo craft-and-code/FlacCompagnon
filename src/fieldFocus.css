@@ -1,0 +1,26 @@
+/* Bordered fields use their own edge for focus. Native switches, sliders
+   and file inputs keep the focus indicator that fits their control. */
+:is(
+    select,
+    textarea,
+    input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="password"])
+  ):enabled:focus {
+  border-color: var(--field-focus, var(--accent));
+  outline: none;
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  :root {
+    --field-focus: Highlight;
+  }
+  :is(
+      select,
+      textarea,
+      input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="password"])
+    ):enabled:focus {
+    forced-color-adjust: none;
+    color: FieldText;
+    background: Field;
+  }
+}

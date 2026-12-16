@@ -1,0 +1,73 @@
+.inspect-notes,
+.inspect-editor {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+.inspect-notes {
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.inspect-editor {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.inspect-editor label:not(.inspect-inline) {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.inspect-editor input {
+  min-width: 0;
+  width: 100%;
+  height: var(--form-control-height);
+  padding-inline: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  color: var(--text);
+  font: inherit;
+}
+.inspect-bounds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.inspect-note,
+.inspect-jump {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.inspect-jump {
+  flex: 1;
+  background: none;
+  margin: 0;
+  padding: 4px 0;
+  border: none;
+  text-align: left;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.inspect-jump:hover {
+  color: var(--accent);
+}
+.inspect-jump:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.inspect-jump svg {
+  color: var(--ink);
+  flex: none;
+}
+.inspect-jump small {
+  display: block;
+  color: var(--muted);
+  font: 11px/1.5 var(--mono);
+}

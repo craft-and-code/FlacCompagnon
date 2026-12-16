@@ -1,0 +1,22 @@
+.inspect-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr));
+  gap: 12px;
+  padding: 12px;
+  background: var(--background);
+  border-radius: var(--radius-md);
+}
+.inspect-settings label,
+.inspect-settings small {
+  align-self: center;
+  color: var(--muted);
+  font-size: 13px;
+  min-width: 0;
+}
+.inspect-settings input[type="range"] {
+  width: 100%;
+  display: block;
+}
+.inspect-settings input[type="checkbox"] {
+  margin-right: 8px;
+}

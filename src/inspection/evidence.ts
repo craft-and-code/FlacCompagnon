@@ -1,0 +1,170 @@
+import { analysisWasRun } from "../format";
+import type { FileAnalysis } from "../types";
+import type { Peaks, Translator, Options } from "./model";
+import { db, hz, seconds } from "./geometry";
+
+export type Finding = {
+  title: string;
+  detail: string;
+  help: string;
+  graph: Options["graph"];
+  time?: number;
+  length?: number;
+  channel?: number;
+  clip?: boolean;
+  warning?: boolean;
+};
+export type Track = Partial<FileAnalysis> & Pick<FileAnalysis, "file_name" | "format">;
+
+export function findings(file: Track | undefined, peaks: Peaks | undefined, t: Translator) {
+  const list: Finding[] = [];
+  const entire = t("Entire track", "Toute la piste");
+  const source = file?.detections;
+  const cut = file?.cutoff_hz;
+  if (source?.transcoding || source?.lossy)
+    list.push({
+      title: t("Lossy encoding", "Compression avec perte"),
+      detail: entire,
+      graph: "spectrum",
+      warning: true,
+      help: t(
+        "Codec evidence applies to the whole track. A frequency cutoff alone cannot identify an encoder.",
+        "L’indice de compression concerne la piste entière. Une coupure seule ne permet pas de reconnaître le codec.",
+      ),
+    });
+  if (source?.upscaling || source?.upsampling)
+    list.push({
+      title: t("Check resolution", "Résolution à vérifier"),
+      detail: source.upsampling && cut ? hz(cut) : entire,
+      graph: "spectrum",
+      warning: true,
+      help: t(
+        "Compare effective bandwidth and bit depth with the declared resolution.",
+        "Comparez la bande passante et la précision effective au format annoncé.",
+      ),
+    });
+  const clip = peaks?.clips[0];
+  const count =
+    peaks?.count ??
+    (file && analysisWasRun(file, "clipping") ? file.clipping?.clip_events : undefined);
+  if (count)
+    list.push({
+      title: t("Clipping", "Écrêtage"),
+      detail: count + " ×" + (clip ? " · " + seconds(clip.start, 4) : ""),
+      graph: "waveform",
+      time: clip?.start,
+      channel: clip?.channel,
+      clip: true,
+      warning: true,
+      help: t(
+        "Flattened peaks can introduce distortion. Compare the attack on both channels.",
+        "Les sommets aplatis peuvent introduire une distorsion. Comparez l’attaque sur les deux canaux.",
+      ),
+    });
+  for (const key of ["clicks", "dropouts"] as const) {
+    const click = key === "clicks";
+    const events = file?.discontinuities?.[key];
+    if (!events?.count) continue;
+    const title = click
+      ? t("Possible click", "Clic possible")
+      : t("Possible dropout", "Coupure possible");
+    const help = click
+      ? t(
+          "Listen for an impulse distinct from the music.",
+          "Écoutez si une impulsion se détache de la musique.",
+        )
+      : t(
+          "Check the silence and the return of the signal on both channels.",
+          "Comparez le silence et la reprise sur les deux canaux.",
+        );
+    const entries = Array.isArray(events.events) ? events.events.slice(0, 32) : [];
+    if (!entries.length)
+      list.push({ title, help, graph: "waveform", detail: String(events.count), warning: true });
+    for (const e of entries) {
+      if (
+        !Number.isFinite(e?.start_secs) ||
+        e.start_secs < 0 ||
+        !Number.isFinite(e.duration_secs) ||
+        e.duration_secs < 0
+      )
+        continue;
+      list.push({
+        title,
+        help,
+        graph: "waveform",
+        time: e.start_secs,
+        channel: e.channel,
+        length: e.duration_secs,
+        warning: true,
+        detail:
+          seconds(e.start_secs) +
+          " · " +
+          (e.channel === 1 ? t("L", "G") : t("R", "D")) +
+          " · " +
+          Number((e.duration_secs * 1000).toPrecision(3)) +
+          " ms",
+      });
+    }
+  }
+  if (peaks?.truePeak)
+    list.push({
+      title: t("True peak", "Crête vraie"),
+      graph: "waveform",
+      time: peaks.time,
+      channel: peaks.channel,
+      warning: peaks.truePeak > 1,
+      detail: db(peaks.truePeak) + " dBTP · " + seconds(peaks.time),
+      help: t(
+        "An estimated inter-sample maximum above 0 dBTP may overload some playback systems.",
+        "Un maximum reconstruit supérieur à 0 dBTP peut saturer certains systèmes de lecture.",
+      ),
+    });
+  const phase = file?.local_phase?.broadband;
+  if (
+    file?.phase_inverted ||
+    (file?.phase_correlation ?? 1) < 0 ||
+    (phase?.minimum_correlation ?? 1) < -0.5
+  )
+    list.push({
+      title: t("Mono compatibility", "Compatibilité mono"),
+      detail:
+        phase && Number.isFinite(phase.minimum_start_secs)
+          ? seconds(phase.minimum_start_secs)
+          : entire,
+      graph: "waveform",
+      time: Number.isFinite(phase?.minimum_start_secs) ? phase?.minimum_start_secs : undefined,
+      length: Number.isFinite(file?.local_phase?.window_secs)
+        ? file?.local_phase?.window_secs
+        : undefined,
+      warning: true,
+      help: t(
+        "Compare stereo and mono playback for cancellations.",
+        "Comparez l’écoute stéréo et mono pour repérer les pertes de niveau.",
+      ),
+    });
+  if (file?.high_frequency_stereo?.narrowed)
+    list.push({
+      title: t("Narrow high frequencies", "Aigus resserrés"),
+      detail: entire,
+      graph: "spectrum",
+      warning: true,
+      help: t(
+        "Compare the left and right spectra. A narrower image may be intentional.",
+        "Comparez les spectres gauche et droit. Le resserrement peut être intentionnel.",
+      ),
+    });
+  const loud = file?.loudness_peaks?.short_term;
+  if (loud && Number.isFinite(loud.start_secs))
+    list.push({
+      title: t("Loudest passage", "Passage le plus fort"),
+      detail: seconds(loud.start_secs) + " · 3 s",
+      time: loud.start_secs,
+      length: 3,
+      graph: "waveform",
+      help: t(
+        "Compare the dynamics of this passage with the rest of the track.",
+        "Comparez la dynamique de ce passage avec le reste de la piste.",
+      ),
+    });
+  return list;
+}

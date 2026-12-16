@@ -1,0 +1,212 @@
+import { Button } from "@phemios/ui";
+import { Download, Layers, ImagePlus } from "lucide-solid";
+import { createSignal, For, Show, onCleanup } from "solid-js";
+import { Inspector, type Capture } from "./Inspector";
+import { initialView, type AudioSource, type Snapshot } from "./model";
+import type { Track } from "./evidence";
+import { useLanguage } from "./translation";
+import { capture } from "./capture";
+import { embed, readVersion, versionName, type Version } from "./versions";
+import type { Driver } from "./driver";
+import "./AudioPanel.css";
+
+export type Session = {
+  source: AudioSource;
+  driver: Driver;
+  persistent: boolean;
+  native?: boolean;
+  store: (versions: Version[], stem: string, image: Blob, view: Snapshot) => Promise<Version>;
+  versions: Version[];
+  current?: Snapshot;
+};
+
+export function AudioPanel(props: { session: Session; track?: Track }) {
+  const t = useLanguage(),
+    session = props.session,
+    audio = session.source;
+  const [versions, setVersions] = createSignal(session.versions);
+  const cached = session.current ? undefined : versions()[0];
+  const [view, setView] = createSignal<Snapshot>(
+    session.current ?? cached?.view ?? initialView(audio.buffer),
+  );
+  const [saving, setSaving] = createSignal(false),
+    [message, status] = createSignal("");
+  const [preview, setPreview] = createSignal<Version | undefined>(cached);
+  const [expanded, expand] = createSignal(!!cached);
+  const urls = new Map<Blob, string>();
+  function url(image: Blob) {
+    if (!urls.has(image)) urls.set(image, URL.createObjectURL(image));
+    return urls.get(image)!;
+  }
+  onCleanup(() => {
+    for (const key of urls.values()) URL.revokeObjectURL(key);
+  });
+  function change(next: Snapshot) {
+    setView(next);
+    session.current = next;
+  }
+  async function save(image: Capture) {
+    const snapshot = view();
+    setSaving(true);
+    status("");
+    try {
+      const data = await embed(await capture(image, audio.name, snapshot), audio.digest, snapshot);
+      const stem = versionName(audio.name, snapshot, image.finding);
+      const version = await session.store(versions(), stem, data, snapshot);
+      session.versions = [version, ...versions()];
+      setVersions(session.versions);
+      expand(true);
+      status(
+        session.persistent
+          ? t("Saved in spectrograms/", "Enregistré dans spectrograms/")
+          : t(
+              "Session copy. Download the PNG to keep it.",
+              "Version de session. Téléchargez le PNG pour la conserver.",
+            ),
+      );
+    } catch {
+      status(
+        t(
+          "Could not save this view. Check folder access and note length.",
+          "Enregistrement impossible. Vérifiez l’accès au dossier et la longueur des notes.",
+        ),
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+  let imageInput!: HTMLInputElement;
+  async function importView(file: File) {
+    try {
+      const version = await readVersion(file, audio);
+      if (!version) {
+        status(t("This PNG does not match the track.", "Ce PNG ne correspond pas à la piste."));
+        return;
+      }
+      status("");
+      if (!versions().some((v) => v.name === version.name)) {
+        session.versions = [version, ...versions()];
+        setVersions(session.versions);
+      }
+      setPreview(version);
+    } catch {
+      status(t("Cannot read this image.", "Image illisible."));
+    }
+  }
+  const [revision, setRevision] = createSignal(1);
+  function resume(version?: Version) {
+    if (version?.view) {
+      // A restored span must never inherit the old transport or an unfinished annotation.
+      if (!preview()) setRevision((value) => value + 1);
+      change(version.view);
+    }
+    setPreview(undefined);
+    expand(false);
+    status("");
+  }
+  return (
+    <section class="reader-audio">
+      <div class="inspect-line">
+        <small>
+          {audio.bits ? audio.bits + " bits · " : ""} {audio.buffer.sampleRate / 1000} kHz ·{" "}
+          {audio.buffer.numberOfChannels === 1
+            ? "Mono"
+            : audio.buffer.numberOfChannels === 2
+              ? t("Stereo", "Stéréo")
+              : audio.buffer.numberOfChannels + " ch"}{" "}
+          ·{" "}
+          {!props.track
+            ? t("Audio only", "Audio seul")
+            : props.track.file_crc32
+              ? t("Matched CRC32", "CRC32 vérifié")
+              : t("Report", "Rapport")}
+        </small>
+        <Button
+          icon={<Layers />}
+          aria-expanded={expanded()}
+          onClick={() => {
+            if (expanded()) resume();
+            else expand(true);
+          }}
+        >
+          Versions ({versions().length})
+        </Button>
+      </div>
+      <p role="status">{message()}</p>
+      <Show when={expanded()}>
+        <div class="inspect-actions">
+          <input
+            ref={imageInput}
+            type="file"
+            accept=".png,image/png"
+            hidden
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void importView(file);
+            }}
+          />
+          <Button icon={<ImagePlus />} onClick={() => imageInput.click()}>
+            {t("Open a PNG", "Ouvrir un PNG")}
+          </Button>
+        </div>
+        <div class="reader-versions">
+          <For
+            each={versions()}
+            fallback={<span>{t("No saved views yet.", "Aucune vue enregistrée.")}</span>}
+          >
+            {(version) => (
+              <div class="reader-version">
+                <Button onClick={() => setPreview(version)}>{version.name}</Button>
+                <Show when={version.view}>
+                  <Button onClick={() => resume(version)}>{t("Resume", "Reprendre")}</Button>
+                </Show>
+                <Show when={!session.native}>
+                  <a href={url(version.image)} download={version.name}>
+                    <Download size={16} /> PNG
+                  </a>
+                </Show>
+              </div>
+            )}
+          </For>
+        </div>
+      </Show>
+      <Show
+        when={preview()}
+        keyed
+        fallback={
+          <Show when={revision()} keyed>
+            {(_revision) => (
+              <Inspector
+                audio={audio}
+                driver={session.driver}
+                track={props.track}
+                view={view()}
+                change={change}
+                saving={saving()}
+                save={save}
+              />
+            )}
+          </Show>
+        }
+      >
+        {(version) => (
+          <div class="reader-preview">
+            <p>
+              {version.view
+                ? t("Saved view · verified audio", "Vue enregistrée · fichier audio vérifié")
+                : t(
+                    "Existing PNG without a verifiable fingerprint.",
+                    "PNG existant sans empreinte vérifiable.",
+                  )}
+            </p>
+            <img src={url(version.image)} alt={version.name} />
+            <Button onClick={() => resume(version)}>
+              {t("Inspect the signal", "Examiner le signal")}
+            </Button>
+          </div>
+        )}
+      </Show>
+    </section>
+  );
+}

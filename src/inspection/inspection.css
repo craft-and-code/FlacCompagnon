@@ -1,0 +1,43 @@
+.inspection {
+  --selected: color-mix(in srgb, var(--accent) 12%, transparent);
+  --mint: var(--clean);
+  --blue: var(--accent);
+  --pink: var(--transcoded);
+  --gold: var(--upscaled);
+  --form-control-height: 36px;
+  --play-control-size: 36px;
+  --control-gap: 6px;
+  color-scheme: dark;
+  overflow-wrap: anywhere;
+}
+.inspection .phemios-button {
+  padding: 7px 10px;
+}
+.inspection [aria-pressed="true"].phemios-button,
+.inspection [aria-pressed="true"].phemios-icon-button,
+.inspection .phemios-button[aria-expanded="true"] {
+  --button-background: var(--selected);
+  --button-border: var(--accent);
+  --button-color: var(--accent);
+  background: var(--selected);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.inspection input {
+  accent-color: var(--accent);
+}
+.inspection :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.inspect-line,
+.inspect-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.inspect-line {
+  justify-content: space-between;
+}

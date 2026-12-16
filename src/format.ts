@@ -418,8 +418,9 @@ function tagSearchFields(tag: TagSet | null | undefined): string[] {
 }
 
 // Reports saved before selective execution contain every analysis.
-export function analysisWasRun(file: FileAnalysis, name: string): boolean {
-  return file.analyses_run == null || file.analyses_run.includes(name);
+export function analysisWasRun(file: Pick<FileAnalysis, "analyses_run">, name: string): boolean {
+  const checks = file.analyses_run;
+  return checks == null || (Array.isArray(checks) && checks.includes(name));
 }
 
 /// Searchable row values and embedded tags, kept as individual fields. A row

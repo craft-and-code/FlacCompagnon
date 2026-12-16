@@ -1,5 +1,25 @@
 // Types mirroring the Rust `serde` payloads exchanged with the Tauri backend.
 
+export type InspectionEnvelope = { min: number[]; max: number[]; rms: number[] };
+export interface InspectionPeaks {
+  clips: { start: number; channel: number; end?: number }[];
+  count: number;
+  peak: number;
+  truePeak: number;
+  time: number;
+  channel: number;
+}
+export interface InspectionOverview {
+  sampleRate: number;
+  numberOfChannels: number;
+  duration: number;
+  digest: string;
+  crc: string;
+  overview: InspectionEnvelope;
+  peaks: InspectionPeaks;
+}
+export type InspectionTransform = import("./inspection/model").AnalysisRequest;
+
 export interface Detections {
   upscaling: boolean;
   upsampling: boolean;

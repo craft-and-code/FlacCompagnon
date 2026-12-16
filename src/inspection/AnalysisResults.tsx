@@ -1,0 +1,159 @@
+import { For, Show, type JSX } from "solid-js";
+import { ChevronRight, CircleCheck, TriangleAlert, CircleHelp } from "lucide-solid";
+import { analysisWasRun } from "../format";
+import type { TagSet } from "../types";
+import { findings, type Track } from "./evidence";
+import { SourceQuality } from "./SourceQuality";
+import { useLanguage } from "./translation";
+import "./AnalysisResults.css";
+
+function measurement(value: unknown, unit = "", digits = 1) {
+  return typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) + unit : "—";
+}
+
+export function AnalysisMetrics(props: { track: Track; compact?: boolean }) {
+  const t = useLanguage(),
+    f = props.track;
+  const checked = (name: string) => !f.error && analysisWasRun(f, name);
+  const metrics = [
+    [
+      t("Source", "Source"),
+      !checked("authenticity")
+        ? "—"
+        : f.detections?.summary === "Clean"
+          ? t("No flags", "Sans alerte")
+          : f.detections?.summary === "Flagged"
+            ? t("Flagged", "À vérifier")
+            : "—",
+    ],
+    [
+      t("Effective depth", "Précision réelle"),
+      measurement(checked("bit-depth") && f.real_bit_depth, " bits", 0),
+    ],
+    [
+      t("Cutoff", "Coupure"),
+      measurement(
+        !checked("spectrum") || f.cutoff_hz == null ? null : f.cutoff_hz / 1000,
+        " kHz",
+        2,
+      ),
+    ],
+    [t("Dynamics", "Dynamique"), measurement(checked("dynamics") && f.dr_db, " dB")],
+    [t("Loudness", "Sonie"), measurement(checked("loudness") && f.integrated_lufs, " LUFS")],
+    [
+      t("True peak", "Crête vraie"),
+      measurement(checked("clipping") && f.clipping?.true_peak_dbtp, " dBTP", 2),
+    ],
+    [
+      t("Clip events", "Écrêtages"),
+      measurement(checked("clipping") && f.clipping?.clip_events, "", 0),
+    ],
+  ];
+  return (
+    <dl class="inspect-metrics">
+      <For each={props.compact ? metrics.slice(2, 6) : metrics}>
+        {([name, value]) => (
+          <div>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        )}
+      </For>
+    </dl>
+  );
+}
+
+export function AnalysisResults(props: {
+  track: Track;
+  tags?: TagSet | null;
+  children?: JSX.Element;
+}) {
+  const t = useLanguage();
+  return (
+    <section class="inspect-results">
+      <Verdict track={props.track} />
+      <Show when={!props.track.error}>
+        <SourceQuality track={props.track} tags={props.tags} />
+      </Show>
+      <AnalysisMetrics track={props.track} />
+      <details class="inspect-report">
+        <summary>
+          <ChevronRight
+            class="inspect-report-chevron"
+            size={18}
+            strokeWidth={1.6}
+            aria-hidden="true"
+          />
+          {t("Full analysis results", "Résultats d’analyse complets")}
+        </summary>
+        {props.children}
+      </details>
+    </section>
+  );
+}
+
+export function Verdict(props: { track: Track }) {
+  const t = useLanguage(),
+    f = props.track;
+  const warnings = [
+    ...new Set(
+      findings(f, undefined, t)
+        .filter((item) => item.warning)
+        .map((item) => item.title),
+    ),
+  ];
+  if (f.ext_mismatch) warnings.unshift(t("File extension mismatch", "Extension incohérente"));
+  if (f.fake_stereo) warnings.push(t("Identical stereo channels", "Canaux stéréo identiques"));
+  if (["Mismatch", "Error"].includes(f.flac_md5?.state ?? ""))
+    warnings.unshift(t("File integrity", "Intégrité du fichier"));
+  if (
+    analysisWasRun(f, "clipping") &&
+    !f.clipping?.clipped &&
+    (f.clipping?.true_peak_dbtp ?? 0) > 0
+  )
+    warnings.push(t("Peak above 0 dBTP", "Crête au-dessus de 0 dBTP"));
+  const incomplete =
+    f.error ||
+    f.detections?.summary !== "Clean" ||
+    !f.clipping ||
+    f.lattice_score == null ||
+    f.analyses_run != null;
+  const title = f.error
+    ? t("Analysis failed", "Échec de l’analyse")
+    : warnings.length
+      ? t("Check this track", "Piste à vérifier")
+      : incomplete
+        ? t("Partial analysis", "Analyse partielle")
+        : t("No alerts detected", "Aucune alerte détectée");
+  return (
+    <div class="inspect-verdict" data-warning={warnings.length > 0} data-incomplete={!!incomplete}>
+      {warnings.length ? (
+        <TriangleAlert size={32} />
+      ) : incomplete ? (
+        <CircleHelp size={32} />
+      ) : (
+        <CircleCheck size={32} />
+      )}
+      <div>
+        <h3>
+          {t("Analysis", "Analyse")} · {title}
+        </h3>
+        <p>
+          {f.error ||
+            warnings.join(" · ") ||
+            (incomplete
+              ? t("Some checks are missing.", "Certains contrôles sont absents.")
+              : t(
+                  "No suspicious conversion or clipping reported.",
+                  "Aucune conversion suspecte ni saturation signalée.",
+                ))}
+        </p>
+        <Show when={f.flac_md5?.state === "Match"}>
+          <small>
+            {t("FLAC checksum matched in the report.", "Signature FLAC conforme dans le rapport.")}
+          </small>
+        </Show>
+      </div>
+    </div>
+  );
+}

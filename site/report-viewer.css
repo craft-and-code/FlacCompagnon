@@ -44,7 +44,7 @@ flac-report-viewer {
     background 0.15s;
 }
 .report-drop:hover,
-.report-drop[data-dragging] {
+.reader[data-dragging="true"] .report-drop {
   border-color: var(--link);
   background: var(--border-soft);
 }
@@ -55,47 +55,20 @@ flac-report-viewer {
   color: var(--text-3);
   font-size: 14px;
 }
-.report-drop-icon {
-  color: var(--link);
-  font: 32px/1 var(--mono);
+.report-page:has(.reader[data-loaded="true"]) {
+  padding-block: 20px;
 }
-.report-privacy {
-  color: var(--text-2);
-  font-size: 14px;
-  margin-top: 14px;
+.report-page:has(.reader[data-loaded="true"]) :is(.kicker, .lead) {
+  display: none;
 }
-.report-tools {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 14px;
-  margin-top: 22px;
-}
-.report-name {
-  overflow-wrap: anywhere;
-  font-family: var(--mono);
-  font-size: 13px;
-}
-.report-tools button {
-  font-family: inherit;
-}
-.report-status {
-  color: var(--link);
-}
-.report-error {
-  color: var(--transcoded);
-}
-.report-status:not(:empty),
-.report-error:not(:empty) {
-  margin: 14px 0;
-}
-.report-output:not(:empty) {
-  margin-top: 24px;
+.report-page:has(.reader[data-loaded="true"]) h1 {
+  font-size: 22px;
+  margin: 0 0 14px;
 }
 .report-page [hidden] {
   display: none;
 }
-.report-output .flac-analysis-report {
+.reader-details .flac-analysis-report {
   border-radius: var(--radius-card);
 }
 @media (max-width: 600px) {
@@ -119,4 +92,25 @@ flac-report-viewer {
 .nav .lang a[aria-current] {
   background: var(--accent);
   color: var(--text);
+}
+
+@media (max-width: 430px) {
+  .nav {
+    gap: 8px;
+    padding: 12px;
+  }
+  .nav-right {
+    gap: 8px;
+  }
+  .nav .nav-docs {
+    white-space: nowrap;
+    font-size: 13px;
+  }
+  .nav .lang a {
+    padding-inline: 8px;
+  }
+  .nav .brand {
+    gap: 6px;
+    font-size: 14px;
+  }
 }

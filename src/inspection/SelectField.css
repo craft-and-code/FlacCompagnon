@@ -1,0 +1,56 @@
+.inspect-select,
+.inspect-select-box {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.inspect-select {
+  font-size: 13px;
+  color: var(--muted);
+}
+.inspect-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.inspect-select-box {
+  position: relative;
+  flex: 1;
+}
+.inspect-select select {
+  appearance: none;
+  min-width: 0;
+  width: 100%;
+  height: var(--form-control-height);
+  padding: 0 32px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  background: var(--surface);
+  text-overflow: ellipsis;
+  cursor: pointer;
+  font: inherit;
+}
+.inspect-select select:hover:enabled:not(:focus) {
+  border-color: var(--accent);
+}
+.inspect-select select:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.inspect-select svg {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .inspect-select select {
+    appearance: auto;
+  }
+  .inspect-select svg {
+    display: none;
+  }
+}

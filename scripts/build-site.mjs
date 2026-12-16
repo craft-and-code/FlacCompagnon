@@ -1,5 +1,7 @@
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { build } from "vite";
+import solid from "vite-plugin-solid";
 import { pages, baseUrl } from "./site/catalog.mjs";
 import { renderMarkdown } from "./site/markdown.mjs";
 import { guidePage, articleList } from "./site/template.mjs";
@@ -9,7 +11,28 @@ import { reportPage } from "./site/report-page.mjs";
 const root = resolve(import.meta.dirname, "..");
 const output = resolve(root, "dist-site");
 await rm(output, { recursive: true, force: true });
-await cp(resolve(root, "site"), output, { recursive: true });
+await cp(resolve(root, "site"), output, {
+  recursive: true,
+  filter: (source) => source !== resolve(root, "site/reader"),
+});
+// Bundle only the reader. The landing pages remain static and the pinned report export
+// is copied unchanged. Relative worker URLs work under GitHub Pages' project prefix.
+await build({
+  configFile: false,
+  base: "./",
+  plugins: [solid()],
+  publicDir: false,
+  build: {
+    outDir: output,
+    emptyOutDir: false,
+    cssCodeSplit: false,
+    rollupOptions: {
+      input: resolve(root, "site/reader/inspection.tsx"),
+      preserveEntrySignatures: "strict",
+      output: { entryFileNames: "inspection.js", assetFileNames: "[name][extname]" },
+    },
+  },
+});
 const pkg = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
 const escapeText = (value) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

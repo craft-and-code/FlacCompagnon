@@ -1,0 +1,42 @@
+.reader-audio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.reader-audio > small,
+.reader-audio small {
+  color: var(--muted);
+}
+.reader-audio p:empty {
+  display: none;
+}
+.reader-versions {
+  display: grid;
+  gap: 8px;
+  max-height: 230px;
+  overflow: auto;
+}
+.reader-version {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.reader-version > button:first-child {
+  min-width: 0;
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  justify-content: start;
+}
+.reader-version a {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.reader-preview img {
+  width: 100%;
+  display: block;
+  margin: 10px auto;
+  border-radius: var(--radius-md);
+}

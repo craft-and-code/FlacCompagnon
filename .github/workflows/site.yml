@@ -10,6 +10,11 @@ on:
     branches: [main, master]
     paths:
       - "site/**"
+      - "src/inspection/**"
+      - "src/fieldFocus.css"
+      - "src/format.ts"
+      - "src/spectrogramColors.ts"
+      - "vendor/phemios-ui/**"
       - "docs/**"
       - "scripts/build-site.mjs"
       - "scripts/check-site.mjs"

@@ -1,0 +1,82 @@
+.reader {
+  --surface: var(--card);
+  --surface-raised: var(--border-soft);
+  --muted: var(--text-2);
+  --background: var(--bg);
+  --accent: var(--link);
+  --accent-text: var(--bg);
+  --error: var(--transcoded);
+  --success: var(--clean);
+  --warning: var(--upscaled);
+  --wave: var(--link-h);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font: 14px/1.45 var(--sans);
+  color: var(--text);
+  color-scheme: dark;
+  overflow-wrap: anywhere;
+}
+.reader[data-dragging="true"] {
+  outline: 2px dashed var(--accent);
+  outline-offset: 6px;
+}
+.reader p {
+  margin: 0;
+  color: var(--muted);
+}
+.reader p:empty {
+  display: none;
+}
+.reader p[role="alert"] {
+  color: var(--error);
+}
+.reader .report-drop svg {
+  color: var(--accent);
+}
+.reader .inspect-line:has(> .reader-name) {
+  align-items: flex-end;
+}
+.reader-name {
+  flex: 1 1 230px;
+  min-width: 0;
+}
+.reader-name h2 {
+  margin: 0;
+  font: 600 20px/1.3 var(--sans);
+  letter-spacing: normal;
+}
+.reader-name small {
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+.reader-chooser .inspect-select {
+  flex: 1 1 250px;
+}
+.reader-chooser .inspect-select > span:first-child {
+  max-width: 40%;
+}
+@media (pointer: coarse) {
+  .reader {
+    --form-control-height: 44px;
+    --play-control-size: 44px;
+    --row-action-size: 44px;
+  }
+  .reader .phemios-icon-control {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.reader-unmatched {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+}
+.reader-unmatched p {
+  font-size: 13px;
+}

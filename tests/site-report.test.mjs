@@ -126,6 +126,26 @@ test("untrusted filenames and diagnostics remain literal report data", () => {
   assert.equal(rows[0].source_data.detections.detail, value);
 });
 
+test("choosing audio can cancel a pending replacement without clearing the current report", async () => {
+  const f = fixture();
+  await f.importer.open([file(envelope([track()]))]);
+  const current = f.shown;
+  let release;
+  const pending = f.importer.open([
+    file("", {
+      text: () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    }),
+  ]);
+  f.importer.cancel();
+  release(envelope([track("stale.flac")]));
+  await pending;
+  assert.equal(f.shown, current);
+  assert.equal(f.states.at(-1).busy, false);
+});
+
 test("both reader pages deny network connections and expose local-only import", () => {
   for (const language of ["fr", "en"]) {
     const html = reportPage(language);
