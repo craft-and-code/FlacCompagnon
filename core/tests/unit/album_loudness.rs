@@ -90,3 +90,28 @@ fn omitted_loudness_and_failed_members_do_not_create_partial_album_evidence() {
     analyze(&mut files, &|| false).unwrap();
     assert!(files[0].album_loudness.is_none());
 }
+
+#[test]
+fn a_new_track_at_a_relocated_path_does_not_inherit_the_historical_album_level() {
+    let dir = tempfile::tempdir().unwrap();
+    let original = dir.path().join("original.wav");
+    let moved = dir.path().join("moved.wav");
+    wave(&original, 0.1);
+    let mut previous = crate::analyze_file(&original, &Default::default());
+    let original_path = previous.path.clone();
+    previous.path = moved.to_str().unwrap().into();
+    previous.album_loudness = Some(serde_json::json!({
+        "measurement": {"integrated_lufs": -18.5},
+        "files": [{"path": original_path}],
+        "source_paths": [previous.path],
+        "historical": true,
+    }));
+    wave(&original, 0.4);
+    let replacement = crate::analyze_file(&original, &Default::default());
+
+    let report = crate::folder_report(dir.path(), vec![previous, replacement]);
+    let csv = crate::report::build_csv(&report);
+    let mut rows = csv.lines().skip(1);
+    assert!(rows.next().unwrap().ends_with(",-18.5"));
+    assert!(rows.next().unwrap().ends_with(','));
+}

@@ -128,3 +128,24 @@ fn apple_double_sidecars_are_not_counted_as_album_tracks() {
     assert_eq!(paths.len(), 14, "found {paths:?}");
     assert_eq!(list_audio_files(root, false).len(), 14);
 }
+
+#[test]
+fn a_chosen_library_is_scanned_even_when_it_or_its_parent_has_a_generated_folder_name() {
+    let directory = tempfile::tempdir().unwrap();
+    let chosen = directory.path().join("spectres");
+    let album = chosen.join("Album");
+    let generated = album.join("spectrograms");
+    std::fs::create_dir_all(&generated).unwrap();
+    let track = album.join("track.flac");
+    std::fs::write(&track, b"track").unwrap();
+    std::fs::write(generated.join("excluded.flac"), b"excluded").unwrap();
+
+    let expected = std::slice::from_ref(&track);
+    for root in [&chosen, &album] {
+        assert_eq!(list_audio_files(root, true).as_slice(), expected);
+        assert_eq!(
+            gather_targets(&[root.to_str().unwrap().into()], true).as_slice(),
+            expected
+        );
+    }
+}

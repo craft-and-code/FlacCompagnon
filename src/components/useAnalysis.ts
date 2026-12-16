@@ -1,12 +1,14 @@
 import { batch, createMemo, createSignal } from "solid-js";
 // Manual display order drives exports and stays independent of path sorting.
-import { renameAlbumEvidencePath } from "../albumEvidence";
+import { repointAlbumEvidencePaths } from "../albumEvidence";
 import * as api from "../api";
+import { baseName } from "../format";
 import type {
   AnalysisPreview,
   FolderReport,
   Progress,
   ProgressTask,
+  Relocation,
   SpectrogramColor,
   SpectrogramSize,
 } from "../types";
@@ -184,23 +186,21 @@ export function useAnalysis(props: UseAnalysisArgs) {
       await finishTask();
     }
   };
-  /// Keep the recorded measurements when repointing a saved path.
-  const relocateFiles = (
-    moves: {
-      from: string;
-      to: string;
-    }[],
-  ) => {
-    if (moves.length === 0) return;
-    const remap = new Map(moves.map((m) => [m.from, m.to]));
-    const move = (p: string) => remap.get(p) ?? p;
-    setReport((prev) =>
-      prev == null
-        ? prev
-        : { ...prev, files: prev.files.map((f) => ({ ...f, path: move(f.path) })) },
-    );
-    setTargets((prev) => prev.map(move));
-    setDisplayOrder((prev) => prev.map(move));
+  /// Relocated measurements are historical until the new files are analyzed.
+  const relocateFiles = (moves: Relocation[]) => {
+    const current = report();
+    if (!current || moves.length === 0) return;
+    const remap = new Map(moves.map(({ from, to }) => [from, to]));
+    const move = (path: string) => remap.get(path) ?? path;
+    const files = current.files.map((file) => {
+      const album_loudness = repointAlbumEvidencePaths(file.album_loudness, remap);
+      const path = move(file.path);
+      if (path !== file.path) {
+        return { ...file, path, file_name: baseName(path), album_loudness };
+      }
+      return album_loudness === file.album_loudness ? file : { ...file, album_loudness };
+    });
+    applyReport({ ...current, files }, [...new Set(targets().map(move))], displayOrder().map(move));
   };
   const generateSpectrograms = async (
     size: SpectrogramSize = "half",
@@ -249,8 +249,9 @@ export function useAnalysis(props: UseAnalysisArgs) {
   const renameFile = (oldPath: string, newPath: string, newFileName: string) => {
     const current = report();
     if (!current) return;
+    const remap = new Map([[oldPath, newPath]]);
     const files = current.files.map((file) => {
-      const album_loudness = renameAlbumEvidencePath(file.album_loudness, oldPath, newPath);
+      const album_loudness = repointAlbumEvidencePaths(file.album_loudness, remap);
       if (file.path === oldPath) {
         return { ...file, path: newPath, file_name: newFileName, album_loudness };
       }

@@ -56,7 +56,8 @@ const calls = [],
 let conversionResult, jsonExportError, convertImportGates;
 let trackTags, lookupCandidates, lookupRelease, coverExtraction;
 let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, analysisPreview, spectrogramResult;
-let cancelGate, reportGate;
+let cancelGate, reportGate, missingFixtures, relocationFixtures;
+let lastSaveOptions;
 const tag = {
   title: "Original title",
   artist: "Example Artist",
@@ -125,6 +126,9 @@ const native = {
       case "playback_gain":
         return { volume: 1, muted: false };
       case "missing_paths":
+        return args.paths.filter((path) => missingFixtures.has(path));
+      case "relocate_paths":
+        return relocationFixtures;
       case "playback_devices":
       case "list_addable_tags":
         return [];
@@ -168,7 +172,8 @@ const native = {
   async open() {
     return openResult ?? null;
   },
-  async save() {
+  async save(options) {
+    lastSaveOptions = options;
     if (saveResult instanceof Error) throw saveResult;
     return saveResult ?? null;
   },
@@ -207,7 +212,7 @@ const actual = await loadSolid(
                   ? "export const getCurrentWebview = () => ({onDragDropEvent: callback => globalThis.__flacSolidNative.drop(callback)});"
                   : path.endsWith("/window")
                     ? "export const getCurrentWindow = () => ({show: async () => {}, setFocus: async () => {}});"
-                    : "export const open = () => globalThis.__flacSolidNative.open(); export const save = () => globalThis.__flacSolidNative.save();",
+                    : "export const open = () => globalThis.__flacSolidNative.open(); export const save = (...args) => globalThis.__flacSolidNative.save(...args);",
           }));
         },
       },
@@ -238,9 +243,12 @@ async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   convertImportGates = new Map();
   jsonExportError = null;
   saveResult = null;
+  lastSaveOptions = undefined;
   analysisGate = undefined;
   cancelGate = undefined;
   reportGate = undefined;
+  missingFixtures = new Set();
+  relocationFixtures = [];
   analysisResult = undefined;
   analysisPreview = undefined;
   spectrogramResult = undefined;
@@ -1669,6 +1677,51 @@ test("renaming a track preserves its selection, tags and historical album loudne
   }
 });
 
+test("relocation exports the new filename and keeps album evidence historical", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  try {
+    files[1] = {
+      ...files[1],
+      path: "/fixture/Track\\2.flac",
+      file_name: "Track\\2.flac",
+    };
+    const original = files.map((file) => file.path);
+    files[0] = {
+      ...files[0],
+      album_loudness: {
+        version: 1,
+        files: original.map((path) => ({ path })),
+        source_paths: original,
+        measurement: { integrated_lufs: -18.5 },
+      },
+    };
+    const moved = "/new/Archive\\Part/Track\\2.FLAC";
+    missingFixtures = new Set([original[1]]);
+    relocationFixtures = [{ from: original[1], to: moved }];
+    await drop(["/fixture/report.json"]);
+    openResult = "/new";
+    click(button("Locate the 1 missing file in another folder"));
+    await tick();
+
+    const rows = [...root.querySelectorAll("tr[data-path]")];
+    assert.deepEqual(rows.map((row) => row.dataset.path), [original[0], moved]);
+    assert.match(rows[1].querySelector(".fname").textContent, /Track\\2\.FLAC/);
+    click(button("Write the current listing back over the report it was loaded from"));
+    await tick();
+
+    const exported = calls.find(([name]) => name === "save_report_json")[1].report;
+    assert.equal(exported.files[1].file_name, "Track\\2.FLAC");
+    const proof = exported.files[0].album_loudness;
+    assert.deepEqual(proof.source_paths, [original[0], moved]);
+    assert.deepEqual(proof.files.map((file) => file.path), original);
+    assert.equal(proof.historical, true);
+    assert.equal(proof.measurement.integrated_lufs, -18.5);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("an artwork read from a retired selection cannot stage a cover on its successor", async () => {
   const dispose = await appFixture();
   try {
@@ -1759,6 +1812,21 @@ test("extracting multiple covers keeps their original role if the picker changes
     );
   } finally {
     finishFirst?.("/fixture/cover.png");
+    dispose();
+    await tick();
+  }
+});
+
+test("the report dialog preserves literal backslashes in a Unix folder", async () => {
+  const dispose = await appFixture();
+  try {
+    const dir = "/fixture/Disc\\One";
+    files = files.map((file) => ({ ...file, path: dir + "/" + file.file_name }));
+    await drop([dir]);
+    click(button("Save…"));
+    await tick();
+    assert.equal(lastSaveOptions.defaultPath, "/fixture/Disc\\One/Disc\\One.csv");
+  } finally {
     dispose();
     await tick();
   }

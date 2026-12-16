@@ -137,3 +137,21 @@ fn a_windows_report_can_be_relocated_on_another_platform() {
     assert_eq!(got.len(), 1);
     assert_eq!(got[0].to, "/new/Album/track.flac");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_posix_backslash_in_a_file_name_cannot_match_an_unrelated_basename() {
+    let source = r"/old/Album/Duet\Live.flac";
+    let moved = r"/new/Album/Duet\Live.flac";
+    let decoy = "/new/Album/Duet/Live.flac";
+    let missing = vec![source.into()];
+
+    assert!(match_moved_files(&missing, &paths(&[decoy])).is_empty());
+    assert_eq!(
+        match_moved_files(&missing, &paths(&[decoy, moved])),
+        vec![Relocation {
+            from: source.into(),
+            to: moved.into(),
+        }]
+    );
+}

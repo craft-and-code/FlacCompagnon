@@ -278,20 +278,28 @@ export function discontinuityCount(summary: { count: number } | null | undefined
   return summary ? String(summary.count) : "—";
 }
 
+export function pathSeparator(path: string): "/" | "\\" {
+  return !path.startsWith("/") && path.includes("\\") ? "\\" : "/";
+}
+
+function pathParts(path: string): string[] {
+  return path.startsWith("/") ? path.split("/") : path.split(/[\\/]/);
+}
+
 /// The deepest folder containing every one of `paths`. With a single folder of
 /// files this is that folder; across several folders it is their common
 /// ancestor. Recomputed as files are added.
 export function commonDir(paths: string[]): string {
   if (paths.length === 0) return "";
-  const sep = paths[0].includes("\\") ? "\\" : "/";
-  const dirs = paths.map((p) => p.split(/[\\/]/).slice(0, -1)); // drop the filename
+  const sep = pathSeparator(paths[0]);
+  const dirs = paths.map((path) => pathParts(path).slice(0, -1));
   let common = dirs[0];
   for (const d of dirs.slice(1)) {
     let i = 0;
     while (i < common.length && i < d.length && common[i] === d[i]) i++;
     common = common.slice(0, i);
   }
-  return common.join(sep) || sep;
+  return common.length ? common.join(sep) || sep : "";
 }
 
 /// A path's final component (file or folder name), the same split
@@ -299,7 +307,7 @@ export function commonDir(paths: string[]): string {
 /// centralized here now that the conversion panel's imported-items list needs
 /// the same thing for a whole path, not just its extension.
 export function baseName(path: string): string {
-  return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+  return pathParts(path).filter(Boolean).pop() ?? path;
 }
 
 /// Splits a file name into its editable stem and its extension (dot
@@ -319,7 +327,7 @@ export function splitStem(fileName: string): { stem: string; ext: string } {
 }
 
 function nameFrom(path: string, fallback: string): string {
-  const segments = path.split(/[\\/]/).filter(Boolean);
+  const segments = pathParts(path).filter(Boolean);
   let name = segments.length ? segments[segments.length - 1] : fallback;
   const m = name.match(/\.([A-Za-z0-9]+)$/);
   if (m && AUDIO_EXTS.includes(m[1].toLowerCase())) {

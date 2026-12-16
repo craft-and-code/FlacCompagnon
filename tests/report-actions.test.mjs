@@ -36,6 +36,8 @@ const deferred = () => {
 };
 function fixture(additionalPaths = [], guardTagDraft = (run) => run()) {
   const calls = [];
+  let busy = false;
+  const missing = new Set(["/old/song.flac"]);
   let report = { files: ["/old/song.flac", ...additionalPaths].map((path) => ({ path })) };
   const replace = () => {
     report = { files: [{ path: "/old/song.flac" }] };
@@ -48,17 +50,20 @@ function fixture(additionalPaths = [], guardTagDraft = (run) => run()) {
         get report() {
           return report;
         },
+        get busy() {
+          return busy;
+        },
         reportPath: "/report.json",
         relocateFiles: (moves) => calls.push(["apply", moves]),
       },
-      presence: { missing: new Set(["/old/song.flac"]), refresh: () => calls.push(["refresh"]) },
+      presence: { missing, refresh: () => calls.push(["refresh"]) },
       cache: { invalidate: (paths) => calls.push(["invalidate", paths]) },
       selection: { clearSelection: () => calls.push(["clear"]) },
       toastState: { showToast: (...args) => calls.push(["toast", ...args]) },
       guardTagDraft,
     });
   });
-  return { actions, calls, replace, dispose };
+  return { actions, calls, replace, dispose, missing, startImport: () => (busy = true) };
 }
 test("a retired report cannot submit a pending relocation dialog", async () => {
   const dialog = deferred();
@@ -205,6 +210,47 @@ test("a current dialog failure is reported without changing its report", async (
   try {
     await f.actions.relocateMissing();
     assert.deepEqual(f.calls, [["toast", "Error: dialog unavailable", "error"]]);
+  } finally {
+    f.dispose();
+  }
+});
+
+test("relocation rechecks presence after an unsaved tag confirmation", async () => {
+  let confirm;
+  const f = fixture([], (run) => (confirm = run));
+  globalThis.__reportNative = {
+    open: async () => "/new",
+    relocatePaths: async () => [{ from: "/old/song.flac", to: "/new/song.flac" }],
+  };
+  try {
+    await f.actions.relocateMissing();
+    assert.ok(confirm);
+    f.missing.clear();
+    confirm();
+    assert.equal(f.calls.some(([kind]) => kind === "apply"), false);
+  } finally {
+    f.dispose();
+  }
+});
+
+test("a relocation lookup cannot change the listing while a new import owns it", async () => {
+  const started = deferred();
+  const lookup = deferred();
+  const f = fixture();
+  globalThis.__reportNative = {
+    open: async () => "/new",
+    relocatePaths: () => {
+      started.resolve();
+      return lookup.promise;
+    },
+  };
+  try {
+    const pending = f.actions.relocateMissing();
+    await started.promise;
+    f.startImport();
+    lookup.resolve([{ from: "/old/song.flac", to: "/new/song.flac" }]);
+    await pending;
+    assert.deepEqual(f.calls, []);
   } finally {
     f.dispose();
   }

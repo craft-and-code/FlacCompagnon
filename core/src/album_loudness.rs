@@ -116,9 +116,13 @@ pub(crate) fn integrated_by_source(
         let Some(members) = proof["files"].as_array() else {
             continue;
         };
-        for member in members {
-            if let Some(path) = member["path"].as_str() {
-                values.insert(path.into(), lufs);
+        // Relocation aliases identify the current rows of an old measurement.
+        // Another recording may now occupy one of the original measured paths.
+        if proof["historical"].as_bool() != Some(true) {
+            for member in members {
+                if let Some(path) = member["path"].as_str() {
+                    values.insert(path.into(), lufs);
+                }
             }
         }
         if let Some(aliases) = proof["source_paths"].as_array() {

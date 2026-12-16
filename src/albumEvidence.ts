@@ -25,10 +25,10 @@ export function reusableAlbumEvidencePaths(value: unknown): string[] | null {
   return albumEvidencePaths(value);
 }
 
-/** Keep the historical display alias current while the old identities await a fresh scan. */
-export function renameAlbumEvidencePath(value: unknown, from: string, to: string): unknown {
-  if (typeof value !== "object" || value === null || from === to) return value;
+/** Update display paths while retaining the original measured file identities. */
+export function repointAlbumEvidencePaths(value: unknown, moves: ReadonlyMap<string, string>): unknown {
+  if (typeof value !== "object" || value === null) return value;
   const paths = albumEvidencePaths(value);
-  if (!paths?.includes(from)) return value;
-  return { ...value, historical: true, source_paths: paths.map((path) => (path === from ? to : path)) };
+  if (!paths?.some((path) => moves.has(path))) return value;
+  return { ...value, historical: true, source_paths: paths.map((path) => moves.get(path) ?? path) };
 }

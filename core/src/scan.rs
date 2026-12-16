@@ -15,7 +15,7 @@ pub const SUPPORTED_EXTENSIONS: &[&str] = &[
     "opus", "mp3", "aac", "dsf", "dff", "wv", "mpc", "mp+", "mpp", "ape", "iso",
 ];
 
-/// Folder names used for generated spectrograms. Files inside one are skipped
+/// Subfolder names used for generated spectrograms. Files inside one are skipped
 /// so a second scan doesn't try to analyze the app's own PNG output — and, more
 /// to the point, so re-scanning a folder never grows the file list.
 ///
@@ -60,7 +60,7 @@ pub fn is_supported_audio(path: &Path) -> bool {
 }
 
 /// List every supported audio file under `root`, sorted, skipping any file that
-/// lives inside a generated spectrogram folder (see `GENERATED_DIRS`).
+/// lives inside a generated spectrogram subfolder (see `GENERATED_DIRS`).
 pub fn list_audio_files(root: &Path, recursive: bool) -> Vec<PathBuf> {
     let mut paths = Vec::new();
     let _ = append_audio_files(root, recursive, &|| false, &mut paths);
@@ -82,14 +82,11 @@ fn append_audio_files(
         };
         // One unreadable folder must not cost the user the rest of their library.
         let Ok(entry) = result else { continue };
-        if entry
-            .path()
-            .components()
-            .any(|part| GENERATED_DIRS.iter().any(|name| part.as_os_str() == *name))
+        if entry.depth() != 0
+            && entry.file_type().is_dir()
+            && GENERATED_DIRS.iter().any(|name| entry.file_name() == *name)
         {
-            if entry.file_type().is_dir() {
-                entries.skip_current_dir();
-            }
+            entries.skip_current_dir();
             continue;
         }
         // WalkDir has already obtained this type. Only symlink targets need

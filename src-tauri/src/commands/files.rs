@@ -96,15 +96,20 @@ mod tests;
 /// Find where the missing files went, under the folder the user picked.
 ///
 /// Thin, as commands should be: walk `root` for supported audio, hand the
-/// candidates to [`core::match_moved_files`] — which holds the matching rules
+/// candidates to [`flaccompagnon_services::match_moved_files`] — which holds the matching rules
 /// and their tests — and pass the answer back. Nothing is written; the caller
 /// decides what to do with the pairs, and the user still has to save the
 /// report for the new paths to outlive the session.
 #[tauri::command]
-pub fn relocate_paths(
+pub async fn relocate_paths(
     missing: Vec<String>,
     root: String,
-) -> Vec<flaccompagnon_services::Relocation> {
-    let candidates = core::list_audio_files(Path::new(&root), true);
-    flaccompagnon_services::match_moved_files(&missing, &candidates)
+) -> Result<Vec<flaccompagnon_services::Relocation>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let candidates = core::list_audio_files(Path::new(&root), true);
+        let still_missing = missing_paths(missing);
+        flaccompagnon_services::match_moved_files(&still_missing, &candidates)
+    })
+    .await
+    .map_err(|error| error.to_string())
 }

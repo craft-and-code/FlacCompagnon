@@ -4,7 +4,7 @@ FlacCompagnon brings library analysis, listening, tag editing and conversion tog
 
 ## Before you start
 
-You can drop one audio file or a whole folder. Subfolders are scanned, and files already in the list are not added twice.
+You can drop one audio file or a whole folder. Subfolders are scanned, and files already in the list are not added twice. Generated spectrogram subfolders are skipped within the folder you choose.
 
 Analysis never changes your files. Writing to disk always requires a clear action: saving tags or artwork, renaming or renumbering a track, converting, generating spectrograms or saving a report.
 
@@ -112,4 +112,4 @@ Reports record the decoder provenance used for their measurements. Older reports
 
 JSON reports have a 64 MiB size limit for import and export. FlacCompagnon saves large JSON reports without indentation when that brings them within the limit. Imported reports must be regular files. Report, playlist and artwork exports replace their destination atomically and reject symbolic links.
 
-If tracks are missing, use the presence check, then the **Locate** folder button that appears, to search another folder. Matching uses file names and folder suffixes, not audio fingerprints; ambiguous matches and files already listed under another row remain unresolved. To verify the old measurements, remove each relocated row and add its file again for a fresh analysis.
+If tracks are missing, use the presence check, then the **Locate** folder button that appears, to search another folder. Matching uses file names and folder suffixes, not audio fingerprints; ambiguous matches and files already listed under another row remain unresolved. Current filenames appear after relocation, and earlier album measurements remain historical in exports. To verify the old measurements, remove each relocated row and add its file again for a fresh analysis.

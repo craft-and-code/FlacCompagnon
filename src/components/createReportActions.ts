@@ -38,10 +38,11 @@ export function createReportActions({
     const missing = [...presence.missing];
     let report = analysis.report;
     const reportPath = analysis.reportPath;
-    if (missing.length === 0 || !report) return;
+    if (analysis.busy || missing.length === 0 || !report) return;
     const request = ++relocation;
     const current = () =>
       active &&
+      !analysis.busy &&
       request === relocation &&
       analysis.report === report &&
       analysis.reportPath === reportPath;
@@ -55,20 +56,28 @@ export function createReportActions({
       const candidates = await api.relocatePaths(missing, root);
       if (!current()) return;
       const listed = new Set(report.files.map((file) => file.path));
-      const moves = candidates.filter((move) => !listed.has(move.to));
-      if (moves.length === 0) {
+      const availableMoves = () =>
+        candidates.filter((move) => presence.missing.has(move.from) && !listed.has(move.to));
+      const showNoMatches = () =>
         toastState.showToast("No unambiguous matches under that folder.", "error");
+      if (availableMoves().length === 0) {
+        showNoMatches();
         return;
       }
       guardTagDraft(() => {
         if (!current()) return;
+        const moves = availableMoves();
+        if (moves.length === 0) {
+          showNoMatches();
+          return;
+        }
+        const rest = presence.missing.size - moves.length;
         analysis.relocateFiles(moves);
         report = analysis.report;
         // File paths key both the selection and the metadata caches.
         selection.clearSelection();
         cache.invalidate(moves.map((move) => move.to));
         void presence.refresh();
-        const rest = missing.length - moves.length;
         toastState.showToast(
           rest === 0
             ? `Relocated all ${moves.length} file${moves.length === 1 ? "" : "s"}.`
