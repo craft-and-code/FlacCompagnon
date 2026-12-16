@@ -38,6 +38,7 @@ export function useTagCache() {
       return snapshot().covers;
     },
     fetchMissing,
+    readSnapshot: (paths: string[]) => cache().readSnapshot(paths),
     invalidate,
     clear,
     retain,

@@ -65,6 +65,24 @@ test("overlapping tag reads request each path only once, including duplicate inp
   assert.equal(snapshot().covers.get("b"), null);
 });
 
+test("an export keeps its pending tags after the listing that requested them is replaced", async () => {
+  const { cache, reads, snapshot } = cacheFixture();
+  cache.retain(new Set(["a", "b"]));
+  const prefetch = cache.fetchMissing(["a", "b"]);
+  const playlist = cache.readSnapshot(["a"]);
+  assert.equal(reads.length, 1);
+
+  cache.retain(new Set(["c"]));
+  reads[0].resolve([
+    { path: "a", tags: tags("Captured title") },
+    { path: "b", tags: tags("Other title") },
+  ]);
+
+  assert.deepEqual([...(await playlist)], [["a", tags("Captured title")]]);
+  await prefetch;
+  assert.equal(snapshot().tags.has("a"), false);
+});
+
 test("an old tag response cannot overwrite freshly saved tags and artwork", async () => {
   const { cache, reads, snapshot } = cacheFixture();
   const old = cache.fetchMissing(["a"]);

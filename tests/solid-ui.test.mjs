@@ -54,7 +54,7 @@ document.elementFromPoint = (x) =>
 const calls = [],
   listeners = new Map();
 let conversionResult, jsonExportError, jsonExportGate, convertImportGates;
-let trackTags, lookupCandidates, lookupRelease, coverExtraction, tagWriteResult;
+let trackTags, tagReadGate, lookupCandidates, lookupRelease, coverExtraction, tagWriteResult;
 let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, spectrogramResult;
 let albumGate, albumResult;
 let cancelGate, reportGate, renameGate, missingFixtures, relocationFixtures;
@@ -114,6 +114,7 @@ const native = {
         await reportGate;
         return { root: "/fixture", files, has_flac: true };
       case "read_tags_batch":
+        await tagReadGate;
         return args.paths.map((path) => ({
           path,
           tags: { ...tag, compilation: path.endsWith("-1.flac"), ...trackTags.get(path) },
@@ -268,6 +269,7 @@ async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   spectrogramResult = undefined;
   files = actual.fixtureFiles(fileCount);
   trackTags = new Map();
+  tagReadGate = undefined;
   lookupCandidates = [];
   lookupRelease = null;
   coverExtraction = undefined;
@@ -2509,6 +2511,66 @@ test("reports and playlists export the full list in the active table sort order"
   }
 });
 
+test("an extended playlist waits for tags already being read and uses their titles", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  let finishTags;
+  try {
+    tagReadGate = new Promise((resolve) => (finishTags = resolve));
+    trackTags.set(files[0].path, { title: "First title", artist: "First artist" });
+    trackTags.set(files[1].path, { title: "Second title", artist: "Second artist" });
+    await drop(["/fixture"]);
+    assert.equal(calls.filter(([command]) => command === "read_tags_batch").length, 1);
+
+    saveResult = "/fixture/album.m3u8";
+    for (const listener of listeners.get("menu://action") ?? []) {
+      listener({ payload: "export_m3u_extended" });
+    }
+    await tick();
+    assert.equal(calls.some(([command]) => command === "save_playlist"), false);
+
+    finishTags();
+    await tick();
+    const [, { entries, format }] = calls.find(([command]) => command === "save_playlist");
+    assert.equal(format, "Extended");
+    assert.deepEqual(entries.map(({ title, artist }) => [title, artist]), [
+      ["First title", "First artist"],
+      ["Second title", "Second artist"],
+    ]);
+    assert.equal(calls.filter(([command]) => command === "read_tags_batch").length, 1);
+  } finally {
+    finishTags?.();
+    await tick();
+    dispose();
+    await tick();
+  }
+});
+
+test("a renamed loose track supplies its new name to the export dialog", async () => {
+  const dispose = await appFixture({ fileCount: 1 });
+  try {
+    await drop([files[0].path]);
+    const cell = root.querySelector("tr[data-path] .fname");
+    for (const time of [1000, 2000]) {
+      const event = new MouseEvent("click", { bubbles: true });
+      Object.defineProperty(event, "timeStamp", { value: time });
+      cell.dispatchEvent(event);
+      await tick();
+    }
+    const editor = root.querySelector(".fname-input");
+    assert.ok(editor);
+    input(editor, "New name");
+    editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await tick();
+
+    click(button("Save…"));
+    await tick();
+    assert.equal(lastSaveOptions.defaultPath, "/fixture/New name.csv");
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("a native export captures manual order before the destination picker yields", async () => {
   let dispose, reorder;
   const before = actual.fixtureFiles(3).reverse();
@@ -2524,7 +2586,7 @@ test("a native export captures manual order before the destination picker yields
       },
       targets: ["/fixture"],
       busy: false,
-      tags: new Map(),
+      playlistTags: async () => new Map(),
       onToast() {},
     });
   });

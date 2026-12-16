@@ -16,7 +16,7 @@ export interface UseExportsArgs {
   orderedFiles: FileAnalysis[];
   targets: string[];
   busy: boolean;
-  tags: Map<string, TagSet | null>;
+  playlistTags: (paths: string[]) => Promise<Map<string, TagSet | null>>;
   onToast: (msg: string, kind?: "info" | "error") => void;
 }
 export function useExports(props: UseExportsArgs) {
@@ -91,21 +91,12 @@ export function useExports(props: UseExportsArgs) {
       props.onToast(String(e), "error");
     }
   };
-  /// Built entirely from data already on hand — duration from the analysis,
-  /// title/artist from the tag cache — falling back to the plain file name for
-  /// anything untagged, same as any player would.
   const exportPlaylist = async (format: PlaylistFormat) => {
     if (!props.report) return;
-    // Capture order and metadata before the native destination picker yields to other actions.
-    const entries: PlaylistEntry[] = props.orderedFiles.map((file) => {
-      const tags = props.tags.get(file.path);
-      return {
-        path: file.path,
-        duration_secs: file.duration_secs,
-        title: tags?.title ?? null,
-        artist: tags?.artist ?? null,
-      };
-    });
+    const files = [...props.orderedFiles];
+    // Capture order and start the tag snapshot before the save dialog yields.
+    const pendingTags =
+      format === "Extended" ? props.playlistTags(files.map((file) => file.path)) : null;
     const ext = format === "Extended" ? "m3u8" : "m3u";
     const dest = await chooseDestination({
       defaultPath: defaultPath(playlistNameFrom(nameSource(), ext)),
@@ -118,6 +109,16 @@ export function useExports(props: UseExportsArgs) {
     });
     if (typeof dest !== "string") return;
     try {
+      const tags = await pendingTags;
+      const entries: PlaylistEntry[] = files.map((file) => {
+        const metadata = tags?.get(file.path);
+        return {
+          path: file.path,
+          duration_secs: file.duration_secs,
+          title: metadata?.title ?? null,
+          artist: metadata?.artist ?? null,
+        };
+      });
       await api.savePlaylist(dest, entries, format);
       props.onToast(`Playlist saved (${entries.length} track${entries.length === 1 ? "" : "s"}).`);
     } catch (e) {

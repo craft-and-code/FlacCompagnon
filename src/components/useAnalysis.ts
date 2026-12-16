@@ -230,8 +230,12 @@ export function useAnalysis(props: UseAnalysisArgs) {
       }
       return album_loudness === file.album_loudness ? file : { ...file, album_loudness };
     });
-    const order = displayOrder().map((p) => (p === oldPath ? newPath : p));
-    applyReport({ ...current, files }, targets(), order);
+    const repoint = (path: string) => remap.get(path) ?? path;
+    applyReport(
+      { ...current, files },
+      [...new Set(targets().map(repoint))],
+      displayOrder().map(repoint),
+    );
   };
   return {
     get report() {

@@ -3,9 +3,11 @@
 //! nested detections included — so a saved analysis can be dropped back onto
 //! the window later and rendered without re-decoding a single audio file.
 
+use std::collections::{HashMap, HashSet};
+
 use serde::{Deserialize, Serialize};
 
-use crate::FolderReport;
+use crate::{FileAnalysis, FolderReport};
 
 mod csv;
 mod file;
@@ -180,10 +182,42 @@ pub fn parse_json(text: &str) -> Result<FolderReport, String> {
             "This report uses an unsupported detection status. Reanalyze the audio files.".into(),
         );
     }
+    reconcile_repeated_paths(&mut wrapped.report.files)?;
     for file in &mut wrapped.report.files {
         file.mark_lossy_codec();
     }
     Ok(wrapped.report)
+}
+
+// Earlier exports could repeat an identical row. Recover its original order
+// without picking a measurement arbitrarily if two rows disagree.
+fn reconcile_repeated_paths(files: &mut Vec<FileAnalysis>) -> Result<(), String> {
+    let mut first_by_path = HashMap::new();
+    let mut duplicates = HashSet::new();
+    for (index, file) in files.iter().enumerate() {
+        let Some(first) = first_by_path.get(file.path.as_str()) else {
+            first_by_path.insert(file.path.as_str(), file);
+            continue;
+        };
+        let as_value =
+            |row: &FileAnalysis| serde_json::to_value(row).map_err(|error| error.to_string());
+        if as_value(file)? != as_value(first)? {
+            return Err(format!(
+                "This report contains conflicting analysis rows for {:?}.",
+                file.path
+            ));
+        }
+        duplicates.insert(index);
+    }
+    if !duplicates.is_empty() {
+        let mut index = 0;
+        files.retain(|_| {
+            let keep = !duplicates.contains(&index);
+            index += 1;
+            keep
+        });
+    }
+    Ok(())
 }
 
 #[cfg(test)]

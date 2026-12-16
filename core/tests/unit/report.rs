@@ -66,6 +66,47 @@ fn sample_file() -> FileAnalysis {
 }
 
 #[test]
+fn repeated_identical_report_rows_are_read_once_in_their_original_order() {
+    let first = sample_file();
+    let mut second = sample_file();
+    second.path = "/music/b.flac".into();
+    second.file_name = "b.flac".into();
+    let report = FolderReport {
+        root: "/music".into(),
+        files: vec![first.clone(), second, first],
+        has_flac: true,
+    };
+
+    let parsed = parse_json(&build_json(&report).unwrap()).unwrap();
+
+    assert_eq!(
+        parsed
+            .files
+            .iter()
+            .map(|file| file.path.as_str())
+            .collect::<Vec<_>>(),
+        ["/music/a.flac", "/music/b.flac"]
+    );
+}
+
+#[test]
+fn a_report_with_conflicting_rows_for_one_path_is_refused() {
+    let first = sample_file();
+    let mut other = first.clone();
+    other.integrated_lufs = Some(-16.0);
+    let report = FolderReport {
+        root: "/music".into(),
+        files: vec![first, other],
+        has_flac: true,
+    };
+
+    let error = parse_json(&build_json(&report).unwrap()).unwrap_err();
+
+    assert!(error.contains("conflicting analysis rows"), "{error}");
+    assert!(error.contains("/music/a.flac"), "{error}");
+}
+
+#[test]
 fn discontinuity_counts_and_locations_survive_json_and_csv() {
     use crate::analysis::discontinuities::{
         DiscontinuityAnalysis, DiscontinuityEvent, EventSummary,

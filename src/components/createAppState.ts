@@ -177,9 +177,7 @@ export function createAppState() {
     get busy() {
       return appBusy();
     },
-    get tags() {
-      return cache.tags;
-    },
+    playlistTags: cache.readSnapshot,
     get onToast() {
       return toastState.showToast;
     },
