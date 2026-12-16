@@ -85,6 +85,38 @@ test("early transport metadata belongs to the actual native owner, not desired s
   assert.deepEqual(f.calls.filter((call) => call[0] === "mute").at(-1), ["mute", true]);
   f.unmount();
 });
+test("an older pause failure cannot undo a newer pause on the same track", async () => {
+  const oldPause = deferred();
+  const currentPause = deferred();
+  const f = await playbackFixture({ pauseResponses: [oldPause.promise, currentPause.promise] });
+  try {
+    await flushPlayback();
+    const start = f.view.play("a.flac");
+    await flushPlayback();
+    f.plays[0].resolve(42);
+    await start;
+    f.emit("started", { request_id: 42, transport: { mode: "pcm" } });
+
+    f.view.togglePause();
+    f.view.togglePause();
+    f.view.togglePause();
+    assert.equal(f.view.paused, true);
+    assert.deepEqual(f.calls.filter(([name]) => name === "pause" || name === "resume"), [
+      ["pause", 42],
+      ["resume", 42],
+      ["pause", 42],
+    ]);
+    currentPause.resolve();
+    oldPause.reject(new Error("Obsolete pause failure"));
+    await flushPlayback();
+
+    assert.equal(f.view.paused, true);
+    assert.equal(f.calls.some(([name]) => name === "toast"), false);
+  } finally {
+    f.unmount();
+  }
+});
+
 test("Play waits for native listeners and mount Stop before it opens a file", async () => {
   const listenerGate = deferred(),
     stopGate = deferred();

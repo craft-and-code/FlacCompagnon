@@ -41,7 +41,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         onInvertSelection={props.app.guardedInvertSelection}
         renumberBusy={props.app.renumberTracks.busy}
         renumberCount={props.app.visibleSelectedPaths().length}
-        onRenumberTracks={() => props.app.setRenumberConfirmOpen(true)}
+        onRenumberTracks={props.app.renumberTracks.open}
         onPick={() => void props.app.pickFolder()}
         onSave={() => void props.app.exports.saveReport()}
         onExportPlaylist={() => props.app.setPlaylistModalOpen(true)}
@@ -243,12 +243,12 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
       />
 
       <ConfirmDialog
-        open={props.app.renumberConfirmOpen()}
+        open={props.app.renumberTracks.confirmationCount > 0}
         title="Renumber tracks?"
-        message={`Sets Track to 1–${props.app.visibleSelectedPaths().length} and Track Total to ${props.app.visibleSelectedPaths().length} for the selected tracks visible in the table, in the order shown. Existing values will be overwritten.`}
+        message={`Sets Track to 1–${props.app.renumberTracks.confirmationCount} and Track Total to ${props.app.renumberTracks.confirmationCount} for the selected tracks visible in the table, in the order shown. Existing values will be overwritten.`}
         confirmLabel="Renumber"
-        onConfirm={props.app.confirmRenumber}
-        onCancel={() => props.app.setRenumberConfirmOpen(false)}
+        onConfirm={props.app.renumberTracks.confirm}
+        onCancel={props.app.renumberTracks.cancel}
       />
 
       <Show when={props.app.analysis.spectrogramReport}>

@@ -123,6 +123,7 @@ const native = {
       case "lookup_musicbrainz_detail":
         return lookupRelease;
       case "write_tags_batch":
+        if (typeof tagWriteResult === "function") return tagWriteResult(args.paths);
         return tagWriteResult ?? { total: args.paths.length, written: args.paths.length, failed: 0, errors: [] };
       case "discogs_credential_status":
         return { configured: false };
@@ -1255,6 +1256,71 @@ test("renumbering uses the displayed sort and skips selected tracks hidden by th
     input(root.querySelector('input[placeholder="Filter…"]'), "Chosen A");
     await tick();
     assert.equal(button("Select at least two visible tracks to renumber").disabled, true);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("renumber confirmation cannot write tags during a scan started by native drop", async () => {
+  const dispose = await appFixture();
+  let finishScan;
+  try {
+    await drop(["/fixture"]);
+    click(button("Select all tracks"));
+    click(root.querySelector('button[title^="Renumber "]'));
+    analysisGate = new Promise((resolve) => (finishScan = resolve));
+    await drop(["/next-album"]);
+    assert.equal(calls.filter(([command]) => command === "analyze_paths").length, 2);
+
+    click(button("Renumber"));
+    await tick();
+    assert.equal(calls.some(([command]) => command === "write_tags_batch"), false);
+  } finally {
+    finishScan?.();
+    await tick();
+    dispose();
+    await tick();
+  }
+});
+
+test("renumber confirmation is retired when the displayed order changes", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    click(button("Select all tracks"));
+    click(root.querySelector('button[title^="Renumber "]'));
+
+    const header = [...root.querySelectorAll("thead .th-sort")]
+      .find((element) => /^(?:File|Name)$/.test(element.textContent.trim()));
+    click(header);
+    click(header);
+    await tick();
+    assert.equal(root.querySelector("tr[data-path]").dataset.path, files.at(-1).path);
+
+    click(button("Renumber"));
+    await tick();
+    assert.equal(calls.some(([command]) => command === "write_tags_batch"), false);
+    assert.match(root.textContent, /selection or order changed/i);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("renumbering shows the first file error and still attempts the remaining tracks", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    click(button("Select all tracks"));
+    tagWriteResult = ([path]) => path === files[0].path
+      ? { total: 1, written: 0, failed: 1, errors: ["track-0.flac: permission denied"] }
+      : { total: 1, written: 1, failed: 0, errors: [] };
+    click(root.querySelector('button[title^="Renumber "]'));
+    click(button("Renumber"));
+    await tick();
+    assert.equal(calls.filter(([command]) => command === "write_tags_batch").length, 3);
+    assert.match(root.textContent, /2\/3 tracks renumbered.*track-0\.flac: permission denied/);
   } finally {
     dispose();
     await tick();

@@ -55,7 +55,6 @@ export function createAppState() {
     current: TableScrollHandle | null;
   };
   const [playlistModalOpen, setPlaylistModalOpen] = createSignal(false);
-  const [renumberConfirmOpen, setRenumberConfirmOpen] = createSignal(false);
   // Track the row currently being renamed inline.
   const [editingPath, setEditingPath] = createSignal<string | null>(null);
   const spectrogram = useSpectrogramSettings();
@@ -238,6 +237,15 @@ export function createAppState() {
     void exports.exportPlaylist(format);
   };
   const renumberTracks = useRenumberTracks({
+    get report() {
+      return analysis.report;
+    },
+    get visibleSelectedPaths() {
+      return visibleSelectedPaths();
+    },
+    get blocked() {
+      return appBusy();
+    },
     get onSaved() {
       return cache.invalidate;
     },
@@ -245,10 +253,6 @@ export function createAppState() {
       return toastState.showToast;
     },
   });
-  const confirmRenumber = () => {
-    setRenumberConfirmOpen(false);
-    void renumberTracks.renumber(visibleSelectedPaths());
-  };
   const submitRename = (path: string, newStem: string) => {
     if (appBusy()) return;
     // A rename mid-playback would leave `nowPlaying` pointing at a path
@@ -268,7 +272,6 @@ export function createAppState() {
     guardedDeselectAll,
     guardedInvertSelection,
     renumberTracks,
-    setRenumberConfirmOpen,
     pickFolder,
     exports,
     setPlaylistModalOpen,
@@ -308,8 +311,6 @@ export function createAppState() {
     pendingAction,
     confirmPendingAction,
     setPendingAction,
-    renumberConfirmOpen,
     visibleSelectedPaths,
-    confirmRenumber,
   };
 }

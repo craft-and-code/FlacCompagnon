@@ -56,7 +56,7 @@ Image headers must provide valid dimensions. Classic TIFF is supported; BigTIFF,
 
 Changes remain pending until you select **Save**. **Reset** discards the draft, including a cover image that is still loading. If some files fail to save, FlacCompagnon shows the first error and keeps the edits for a retry.
 
-**Renumber** updates the track number and track total for selected rows visible in the table, in the current sort order.
+**Renumber** updates the track number and track total for selected rows visible in the table, in the current sort order. If the results, selection or order change before you confirm, review the table and open **Renumber** again. If a file fails to update, the batch continues and the summary shows the first error.
 
 ### Look up tags online
 

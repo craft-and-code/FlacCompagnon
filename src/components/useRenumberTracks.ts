@@ -8,9 +8,12 @@ import { createSignal } from "solid-js";
 // "different edits per path" yet, and this is a rare-enough action that N
 // small round-trips isn't worth adding one for.
 import * as api from "../api";
-import type { TagEdits } from "../types";
+import type { FolderReport, TagEdits } from "../types";
 import { emptyTagEdits } from "./useTagEditor";
 export interface UseRenumberTracksArgs {
+  report: FolderReport | null;
+  visibleSelectedPaths: string[];
+  blocked: boolean;
   /// Invalidates the caller's cached tags for these paths and re-reads them —
   /// the same callback the tag panel's Save passes as `onSaved`.
   onSaved: (paths: string[]) => void;
@@ -18,16 +21,20 @@ export interface UseRenumberTracksArgs {
 }
 export function useRenumberTracks(props: UseRenumberTracksArgs) {
   const [busy, setBusy] = createSignal(false);
+  const [confirmation, setConfirmation] = createSignal<{
+    report: FolderReport;
+    paths: string[];
+  } | null>(null);
   /// `orderedPaths` must already be in the order the tracks should end up
   /// numbered in (the table's display order among the selection, not
   /// necessarily click order — see `useSelection`'s doc comment) — this only
   /// assigns 1..n to whatever order it's handed.
   const renumber = async (orderedPaths: string[]) => {
-    if (orderedPaths.length < 2 || busy()) return;
     setBusy(true);
     const total = orderedPaths.length;
     let written = 0;
     let failed = 0;
+    let firstError: string | undefined;
     try {
       for (let i = 0; i < orderedPaths.length; i++) {
         const edits: TagEdits = {
@@ -35,16 +42,23 @@ export function useRenumberTracks(props: UseRenumberTracksArgs) {
           track: { Set: String(i + 1) },
           track_total: { Set: String(total) },
         };
+        const path = orderedPaths[i];
         try {
-          const summary = await api.writeTagsBatch([orderedPaths[i]], edits);
+          const summary = await api.writeTagsBatch([path], edits);
           written += summary.written;
           failed += summary.failed;
-        } catch {
+          firstError ??= summary.errors[0];
+        } catch (error) {
           failed += 1;
+          firstError ??= `${path}: ${String(error)}`;
         }
       }
       if (failed > 0) {
-        props.onToast(`${written}/${total} tracks renumbered — ${failed} failed`, "error");
+        props.onToast(
+          `${written}/${total} tracks renumbered — ${failed} failed` +
+            (firstError ? `. ${firstError}` : ""),
+          "error",
+        );
       } else {
         props.onToast(`${written} track${written === 1 ? "" : "s"} renumbered 1–${total}`);
       }
@@ -53,8 +67,41 @@ export function useRenumberTracks(props: UseRenumberTracksArgs) {
       setBusy(false);
     }
   };
+  const open = () => {
+    const paths = props.visibleSelectedPaths;
+    if (props.blocked || busy() || !props.report || paths.length < 2) return;
+    setConfirmation({ report: props.report, paths: [...paths] });
+  };
+  const cancel = () => setConfirmation(null);
+  const confirm = () => {
+    const target = confirmation();
+    cancel();
+    if (!target || busy()) return;
+    if (props.blocked) {
+      props.onToast("Wait for the current operation to finish before renumbering.", "error");
+      return;
+    }
+    const visiblePaths = props.visibleSelectedPaths;
+    if (
+      target.report !== props.report ||
+      target.paths.length !== visiblePaths.length ||
+      target.paths.some((path, index) => path !== visiblePaths[index])
+    ) {
+      props.onToast(
+        "The report, selection or order changed. Review the table and try again.",
+        "error",
+      );
+      return;
+    }
+    void renumber(target.paths);
+  };
   return {
-    renumber,
+    open,
+    cancel,
+    confirm,
+    get confirmationCount() {
+      return confirmation()?.paths.length ?? 0;
+    },
     get busy() {
       return busy();
     },

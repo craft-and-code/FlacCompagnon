@@ -19,6 +19,7 @@ export async function playbackFixture({
   listenerGate,
   stopGate,
   gainGate,
+  pauseResponses = [],
   nativeGain = { volume: 1, muted: false },
 } = {}) {
   const key = `__fc_playback_test_${++serial}`;
@@ -47,7 +48,7 @@ export async function playbackFixture({
       },
       pausePlayback(id) {
         calls.push(["pause", id]);
-        return Promise.resolve();
+        return pauseResponses.shift() ?? Promise.resolve();
       },
       resumePlayback(id) {
         calls.push(["resume", id]);

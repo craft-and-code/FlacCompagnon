@@ -2,6 +2,7 @@ import type { Setter } from "solid-js";
 import { createSignal, onCleanup, onMount } from "solid-js";
 import * as api from "../api";
 import type { MutableRef } from "../handles";
+import { LatestRequest } from "./latestRequest";
 import { PlaybackReadiness } from "./playbackEvents";
 import type { NowPlaying } from "./usePlayback";
 interface Options {
@@ -18,6 +19,8 @@ export function usePlaybackControls(props: Options) {
   const ready = { current: new PlaybackReadiness() };
   const volumeEdits = { current: 0 };
   const muteEdits = { current: 0 };
+  const pauseRequest = new LatestRequest();
+  onCleanup(() => pauseRequest.cancel());
   onMount(() => {
     let active = true;
     const volumeRevision = volumeEdits.current;
@@ -35,19 +38,21 @@ export function usePlaybackControls(props: Options) {
       gate.close();
     });
   });
-  const togglePause = () => {
+  const togglePause = async () => {
     if (!props.nowPlaying?.transport || props.nowPlaying.requestId == null) return;
     const owner = props.nowPlaying.requestId;
     const next = !props.paused;
     props.setPaused(next);
-    const call = next
-      ? api.pausePlayback(props.nowPlaying.requestId)
-      : api.resumePlayback(props.nowPlaying.requestId);
-    void call.catch((error) => {
-      if (props.current.current?.requestId !== owner) return;
-      props.setPaused(!next);
-      props.onToast(String(error), "error");
-    });
+    const result = await pauseRequest.run(() =>
+      next ? api.pausePlayback(owner) : api.resumePlayback(owner),
+    );
+    if (
+      result.status !== "error" ||
+      !result.isCurrent() ||
+      props.current.current?.requestId !== owner
+    ) return;
+    props.setPaused(!next);
+    props.onToast(String(result.error), "error");
   };
   const seek = (seconds: number) => {
     if (!props.nowPlaying?.transport || props.nowPlaying.requestId == null) return;
