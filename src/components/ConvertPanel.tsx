@@ -71,6 +71,7 @@ export function ConvertPanel(props: ConvertPanelProps) {
           title="Close"
           variant="close"
           class="convert-panel-close"
+          disabled={props.busy}
           onClick={props.onClose}
         />
       </div>

@@ -50,11 +50,11 @@ L’image suit le rôle choisi dans la liste sous la jaquette, par exemple _Fron
 - utiliser le bouton d’export sous l’image pour l’extraire près des fichiers audio. L’export de plusieurs images conserve le rôle sélectionné au départ.
 - utiliser la corbeille pour préparer sa suppression.
 
-Les images locales et intégrées sont limitées à 12 Mio et 64 millions de pixels. Une image trop grande doit être redimensionnée avant d’être ajoutée.
+Les images locales, téléchargées et intégrées sont limitées à 16 Mio et 64 millions de pixels. Redimensionnez une image trop grande avant de l’ajouter.
 
 L’en-tête doit fournir des dimensions valides. Le TIFF classique est pris en charge ; BigTIFF, les TIFF avec SubIFDs et les BMP contenant un JPEG/PNG sont refusés. Ce contrôle lit la géométrie de l’image sans décoder tous ses pixels.
 
-Les changements restent en attente tant que vous n’avez pas choisi **Save**. Le bouton **Reset** annule seulement les changements en attente.
+Les changements restent en attente jusqu’à **Save**. **Reset** efface le brouillon, y compris une pochette en cours de chargement. Si l’enregistrement échoue pour certains fichiers, FlacCompagnon affiche le premier motif d’erreur et conserve les modifications pour réessayer.
 
 ### Rechercher les tags en ligne
 
@@ -74,7 +74,7 @@ Déposez directement des fichiers ou un dossier dans ce volet pour créer une li
 
 Choisissez le format voulu, puis les options proposées pour ce format. Pour les formats avec perte, le débit est disponible ; pour FLAC, l’effort d’encodage est proposé. L’option **Also copy other files** conserve à côté les jaquettes, listes de lecture et autres fichiers non audio.
 
-Quand la liste et les réglages vous conviennent, sélectionnez **Convert** et choisissez le dossier de destination. FlacCompagnon laisse la liste d’analyse intacte : convertir n’efface ni ne remplace les originaux. Choisissez un dossier vide pour une nouvelle conversion : les fichiers existants sont conservés, les noms de sortie en doublon sont refusés et les liens symboliques ne permettent pas de sortir du dossier de destination. **Also copy other files** conserve les sorties existantes et ignore le dossier de sortie quand il se trouve dans le dossier source. Les pistes audio reconnues qui ne sont pas sélectionnées restent dans le dossier source. L’application exécute un seul lot à la fois, qu’il s’agisse d’une analyse, d’une conversion ou de spectrogrammes. **Cancel** interrompt aussi la copie des fichiers annexes et retire les sorties créées par ce lot. Le panneau de conversion conserve le détail des échecs et des avertissements de tags.
+Quand la liste et les réglages vous conviennent, sélectionnez **Convert** et choisissez le dossier de destination. FlacCompagnon laisse la liste d’analyse intacte : convertir n’efface ni ne remplace les originaux. Choisissez un dossier vide pour une nouvelle conversion : les fichiers existants sont conservés, les noms de sortie en doublon sont refusés et les liens symboliques ne permettent pas de sortir du dossier de destination. **Also copy other files** conserve les sorties existantes et ignore le dossier de sortie quand il se trouve dans le dossier source. Les pistes audio reconnues qui ne sont pas sélectionnées restent dans le dossier source. L’application exécute un seul lot à la fois, qu’il s’agisse d’une analyse, d’une conversion ou de spectrogrammes. **Cancel** interrompt aussi la copie des fichiers annexes et retire les sorties créées par ce lot. Le panneau conserve le détail des échecs et des avertissements de tags. Il reste ouvert pendant la conversion pour garder **Cancel** accessible. Si vous modifiez la liste ou les réglages pendant le choix de la destination, relancez la conversion.
 
 Une écoute mise en pause par la conversion reprend à la fin du lot.
 

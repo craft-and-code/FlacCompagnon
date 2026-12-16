@@ -177,8 +177,10 @@ export function useTagEditor(props: UseTagEditorArgs) {
     try {
       const summary = await api.writeTagsBatch(target, buildEdits());
       if (summary.failed > 0) {
+        const firstError = summary.errors[0];
         props.onToast(
-          `${summary.written}/${summary.total} tracks updated — ${summary.failed} failed`,
+          `${summary.written}/${summary.total} tracks updated — ${summary.failed} failed` +
+            (firstError ? `. ${firstError}` : ""),
           "error",
         );
       } else {

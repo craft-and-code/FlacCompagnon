@@ -54,7 +54,7 @@ Local, downloaded and embedded artwork is limited to 16 MiB (about 16.78 MB) and
 
 Image headers must provide valid dimensions. Classic TIFF is supported; BigTIFF, TIFF files with SubIFDs and BMP files wrapping JPEG/PNG are refused. This checks image geometry without decoding the complete raster.
 
-Changes remain pending until you select **Save**. **Reset** only cancels pending changes.
+Changes remain pending until you select **Save**. **Reset** discards the draft, including a cover image that is still loading. If some files fail to save, FlacCompagnon shows the first error and keeps the edits for a retry.
 
 **Renumber** updates the track number and track total for selected rows visible in the table, in the current sort order.
 
@@ -76,7 +76,7 @@ Drop files or a folder directly on this panel to make an independent conversion 
 
 Choose the output format, then the options available for it. Lossy formats expose a bitrate; FLAC exposes encoding effort. **Also copy other files** keeps covers, playlists and other non-audio files alongside the converted tracks.
 
-When the list and settings are right, select **Convert** and choose a destination folder. FlacCompagnon leaves the analysis list intact: conversion does not erase or replace the originals. Choose an empty folder for a new conversion: existing output files are preserved, duplicate output names are rejected and symbolic links cannot redirect output outside the chosen folder. **Also copy other files** preserves existing outputs and skips the output folder when it is inside the source folder. Recognized audio tracks outside the conversion selection stay in the source folder. The app runs one analysis, conversion or spectrogram batch at a time. **Cancel** also stops the companion copy and removes the outputs created by that batch. The conversion panel keeps details of failed files and tag warnings after the batch ends.
+When the list and settings are right, select **Convert** and choose a destination folder. FlacCompagnon leaves the analysis list intact: conversion does not erase or replace the originals. Choose an empty folder for a new conversion: existing output files are preserved, duplicate output names are rejected and symbolic links cannot redirect output outside the chosen folder. **Also copy other files** preserves existing outputs and skips the output folder when it is inside the source folder. Recognized audio tracks outside the conversion selection stay in the source folder. The app runs one analysis, conversion or spectrogram batch at a time. **Cancel** also stops the companion copy and removes the outputs created by that batch. The conversion panel keeps details of failed files and tag warnings after the batch ends. It stays open during conversion so **Cancel** remains available. If you change the list or settings while choosing a destination, start the conversion again.
 
 A preview paused by conversion resumes when the batch ends.
 

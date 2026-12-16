@@ -54,7 +54,7 @@ document.elementFromPoint = (x) =>
 const calls = [],
   listeners = new Map();
 let conversionResult, jsonExportError, convertImportGates;
-let trackTags, lookupCandidates, lookupRelease, coverExtraction;
+let trackTags, lookupCandidates, lookupRelease, coverExtraction, tagWriteResult;
 let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, spectrogramResult;
 let albumGate, albumResult;
 let cancelGate, reportGate, renameGate, missingFixtures, relocationFixtures;
@@ -123,7 +123,7 @@ const native = {
       case "lookup_musicbrainz_detail":
         return lookupRelease;
       case "write_tags_batch":
-        return { total: args.paths.length, written: args.paths.length, failed: 0 };
+        return tagWriteResult ?? { total: args.paths.length, written: args.paths.length, failed: 0, errors: [] };
       case "discogs_credential_status":
         return { configured: false };
       case "playback_gain":
@@ -263,6 +263,7 @@ async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   lookupCandidates = [];
   lookupRelease = null;
   coverExtraction = undefined;
+  tagWriteResult = undefined;
   localStorage.clear();
   localStorage.setItem("theme", "light");
   if (playbackOutput) localStorage.setItem("playbackOutput", JSON.stringify(playbackOutput));
@@ -1527,6 +1528,44 @@ test("clearing the conversion list retires its pending imports", async () => {
   }
 });
 
+for (const change of ["clear", "close", "format change"]) {
+  test(`a conversion picker cannot start a batch after ${change} on the panel`, async () => {
+    const dispose = await appFixture();
+    let chooseOutput;
+    try {
+      click(button("Convert files…"));
+      await tick();
+      await drop(files.map(({ path }) => path), 250);
+      const convert = () => root.querySelector(".convert-panel-actions button");
+      openResult = new Promise((resolve) => (chooseOutput = resolve));
+      click(convert());
+
+      if (change === "clear") click(root.querySelector(".convert-panel .link-btn"));
+      else if (change === "close") click(root.querySelector(".convert-panel-close"));
+      else input(root.querySelector(".convert-settings select"), "wav");
+      chooseOutput("/export");
+      await tick();
+      assert.equal(calls.some(([command]) => command === "convert_files"), false);
+
+      if (change === "close") {
+        assert.equal(root.querySelector(".convert-panel"), null);
+        click(button("Convert files…"));
+        await tick();
+      } else if (change === "clear") {
+        await drop(["/fixture/replacement.flac"], 250);
+      }
+      openResult = "/export";
+      click(convert());
+      await tick();
+      assert.equal(calls.filter(([command]) => command === "convert_files").length, 1);
+    } finally {
+      chooseOutput?.();
+      dispose();
+      await tick();
+    }
+  });
+}
+
 test("conversion waits for analysis even when the destination picker was already open", async () => {
   const dispose = await appFixture();
   let chooseOutput;
@@ -1586,6 +1625,10 @@ test("a late conversion cancellation cannot stop the next audio import", async (
     cancelGate = new Promise((resolve) => (acknowledgeCancellation = resolve));
     click(root.querySelector(".convert-panel-actions button"));
     await tick();
+    const close = root.querySelector(".convert-panel-close");
+    assert.equal(close.disabled, true, "the running batch keeps its Cancel button accessible");
+    close.click();
+    assert.ok(root.querySelector(".convert-panel"));
     click(button("Cancel"));
 
     finishConversion(summary);
@@ -1999,6 +2042,70 @@ test("relocation exports the new filename and keeps album evidence historical", 
     assert.deepEqual(proof.files.map((file) => file.path), original);
     assert.equal(proof.historical, true);
     assert.equal(proof.measurement.integrated_lufs, -18.5);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("resetting a tag draft also discards a pending cover import", async () => {
+  const dispose = await appFixture();
+  let finish;
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector("tr[data-path] .fname"));
+    await tick();
+    const title = [...root.querySelectorAll(".tag-field")]
+      .find((field) => field.textContent.includes("Title"))
+      .querySelector("input");
+    input(title, "Unsaved");
+    nextCover = new Promise((resolve) => (finish = resolve));
+    await drop(["/fixture/cover.png"], 150);
+    assert.ok(root.querySelector(".tag-cover-overlay .spinner"));
+    assert.equal(button("Save").disabled, true, "the current cover has not finished loading");
+
+    click(button("Reset"));
+    assert.equal(root.querySelector(".tag-cover-overlay"), null);
+    finish({
+      mime: "image/png",
+      data_base64: "AA==",
+      size_bytes: 2,
+      width: 1,
+      height: 1,
+      picture_type: "CoverFront",
+    });
+    await tick();
+    assert.equal(title.value, tag.title);
+    assert.equal(root.querySelector(".tag-cover-frame img"), null);
+    assert.equal(button("Save").disabled, true);
+  } finally {
+    finish?.();
+    dispose();
+    await tick();
+  }
+});
+
+test("a partial tag save explains the failed file and keeps the edit available", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  try {
+    await drop(["/fixture"]);
+    click(button("Select all tracks"));
+    await tick();
+    const title = [...root.querySelectorAll(".tag-field")]
+      .find((field) => field.textContent.includes("Title"))
+      .querySelector("input");
+    input(title, "Retry title");
+    tagWriteResult = {
+      total: 2,
+      written: 1,
+      failed: 1,
+      errors: ["track-1.flac: permission denied"],
+    };
+    click(button("Save"));
+    await tick();
+    assert.match(root.querySelector(".toast.error").textContent, /1\/2 tracks updated.*track-1\.flac: permission denied/);
+    assert.equal(title.value, "Retry title");
+    assert.equal(button("Save").disabled, false);
   } finally {
     dispose();
     await tick();

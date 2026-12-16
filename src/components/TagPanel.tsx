@@ -17,7 +17,6 @@ import type { CoverArt as CoverArtData, LookupRelease, TagSet } from "../types";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CoverArt } from "./CoverArt";
 import { CoverModal } from "./CoverModal";
-import { DraftRevision } from "./draftRevision";
 import { ExtendedTagsModal } from "./ExtendedTagsModal";
 import { IconButton } from "./IconButton";
 import { LatestRequest } from "./latestRequest";
@@ -79,21 +78,14 @@ export function TagPanel(props: TagPanelProps) {
   const [coverLoading, setCoverLoading] = createSignal(false);
   const [deleteCoverOpen, setDeleteCoverOpen] = createSignal(false);
   const [pictureType, setPictureType] = createSignal("CoverFront");
-  const coverScope = {
-    current: new DraftRevision(JSON.stringify([props.selectedPaths, pictureType()])),
+  const coverRequest = new LatestRequest();
+  const cancelCoverImport = () => {
+    coverRequest.cancel();
+    setCoverLoading(false);
   };
-  const coverRequest = { current: new LatestRequest() };
-  onCleanup(() => coverRequest.current.cancel());
+  onCleanup(() => coverRequest.cancel());
   createComputed(
-    on(
-      () => JSON.stringify([props.selectedPaths, pictureType()]),
-      () => {
-        if (coverScope.current.setScope(JSON.stringify([props.selectedPaths, pictureType()]))) {
-          coverRequest.current.cancel();
-          setCoverLoading(false);
-        }
-      },
-    ),
+    on(() => JSON.stringify([props.selectedPaths, pictureType()]), cancelCoverImport, { defer: true }),
   );
   const editor = useTagEditor({
     get paths() {
@@ -109,6 +101,11 @@ export function TagPanel(props: TagPanelProps) {
       return props.onToast;
     },
   });
+  const resetDraft = () => {
+    cancelCoverImport();
+    editor.reset();
+  };
+  const canSave = () => !props.savingBlocked && editor.dirty && !editor.saving && !coverLoading();
   const covers = createMemo(() => distinctCovers(props.tagSets, pictureType()));
   const extended = createMemo(() => extendedRows(props.tagSets));
   // What the "Extended tags (N)" button's count shows — the base rows with
@@ -127,15 +124,9 @@ export function TagPanel(props: TagPanelProps) {
     props.handleRef,
     (() => ({
       async importCover(read: Promise<CoverArtData>) {
-        const scope = coverScope.current.capture();
         setCoverLoading(true);
-        const result = await coverRequest.current.run(() => read);
-        if (
-          result.status === "superseded" ||
-          !result.isCurrent() ||
-          !coverScope.current.isCurrent(scope)
-        )
-          return;
+        const result = await coverRequest.run(() => read);
+        if (!result.isCurrent() || result.status === "superseded") return;
         setCoverLoading(false);
         if (result.status === "success") editor.stageCover(result.value, pictureType());
         else throw result.error;
@@ -143,9 +134,7 @@ export function TagPanel(props: TagPanelProps) {
       isDirty() {
         return editor.dirty;
       },
-      discardEdits() {
-        editor.reset();
-      },
+      discardEdits: resetDraft,
     }))(),
   );
   // Export every distinct image of the selected type into the selection's
@@ -183,6 +172,7 @@ export function TagPanel(props: TagPanelProps) {
     }
     editor.setFields(patch);
     if (release.cover) {
+      cancelCoverImport();
       const role = release.cover.picture_type;
       editor.stageCover(release.cover, role);
       setPictureType(role);
@@ -241,17 +231,17 @@ export function TagPanel(props: TagPanelProps) {
       <div class="tag-panel-actions">
         <Button
           class="btn btn-ghost"
-          disabled={!editor.dirty || editor.saving}
-          onClick={editor.reset}
+          disabled={(!editor.dirty && !coverLoading()) || editor.saving}
+          onClick={resetDraft}
           tone="ghost"
         >
           Reset
         </Button>
         <Button
           class="btn"
-          disabled={props.savingBlocked || !editor.dirty || editor.saving}
+          disabled={!canSave()}
           onClick={() => {
-            if (!props.savingBlocked) void editor.save();
+            if (canSave()) void editor.save();
           }}
           tone="primary"
         >
@@ -266,6 +256,7 @@ export function TagPanel(props: TagPanelProps) {
         confirmLabel="Delete"
         danger
         onConfirm={() => {
+          cancelCoverImport();
           editor.clearCover(pictureType());
           setDeleteCoverOpen(false);
         }}
