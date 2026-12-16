@@ -53,7 +53,7 @@ document.elementFromPoint = (x) =>
   );
 const calls = [],
   listeners = new Map();
-let conversionResult;
+let conversionResult, jsonExportError;
 let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, spectrogramResult;
 const tag = {
   title: "Original title",
@@ -140,6 +140,9 @@ const native = {
         }));
       case "rename_file":
         return { path: `/fixture/${args.newStem}.flac`, file_name: `${args.newStem}.flac` };
+      case "save_report_json":
+        if (jsonExportError) throw jsonExportError;
+        return args.dest;
       case "read_cover_image":
         return nextCover;
       case "play_track":
@@ -152,6 +155,7 @@ const native = {
     return openResult ?? null;
   },
   async save() {
+    if (saveResult instanceof Error) throw saveResult;
     return saveResult ?? null;
   },
   async listen(name, callback) {
@@ -217,6 +221,7 @@ async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   calls.length = 0;
   openResult = null;
   conversionResult = null;
+  jsonExportError = null;
   saveResult = null;
   analysisGate = undefined;
   analysisResult = undefined;
@@ -1046,6 +1051,38 @@ test("an artwork read from a retired selection cannot stage a cover on its succe
     assert.equal(root.querySelector("tr.selected").dataset.path, files[1].path);
     assert.equal(root.querySelector(".tag-cover-frame img"), null);
     assert.equal(button("Save").disabled, true);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("a failed native save dialog shows the error before any report is written", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    saveResult = new Error("Save dialog unavailable");
+    click(button("Save…"));
+    await tick();
+    assert.match(root.querySelector(".toast.error").textContent, /Save dialog unavailable/);
+    assert.ok(!calls.some(([name]) => name.startsWith("save_report_")));
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("combined report export acknowledges the saved CSV if JSON export fails", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    saveResult = "/fixture/report.csv";
+    jsonExportError = "JSON report exceeds the 64 MiB import limit.";
+    click(button("Save…"));
+    await tick();
+    assert.match(root.querySelector(".toast.error").textContent, /CSV saved.*JSON report exceeds/);
+    const writes = calls.filter(([name]) => name.startsWith("save_report_"));
+    assert.deepEqual(writes.map(([name]) => name), ["save_report_csv", "save_report_json"]);
   } finally {
     dispose();
     await tick();

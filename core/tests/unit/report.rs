@@ -150,6 +150,32 @@ fn json_ignores_invisible_floating_point_rounding_noise() {
 }
 
 #[test]
+fn json_stabilizes_the_bandwidth_hint_cutoff() {
+    let mut file = sample_file();
+    file.codec = Some("MP3".into());
+    file.lossy_bandwidth_hint = Some(crate::analysis::lossy::BandwidthHint {
+        audio_bitrate_kbps: 320,
+        cutoff_hz: 15_500.123_456_789_1,
+    });
+    let mut report = crate::folder_report(std::path::Path::new("/music"), vec![file]);
+    let first = build_json(&report).unwrap();
+    report.files[0]
+        .lossy_bandwidth_hint
+        .as_mut()
+        .unwrap()
+        .cutoff_hz = 15_500.123_456_789_2;
+    assert_eq!(first, build_json(&report).unwrap());
+    assert_eq!(
+        parse_json(&first).unwrap().files[0]
+            .lossy_bandwidth_hint
+            .as_ref()
+            .unwrap()
+            .cutoff_hz,
+        15_500.123_456_789,
+    );
+}
+
+#[test]
 fn balance_exports_preserve_direction_and_silence_without_infinite_numbers() {
     use crate::analysis::stereo::StereoBalance;
     for (balance, db, silent) in [

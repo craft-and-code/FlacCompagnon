@@ -54,14 +54,17 @@ struct JsonReport {
 /// reloaded from, and a reload that lost whatever happened to be hidden at
 /// save time would be a data-loss bug rather than a formatting choice.
 pub fn build_json(report: &FolderReport) -> serde_json::Result<String> {
+    serde_json::to_string_pretty(&json_snapshot(report))
+}
+
+fn json_snapshot(report: &FolderReport) -> JsonReport {
     let mut report = report.clone();
     stabilize_report_floats(&mut report);
-    let wrapped = JsonReport {
+    JsonReport {
         format: JSON_FORMAT_MARKER.to_string(),
         version: JSON_FORMAT_VERSION,
         report,
-    };
-    serde_json::to_string_pretty(&wrapped)
+    }
 }
 
 /// Round the `f64` fields that cross the persisted report boundary.
@@ -76,6 +79,9 @@ fn stabilize_report_floats(report: &mut FolderReport) {
         file.duration_secs = stable_float(file.duration_secs);
         file.cutoff_hz = file.cutoff_hz.map(stable_float);
         file.cutoff_ratio = file.cutoff_ratio.map(stable_float);
+        if let Some(hint) = &mut file.lossy_bandwidth_hint {
+            hint.cutoff_hz = stable_float(hint.cutoff_hz);
+        }
 
         if let Some(offset) = &mut file.dc_offset {
             offset.channel_means.iter_mut().for_each(|mean| {

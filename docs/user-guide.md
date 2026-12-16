@@ -96,12 +96,12 @@ Enter several words to keep tracks containing each word in one piece of informat
 
 ## Save and resume later
 
-Use **Save…** to save a report. The JSON keeps analysis results and the displayed track order; you can drop it back into FlacCompagnon later without running the analysis again.
+Use **Save…** to save a CSV and a JSON report. If the CSV is saved and the JSON export fails, FlacCompagnon reports both outcomes. The JSON keeps analysis results and the displayed track order; you can drop it back into FlacCompagnon later without running the analysis again.
 
 For automated use, see [Using the CLI](cli.md). It provides the same analyses from a terminal and can write the same JSON format.
 
 Reports record the decoder provenance used for their measurements. Older reports remain readable. When their audio files are added again, FlacCompagnon refreshes measurements made with an older decoder on affected floating-point WavPack, multichannel ALAC and DSD sources. Album loudness is recalculated when the prior measurement covers a different set of listed tracks.
 
-Imported reports must be regular files no larger than 64 MiB. Report, playlist and artwork exports replace their destination atomically and reject symbolic links.
+JSON reports have a 64 MiB size limit for import and export. FlacCompagnon saves large JSON reports without indentation when that brings them within the limit. Imported reports must be regular files. Report, playlist and artwork exports replace their destination atomically and reject symbolic links.
 
 If tracks are missing, use the presence check, then the **Locate** folder button that appears, to search another folder. Matching uses file names and folder suffixes, not audio fingerprints; equal-ranking candidates remain missing. Reanalyze relocated files before trusting their old measurements.

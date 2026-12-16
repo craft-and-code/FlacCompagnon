@@ -88,11 +88,11 @@ Saisissez plusieurs mots pour garder les pistes qui contiennent chacun de ces mo
 
 ## Enregistrer et reprendre plus tard
 
-Utilisez **Save…** pour enregistrer un rapport. Le JSON conserve les résultats d’analyse et l’ordre affiché des pistes. Un glisser-déposer dans FlacCompagnon permet de le rouvrir directement. Si vous ajoutez ensuite les fichiers audio, FlacCompagnon actualise les mesures faites avec un ancien décodeur pour les profils concernés de WavPack flottant, d’ALAC multicanal et de DSD. Le niveau sonore de l’album est recalculé si la mesure précédente porte sur un ensemble de pistes différent.
+Utilisez **Save…** pour enregistrer un rapport CSV et un rapport JSON. Si le CSV est enregistré et que l’export JSON échoue, FlacCompagnon indique les deux résultats. Le JSON conserve les résultats d’analyse et l’ordre affiché des pistes. Un glisser-déposer dans FlacCompagnon permet de le rouvrir directement. Si vous ajoutez ensuite les fichiers audio, FlacCompagnon actualise les mesures faites avec un ancien décodeur pour les profils concernés de WavPack flottant, d’ALAC multicanal et de DSD. Le niveau sonore de l’album est recalculé si la mesure précédente porte sur un ensemble de pistes différent.
 
 Pour les traitements automatisés, consultez aussi [Utiliser la CLI](cli.md). Elle permet les mêmes analyses depuis un terminal et peut écrire ce même format JSON.
 
-Les rapports importés doivent être des fichiers ordinaires de 64 Mio au maximum. Les exports de rapports, playlists et images remplacent leur destination de façon atomique et refusent les liens symboliques.
+La taille des rapports JSON est limitée à 64 Mio à l’import comme à l’export. FlacCompagnon enregistre les gros rapports JSON sans indentation si cela permet de respecter la limite. Les rapports importés doivent être des fichiers ordinaires. Les exports de rapports, playlists et images remplacent leur destination de façon atomique et refusent les liens symboliques.
 
 Si des pistes sont introuvables, utilisez le contrôle de présence, puis le bouton de dossier **Locate** qui apparaît, pour chercher dans un autre dossier. La recherche compare les noms de fichiers et les suffixes de dossiers, pas les empreintes audio : les correspondances à égalité restent introuvables. Réanalysez les fichiers retrouvés avant de vous fier à leurs anciennes mesures.
 

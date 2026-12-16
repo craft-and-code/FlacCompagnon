@@ -6,9 +6,9 @@ use std::path::Path;
 
 use crate::FolderReport;
 
-use super::{build_csv, build_json, parse_json};
+use super::{build_csv, json_snapshot, parse_json};
 
-/// Resource budget for an imported JSON report: 64 MiB, ample for large libraries.
+/// Resource budget for a JSON report, shared by import and export.
 /// Both the metadata and the bytes actually read are checked, including files
 /// that grow while being read.
 pub const MAX_JSON_BYTES: u64 = 64 * 1024 * 1024;
@@ -115,11 +115,29 @@ pub fn write_csv(dest: &Path, report: &FolderReport) -> io::Result<()> {
     write_atomic_bytes(dest, build_csv(report).as_bytes())
 }
 
-/// Atomically write the JSON report to `dest`, rejecting links and special files.
+/// Atomically write a JSON report that fits within the import size limit.
 pub fn write_json(dest: &Path, report: &FolderReport) -> io::Result<()> {
-    let text =
-        build_json(report).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-    write_atomic_bytes(dest, text.as_bytes())
+    write_json_with_limit(dest, report, MAX_JSON_BYTES)
+}
+
+fn write_json_with_limit(dest: &Path, report: &FolderReport, limit: u64) -> io::Result<()> {
+    let snapshot = json_snapshot(report);
+    let invalid_data = |error| io::Error::new(io::ErrorKind::InvalidData, error);
+    let pretty = serde_json::to_string_pretty(&snapshot).map_err(invalid_data)?;
+    if pretty.len() as u64 <= limit {
+        return write_atomic_bytes(dest, pretty.as_bytes());
+    }
+    drop(pretty);
+
+    // Keep large reports re-importable by dropping indentation before rejecting the export.
+    let compact = serde_json::to_string(&snapshot).map_err(invalid_data)?;
+    if compact.len() as u64 > limit {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "JSON report exceeds the 64 MiB import limit. Export fewer tracks per report.",
+        ));
+    }
+    write_atomic_bytes(dest, compact.as_bytes())
 }
 
 #[cfg(test)]

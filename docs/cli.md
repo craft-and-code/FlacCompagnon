@@ -79,7 +79,7 @@ flaccompagnon "Music/Album" --json "Music/Album/FlacCompagnon.json"
 
 `--json` requires a **file path with a `.json` extension**, not just a folder or a flag. The parent folder must already exist. Valid measurements in existing reports are reused when audio size and modification time agree. Add `--force` to reanalyze and replace the chosen report. A malformed destination requires `--force`. This command produces one report covering all selected audio files; use `--json-layout album` or `--json-layout artist` to split several albums into separate reports.
 
-Symbolic links and special files are refused as destinations, even with `--force`. Reports are replaced atomically, so a failed write does not truncate the previous report. Imports accept regular files up to 64 MiB; unusable neighbouring JSON files are skipped during cache discovery.
+Symbolic links and special files are refused as destinations, even with `--force`. Reports are replaced atomically, so a failed write does not truncate the previous report. JSON reports are limited to 64 MiB at import and export. The CLI saves reports without indentation when that brings them within the limit. Cache discovery skips unusable neighbouring JSON files.
 
 The schema is the desktop app's complete, versioned `flaccompagnon-report` format. Drop the JSON onto the desktop results list to reopen the saved analysis without re-decoding the audio. Saved reports store absolute audio paths, including when you scan a relative path such as `./Album`. A report is a snapshot: it does not update itself after audio is edited, and saved paths can become stale when files move. See [file fingerprints](fingerprints.md) for identity and relocation limits.
 

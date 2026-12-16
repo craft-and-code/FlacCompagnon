@@ -35,28 +35,38 @@ export function useExports(props: UseExportsArgs) {
   const nameSource = createMemo(() =>
     props.targets.length === 1 ? props.targets[0] : (props.report?.root ?? ""),
   );
+  const chooseDestination = async (options: Parameters<typeof save>[0]) => {
+    try {
+      return await save(options);
+    } catch (error) {
+      props.onToast(`Unable to open the save dialog. ${String(error)}`, "error");
+      return null;
+    }
+  };
   /// One dialog, both formats — the extension of what you pick only decides
   /// the stem, since each command forces its own.
   const saveReport = async () => {
     const payload = reportToSave();
     if (!payload) return;
-    const dest = await save({
+    const dest = await chooseDestination({
       defaultPath: defaultPath(reportNameFrom(nameSource(), "csv")),
       filters: [{ name: "Report (CSV + JSON)", extensions: ["csv", "json"] }],
     });
     if (typeof dest !== "string") return;
+    let csvSaved = false;
     try {
       await api.saveReportCsv(dest, payload);
+      csvSaved = true;
       await api.saveReportJson(dest, payload);
       props.onToast("Saved (CSV + JSON).");
-    } catch (e) {
-      props.onToast(String(e), "error");
+    } catch (error) {
+      props.onToast(csvSaved ? `CSV saved. ${String(error)}` : String(error), "error");
     }
   };
   const exportReport = async (format: "csv" | "json") => {
     const payload = reportToSave();
     if (!payload) return;
-    const dest = await save({
+    const dest = await chooseDestination({
       defaultPath: defaultPath(reportNameFrom(nameSource(), format)),
       filters: [{ name: `${format.toUpperCase()} report`, extensions: [format] }],
     });
@@ -85,7 +95,7 @@ export function useExports(props: UseExportsArgs) {
       };
     });
     const ext = format === "Extended" ? "m3u8" : "m3u";
-    const dest = await save({
+    const dest = await chooseDestination({
       defaultPath: defaultPath(playlistNameFrom(nameSource(), ext)),
       filters: [
         {
