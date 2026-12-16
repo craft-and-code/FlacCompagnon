@@ -55,7 +55,8 @@ const calls = [],
   listeners = new Map();
 let conversionResult, jsonExportError, convertImportGates;
 let trackTags, lookupCandidates, lookupRelease, coverExtraction;
-let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, analysisPreview, spectrogramResult;
+let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, spectrogramResult;
+let albumGate, albumResult;
 let cancelGate, reportGate, missingFixtures, relocationFixtures;
 let lastSaveOptions;
 const tag = {
@@ -80,7 +81,6 @@ const native = {
     calls.push([command, args]);
     switch (command) {
       case "analyze_paths": {
-        if (analysisPreview) args.onUpdate.onmessage({ kind: "tracks_ready", ...analysisPreview });
         await analysisGate;
         if (analysisResult instanceof Error) throw analysisResult;
         const listed = new Set((args.listed ?? []).map((file) => file.path));
@@ -94,6 +94,9 @@ const native = {
           }
         );
       }
+      case "measure_album_loudness":
+        await albumGate;
+        return albumResult ?? { album_updates: {}, measured: 0, errors: [], cancelled: false };
       case "generate_spectrograms":
         return (
           spectrogramResult ?? {
@@ -250,7 +253,8 @@ async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   missingFixtures = new Set();
   relocationFixtures = [];
   analysisResult = undefined;
-  analysisPreview = undefined;
+  albumGate = undefined;
+  albumResult = undefined;
   spectrogramResult = undefined;
   files = actual.fixtureFiles(fileCount);
   trackTags = new Map();
@@ -319,28 +323,27 @@ test("the footer keeps preview controls and never applies a saved hidden DSP pro
   }
 });
 
-test("native drop replaces the file progress bar with finalization and then the results", async () => {
+async function measureAlbums() {
+  for (const listener of listeners.get("menu://action") ?? []) {
+    listener({ payload: "measure_album_loudness" });
+  }
+  await tick();
+}
+
+test("native drop reports track progress until the results arrive", async () => {
   const dispose = await appFixture({ fileCount: 14 });
   let finishAnalysis;
   analysisGate = new Promise((resolve) => (finishAnalysis = resolve));
-  const emitProgress = (current, file) => {
-    for (const listener of listeners.get("analyze://progress") ?? []) {
-      listener({ payload: { current, total: 14, file } });
-    }
-  };
   try {
     await drop(["/fixture"]);
-    emitProgress(13, "Last track.flac");
+    for (const listener of listeners.get("analyze://progress") ?? []) {
+      listener({ payload: { current: 13, total: 14, file: "Last track.flac" } });
+    }
     assert.equal(
       root.querySelector("#progress-text").textContent,
       "Analyzing 14/14 — Last track.flac",
     );
     assert.equal(root.querySelector(".progress-bar").style.width, "93%");
-
-    const updates = calls.find(([name]) => name === "analyze_paths")[1].onUpdate;
-    updates.onmessage({ kind: "finalizing" });
-    assert.equal(root.querySelector(".progress-bar"), null);
-    assert.equal(root.querySelector("#progress-text").textContent, "Preparing results…");
     assert.equal(root.querySelectorAll("tr[data-path]").length, 0);
 
     finishAnalysis();
@@ -354,59 +357,88 @@ test("native drop replaces the file progress bar with finalization and then the 
   }
 });
 
-test("an album import shows completed tracks before album loudness finishes", async () => {
+test("import includes track LUFS in JSON and leaves album loudness to the menu", async () => {
   const dispose = await appFixture();
-  let finishAlbum;
-  analysisGate = new Promise((resolve) => (finishAlbum = resolve));
-  analysisPreview = {
-    report: { root: "/fixture", files, has_flac: true },
-    album_updates: {},
-  };
   try {
+    await measureAlbums();
+    assert.match(root.querySelector(".toast").textContent, /Add tracks/);
+    files = files.map((file, index) => ({ ...file, integrated_lufs: -12 - index }));
     await drop(["/fixture"]);
-    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
-    assert.equal(root.querySelector(".progress-bar"), null);
-    assert.equal(root.querySelector("#progress-text").textContent, "Preparing results…");
-
-    finishAlbum();
-    await tick();
     assert.equal(root.querySelector(".progress"), null);
-    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
-    assert.match(root.querySelector(".toast").textContent, /Added 3 files/);
+    assert.equal(calls.some(([name]) => name === "measure_album_loudness"), false);
+    assert.equal(calls.find(([name]) => name === "analyze_paths")[1].onUpdate, undefined);
+    saveResult = "/fixture/report.csv";
+    click(button("Save…"));
+    await tick();
+    const exported = calls.find(([name]) => name === "save_report_json")[1].report;
+    assert.deepEqual(exported.files.map((file) => file.integrated_lufs), [-12, -13, -14]);
+    assert.ok(exported.files.every((file) => file.album_loudness == null));
   } finally {
-    finishAlbum();
     dispose();
     await tick();
   }
 });
 
-test("album loudness shows the active album and can be skipped without losing tracks", async () => {
+test("the album menu captures the selection and saves completed albums even after cancellation", async () => {
   const dispose = await appFixture();
   let finishAlbum;
-  analysisGate = new Promise((resolve) => (finishAlbum = resolve));
-  const previewReport = { root: "/fixture", files, has_flac: true };
-  analysisPreview = { report: previewReport, album_updates: {} };
+  albumGate = new Promise((resolve) => (finishAlbum = resolve));
+  const measured = {
+    version: 1,
+    files: files.slice(0, 2).map((file) => ({ path: file.path })),
+    measurement: { integrated_lufs: -17, true_peak: 0.6 },
+  };
+  const albumCells = () => {
+    const headers = [...root.querySelectorAll(".results th")];
+    const column = headers.findIndex((header) => header.textContent.trim() === "Album LUFS");
+    assert.ok(column >= 0);
+    return [...root.querySelectorAll("tr[data-path]")].map((row) => row.cells[column].textContent);
+  };
   try {
     await drop(["/fixture"]);
-    const updates = calls.find(([name]) => name === "analyze_paths")[1].onUpdate;
-    updates.onmessage({ kind: "album_progress", position: 1, total: 2, album: "Album One" });
+    assert.deepEqual(albumCells(), ["—", "—", "—"]);
+    click(root.querySelectorAll("tr[data-path] .fname")[1]);
+    await measureAlbums();
+    const request = calls.find(([name]) => name === "measure_album_loudness")[1];
+    assert.deepEqual(request.selected, [files[1].path]);
+    assert.deepEqual(request.listed.map((file) => file.path), files.map((file) => file.path));
+    request.onProgress.onmessage({ position: 1, total: 2, album: "Album One" });
     assert.match(root.querySelector("#progress-text").textContent, /1\/2.*Album One/);
     assert.equal(root.querySelector(".progress .spinner"), null);
     assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
 
-    updates.onmessage({ kind: "album_progress", position: 2, total: 2, album: "Album Two" });
+    await measureAlbums();
+    assert.equal(calls.filter(([name]) => name === "measure_album_loudness").length, 1);
+    request.onProgress.onmessage({ position: 2, total: 2, album: "Album Two" });
     assert.match(root.querySelector("#progress-text").textContent, /2\/2.*Album Two/);
-    click(button("Skip album loudness"));
+    click(button("Cancel album measurement"));
     assert.ok(calls.some(([name]) => name === "cancel_task"));
-    analysisResult = { ...analysisPreview, skipped: 0, cancelled: true };
+    albumResult = {
+      album_updates: { [files[0].path]: measured },
+      measured: 1,
+      errors: [],
+      cancelled: true,
+    };
     finishAlbum();
     await tick();
     assert.equal(root.querySelector(".progress"), null);
     assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
-    assert.match(root.querySelector(".toast").textContent, /Album loudness skipped/);
+    assert.match(root.querySelector(".toast").textContent, /Album loudness cancelled.*Available for 1 album/);
+    assert.deepEqual(albumCells(), ["-17.0", "-17.0", "—"]);
 
-    updates.onmessage({ kind: "album_progress", position: 2, total: 2, album: "Retired" });
+    request.onProgress.onmessage({ position: 2, total: 2, album: "Retired" });
     assert.equal(root.querySelector(".progress"), null);
+    saveResult = "/fixture/measured.csv";
+    click(button("Save…"));
+    await tick();
+    const saved = calls.find(([name]) => name === "save_report_json")[1].report.files;
+    assert.deepEqual(saved[0].album_loudness, measured);
+    assert.ok(saved.slice(1).every((file) => file.album_loudness == null));
+    files = saved;
+    await drop(["/fixture/measured.json"]);
+    assert.deepEqual(albumCells(), ["-17.0", "-17.0", "—"]);
+    input(root.querySelector('input[placeholder="Filter…"]'), "-17.0 album lufs");
+    assert.deepEqual(albumCells(), ["-17.0", "-17.0"]);
   } finally {
     finishAlbum();
     dispose();
@@ -417,16 +449,13 @@ test("album loudness shows the active album and can be skipped without losing tr
 test("tracks stay selectable by mouse, keyboard and toolbar during album loudness", async () => {
   const dispose = await appFixture();
   let finishAlbum;
-  analysisGate = new Promise((resolve) => (finishAlbum = resolve));
-  analysisPreview = {
-    report: { root: "/fixture", files, has_flac: true },
-    album_updates: {},
-  };
+  albumGate = new Promise((resolve) => (finishAlbum = resolve));
   const selected = () => [...root.querySelectorAll("tr.selected")].map((row) => row.dataset.path);
   try {
     await drop(["/fixture"]);
-    const updates = calls.find(([name]) => name === "analyze_paths")[1].onUpdate;
-    updates.onmessage({ kind: "album_progress", position: 1, total: 1, album: "Album" });
+    await measureAlbums();
+    const [request] = calls.filter(([name]) => name === "measure_album_loudness");
+    request[1].onProgress.onmessage({ position: 1, total: 1, album: "Album" });
     const table = root.querySelector(".results");
     const rows = table.querySelectorAll("tr[data-path]");
     assert.equal(table.hasAttribute("inert"), false);
@@ -464,46 +493,16 @@ test("tracks stay selectable by mouse, keyboard and toolbar during album loudnes
   }
 });
 
-test("an import keeps completed tracks if album finalization fails", async () => {
+test("an import failure leaves already analyzed tracks visible", async () => {
   const dispose = await appFixture();
-  analysisPreview = {
-    report: { root: "/fixture", files, has_flac: true },
-    album_updates: {},
-  };
-  analysisResult = new Error("Album measurement interrupted");
   try {
     await drop(["/fixture"]);
+    analysisResult = new Error("Cannot open the next folder");
+    await drop(["/another-folder"]);
     assert.equal(root.querySelector(".progress"), null);
     assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
-    assert.match(root.querySelector('[role="alert"]').textContent, /Album measurement interrupted/);
+    assert.match(root.querySelector('[role="alert"]').textContent, /Cannot open the next folder/);
   } finally {
-    dispose();
-    await tick();
-  }
-});
-
-test("retrying only album loudness keeps already analyzed tracks visible", async () => {
-  const dispose = await appFixture();
-  let finishAlbum;
-  try {
-    await drop(["/fixture"]);
-    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
-
-    analysisGate = new Promise((resolve) => (finishAlbum = resolve));
-    analysisPreview = {
-      report: { root: "/fixture", files: [], has_flac: false },
-      album_updates: {},
-    };
-    await drop(["/fixture"]);
-    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
-    assert.equal(root.querySelector("#progress-text").textContent, "Preparing results…");
-
-    finishAlbum();
-    await tick();
-    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
-    assert.equal(root.querySelector(".progress"), null);
-  } finally {
-    finishAlbum?.();
     dispose();
     await tick();
   }
@@ -851,7 +850,7 @@ test("reanalyzing a changed track replaces its row and refreshes its tags", asyn
   }
 });
 
-test("imported album errors are eligible for a retry without rescanning their tracks", async () => {
+test("the album menu sends saved evidence for retry and preserves it when a later measurement fails", async () => {
   const dispose = await appFixture();
   try {
     files = [
@@ -871,20 +870,19 @@ test("imported album errors are eligible for a retry without rescanning their tr
       },
     ];
     await drop(["/fixture/report.json"]);
-    await drop(["/fixture"]);
+    albumResult = { album_updates: {}, measured: 0, errors: ["Album — Source unavailable"], cancelled: false };
+    await measureAlbums();
 
-    const scan = calls.find(([name]) => name === "analyze_paths");
-    assert.deepEqual(
-      scan[1].listed.map((track) => ({
-        has: track.has_album_evidence,
-        paths: track.album_evidence_paths,
-      })),
-      [
-        { has: true, paths: null },
-        { has: true, paths: null },
-        { has: true, paths: [files[2].path] },
-      ],
-    );
+    const request = calls.find(([name]) => name === "measure_album_loudness")[1];
+    assert.deepEqual(request.selected, []);
+    assert.deepEqual(request.listed.map((track) => track.album_loudness), files.map((file) => file.album_loudness));
+    assert.equal(calls.some(([name]) => name === "analyze_paths"), false);
+    assert.match(root.querySelector(".toast").textContent, /1 failed.*Source unavailable/);
+    saveResult = "/fixture/retained.csv";
+    click(button("Save…"));
+    await tick();
+    const saved = calls.find(([name]) => name === "save_report_json")[1].report.files;
+    assert.deepEqual(saved[2].album_loudness, files[2].album_loudness);
   } finally {
     dispose();
     await tick();
@@ -912,7 +910,6 @@ test("cancelling keeps completed rows and adding the same folder resumes with un
     assert.match(root.textContent, /Analysis cancelled — kept 2 files from this scan/);
 
     analysisResult = undefined;
-  analysisPreview = undefined;
     await drop(["/fixture"]);
     const scans = calls.filter(([name]) => name === "analyze_paths");
     assert.deepEqual(
@@ -1774,7 +1771,7 @@ test("renaming a track preserves its selection, tags and historical album loudne
     const [, rescan] = calls.filter(([name]) => name === "analyze_paths").at(-1);
     const previousAlbum = rescan.listed.find((file) => file.path === originalPaths[0]);
     assert.equal(previousAlbum.has_album_evidence, true);
-    assert.equal(previousAlbum.album_evidence_paths, null);
+    assert.equal(previousAlbum.album_loudness, undefined);
   } finally {
     dispose();
     await tick();

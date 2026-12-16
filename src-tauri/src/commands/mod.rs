@@ -6,6 +6,7 @@
 //! integrations in separate backend modules, all testable without a GUI.
 //!
 //! * [`analysis`] — run the detector over a set of targets.
+//! * [`album_loudness`] — measure complete groups of listed tracks on demand.
 //! * [`batch`] — the cancellation flag and progress plumbing those long jobs
 //!   share, plus target expansion.
 //! * [`convert`] — re-encode the conversion panel's imported tracks to
@@ -23,6 +24,7 @@
 //! * [`credentials`] — status, migration and explicit changes in the OS vault.
 //! * [`player`] — start/stop/pause/seek the preview player, and its volume.
 
+pub mod album_loudness;
 pub mod analysis;
 pub mod batch;
 pub mod convert;

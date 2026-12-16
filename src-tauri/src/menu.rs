@@ -29,6 +29,7 @@ const APP_ACTIONS: &[&str] = &[
     "export_m3u_extended",
     "export_csv",
     "export_json",
+    "measure_album_loudness",
     "reset",
 ];
 
@@ -44,6 +45,9 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
         .text("export_json", "JSON")
         .build()?;
 
+    let analysis_menu = SubmenuBuilder::new(handle, "Analysis")
+        .text("measure_album_loudness", "Measure Album Loudness")
+        .build()?;
     let spectrograms_menu = spectrogram::build(app)?;
 
     // Quit lives in the macOS app menu below on that platform (the standard
@@ -102,6 +106,7 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
 
     let menu = menu
         .item(&file_menu)
+        .item(&analysis_menu)
         .item(&spectrograms_menu)
         .item(&edit_menu)
         .build()?;

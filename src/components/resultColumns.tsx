@@ -1,4 +1,5 @@
 import type { JSX } from "solid-js";
+import type { AlbumLoudness } from "../albumEvidence";
 // Definitions for the results table's toggleable, reorderable columns —
 // everything shown/hidden and reordered via the header's right-click menu
 // (ColumnMenu.tsx, state in useColumnPrefs.ts).
@@ -77,6 +78,7 @@ export type ColumnKey =
   | "fileCrc32"
   | "dynamics"
   | "loudness"
+  | "albumLoudness"
   | "momentary"
   | "shortTerm"
   | "lra"
@@ -107,7 +109,7 @@ export interface ColumnDef {
   /// Renders this column's `<td>` for one row. `tag` is `null` until that
   /// file's tags have loaded (or it has none/failed to read) — same
   /// "placeholder first, fill in later" contract as the thumbnail column.
-  render: (f: FileAnalysis, tag: TagSet | null) => JSX.Element;
+  render: (f: FileAnalysis, tag: TagSet | null, album?: AlbumLoudness) => JSX.Element;
 }
 /// A plain text tag field, muted when absent — the shape every tag-derived
 /// column below shares.
@@ -303,11 +305,21 @@ const columns: ColumnDef[] = [
     render: (f) => <LoudnessCell value={f.integrated_lufs} mode="integrated" />,
   },
   {
+    key: "albumLoudness",
+    label: "Album LUFS",
+    sort: "albumLoudness",
+    defaultVisible: true,
+    initialAfter: "loudness",
+    render: (_f, _tag, album) => (
+      <LoudnessCell mode="album" value={album?.lufs} historical={album?.historical} />
+    ),
+  },
+  {
     key: "momentary",
     label: "LUFS-M max",
     sort: "momentary",
     defaultVisible: true,
-    initialAfter: "loudness",
+    initialAfter: "albumLoudness",
     render: (f) => <LoudnessPeakCell peak={f.loudness_peaks?.momentary} mode="momentary" />,
   },
   {
@@ -432,7 +444,7 @@ export const ALL_COLUMNS: ColumnDef[] = columns.map((column) => {
   const analysis = measurementNames[column.key];
   return {
     ...column,
-    render: (file, tag) =>
+    render: (file, tag, album) =>
       analysis && !analysisWasRun(file, analysis) ? (
         <td
           class="c-muted"
@@ -445,7 +457,7 @@ export const ALL_COLUMNS: ColumnDef[] = columns.map((column) => {
           —
         </td>
       ) : (
-        column.render(file, tag)
+        column.render(file, tag, album)
       ),
   };
 });

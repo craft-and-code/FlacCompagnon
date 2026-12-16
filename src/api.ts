@@ -2,12 +2,12 @@
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
-import { reusableAlbumEvidencePaths } from "./albumEvidence";
 import { analysisWasRun } from "./format";
 import type {
   AddableTag,
+  AlbumBatch,
+  AlbumProgress,
   AnalysisBatch,
-  AnalysisUpdate,
   ConvertSettings,
   ConvertSource,
   ConvertSummary,
@@ -32,34 +32,41 @@ import type {
   TagWriteSummary,
 } from "./types";
 
-export const analyzePaths = (
-  targets: string[],
+const listedTrack = (file: FileAnalysis) => ({
+  path: file.path,
+  size_bytes: file.size_bytes,
+  modified_unix: file.modified_unix,
+  modified_subsec_nanos: file.modified_subsec_nanos ?? null,
+  analysis_failed: file.error != null,
+  format: file.format,
+  codec: file.codec,
+  channels: file.channels,
+  declared_bits: file.declared_bits,
+  decoder_provenance: file.decoder_provenance ?? null,
+  lossy_bandwidth_checked:
+    file.lossy_bandwidth_checked === true || file.lossy_bandwidth_hint != null,
+  has_album_evidence: file.album_loudness != null,
+});
+
+export const analyzePaths = (targets: string[], files: FileAnalysis[]) =>
+  invoke<AnalysisBatch>("analyze_paths", { targets, listed: files.map(listedTrack) });
+
+export const measureAlbumLoudness = (
   files: FileAnalysis[],
-  onUpdate: (update: AnalysisUpdate) => void,
+  selected: string[],
+  onProgress: (progress: AlbumProgress) => void,
 ) =>
-  invoke<AnalysisBatch>("analyze_paths", {
-    targets,
-    onUpdate: new Channel(onUpdate),
+  invoke<AlbumBatch>("measure_album_loudness", {
     listed: files.map((file) => ({
-      path: file.path,
-      size_bytes: file.size_bytes,
-      modified_unix: file.modified_unix,
-      modified_subsec_nanos: file.modified_subsec_nanos ?? null,
-      analysis_failed: file.error != null,
-      format: file.format,
-      codec: file.codec,
-      channels: file.channels,
-      declared_bits: file.declared_bits,
-      decoder_provenance: file.decoder_provenance ?? null,
-      lossy_bandwidth_checked:
-        file.lossy_bandwidth_checked === true || file.lossy_bandwidth_hint != null,
-      has_album_evidence: file.album_loudness != null,
-      album_evidence_paths: reusableAlbumEvidencePaths(file.album_loudness),
+      ...listedTrack(file),
       album_eligible:
         file.error == null &&
         file.flac_md5?.state !== "Mismatch" &&
         analysisWasRun(file, "loudness"),
+      album_loudness: file.album_loudness ?? null,
     })),
+    selected,
+    onProgress: new Channel(onProgress),
   });
 
 export const generateSpectrograms = (

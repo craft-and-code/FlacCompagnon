@@ -1,5 +1,4 @@
-// Progress bar for analysis and spectrogram rendering, plus the overlay that
-// refuses drops while one is running.
+// Progress for batch work, plus the overlay that refuses concurrent drops.
 import { X } from "lucide-solid";
 import { IconButton } from "./IconButton";
 import "./Progress.css";
@@ -23,11 +22,11 @@ export function Progress(props: ProgressProps) {
           props.measuringAlbum ? (
             <button
               type="button"
-              class="link-btn progress-skip-album"
+              class="link-btn progress-cancel-album"
               disabled={props.cancelDisabled}
               onClick={() => props.onCancel?.()}
             >
-              Skip album loudness
+              Cancel album measurement
             </button>
           ) : (
             <IconButton

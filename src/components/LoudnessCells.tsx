@@ -26,20 +26,26 @@ export function DynamicRangeCell(props: { dr: number | null }) {
 }
 export function LoudnessCell(props: {
   value: number | null | undefined;
-  mode: "integrated" | "range";
+  mode: "integrated" | "range" | "album";
   duration?: number;
+  historical?: boolean;
 }) {
   return (
     <>
       {(() => {
         const { value, mode, duration } = props;
         const isRange = mode === "range";
+        const isAlbum = mode === "album";
         if (value == null || !Number.isFinite(value)) {
           const reason = isRange ? "3 s" : "400 ms";
           return (
             <td
               class="c-muted has-tip"
-              title={`No ${isRange ? "LRA" : "LUFS"} reading is available for silence, audio shorter than ${reason}, invalid samples, unsupported sample rates or channel layouts, and older saved reports.`}
+              title={
+                isAlbum
+                  ? "No album LUFS value is available for this track. Use Analysis → Measure Album Loudness."
+                  : `No ${isRange ? "LRA" : "LUFS"} reading is available for silence, audio shorter than ${reason}, invalid samples, unsupported sample rates or channel layouts, and older saved reports.`
+              }
             >
               —
             </td>
@@ -49,10 +55,14 @@ export function LoudnessCell(props: {
         const unstable = isRange && duration != null && duration < 60;
         const title = isRange
           ? "Loudness range (EBU Tech 3342): variation between the 10th and 95th percentiles of short-term loudness. A larger value means more level variation, not necessarily better quality."
-          : "Integrated loudness measured across the whole track using ITU-R BS.1770-5 / EBU R 128 K-weighting and gates. This is a level measurement, not a quality verdict or a target for every release.";
+          : isAlbum
+            ? props.historical
+              ? "Historical album loudness retained after a file was moved or renamed."
+              : "Integrated loudness of the measured album. Each track in the measurement shares this value."
+            : "Integrated loudness measured across the whole track using ITU-R BS.1770-5 / EBU R 128 K-weighting and gates. This is a level measurement, not a quality verdict or a target for every release.";
         return (
           <td
-            class="has-tip"
+            class={isAlbum && props.historical ? "c-muted has-tip" : "has-tip"}
             title={
               title +
               (unstable

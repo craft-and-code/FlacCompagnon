@@ -1,3 +1,10 @@
+import type { FileAnalysis } from "./types";
+
+export interface AlbumLoudness {
+  lufs: number;
+  historical: boolean;
+}
+
 function albumEvidencePaths(value: unknown): string[] | null {
   if (
     typeof value !== "object" ||
@@ -20,9 +27,28 @@ function albumEvidencePaths(value: unknown): string[] | null {
     : null;
 }
 
-export function reusableAlbumEvidencePaths(value: unknown): string[] | null {
-  if (typeof value === "object" && value !== null && "historical" in value) return null;
-  return albumEvidencePaths(value);
+/** Project each saved measurement onto its member rows for display and sorting. */
+export function albumLoudnessByPath(files: FileAnalysis[]): Map<string, AlbumLoudness> {
+  const values = new Map<string, AlbumLoudness>();
+  for (const { album_loudness: evidence } of files) {
+    if (typeof evidence !== "object" || evidence === null || !("measurement" in evidence)) continue;
+    const { measurement } = evidence;
+    if (
+      typeof measurement !== "object" ||
+      measurement === null ||
+      !("integrated_lufs" in measurement)
+    ) continue;
+    const lufs = measurement.integrated_lufs;
+    if (typeof lufs !== "number" || !Number.isFinite(lufs)) continue;
+    const paths = albumEvidencePaths(evidence);
+    if (!paths) continue;
+    const historical = "historical" in evidence && evidence.historical === true;
+    const level = { lufs, historical };
+    for (const path of paths) {
+      if (!historical || !values.has(path)) values.set(path, level);
+    }
+  }
+  return values;
 }
 
 /** Update display paths while retaining the original measured file identities. */

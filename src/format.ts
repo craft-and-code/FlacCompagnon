@@ -424,7 +424,7 @@ export function analysisWasRun(file: FileAnalysis, name: string): boolean {
 
 /// Searchable row values and embedded tags, kept as individual fields. A row
 /// is searchable by its analysis data while its tags load, then by both.
-export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null): string[] {
+export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null, albumLufs?: number): string[] {
   const dc = dcOffsetMagnitude(f.dc_offset);
   const localPhase = localPhaseMinimum(f.local_phase, "local");
   const bandPhase = localPhaseMinimum(f.local_phase, "bands");
@@ -466,6 +466,7 @@ export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null): string[]
     f.integrated_lufs != null && Number.isFinite(f.integrated_lufs)
       ? `${f.integrated_lufs.toFixed(1)} lufs loudness`
       : "",
+    albumLufs == null ? "" : `${albumLufs.toFixed(1)} album lufs loudness`,
     f.loudness_range_lu != null && Number.isFinite(f.loudness_range_lu)
       ? `${f.loudness_range_lu.toFixed(1)} lu lra loudness range`
       : "",

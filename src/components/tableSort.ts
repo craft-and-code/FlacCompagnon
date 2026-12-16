@@ -9,6 +9,7 @@
 // values for a given column. No column is sorted by default — see
 // `nextSort`: the third click on a column (or never clicking one at all)
 // means the natural/drag order, which is what the table opens in.
+import type { AlbumLoudness } from "../albumEvidence";
 import {
   dcOffsetMagnitude,
   detectionLabels,
@@ -46,6 +47,7 @@ export type SortColumn =
   | "fileCrc32"
   | "dynamics"
   | "loudness"
+  | "albumLoudness"
   | "momentary"
   | "shortTerm"
   | "lra"
@@ -81,7 +83,11 @@ function md5Rank(m: FileAnalysis["flac_md5"]): number | null {
 /// what's on screen. `null` means "no measurement for this file" and always
 /// sorts last, in either direction — it isn't the smallest value, it's simply
 /// unranked.
-function sortValue(f: FileAnalysis, col: SortColumn): string | number | null {
+function sortValue(
+  f: FileAnalysis,
+  col: SortColumn,
+  albumLevels?: ReadonlyMap<string, AlbumLoudness>,
+): string | number | null {
   switch (col) {
     case "file":
       return f.file_name.toLowerCase();
@@ -150,6 +156,8 @@ function sortValue(f: FileAnalysis, col: SortColumn): string | number | null {
       return f.dr_db;
     case "loudness":
       return f.integrated_lufs ?? null;
+    case "albumLoudness":
+      return albumLevels?.get(f.path)?.lufs ?? null;
     case "momentary":
       return loudnessPeakValue(f.loudness_peaks?.momentary);
     case "shortTerm":
@@ -160,9 +168,14 @@ function sortValue(f: FileAnalysis, col: SortColumn): string | number | null {
       return md5Rank(f.flac_md5);
   }
 }
-function compare(a: FileAnalysis, b: FileAnalysis, col: SortColumn, dir: SortDirection): number {
-  const va = sortValue(a, col);
-  const vb = sortValue(b, col);
+function compare(
+  a: FileAnalysis,
+  b: FileAnalysis,
+  { column, direction }: SortState,
+  albumLevels?: ReadonlyMap<string, AlbumLoudness>,
+): number {
+  const va = sortValue(a, column, albumLevels);
+  const vb = sortValue(b, column, albumLevels);
   if (va == null && vb == null) return 0;
   if (va == null) return 1;
   if (vb == null) return -1;
@@ -170,12 +183,16 @@ function compare(a: FileAnalysis, b: FileAnalysis, col: SortColumn, dir: SortDir
     typeof va === "string" && typeof vb === "string"
       ? va.localeCompare(vb)
       : (va as number) - (vb as number);
-  return dir === "asc" ? cmp : -cmp;
+  return direction === "asc" ? cmp : -cmp;
 }
 /// A new, sorted array — `files` itself is never mutated, since callers
 /// (`ResultsTable`) also rely on it for the natural/manual order underneath.
-export function sortFiles(files: FileAnalysis[], sort: SortState): FileAnalysis[] {
-  return [...files].sort((a, b) => compare(a, b, sort.column, sort.direction));
+export function sortFiles(
+  files: FileAnalysis[],
+  sort: SortState,
+  albumLevels?: ReadonlyMap<string, AlbumLoudness>,
+): FileAnalysis[] {
+  return [...files].sort((a, b) => compare(a, b, sort, albumLevels));
 }
 /// The next state a header click moves to: ascending, then descending, then
 /// back to no sort at all (`null`, i.e. the natural/drag order) — a third

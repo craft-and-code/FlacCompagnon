@@ -40,7 +40,7 @@ Missing-file relocation captures its current report before opening a folder dial
 
 ### Shared album evidence
 
-Full analyses can record an optional `album_loudness` value for each complete album. Numbered disc folders group under the parent. The Aède `loudness-json` codec records ordered canonical source identities, decoder and method provenance, and whole-album measurement. Saved JSON reports preserve this evidence for reuse, including for normalized playback in Phémios when Aède validates a current match. CSV adds an optional `album_integrated_lufs` column. Incomplete groups remain unavailable, and older reports without this measurement remain readable. The current FlacCompagnon preview sends audio output settings only.
+The desktop **Analysis → Measure Album Loudness** command records an optional `album_loudness` value for each measured album. Ordinary imports measure individual tracks. Numbered disc folders group under the parent. The Aède `loudness-json` codec records ordered canonical source identities, decoder and method provenance, and whole-album measurement. Saved JSON reports preserve this evidence for reuse, including for normalized playback in Phémios when Aède validates a current match. CSV adds an optional `album_integrated_lufs` column. Incomplete groups remain unavailable, and older reports without this measurement remain readable. The current FlacCompagnon preview sends audio output settings only.
 
 ### Equalization editor
 

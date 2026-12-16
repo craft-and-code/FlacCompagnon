@@ -7,6 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `export { ALL_COLUMNS } from "./src/components/resultColumns";
       export { sortFiles } from "./src/components/tableSort";
+      export { albumLoudnessByPath } from "./src/albumEvidence";
       export { reconcile } from "./src/components/useColumnPrefs";
       export { SPECTROGRAM_SIZE_STORAGE_KEY, readSpectrogramSize, writeSpectrogramSize, readSpectrogramColor } from "./src/components/useSpectrogramSettings";
       export { LookupModal } from "./src/components/LookupModal";
@@ -28,6 +29,7 @@ const { outputFiles } = await build({
 const {
   ALL_COLUMNS,
   sortFiles,
+  albumLoudnessByPath,
   renderToStaticMarkup,
   reconcile,
   SPECTROGRAM_SIZE_STORAGE_KEY,
@@ -37,8 +39,8 @@ const {
   LookupModal,
   createElement,
 } = await importBundle(outputFiles[0].text);
-const render = (key, file) =>
-  renderToStaticMarkup(ALL_COLUMNS.find((c) => c.key === key).render(file, null));
+const render = (key, file, album) =>
+  renderToStaticMarkup(ALL_COLUMNS.find((c) => c.key === key).render(file, null, album));
 
 test("partial reports show unrequested measurements as unavailable", () => {
   const file = {
@@ -144,22 +146,53 @@ test("spectrogram colors preserve monochrome preferences and accept two/three-hu
     assert.equal(readSpectrogramColor(value), "green");
 });
 
-test("loudness maxima are inserted after LUFS even with existing preferences, then stay movable", () => {
+test("album LUFS and loudness maxima are inserted after LUFS and stay movable", () => {
   const keys = ALL_COLUMNS.map((c) => c.key);
   const at = keys.indexOf("loudness");
-  assert.deepEqual(keys.slice(at, at + 4), ["loudness", "momentary", "shortTerm", "lra"]);
+  assert.deepEqual(keys.slice(at, at + 5), ["loudness", "albumLoudness", "momentary", "shortTerm", "lra"]);
   const old = [
-    ...keys.filter((key) => !["momentary", "shortTerm", "loudness"].includes(key)),
+    ...keys.filter((key) => !["albumLoudness", "momentary", "shortTerm", "loudness"].includes(key)),
     "loudness",
   ];
   const state = reconcile({ order: old, hidden: ["lra"] });
-  assert.deepEqual(state.order, [...old, "momentary", "shortTerm"]);
+  assert.deepEqual(state.order, [...old, "albumLoudness", "momentary", "shortTerm"]);
   assert.equal(state.hidden.has("momentary"), false);
   assert.equal(state.hidden.has("shortTerm"), false);
   assert.equal(state.hidden.has("lra"), true);
   const moved = ["shortTerm", ...state.order.filter((key) => key !== "shortTerm")];
   assert.deepEqual(reconcile({ order: moved, hidden: ["momentary"] }).order, moved);
   assert.equal(reconcile({ order: moved, hidden: ["momentary"] }).hidden.has("momentary"), true);
+});
+
+test("album LUFS follow measured member paths and leave unavailable values last", () => {
+  const proof = (lufs, members, extra = {}) => ({
+    files: members.map((path) => ({ path })),
+    measurement: { integrated_lufs: lufs },
+    ...extra,
+  });
+  const files = [
+    { path: "unmeasured" },
+    { path: "a1", album_loudness: proof(-18, ["a1", "a2"]) },
+    { path: "a2" },
+    { path: "b1", album_loudness: proof(-22, ["old1", "a1"], {
+      historical: true,
+      source_paths: ["b1", "a1"],
+    }) },
+    { path: "old1" },
+    { path: "malformed", album_loudness: proof(-16, ["malformed"], { complete: false }) },
+  ];
+  const byPath = albumLoudnessByPath(files);
+  assert.deepEqual(byPath.get("a2"), { lufs: -18, historical: false });
+  assert.deepEqual(byPath.get("a1"), { lufs: -18, historical: false });
+  assert.deepEqual(byPath.get("b1"), { lufs: -22, historical: true });
+  assert.equal(byPath.has("old1"), false);
+  assert.equal(byPath.has("malformed"), false);
+  assert.match(render("albumLoudness", files[2], byPath.get("a2")), />-18\.0</);
+  assert.match(render("albumLoudness", files[3], byPath.get("b1")), /Historical album loudness/);
+  assert.match(render("albumLoudness", files[0]), />—</);
+  const sort = (direction) => sortFiles(files, { column: "albumLoudness", direction }, byPath).map((file) => file.path);
+  assert.deepEqual(sort("asc"), ["b1", "a1", "a2", "unmeasured", "old1", "malformed"]);
+  assert.deepEqual(sort("desc"), ["a1", "a2", "b1", "unmeasured", "old1", "malformed"]);
 });
 
 test("loudness maxima show numeric LUFS and window locations with independent availability", () => {

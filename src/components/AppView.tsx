@@ -112,6 +112,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   nowPlaying={props.app.playback.nowPlaying}
                   selectedPaths={props.app.selection.selectedPaths}
                   displayedFiles={props.app.displayedFiles()}
+                  albumLevels={props.app.albumLevels()}
                   sort={props.app.sort()}
                   onSortChange={props.app.onSortChange}
                   editingPath={props.app.editingPath()}

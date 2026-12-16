@@ -1,10 +1,12 @@
 import { ChevronDown, ChevronUp } from "lucide-solid";
 import { createMemo, createSignal } from "solid-js";
+import type { AlbumLoudness } from "../albumEvidence";
 import type { MutableRef } from "../handles";
 import type { CoverArt, FileAnalysis, TagSet } from "../types";
 import { ColumnMenu } from "./ColumnMenu";
 import { dropZone } from "./dropZones";
 import "./ResultsTable.css";
+import type { ColumnDef } from "./resultColumns";
 import { TableRows } from "./TableRows";
 import type { SortColumn, SortState } from "./tableSort";
 import { useColumnDrag } from "./useColumnDrag";
@@ -38,6 +40,7 @@ export interface ResultsTableProps {
   selectedPaths: string[];
   /// The parent's filtered/sorted list, shared with the playback queue.
   displayedFiles: FileAnalysis[];
+  albumLevels?: ReadonlyMap<string, AlbumLoudness>;
   filterKey: string;
   scrollRef?: MutableRef<TableScrollHandle | null>;
   /// `null` means the natural/manual (drag-reordered) order — lifted up to
@@ -100,11 +103,20 @@ export function ResultsTable(props: ResultsTableProps) {
   // Quality/MD5 additionally require relevant data, even when enabled.
   const columnPrefsState = useColumnPrefs();
   const middleColumns = createMemo(() =>
-    columnPrefsState.visibleColumns.filter((col) => {
-      if (col.conditional === "badge") return showBadge();
-      if (col.conditional === "md5") return showMd5();
-      return true;
-    }),
+    columnPrefsState.visibleColumns
+      .filter((col) => {
+        if (col.conditional === "badge") return showBadge();
+        if (col.conditional === "md5") return showMd5();
+        return true;
+      })
+      .map((column): ColumnDef =>
+        column.key === "albumLoudness"
+          ? {
+              ...column,
+              render: (file, tag) => column.render(file, tag, props.albumLevels?.get(file.path)),
+            }
+          : column,
+      ),
   );
   // A filter only changes which rows are visible; it must not reset the
   // layout. A new result set, or a user column change, gets one fresh natural

@@ -14,7 +14,7 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) et les profils APE admis peuv
 
 1. Ouvrez FlacCompagnon.
 2. Glissez un dossier ou des fichiers audio sur la grande zone centrale.
-3. Les pistes et leurs résultats apparaissent dès la fin de leur analyse. Vous pouvez les sélectionner et consulter leurs tags pendant la mesure du niveau sonore de l’album. Le statut sous la liste indique le nom de l’album et sa position dans le lot. **Skip album loudness** interrompt la mesure des albums restants et conserve les résultats des pistes.
+3. Les pistes et leurs résultats, dont les LUFS intégrés par piste, apparaissent à la fin de l’analyse. En cas d’échec de l’import, le motif s’affiche et les résultats précédents restent dans la liste.
 
 Le bouton **Add titles…** permet aussi de choisir un dossier dans le sélecteur de fichiers. C’est pratique si vous préférez ne pas utiliser le glisser-déposer.
 
@@ -29,6 +29,14 @@ Pour renommer une piste, sélectionnez sa ligne, puis cliquez à nouveau sur son
 Le bouton corbeille de la barre d’outils retire les pistes sélectionnées de la liste. Si aucune piste n’est sélectionnée, il vide la liste. Les fichiers restent sur le disque. FlacCompagnon demande confirmation avant d’abandonner des tags non enregistrés lors du retrait de pistes sélectionnées ou du remplacement du rapport.
 
 Pour comprendre une colonne, ouvrez l’article correspondant dans la section [Analyses](index.md). Chaque article explique ce que la mesure regarde et ses limites.
+
+### Mesurer le niveau sonore d’un album
+
+Choisissez **Analysis → Measure Album Loudness**. Sélectionnez une ou plusieurs pistes pour mesurer leurs albums. Sans sélection, la commande mesure tous les albums de la liste. Elle prend en compte toutes les pistes présentes dans la liste pour chaque dossier d’album, y compris les sous-dossiers de disques numérotés. Importez toutes les pistes de l’album avant de le mesurer pour Phémios.
+
+La colonne **Album LUFS** affiche la mesure sur chacune des pistes qu’elle couvre. Un tiret indique qu’aucune valeur d’album n’est disponible pour la piste. Vous pouvez trier ou filtrer la liste selon cette valeur.
+
+Vous pouvez sélectionner des pistes et consulter leurs tags pendant la mesure. **Cancel album measurement** conserve les albums déjà mesurés pendant cette opération. Utilisez **Save…** ou **File → Export → JSON** pour garder les mesures dans le rapport.
 
 ## Modifier les tags et les images
 
@@ -94,7 +102,7 @@ Saisissez plusieurs mots pour garder les pistes qui contiennent chacun de ces mo
 
 ## Enregistrer et reprendre plus tard
 
-Utilisez **Save…** pour enregistrer un rapport CSV et un rapport JSON. Si le CSV est enregistré et que l’export JSON échoue, FlacCompagnon indique les deux résultats. Le JSON conserve les résultats d’analyse et l’ordre affiché des pistes. Un glisser-déposer dans FlacCompagnon permet de le rouvrir directement. Si vous ajoutez ensuite les fichiers audio, FlacCompagnon actualise les mesures faites avec un ancien décodeur pour les profils concernés de WavPack flottant, d’ALAC multicanal et de DSD. Le niveau sonore mesuré pour l’album reste associé à la liste pendant la session. Enregistrer un rapport conserve la mesure dans le JSON et ajoute la colonne `album_integrated_lufs` au CSV. Aède peut réutiliser une mesure JSON qui correspond à l’album pour la lecture normalisée dans Phémios. Le niveau sonore de l’album est recalculé si la mesure précédente porte sur un ensemble de pistes différent.
+Utilisez **Save…** pour enregistrer un rapport CSV et un rapport JSON. Si le CSV est enregistré et que l’export JSON échoue, FlacCompagnon indique les deux résultats. Le JSON conserve les résultats d’analyse et l’ordre affiché des pistes. Un glisser-déposer dans FlacCompagnon permet de le rouvrir directement. Si vous ajoutez ensuite les fichiers audio, FlacCompagnon actualise les mesures faites avec un ancien décodeur pour les profils concernés de WavPack flottant, d’ALAC multicanal et de DSD. Le niveau sonore mesuré pour l’album reste associé à la liste pendant la session. Enregistrer un rapport conserve la mesure dans le JSON et ajoute la colonne `album_integrated_lufs` au CSV. Aède peut réutiliser une mesure JSON qui correspond à l’album pour la lecture normalisée dans Phémios. L’ajout ou la réanalyse de pistes invalide les anciennes mesures des albums concernés. Utilisez **Measure Album Loudness** pour les recalculer.
 
 L’export M3U ramène les tags sur une seule ligne. Si un chemin de fichier contient un saut de ligne, FlacCompagnon le signale et conserve la playlist qui existe déjà à cet emplacement.
 

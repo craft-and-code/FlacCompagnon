@@ -3,6 +3,7 @@ import { createEffect, createMemo, createSignal, on } from "solid-js";
 // pieces together. Anything with real logic of its own lives in a hook or a
 // component under src/components — this file should stay readable as a
 // description of the app's shape.
+import { albumLoudnessByPath } from "../albumEvidence";
 import { fileSearchFields, matchesSearch } from "../format";
 import type { LossyFilter } from "../types";
 import { nextSort, sortFiles, type SortColumn, type SortState } from "./tableSort";
@@ -34,6 +35,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     onFilesRefreshed: cache.invalidate,
   });
   const orderedPaths = createMemo(() => analysis.orderedFiles.map((f) => f.path));
+  const albumLevels = createMemo(() => albumLoudnessByPath(analysis.report?.files ?? []));
   createEffect(
     on(
       () => [orderedPaths(), cache.retain],
@@ -87,7 +89,10 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
         !searching ||
         lossyQuery ||
         hintQuery ||
-        matchesSearch(fileSearchFields(f, cache.tags.get(f.path)), query)
+        matchesSearch(
+          fileSearchFields(f, cache.tags.get(f.path), albumLevels().get(f.path)?.lufs),
+          query,
+        )
       ) {
         matches.add(f.path);
       }
@@ -117,7 +122,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
       paths == null
         ? analysis.orderedFiles
         : analysis.orderedFiles.filter((f) => paths.has(f.path));
-    return ordering ? sortFiles(filtered, ordering) : filtered;
+    return ordering ? sortFiles(filtered, ordering, albumLevels()) : filtered;
   });
   const displayedPaths = createMemo(() => displayedFiles().map((f) => f.path));
   const selection = useSelection(orderedPaths, displayedPaths);
@@ -165,6 +170,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     sort,
     onSortChange,
     displayedFiles,
+    albumLevels,
     displayedPaths,
     selection,
     hasResults,

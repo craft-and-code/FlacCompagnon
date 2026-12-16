@@ -195,18 +195,25 @@ export interface Progress {
   file: string;
 }
 
-export interface AnalysisPreview {
+export type AlbumUpdates = Record<string, unknown>;
+
+export interface AnalysisBatch {
   report: FolderReport;
-  album_updates: Record<string, unknown>;
+  album_updates: AlbumUpdates;
+  skipped: number;
+  cancelled: boolean;
 }
 
-export type AnalysisUpdate =
-  | ({ kind: "tracks_ready" } & AnalysisPreview)
-  | { kind: "album_progress"; position: number; total: number; album: string }
-  | { kind: "finalizing" };
+export interface AlbumProgress {
+  position: number;
+  total: number;
+  album: string;
+}
 
-export interface AnalysisBatch extends AnalysisPreview {
-  skipped: number;
+export interface AlbumBatch {
+  album_updates: AlbumUpdates;
+  measured: number;
+  errors: string[];
   cancelled: boolean;
 }
 

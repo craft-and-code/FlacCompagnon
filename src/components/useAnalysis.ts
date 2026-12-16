@@ -4,7 +4,6 @@ import { repointAlbumEvidencePaths } from "../albumEvidence";
 import * as api from "../api";
 import { baseName } from "../format";
 import type {
-  AnalysisPreview,
   FolderReport,
   Progress,
   ProgressTask,
@@ -13,17 +12,20 @@ import type {
   SpectrogramSize,
 } from "../types";
 import { mergeAnalysisReport } from "./analysisReport";
+import { useAlbumMeasurement } from "./useAlbumMeasurement";
 import { useBatchCancellation } from "./useBatchCancellation";
 export interface UseAnalysisArgs {
   onToast: (msg: string, kind?: "info" | "error") => void;
   onFilesChanged: (present: Set<string>) => void;
   onFilesRefreshed: (paths: string[]) => void;
 }
+type Task = ProgressTask | "album" | "report";
+
 export function useAnalysis(props: UseAnalysisArgs) {
   const [report, setReport] = createSignal<FolderReport | null>(null);
   const [targets, setTargets] = createSignal<string[]>([]);
   const [displayOrder, setDisplayOrder] = createSignal<string[]>([]);
-  const [task, setTask] = createSignal<ProgressTask | "report" | null>(null);
+  const [task, setTask] = createSignal<Task | null>(null);
   const busy = () => task() != null;
   const canCancel = () => busy() && task() !== "report";
   const { cancelling, cancel: cancelTask, settle } = useBatchCancellation(canCancel, (message) =>
@@ -38,12 +40,9 @@ export function useAnalysis(props: UseAnalysisArgs) {
   } | null>(null);
   const [loadedFromReport, setLoadedFromReport] = createSignal(false);
   const [reportPath, setReportPath] = createSignal<string | null>(null);
-  const [previewingResults, setPreviewingResults] = createSignal(false);
-  const [measuringAlbum, setMeasuringAlbum] = createSignal(false);
   const [importError, setImportError] = createSignal<string | null>(null);
   const showImportError = (error: unknown) =>
     setImportError(error instanceof Error ? error.message : String(error));
-  const [keepResultsWhileBusy, setKeepResultsWhileBusy] = createSignal(false);
   const orderedFiles = createMemo(() => {
     const current = report();
     if (!current) return [];
@@ -69,23 +68,16 @@ export function useAnalysis(props: UseAnalysisArgs) {
       });
       props.onFilesChanged(present);
     });
-  const startTask = (kind: ProgressTask | "report", label: string, keepResults = false) =>
+  const startTask = (kind: Task, label: string) =>
     batch(() => {
-      setKeepResultsWhileBusy(keepResults);
       setProgressLabel(label);
-      setProgressPercent(kind === "report" ? null : 0);
+      setProgressPercent(kind === "report" || kind === "album" ? null : 0);
       setTask(kind);
     });
-  const finishTask = () =>
-    settle(() => {
-      setTask(null);
-      setPreviewingResults(false);
-      setMeasuringAlbum(false);
-    });
+  const finishTask = () => settle(() => setTask(null));
   const updateProgress = (p: Progress, source: ProgressTask) => {
     if (task() !== source) return;
     const analyzing = source === "analysis";
-    if (analyzing && (previewingResults() || measuringAlbum())) return;
     const verb = analyzing ? "Analyzing" : "Rendering";
     const complete = Math.min(p.current, p.total);
     const position = p.file ? Math.min(complete + 1, p.total) : complete;
@@ -111,64 +103,23 @@ export function useAnalysis(props: UseAnalysisArgs) {
     startTask("analysis", "Analyzing…");
     const previous = report();
     const nextTargets = [...new Set([...targets(), ...paths])];
-    let acceptsUpdates = true;
-    const publish = (update: AnalysisPreview) => {
-      const merged = mergeAnalysisReport(previous, update);
-      if (update.report.files.length || Object.keys(update.album_updates).length > 0) {
-        applyReport(merged.report, nextTargets);
+    try {
+      const result = await api.analyzePaths(paths, previous?.files ?? []);
+      const { added, refreshed, report: merged } = mergeAnalysisReport(previous, result);
+      if (result.report.files.length || Object.keys(result.album_updates).length > 0) {
+        applyReport(merged, nextTargets);
       }
-      if (!previewingResults() && merged.refreshed.length) props.onFilesRefreshed(merged.refreshed);
-      if (merged.added) {
+      if (refreshed.length) props.onFilesRefreshed(refreshed);
+      if (added) {
         setLoadedFromReport(false);
         setReportPath(null);
       }
-      return merged;
-    };
-    try {
-      const result = await api.analyzePaths(paths, previous?.files ?? [], (update) => {
-        if (!acceptsUpdates) return;
-        batch(() => {
-          switch (update.kind) {
-            case "tracks_ready":
-              if (update.report.files.length || previous?.files.length) {
-                publish(update);
-                setPreviewingResults(true);
-                setKeepResultsWhileBusy(true);
-                setProgressLabel("Preparing results…");
-                setProgressPercent(null);
-              }
-              break;
-            case "album_progress": {
-              setMeasuringAlbum(true);
-              const name = update.album ? ` — ${update.album}` : "";
-              setProgressLabel(`Measuring album loudness ${update.position}/${update.total}${name}`);
-              setProgressPercent(null);
-              break;
-            }
-            case "finalizing":
-              setMeasuringAlbum(false);
-              setProgressLabel("Preparing results…");
-              setProgressPercent(null);
-              break;
-          }
-        });
-      });
-      acceptsUpdates = false;
-      const { added, refreshed, report: merged } = publish(result);
       const completed = result.report.files.length;
       const count = `${completed} ${completed === 1 ? "file" : "files"}`;
       if (result.cancelled) {
-        props.onToast(
-          measuringAlbum()
-            ? "Album loudness skipped. Analyzed tracks are still in the list."
-            : completed
-              ? `Analysis cancelled — kept ${count} from this scan.`
-              : "Analysis cancelled.",
-        );
+        props.onToast(completed ? `Analysis cancelled — kept ${count} from this scan.` : "Analysis cancelled.");
       } else if (refreshed.length) {
-        props.onToast(
-          `Updated ${refreshed.length} · Added ${added} — ${merged.files.length} in the list.`,
-        );
+        props.onToast(`Updated ${refreshed.length} · Added ${added} — ${merged.files.length} in the list.`);
       } else {
         props.onToast(
           completed
@@ -179,10 +130,18 @@ export function useAnalysis(props: UseAnalysisArgs) {
     } catch (e) {
       showImportError(e);
     } finally {
-      acceptsUpdates = false;
       await finishTask();
     }
   };
+  const measureAlbumLoudness = useAlbumMeasurement({
+    busy,
+    report,
+    setReport,
+    start: () => startTask("album", "Preparing album loudness…"),
+    finish: finishTask,
+    onProgressLabel: setProgressLabel,
+    onToast: props.onToast,
+  });
   const loadReport = async (path: string) => {
     if (busy()) return;
     setImportError(null);
@@ -228,8 +187,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     startTask(
       "spectrogram",
       size === "full" ? "Rendering full-size spectrograms…" : "Rendering spectrograms…",
-      true,
-    ); // keep the table visible
+    );
     try {
       const s = await api.generateSpectrograms(paths, size, color);
       const failures = s.failed ? ` (${s.failed} failed)` : "";
@@ -283,9 +241,6 @@ export function useAnalysis(props: UseAnalysisArgs) {
     get targets() {
       return targets();
     },
-    get displayOrder() {
-      return displayOrder();
-    },
     get orderedFiles() {
       return orderedFiles();
     },
@@ -299,13 +254,13 @@ export function useAnalysis(props: UseAnalysisArgs) {
       return cancelling();
     },
     get keepResultsWhileBusy() {
-      return keepResultsWhileBusy();
+      return task() === "album" || task() === "spectrogram";
     },
     get importError() {
       return importError();
     },
     get measuringAlbum() {
-      return measuringAlbum();
+      return task() === "album";
     },
     get progressLabel() {
       return cancelling() ? "Cancelling…" : progressLabel();
@@ -316,6 +271,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     setDisplayOrder,
     updateProgress,
     analyze,
+    measureAlbumLoudness,
     loadReport,
     get loadedFromReport() {
       return loadedFromReport();
