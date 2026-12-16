@@ -86,3 +86,10 @@
 .toast.info {
   border-color: var(--accent);
 }
+
+.analysis-import-error {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--error);
+  overflow-wrap: anywhere;
+}

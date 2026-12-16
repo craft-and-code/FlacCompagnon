@@ -12,6 +12,9 @@ const capabilityDirectory = new URL("src-tauri/capabilities/", root);
 // https://v2.tauri.app/reference/javascript/api/namespacewebview/
 const apiPermissions = new Map([
   ["@tauri-apps/api/core:invoke", []],
+  // A command-scoped channel uses its existing invoke authorization.
+  // https://v2.tauri.app/reference/javascript/api/namespacecore/#channel
+  ["@tauri-apps/api/core:Channel", []],
   ["@tauri-apps/api/event:emit", ["core:event:allow-emit"]],
   ["@tauri-apps/api/event:listen", ["core:event:allow-listen", "core:event:allow-unlisten"]],
   ["@tauri-apps/api/window:getCurrentWindow", []],

@@ -55,7 +55,8 @@ const calls = [],
   listeners = new Map();
 let conversionResult, jsonExportError, convertImportGates;
 let trackTags, lookupCandidates, lookupRelease, coverExtraction;
-let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, spectrogramResult;
+let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, analysisPreview, spectrogramResult;
+let cancelGate, reportGate;
 const tag = {
   title: "Original title",
   artist: "Example Artist",
@@ -78,7 +79,9 @@ const native = {
     calls.push([command, args]);
     switch (command) {
       case "analyze_paths": {
+        if (analysisPreview) args.onTracksReady?.onmessage(analysisPreview);
         await analysisGate;
+        if (analysisResult instanceof Error) throw analysisResult;
         const listed = new Set((args.listed ?? []).map((file) => file.path));
         const fresh = files.filter((file) => !listed.has(file.path));
         return (
@@ -101,7 +104,10 @@ const native = {
             spectrogram_dirs: [],
           }
         );
+      case "cancel_task":
+        return cancelGate;
       case "load_report":
+        await reportGate;
         return { root: "/fixture", files, has_flac: true };
       case "read_tags_batch":
         return args.paths.map((path) => ({
@@ -194,7 +200,7 @@ const actual = await loadSolid(
           builder.onLoad({ filter: /.*/, namespace: "native" }, ({ path }) => ({
             loader: "js",
             contents: path.endsWith("/core")
-              ? "export const invoke = (...args) => globalThis.__flacSolidNative.invoke(...args);"
+              ? "export const invoke = (...args) => globalThis.__flacSolidNative.invoke(...args); export class Channel { constructor(onmessage) { this.onmessage = onmessage; } }"
               : path.endsWith("/event")
                 ? "export const listen = (...args) => globalThis.__flacSolidNative.listen(...args); export async function emit() {}"
                 : path.endsWith("/webview")
@@ -233,7 +239,10 @@ async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   jsonExportError = null;
   saveResult = null;
   analysisGate = undefined;
+  cancelGate = undefined;
+  reportGate = undefined;
   analysisResult = undefined;
+  analysisPreview = undefined;
   spectrogramResult = undefined;
   files = actual.fixtureFiles(fileCount);
   trackTags = new Map();
@@ -302,25 +311,224 @@ test("the footer keeps preview controls and never applies a saved hidden DSP pro
   }
 });
 
-test("album loudness never presents an extra track in analysis progress", async () => {
+test("native drop replaces the file progress bar with finalization and then the results", async () => {
   const dispose = await appFixture({ fileCount: 14 });
   let finishAnalysis;
   analysisGate = new Promise((resolve) => (finishAnalysis = resolve));
+  const emitProgress = (current, file) => {
+    for (const listener of listeners.get("analyze://progress") ?? []) {
+      listener({ payload: { current, total: 14, file } });
+    }
+  };
   try {
     await drop(["/fixture"]);
-    for (const listener of listeners.get("analyze://progress") ?? []) {
-      listener({ payload: { current: 14, total: 14, file: "Album loudness" } });
-    }
-    await tick();
+    emitProgress(13, "Last track.flac");
     assert.equal(
       root.querySelector("#progress-text").textContent,
-      "Analyzing 14/14 — Album loudness",
+      "Analyzing 14/14 — Last track.flac",
     );
+    assert.equal(root.querySelector(".progress-bar").style.width, "93%");
+
+    emitProgress(14, "Album loudness");
+    assert.equal(root.querySelector(".progress-bar"), null);
+    assert.equal(root.querySelector("#progress-text").textContent, "Measuring album loudness…");
+    assert.ok(button("Cancel"), "album measurement can still be cancelled");
+
+    emitProgress(14, "");
+    assert.equal(root.querySelector(".progress-bar"), null);
+    assert.equal(root.querySelector("#progress-text").textContent, "Preparing results…");
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 0);
+
     finishAnalysis();
     await tick();
+    assert.equal(root.querySelector(".progress"), null);
     assert.equal(root.querySelectorAll("tr[data-path]").length, 14);
   } finally {
     finishAnalysis();
+    dispose();
+    await tick();
+  }
+});
+
+test("an album import shows completed tracks before album loudness finishes", async () => {
+  const dispose = await appFixture();
+  let finishAlbum;
+  analysisGate = new Promise((resolve) => (finishAlbum = resolve));
+  analysisPreview = {
+    report: { root: "/fixture", files, has_flac: true },
+    album_updates: {},
+  };
+  try {
+    await drop(["/fixture"]);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
+    assert.equal(root.querySelector(".progress-bar"), null);
+    assert.equal(root.querySelector("#progress-text").textContent, "Measuring album loudness…");
+
+    finishAlbum();
+    await tick();
+    assert.equal(root.querySelector(".progress"), null);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
+    assert.match(root.querySelector(".toast").textContent, /Added 3 files/);
+  } finally {
+    finishAlbum();
+    dispose();
+    await tick();
+  }
+});
+
+test("an import keeps completed tracks if album finalization fails", async () => {
+  const dispose = await appFixture();
+  analysisPreview = {
+    report: { root: "/fixture", files, has_flac: true },
+    album_updates: {},
+  };
+  analysisResult = new Error("Album measurement interrupted");
+  try {
+    await drop(["/fixture"]);
+    assert.equal(root.querySelector(".progress"), null);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
+    assert.match(root.querySelector('[role="alert"]').textContent, /Album measurement interrupted/);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("retrying only album loudness keeps already analyzed tracks visible", async () => {
+  const dispose = await appFixture();
+  let finishAlbum;
+  try {
+    await drop(["/fixture"]);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
+
+    analysisGate = new Promise((resolve) => (finishAlbum = resolve));
+    analysisPreview = {
+      report: { root: "/fixture", files: [], has_flac: false },
+      album_updates: {},
+    };
+    await drop(["/fixture"]);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
+    assert.equal(root.querySelector("#progress-text").textContent, "Measuring album loudness…");
+
+    finishAlbum();
+    await tick();
+    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
+    assert.equal(root.querySelector(".progress"), null);
+  } finally {
+    finishAlbum?.();
+    dispose();
+    await tick();
+  }
+});
+
+test("a failed cancellation restores the control and a final import error stays visible", async () => {
+  const dispose = await appFixture();
+  let finishAnalysis, rejectCancellation;
+  analysisGate = new Promise((resolve) => (finishAnalysis = resolve));
+  cancelGate = new Promise((_, reject) => (rejectCancellation = reject));
+  try {
+    await drop(["/fixture"]);
+    click(button("Cancel"));
+    rejectCancellation(new Error("Cancellation bridge failed"));
+    await tick();
+    assert.equal(button("Cancel").disabled, false);
+    assert.equal(root.querySelector("#progress-text").textContent, "Analyzing…");
+    assert.match(root.querySelector(".toast").textContent, /Cancellation bridge failed/);
+
+    cancelGate = Promise.resolve();
+    click(button("Cancel"));
+    analysisResult = new Error("The scan worker failed");
+    finishAnalysis();
+    await tick();
+    assert.match(root.querySelector('[role="alert"]').textContent, /The scan worker failed/);
+  } finally {
+    finishAnalysis();
+    dispose();
+    await tick();
+  }
+});
+
+test("another import waits for the preceding cancellation request to settle", async () => {
+  const dispose = await appFixture();
+  let finishAnalysis, acknowledgeCancellation;
+  analysisGate = new Promise((resolve) => (finishAnalysis = resolve));
+  cancelGate = new Promise((resolve) => (acknowledgeCancellation = resolve));
+  try {
+    await drop(["/fixture"]);
+    click(button("Cancel"));
+    finishAnalysis();
+    await tick();
+    assert.equal(button("Add titles…").disabled, true);
+    await drop(["/fixture"]);
+    assert.equal(calls.filter(([command]) => command === "analyze_paths").length, 1);
+
+    acknowledgeCancellation();
+    await tick();
+    assert.equal(button("Add titles…").disabled, false);
+    await drop(["/fixture"]);
+    assert.equal(calls.filter(([command]) => command === "analyze_paths").length, 2);
+  } finally {
+    finishAnalysis();
+    acknowledgeCancellation();
+    dispose();
+    await tick();
+  }
+});
+
+test("opening a saved report does not offer a cancellation button for another task", async () => {
+  const dispose = await appFixture();
+  let finishReport;
+  reportGate = new Promise((resolve) => (finishReport = resolve));
+  try {
+    await drop(["/fixture/report.json"]);
+    assert.equal(root.querySelector("#progress-text").textContent, "Loading report…");
+    assert.equal(button("Cancel"), undefined);
+    finishReport();
+    await tick();
+    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
+  } finally {
+    finishReport();
+    dispose();
+    await tick();
+  }
+});
+
+test("a rejected saved report keeps the listing and the import error visible", async () => {
+  const dispose = await appFixture();
+  let rejectReport;
+  try {
+    await drop(["/fixture"]);
+    reportGate = new Promise((_, reject) => (rejectReport = reject));
+    await drop(["/invalid.json"]);
+    rejectReport(new Error("Invalid FlacCompagnon report"));
+    await tick();
+    assert.match(root.querySelector('[role="alert"]').textContent, /Invalid FlacCompagnon report/);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
+
+    reportGate = undefined;
+    await drop(["/fixture/report.json"]);
+    assert.equal(root.querySelector('[role="alert"]'), null);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("a failed first import explains the empty list and a retry clears the error", async () => {
+  const dispose = await appFixture();
+  try {
+    analysisResult = new Error("No supported audio files found.");
+    await drop(["/fixture"]);
+    assert.match(root.querySelector('[role="alert"]').textContent, /No supported audio files/);
+    assert.match(root.textContent, /Drop a folder/);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 0);
+
+    analysisResult = undefined;
+    await drop(["/fixture"]);
+    assert.equal(root.querySelector('[role="alert"]'), null);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
+  } finally {
     dispose();
     await tick();
   }
@@ -616,6 +824,7 @@ test("cancelling keeps completed rows and adding the same folder resumes with un
     assert.match(root.textContent, /Analysis cancelled — kept 2 files from this scan/);
 
     analysisResult = undefined;
+  analysisPreview = undefined;
     await drop(["/fixture"]);
     const scans = calls.filter(([name]) => name === "analyze_paths");
     assert.deepEqual(
@@ -1198,6 +1407,47 @@ test("conversion waits for analysis even when the destination picker was already
   } finally {
     chooseOutput?.();
     finishScan?.();
+    dispose();
+    await tick();
+  }
+});
+
+test("a late conversion cancellation cannot stop the next audio import", async () => {
+  const dispose = await appFixture();
+  const summary = {
+    total: 1,
+    converted: 1,
+    failed: 0,
+    copied: 0,
+    output_root: "/export",
+    errors: [],
+    tag_warnings: [],
+  };
+  let finishConversion, acknowledgeCancellation;
+  try {
+    await drop(["/fixture"]);
+    click(button("Convert files…"));
+    await tick();
+    await drop(["/fixture/another.flac"], 250);
+    openResult = "/export";
+    conversionResult = new Promise((resolve) => (finishConversion = resolve));
+    cancelGate = new Promise((resolve) => (acknowledgeCancellation = resolve));
+    click(root.querySelector(".convert-panel-actions button"));
+    await tick();
+    click(button("Cancel"));
+
+    finishConversion(summary);
+    await tick();
+    await drop(["/fixture"]);
+    assert.equal(calls.filter(([command]) => command === "analyze_paths").length, 1);
+
+    acknowledgeCancellation();
+    await tick();
+    await drop(["/fixture"]);
+    assert.equal(calls.filter(([command]) => command === "analyze_paths").length, 2);
+  } finally {
+    finishConversion?.(summary);
+    acknowledgeCancellation?.();
     dispose();
     await tick();
   }

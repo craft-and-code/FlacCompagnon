@@ -14,11 +14,11 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) and admitted APE files can al
 
 1. Open FlacCompagnon.
 2. Drop a folder or audio files on the large central area.
-3. Wait for the analysis to finish. The list shows the files, their properties and the useful findings.
+3. The list shows the files and their findings as soon as the track analyses finish. A short status below the list shows when album loudness is still being measured. If the import fails, the reason stays visible and completed tracks already shown stay in the list.
 
 The **Add titles…** button also opens a folder picker. Use it when you prefer a file dialog to drag and drop.
 
-Select **Cancel** to stop a scan, even while the app is listing files. Any tracks that finished analysis are kept. Add the same folder again to analyze remaining, new or modified tracks. FlacCompagnon compares the file size and modification time to decide whether to reuse an existing result. To force a fresh analysis, remove the track’s row before adding it again. If a file changes while it is being scanned, its row reports the change. Add the file again after the edit has finished.
+Select **Cancel** to stop a scan, even while the app is listing files. Any tracks that finished analysis are kept. If a later import only has album loudness left to measure, the existing list remains visible during that pass. Add the same folder again to analyze remaining, new or modified tracks. FlacCompagnon compares the file size and modification time to decide whether to reuse an existing result. To force a fresh analysis, remove the track’s row before adding it again. If a file changes while it is being scanned, its row reports the change. Add the file again after the edit has finished.
 
 Each row represents one track. Visible columns can show the format, sample rate, bit depth, a detection and level measurements. A result calls attention to a measured property; it does not replace listening.
 
@@ -102,7 +102,7 @@ Enter several words to keep tracks containing each word in one piece of informat
 
 ## Save and resume later
 
-Use **Save…** to save a CSV and a JSON report. If the CSV is saved and the JSON export fails, FlacCompagnon reports both outcomes. The JSON keeps analysis results and the displayed track order; you can drop it back into FlacCompagnon later without running the analysis again.
+Use **Save…** to save a CSV and a JSON report. If the CSV is saved and the JSON export fails, FlacCompagnon reports both outcomes. The JSON keeps analysis results and the displayed track order; you can drop it back into FlacCompagnon later without running the analysis again. If a saved report fails to open, the current list and the error message stay visible.
 
 M3U exports put multiline tags on one line. If a file path contains a line break, FlacCompagnon reports it and preserves any existing playlist at the destination.
 

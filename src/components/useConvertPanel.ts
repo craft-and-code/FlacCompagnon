@@ -18,6 +18,7 @@ import type {
   FlacEffort,
   Progress,
 } from "../types";
+import { useBatchCancellation } from "./useBatchCancellation";
 export interface UseConvertPanelArgs {
   blocked: boolean;
   onToast: (msg: string, kind?: "info" | "error") => void;
@@ -46,7 +47,9 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
     !props.blocked && !busy() && !choosingOutput() && !importing() && targets().length > 0;
   const [progressLabel, setProgressLabel] = createSignal("");
   const [progressPercent, setProgressPercent] = createSignal(0);
-  const [cancelling, setCancelling] = createSignal(false);
+  const { cancelling, cancel, settle } = useBatchCancellation(busy, (message) =>
+    props.onToast(message, "error"),
+  );
   const [issues, setIssues] = createSignal<Pick<ConvertSummary, "errors" | "tag_warnings"> | null>(null);
   /// The panel's own × — always "close", never "toggle". Kept separate from
   /// `togglePanel` on purpose: a close button that reopens what it just shut
@@ -120,23 +123,13 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
     });
   };
   const updateProgress = (p: Progress) => {
-    if (!busy() || cancelling()) return;
+    if (!busy()) return;
     setProgressPercent(p.total > 0 ? Math.round((p.current / p.total) * 100) : 0);
     setProgressLabel(
       p.file
         ? `Converting ${Math.min(p.current + 1, p.total)}/${p.total} — ${p.file}`
         : `Converting ${p.total}/${p.total}`,
     );
-  };
-  const cancel = async () => {
-    if (!busy()) return;
-    setCancelling(true);
-    setProgressLabel("Cancelling…");
-    try {
-      await api.cancelTask();
-    } catch {
-      /* ignore */
-    }
   };
   /// Converts every imported track, or just the selected ones if any are
   /// selected — no explicit selection means "convert everything imported",
@@ -172,7 +165,6 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
       return;
     }
     setBusy(true);
-    setCancelling(false);
     setProgressLabel("Converting…");
     setProgressPercent(0);
     setIssues(null);
@@ -197,8 +189,7 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
         props.onToast(String(e), "error");
       }
     } finally {
-      setBusy(false);
-      setCancelling(false);
+      await settle(() => setBusy(false));
     }
   };
   return {
@@ -244,7 +235,7 @@ export function useConvertPanel(props: UseConvertPanelArgs) {
       return issues();
     },
     get progressLabel() {
-      return progressLabel();
+      return cancelling() ? "Cancelling…" : progressLabel();
     },
     get progressPercent() {
       return progressPercent();

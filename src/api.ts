@@ -1,12 +1,13 @@
 // Thin typed wrappers around the Tauri backend commands.
 
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { reusableAlbumEvidencePaths } from "./albumEvidence";
 import { analysisWasRun } from "./format";
 import type {
   AddableTag,
   AnalysisBatch,
+  AnalysisPreview,
   ConvertSettings,
   ConvertSource,
   ConvertSummary,
@@ -31,9 +32,14 @@ import type {
   TagWriteSummary,
 } from "./types";
 
-export const analyzePaths = (targets: string[], files: FileAnalysis[]) =>
+export const analyzePaths = (
+  targets: string[],
+  files: FileAnalysis[],
+  onTracksReady: (preview: AnalysisPreview) => void,
+) =>
   invoke<AnalysisBatch>("analyze_paths", {
     targets,
+    onTracksReady: new Channel(onTracksReady),
     listed: files.map((file) => ({
       path: file.path,
       size_bytes: file.size_bytes,
@@ -79,7 +85,7 @@ export const saveReportJson = (dest: string, report: FolderReport) =>
 // Re-imports a previously-saved JSON report (dropped onto the window).
 export const loadReport = (path: string) => invoke<FolderReport>("load_report", { path });
 
-export const cancelTask = () => invoke("cancel_task");
+export const cancelTask = () => invoke<void>("cancel_task");
 
 export const revealInFolder = (path: string) => invoke("reveal_in_folder", { path });
 

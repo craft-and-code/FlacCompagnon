@@ -187,17 +187,22 @@ export interface FolderReport {
   has_flac: boolean;
 }
 
+export type ProgressTask = "analysis" | "spectrogram";
+
 export interface Progress {
   current: number;
   total: number;
   file: string;
 }
 
-export interface AnalysisBatch {
+export interface AnalysisPreview {
   report: FolderReport;
+  album_updates: Record<string, unknown>;
+}
+
+export interface AnalysisBatch extends AnalysisPreview {
   skipped: number;
   cancelled: boolean;
-  album_updates: Record<string, unknown>;
 }
 
 export interface SpectroSummary {

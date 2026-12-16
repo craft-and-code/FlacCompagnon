@@ -3,7 +3,7 @@ import { Accessor, createEffect, on, onCleanup, onMount } from "solid-js";
 // driven by a click anywhere in the Solid tree.
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { Progress } from "../types";
+import type { Progress, ProgressTask } from "../types";
 import { dispatchMenuAction, type MenuActions } from "./menuActions";
 import { useLatest } from "./useLatest";
 export type { MenuActions } from "./menuActions";
@@ -30,17 +30,19 @@ export function useMenuActions(
     ),
   );
 }
-export function useProgressEvents(onProgress: Accessor<(p: Progress, verb: string) => void>) {
+export function useProgressEvents(
+  onProgress: Accessor<(p: Progress, task: ProgressTask) => void>,
+) {
   const latest = useLatest(() => onProgress());
   createEffect(
     on(
       () => [latest],
       () => {
         const a = listen<Progress>("analyze://progress", (e) =>
-          latest.current(e.payload, "Analyzing"),
+          latest.current(e.payload, "analysis"),
         );
         const s = listen<Progress>("spectro://progress", (e) =>
-          latest.current(e.payload, "Rendering"),
+          latest.current(e.payload, "spectrogram"),
         );
         onCleanup(() => {
           void a.then((f) => f());

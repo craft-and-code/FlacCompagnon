@@ -419,7 +419,7 @@ const bundled = await build({
         }));
         builder.onLoad({ filter: /.*/, namespace: "mock-tauri" }, (args) => ({
           contents: args.path.endsWith("/core")
-            ? "export const calls = []; export async function invoke(command, args) { calls.push({ command, args }); return { configured: true }; }"
+            ? "export const calls = []; export async function invoke(command, args) { calls.push({ command, args }); return { configured: true }; } export class Channel {}"
             : "export async function emit() {}",
           loader: "js",
         }));

@@ -131,11 +131,27 @@ fn adding_a_track_updates_the_album_proof_on_its_already_listed_first_track() {
     let mut fresh = [core::analyze_file(&second, &ScanOptions::default())];
     let listed = HashMap::from([(first.clone(), evidence(&first, true))]);
 
-    let cancelled = update_album_loudness(&mut fresh, &listed, &[], &|| true);
+    let cancelled = update_album_loudness(&mut fresh, &listed, &[], &|| true, |_, _| {});
     assert_eq!(cancelled[first.to_str().unwrap()], None);
     assert!(fresh[0].album_loudness.is_none());
 
-    let updates = update_album_loudness(&mut fresh, &listed, &[], &|| false);
+    let mut published = false;
+    let updates = update_album_loudness(
+        &mut fresh,
+        &listed,
+        &[],
+        &|| false,
+        |tracks, invalidated| {
+            assert_eq!(tracks[0].path, second.to_str().unwrap());
+            assert!(tracks[0].album_loudness.is_none());
+            assert_eq!(invalidated[first.to_str().unwrap()], None);
+            published = true;
+        },
+    );
+    assert!(
+        published,
+        "the tracks are published before the album proof is computed"
+    );
     let proof = updates[first.to_str().unwrap()].as_ref().unwrap();
     let members = proof["files"].as_array().unwrap();
     assert_eq!(members.len(), 2);
@@ -155,7 +171,18 @@ fn retry_finishes_missing_album_evidence_without_reanalyzing_listed_tracks() {
     let mut listed = HashMap::from([(file.clone(), evidence(&file, false))]);
     let skipped = [file.clone()];
 
-    let updates = update_album_loudness(&mut [], &listed, &skipped, &|| false);
+    let mut measuring_existing = false;
+    let updates = update_album_loudness(&mut [], &listed, &skipped, &|| false, |tracks, _| {
+        assert!(
+            tracks.is_empty(),
+            "the existing tracks do not need reanalysis"
+        );
+        measuring_existing = true;
+    });
+    assert!(
+        measuring_existing,
+        "publish the transition before measuring the album"
+    );
     assert_eq!(
         updates[file.to_str().unwrap()].as_ref().unwrap()["source_paths"][0],
         file.to_str().unwrap()
@@ -165,7 +192,7 @@ fn retry_finishes_missing_album_evidence_without_reanalyzing_listed_tracks() {
     record.has_album_evidence = true;
     record.album_evidence_paths = Some(vec![file.clone()]);
     std::fs::remove_file(file).unwrap();
-    assert!(update_album_loudness(&mut [], &listed, &skipped, &|| false).is_empty());
+    assert!(update_album_loudness(&mut [], &listed, &skipped, &|| false, |_, _| {}).is_empty());
 }
 
 #[test]
@@ -187,7 +214,7 @@ fn rescanning_a_shortened_album_replaces_proof_for_the_previous_track_set() {
     let (fresh, skipped) = analysis_paths(&targets, &listed, true, &|| false).unwrap();
     assert!(fresh.is_empty(), "the track analysis is still current");
 
-    let updates = update_album_loudness(&mut [], &listed, &skipped, &|| false);
+    let updates = update_album_loudness(&mut [], &listed, &skipped, &|| false, |_, _| {});
     let proof = updates[first.to_str().unwrap()].as_ref().unwrap();
     assert_eq!(proof["source_paths"], serde_json::json!([first]));
 }
@@ -237,7 +264,7 @@ fn refreshed_album_member_replaces_its_old_failed_evidence() {
     let listed = HashMap::from([(track.clone(), stale)]);
     let mut fresh = [core::analyze_file(&track, &ScanOptions::default())];
 
-    assert!(update_album_loudness(&mut fresh, &listed, &[], &|| false).is_empty());
+    assert!(update_album_loudness(&mut fresh, &listed, &[], &|| false, |_, _| {}).is_empty());
     assert_eq!(
         fresh[0].album_loudness.as_ref().unwrap()["source_paths"][0],
         track.to_str().unwrap()
@@ -259,9 +286,38 @@ fn retry_replaces_incomplete_album_evidence_even_when_all_tracks_were_listed() {
     previous.album_evidence_paths = None;
     let listed = HashMap::from([(track.clone(), previous)]);
 
-    let updates = update_album_loudness(&mut [], &listed, std::slice::from_ref(&track), &|| false);
+    let updates = update_album_loudness(
+        &mut [],
+        &listed,
+        std::slice::from_ref(&track),
+        &|| false,
+        |_, _| {},
+    );
     assert_eq!(
         updates[track.to_str().unwrap()].as_ref().unwrap()["source_paths"][0],
         track.to_str().unwrap()
     );
+}
+
+#[test]
+fn matching_album_paths_cannot_validate_evidence_with_an_ineligible_member() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = dir.path().join("01.flac");
+    let second = dir.path().join("02.flac");
+    std::fs::write(&first, []).unwrap();
+    std::fs::write(&second, []).unwrap();
+    let mut previous = evidence(&first, true);
+    previous.album_evidence_paths = Some(vec![first.clone(), second.clone()]);
+    let mut ineligible = evidence(&second, false);
+    ineligible.album_eligible = false;
+    let listed = HashMap::from([(first.clone(), previous), (second.clone(), ineligible)]);
+
+    let invalidated = update_album_loudness(
+        &mut [],
+        &listed,
+        &[first.clone(), second],
+        &|| false,
+        |_, _| panic!("the ineligible album must not start a measurement"),
+    );
+    assert_eq!(invalidated.get(first.to_str().unwrap()), Some(&None));
 }

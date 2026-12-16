@@ -77,6 +77,11 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         )}
 
         <div class="main-col">
+          {props.app.analysis.importError && (
+            <p class="analysis-import-error" role="alert">
+              {props.app.analysis.importError}
+            </p>
+          )}
           {!props.app.hasResults() && !props.app.analysis.busy && (
             <Dropzone dragOver={props.app.drop.overList} />
           )}
@@ -84,7 +89,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
           {props.app.hasResults() &&
             (!props.app.analysis.busy || props.app.analysis.keepResultsWhileBusy) &&
             props.app.analysis.report && (
-              <section class="results">
+              <section class="results" inert={props.app.analysis.previewingResults}>
                 <ResultsSummary
                   report={props.app.analysis.report}
                   rootPath={commonDir(props.app.analysis.report.files.map((f) => f.path))}
@@ -149,7 +154,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
               label={props.app.analysis.progressLabel}
               percent={props.app.analysis.progressPercent}
               cancelDisabled={props.app.analysis.cancelling}
-              onCancel={() => void props.app.analysis.cancelTask()}
+              onCancel={props.app.analysis.canCancel ? props.app.analysis.cancelTask : undefined}
             />
           )}
         </div>
