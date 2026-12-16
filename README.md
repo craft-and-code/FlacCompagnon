@@ -23,19 +23,46 @@ language counterpart, SEO metadata and documented CLI option. `dist-site/` is
 a generated, ignored directory; edit the sources in `site/`, `docs/`,
 `docs/fr/` and `scripts/site/` instead.
 
-## Local JSON report reader
+## Local report reader and signal inspection
 
 Open <http://localhost:4174/report.html> (French) or
 <http://localhost:4174/en/report.html> (English), also linked from the homepage.
 Drop one FlacCompagnon JSON report into the large drop zone, or activate the
-zone with a mouse or keyboard to choose a local file. An album keeps its track
-order and displays the selected track's measurements. Clear removes the report
-from memory. A rejected replacement leaves the previous report intact.
+zone with a mouse or keyboard to choose a local file. The Simple view summarizes
+the selected track. Advanced retains the Phémios measurement sections and adds
+signal inspection, supplementary values and the original track JSON. Album
+tracks stay in report order. A rejected replacement keeps the current report.
 
 The reader supports the version-1 envelope, legacy album reports and individual
 track reports, with Phémios's validation limits (16 MiB and 2,000 tracks).
-Reading uses the browser's File API. No report, audio file, path or result is
-uploaded, persisted in browser storage or used to trigger a new audio analysis.
+Opening a report alone never opens its paths. To place its findings on a
+signal, choose the original recording. The reader matches the filename, byte
+count and file CRC32. For legacy reports without a fingerprint, clear the
+report before inspecting audio alone. Audio-only mode calculates the spectrum,
+waveform, peak estimates and clipping locations. Codec evidence, loudness,
+phase and timed discontinuities need a report from FlacCompagnon.
+
+Choose **Link report** above the graph to associate the app's JSON with an
+open recording. The advanced view now puts the verdict and key readings
+first. Expand **Full analysis results** to read the complete report.
+
+The browser decodes mono or stereo FLAC and PCM WAV at the source rate
+(8–192 kHz, up to 384 MiB and 90 million samples total). Decoder availability
+depends on the browser. The preview uses 768 time windows per visible interval
+and averages power for the frequency profile. The native streaming renderer
+remains the reference for high-resolution exports. At most 256 clip locations
+are kept for navigation. The full count remains available.
+
+Open folder, where supported, lets the reader find the newest matching PNG
+in the sibling `spectrograms/` directory. A plain `<track>.png` has no verified
+identity and is offered for preview only. Save view explicitly writes a new
+numbered PNG. It includes readable annotations and a versioned PNG text chunk
+with settings, notes, selection and the audio file SHA-256. A version can be
+resumed only against the matching audio. Opening an individual file instead
+keeps versions in memory. Use the PNG link to keep a copy and Versions → Open
+a PNG to restore it. Download before replacing the audio, clearing or leaving.
+
+No report, audio file, path or result is uploaded or persisted in browser storage.
 The dedicated page loads only self-hosted static assets and sets
 `connect-src 'none'` and `form-action 'none'`; it has no analytics or API calls.
 
@@ -44,8 +71,14 @@ used by its Storybook stories, with provenance and licenses. It includes its
 runtime; the website does not need Storybook, a CDN or a sibling checkout to
 build. Refresh instructions are in that directory's README.
 
-Run `node --test tests/site-report.test.mjs` for file admission, invalid-report
-preservation, stale read cancellation, parser limits and provenance checks.
-Browser checks: import a real album; select another track; expand rubrics;
-try an invalid JSON without losing the current report; clear; verify both
-languages. Drop and picker selection share the same local admission controller.
+The website build compiles `site/reader/` as an independent Solid entry. It
+shares `src/inspection/`, the palette identifiers and the checked Phémios UI
+snapshot with the workspace. Its file picker, permission and PNG handling stay
+in the website host. The Tauri application has no dependency on that host.
+
+Run `npm run test:site` for report admission, geometry, controls, signal and
+version checks. In a browser, check both languages. Import an album, select a
+track and expand its measurements. Try invalid JSON and verify the previous
+report survives. Attach the matching audio. Zoom, then drag the overview frame
+from an off-centre point and move it with the arrow keys. Add a marker and an
+area, change the palette, save twice, restore a version and remove a note.
