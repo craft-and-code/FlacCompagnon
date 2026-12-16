@@ -13,10 +13,14 @@ export class FilePresence {
     private onReappeared: (paths: string[]) => void,
     private onError: (error: unknown) => void,
   ) {}
-  reset(): void {
+  retain(paths: string[]): void {
     this.request = null;
-    this.missing = new Set();
+    const listed = new Set(paths);
+    this.missing = new Set([...this.missing].filter((path) => listed.has(path)));
     this.publish({ missing: this.missing, checking: false });
+  }
+  reset(): void {
+    this.retain([]);
   }
   async check(
     paths: string[],

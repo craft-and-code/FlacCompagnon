@@ -24,7 +24,7 @@ Each row represents one track. Visible columns can show the format, sample rate,
 
 > **On-screen cue:** use the small magnifier on a row to reveal the file in Finder or Explorer. The nearby play button starts that track.
 
-To rename a track, select its row, then click its name again. **Enter** applies the new name while keeping the extension; **Escape** cancels. Renaming never replaces an existing destination. Audio measurements, including album loudness in exports, stay associated with the renamed track.
+To rename a track, select its row, then click its name again. **Enter** applies the new name while keeping the extension; **Escape** cancels. Renaming never replaces an existing destination. Audio measurements, including album loudness in exports, stay associated with the renamed track. Wait for the rename to finish before adding more files.
 
 The toolbar trash button removes the selected tracks from the list and clears the selection. With nothing selected, it clears the whole list. After removing a selection, another click clears the remaining list. These actions never delete the audio files from disk. FlacCompagnon asks before discarding unsaved tags when you remove selected rows or replace the report.
 
@@ -120,4 +120,4 @@ Reports record the decoder provenance used for their measurements. Older reports
 
 JSON reports have a 64 MiB size limit for import and export. FlacCompagnon saves large JSON reports without indentation when that brings them within the limit. Imported reports must be regular files. Report, playlist and artwork exports replace their destination atomically and reject symbolic links.
 
-If tracks are missing, use the presence check, then the **Locate** folder button that appears, to search another folder. Matching uses file names and folder suffixes, not audio fingerprints; ambiguous matches and files already listed under another row remain unresolved. Current filenames appear after relocation, and earlier album measurements remain historical in exports. To verify the old measurements, remove each relocated row and add its file again for a fresh analysis.
+FlacCompagnon checks which tracks are present each time you open a saved report. When you add or remove other rows, known missing files stay marked. Use the presence check to refresh their status, or use **Locate** to search another folder. Matching uses file names and folder suffixes, not audio fingerprints; ambiguous matches and files already listed under another row remain unresolved. Current filenames appear after relocation, and earlier album measurements remain historical in exports. To verify the old measurements, remove each relocated row and add its file again for a fresh analysis.

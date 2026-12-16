@@ -75,14 +75,6 @@ export function createAppState() {
     tagPanelRef,
     setEditingPath,
   });
-  const { relocateMissing, updateLoadedReport, pickFolder } = createReportActions({
-    analysis,
-    presence,
-    cache,
-    selection,
-    toastState,
-    guardTagDraft,
-  });
   // `displayedPaths`, not `orderedPaths`: both the natural end-of-track
   // auto-advance and the footer's transport buttons should walk the table
   // exactly as it's currently shown — filtered and sorted — not the raw
@@ -99,9 +91,35 @@ export function createAppState() {
     () => selection.selectedPaths,
     toastState,
   );
-  const convert = createConversionSession(playback, toastState, () => analysis.busy);
+  // Batch path, selection and cache changes before pruning can retire the old identity.
+  const renameFileState = useRenameFile({
+    get onRenamed() {
+      return (oldPath: string, newPath: string, newFileName: string) =>
+        batch(() => {
+          analysis.renameFile(oldPath, newPath, newFileName);
+          selection.replacePath(oldPath, newPath);
+          cache.invalidate([newPath]);
+          setEditingPath(null);
+        });
+    },
+    get onToast() {
+      return toastState.showToast;
+    },
+  });
+  // An import captures source paths, so keep it out of an in-flight rename.
+  const listBusy = () => analysis.busy || renameFileState.busy;
+  const convert = createConversionSession(playback, toastState, listBusy);
   // Pointer overlays do not intercept native menu events or keyboard input.
-  const appBusy = createMemo(() => analysis.busy || convert.busy);
+  const appBusy = createMemo(() => listBusy() || convert.busy);
+  const { relocateMissing, updateLoadedReport, pickFolder } = createReportActions({
+    analysis,
+    busy: appBusy,
+    presence,
+    cache,
+    selection,
+    toastState,
+    guardTagDraft,
+  });
   const canSelectResults = createMemo(
     () => !convert.busy && (!analysis.busy || analysis.keepResultsWhileBusy),
   );
@@ -162,7 +180,7 @@ export function createAppState() {
   });
   const drop = useNativeDrop({
     get busy() {
-      return analysis.busy;
+      return listBusy();
     },
     get converting() {
       return convert.busy;
@@ -171,7 +189,10 @@ export function createAppState() {
     get onAnalyze() {
       return analysis.analyze;
     },
-    onLoadReport: (path) => guardTagDraft(() => void analysis.loadReport(path)),
+    onLoadReport: (path) =>
+      guardTagDraft(() => {
+        if (!appBusy()) void analysis.loadReport(path);
+      }),
     get onImportForConvert() {
       return convert.addTargets;
     },
@@ -226,21 +247,6 @@ export function createAppState() {
     setRenumberConfirmOpen(false);
     void renumberTracks.renumber(visibleSelectedPaths());
   };
-  // Batch path, selection and cache changes before pruning can retire the old identity.
-  const renameFileState = useRenameFile({
-    get onRenamed() {
-      return (oldPath: string, newPath: string, newFileName: string) =>
-        batch(() => {
-          analysis.renameFile(oldPath, newPath, newFileName);
-          selection.replacePath(oldPath, newPath);
-          cache.invalidate([newPath]);
-          setEditingPath(null);
-        });
-    },
-    get onToast() {
-      return toastState.showToast;
-    },
-  });
   const submitRename = (path: string, newStem: string) => {
     if (appBusy()) return;
     // A rename mid-playback would leave `nowPlaying` pointing at a path

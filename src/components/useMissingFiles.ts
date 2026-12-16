@@ -24,11 +24,10 @@ export interface UseMissingFilesArgs {
   /// that reappears comes back nameless and coverless until the whole listing
   /// is rebuilt.
   onReappeared: (paths: string[]) => void;
-  /// True when the current listing came from a reloaded `.json` report rather
-  /// than from a fresh analysis. A fresh analysis just read every one of
-  /// these files, so they exist by construction and there is nothing to
-  /// check; a reloaded report's paths were recorded who knows when.
+  /// Saved reports need a presence check whenever their listing changes.
   fromReport: boolean;
+  /// Each successful load rechecks presence, even if the same report is reopened.
+  reportLoadVersion: number;
   onToast: (msg: string, kind?: "info" | "error") => void;
 }
 export function useMissingFiles(props: UseMissingFilesArgs) {
@@ -74,14 +73,15 @@ export function useMissingFiles(props: UseMissingFilesArgs) {
   const signature = createMemo(() => filePresenceKey(props.paths));
   createEffect(
     on(
-      () => [signature(), props.fromReport, presence(), latest],
+      () => [signature(), props.fromReport, props.reportLoadVersion],
       () => {
-        presence().reset();
-        if (props.fromReport) void presence().check(latest.current.paths);
-        onCleanup(() => presence().reset());
+        const paths = latest.current.paths;
+        presence().retain(paths);
+        if (props.fromReport) void presence().check(paths);
       },
     ),
   );
+  onCleanup(() => presence().reset());
   return {
     get missing() {
       return snapshot().missing;

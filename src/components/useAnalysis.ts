@@ -38,7 +38,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     errors: string[];
     directories: string[];
   } | null>(null);
-  const [loadedFromReport, setLoadedFromReport] = createSignal(false);
+  const [reportLoadVersion, setReportLoadVersion] = createSignal(0);
   const [reportPath, setReportPath] = createSignal<string | null>(null);
   const [importError, setImportError] = createSignal<string | null>(null);
   const showImportError = (error: unknown) =>
@@ -91,7 +91,6 @@ export function useAnalysis(props: UseAnalysisArgs) {
     setReport(null);
     setTargets([]);
     setDisplayOrder([]);
-    setLoadedFromReport(false);
     setReportPath(null);
     setSpectrogramReport(null);
     setImportError(null);
@@ -106,14 +105,13 @@ export function useAnalysis(props: UseAnalysisArgs) {
     try {
       const result = await api.analyzePaths(paths, previous?.files ?? []);
       const { added, refreshed, report: merged } = mergeAnalysisReport(previous, result);
-      if (result.report.files.length || Object.keys(result.album_updates).length > 0) {
-        applyReport(merged, nextTargets);
-      }
-      if (refreshed.length) props.onFilesRefreshed(refreshed);
-      if (added) {
-        setLoadedFromReport(false);
-        setReportPath(null);
-      }
+      batch(() => {
+        if (added) setReportPath(null);
+        if (result.report.files.length || Object.keys(result.album_updates).length > 0) {
+          applyReport(merged, nextTargets);
+        }
+        if (refreshed.length) props.onFilesRefreshed(refreshed);
+      });
       const completed = result.report.files.length;
       const count = `${completed} ${completed === 1 ? "file" : "files"}`;
       if (result.cancelled) {
@@ -149,9 +147,11 @@ export function useAnalysis(props: UseAnalysisArgs) {
     try {
       const loaded = await api.loadReport(path);
       const order = loaded.files.map((f) => f.path);
-      applyReport(loaded, order, order);
-      setLoadedFromReport(true);
-      setReportPath(path);
+      batch(() => {
+        applyReport(loaded, order, order);
+        setReportPath(path);
+        setReportLoadVersion((version) => version + 1);
+      });
       props.onToast(
         `Loaded ${loaded.files.length} ${loaded.files.length === 1 ? "file" : "files"} from report.`,
       );
@@ -272,8 +272,8 @@ export function useAnalysis(props: UseAnalysisArgs) {
     analyze,
     measureAlbumLoudness,
     loadReport,
-    get loadedFromReport() {
-      return loadedFromReport();
+    get reportLoadVersion() {
+      return reportLoadVersion();
     },
     get reportPath() {
       return reportPath();

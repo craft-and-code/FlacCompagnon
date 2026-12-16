@@ -51,7 +51,10 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
       return orderedPaths();
     },
     get fromReport() {
-      return analysis.loadedFromReport;
+      return analysis.reportPath != null;
+    },
+    get reportLoadVersion() {
+      return analysis.reportLoadVersion;
     },
     // Reappearing files need fresh metadata rather than the cached failed read.
     onReappeared: cache.invalidate,

@@ -116,7 +116,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   sort={props.app.sort()}
                   onSortChange={props.app.onSortChange}
                   editingPath={props.app.editingPath()}
-                  renameBusy={props.app.appBusy() || props.app.renameFileState.busy}
+                  renameBusy={props.app.appBusy()}
                   trackActionsDisabled={props.app.appBusy()}
                   missing={props.app.presence.missing}
                   onSelectRow={props.app.guardedSelectRow}
@@ -215,7 +215,9 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
           message={
             props.app.convert.busy
               ? "Conversion in progress — please wait before dropping files"
-              : "Analysis in progress — please wait before dropping files"
+              : props.app.renameFileState.busy
+                ? "Renaming a file — please wait before dropping files"
+                : "Analysis in progress — please wait before dropping files"
           }
         />
       )}

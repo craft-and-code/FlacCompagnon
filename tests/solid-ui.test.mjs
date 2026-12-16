@@ -57,7 +57,7 @@ let conversionResult, jsonExportError, convertImportGates;
 let trackTags, lookupCandidates, lookupRelease, coverExtraction;
 let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, spectrogramResult;
 let albumGate, albumResult;
-let cancelGate, reportGate, missingFixtures, relocationFixtures;
+let cancelGate, reportGate, renameGate, missingFixtures, relocationFixtures;
 let lastSaveOptions;
 const tag = {
   title: "Original title",
@@ -158,6 +158,7 @@ const native = {
           size_bytes: 20000000,
         }));
       case "rename_file":
+        await renameGate;
         return { path: `/fixture/${args.newStem}.flac`, file_name: `${args.newStem}.flac` };
       case "save_report_json":
         if (jsonExportError) throw jsonExportError;
@@ -250,6 +251,7 @@ async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   analysisGate = undefined;
   cancelGate = undefined;
   reportGate = undefined;
+  renameGate = undefined;
   missingFixtures = new Set();
   relocationFixtures = [];
   analysisResult = undefined;
@@ -1764,6 +1766,51 @@ test("removing the row that holds album evidence keeps it on a remaining member"
   }
 });
 
+test("a pending rename protects the list from an import using the old path", async () => {
+  const dispose = await appFixture();
+  let finishRename;
+  renameGate = new Promise((resolve) => (finishRename = resolve));
+  const scans = () => calls.filter(([command]) => command === "analyze_paths");
+  const rowPaths = () => [...root.querySelectorAll("tr[data-path]")].map((row) => row.dataset.path);
+  try {
+    await drop(["/fixture"]);
+    const name = root.querySelector("tr[data-path] .fname");
+    for (const time of [1000, 2000]) {
+      const event = new MouseEvent("click", { bubbles: true });
+      Object.defineProperty(event, "timeStamp", { value: time });
+      name.dispatchEvent(event);
+      await tick();
+    }
+    const editor = root.querySelector(".fname-input");
+    assert.ok(editor);
+    input(editor, "Renamed");
+    editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await tick();
+    assert.ok(calls.some(([command]) => command === "rename_file"));
+    dropHandler({ payload: { type: "enter", position: { x: 30, y: 30 }, paths: ["/extra"] } });
+    assert.match(root.querySelector(".drop-guard").textContent, /Renaming a file/);
+    await drop(["/extra"]);
+    assert.equal(scans().length, 1, "an import must wait for the rename");
+    assert.equal(button("Add titles…").disabled, true);
+
+    const previousPath = files[0].path;
+    const renamed = "/fixture/Renamed.flac";
+    files[0] = { ...files[0], path: renamed, file_name: "Renamed.flac" };
+    finishRename();
+    await tick();
+    assert.ok(rowPaths().includes(renamed));
+    assert.ok(!rowPaths().includes(previousPath));
+    files.push({ ...files[1], path: "/extra/New.flac", file_name: "New.flac" });
+    await drop(["/extra"]);
+    assert.ok(scans()[1][1].listed.some((file) => file.path === renamed));
+    assert.ok(rowPaths().includes("/extra/New.flac"));
+  } finally {
+    finishRename();
+    dispose();
+    await tick();
+  }
+});
+
 test("renaming a track preserves its selection, tags and historical album loudness in exports", async () => {
   const dispose = await appFixture();
   try {
@@ -1812,6 +1859,60 @@ test("renaming a track preserves its selection, tags and historical album loudne
     const previousAlbum = rescan.listed.find((file) => file.path === originalPaths[0]);
     assert.equal(previousAlbum.has_album_evidence, true);
     assert.equal(previousAlbum.album_loudness, undefined);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("known missing paths survive unrelated removals and new audio imports", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    missingFixtures.add(files[0].path);
+    click(button("Check that every listed file is still on disk"));
+    await tick();
+    const locate = () => button("Locate the 1 missing file in another folder");
+    assert.ok(locate());
+    click(root.querySelectorAll("tr[data-path] .rowdel button")[1]);
+    await tick();
+    assert.ok(locate(), "removing another track keeps the missing indicator");
+
+    const next = { ...files[2], path: "/extra/New.flac", file_name: "New.flac" };
+    analysisResult = {
+      report: { root: "/extra", files: [next], has_flac: true },
+      skipped: 0,
+      cancelled: false,
+      album_updates: {},
+    };
+    await drop(["/extra"]);
+    assert.ok(locate(), "adding an unrelated track keeps the missing indicator");
+    assert.equal(root.querySelectorAll("tr[data-path] .fname-missing").length, 1);
+    click(root.querySelector("tr[data-path] .rowdel button"));
+    await tick();
+    assert.equal(locate(), undefined);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("reopening a report with identical paths checks for returning files", async () => {
+  const dispose = await appFixture();
+  try {
+    missingFixtures.add(files[0].path);
+    await drop(["/fixture/report.json"]);
+    const locate = () => button("Locate the 1 missing file in another folder");
+    assert.ok(locate());
+
+    calls.length = 0;
+    missingFixtures.clear();
+    await drop(["/fixture/report.json"]);
+    assert.equal(locate(), undefined);
+    assert.ok(calls.some(([command]) => command === "missing_paths"));
+    assert.ok(calls.some(([command, args]) =>
+      command === "read_tags_batch" && args.paths.includes(files[0].path),
+    ));
   } finally {
     dispose();
     await tick();

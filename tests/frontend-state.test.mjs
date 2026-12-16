@@ -243,6 +243,26 @@ test("presence reset suppresses late errors and stale missing paths", async () =
   assert.equal(snapshot().missing.size, 0);
 });
 
+test("a changed listing retains known missing rows and discards a pending check", async () => {
+  const { presence, reads, reappeared, snapshot } = presenceFixture();
+  const first = presence.check(["a", "b"]);
+  reads[0].resolve(["a", "b"]);
+  await first;
+
+  const retired = presence.check(["a", "b"]);
+  presence.retain(["b", "c"]);
+  assert.deepEqual([...snapshot().missing], ["b"]);
+  assert.equal(snapshot().checking, false);
+  reads[1].resolve(["a"]);
+  assert.equal(await retired, null);
+  assert.deepEqual([...snapshot().missing], ["b"]);
+
+  const fresh = presence.check(["b", "c"]);
+  reads[2].resolve([]);
+  await fresh;
+  assert.deepEqual(reappeared, [["b"]]);
+});
+
 test("only returning files still in the listing invalidate their tags, exactly once", async () => {
   const { presence, reads, reappeared } = presenceFixture();
   const first = presence.check(["a", "b"]);

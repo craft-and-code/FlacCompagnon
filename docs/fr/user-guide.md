@@ -24,7 +24,7 @@ Chaque ligne représente une piste. Les colonnes visibles décrivent par exemple
 
 > **Repère à l’écran :** utilisez la petite loupe d’une ligne pour retrouver le fichier dans le Finder ou l’Explorateur. Le bouton de lecture voisin lance directement cette piste.
 
-Pour renommer une piste, sélectionnez sa ligne, puis cliquez à nouveau sur son nom. **Enter** applique le nouveau nom en conservant l’extension ; **Escape** annule. Le renommage ne remplace jamais un fichier de destination existant. Les mesures audio, y compris le niveau sonore de l’album dans les exports, restent associées à la piste renommée.
+Pour renommer une piste, sélectionnez sa ligne, puis cliquez à nouveau sur son nom. **Enter** applique le nouveau nom en conservant l’extension ; **Escape** annule. Le renommage ne remplace jamais un fichier de destination existant. Les mesures audio, y compris le niveau sonore de l’album dans les exports, restent associées à la piste renommée. Attendez la fin du renommage avant d’ajouter d’autres fichiers.
 
 Le bouton corbeille de la barre d’outils retire les pistes sélectionnées de la liste. Si aucune piste n’est sélectionnée, il vide la liste. Les fichiers restent sur le disque. FlacCompagnon demande confirmation avant d’abandonner des tags non enregistrés lors du retrait de pistes sélectionnées ou du remplacement du rapport.
 
@@ -110,6 +110,6 @@ Pour les traitements automatisés, consultez aussi [Utiliser la CLI](cli.md). El
 
 La taille des rapports JSON est limitée à 64 Mio à l’import comme à l’export. FlacCompagnon enregistre les gros rapports JSON sans indentation si cela permet de respecter la limite. Les rapports importés doivent être des fichiers ordinaires. Les exports de rapports, playlists et images remplacent leur destination de façon atomique et refusent les liens symboliques.
 
-Si des pistes sont introuvables, utilisez le contrôle de présence, puis le bouton de dossier **Locate** qui apparaît, pour chercher dans un autre dossier. La recherche compare les noms de fichiers et les suffixes de dossiers, pas les empreintes audio : les correspondances ambiguës ou aboutissant à un fichier déjà associé à une autre ligne restent introuvables. Pour vérifier les anciennes mesures, retirez chaque ligne relocalisée puis ajoutez de nouveau le fichier pour l’analyser.
+FlacCompagnon vérifie la présence des pistes à chaque ouverture d’un rapport. L’ajout ou le retrait d’autres lignes conserve le signalement des fichiers introuvables. Utilisez le contrôle de présence pour actualiser leur statut ou **Locate** pour les rechercher dans un autre dossier. La recherche compare les noms de fichiers et les suffixes de dossiers, pas les empreintes audio : les correspondances ambiguës ou aboutissant à un fichier déjà associé à une autre ligne restent introuvables. Pour vérifier les anciennes mesures, retirez chaque ligne relocalisée puis ajoutez de nouveau le fichier pour l’analyser.
 
 Les rapports enregistrent la révision du décodeur utilisée pour les mesures. Les anciens rapports restent lisibles ; leur réutilisation automatique par le CLI demande une nouvelle analyse des WavPack flottants et ALAC multicanaux concernés par une correction du décodeur.

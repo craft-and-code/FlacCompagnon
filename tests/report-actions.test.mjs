@@ -50,12 +50,11 @@ function fixture(additionalPaths = [], guardTagDraft = (run) => run()) {
         get report() {
           return report;
         },
-        get busy() {
-          return busy;
-        },
         reportPath: "/report.json",
         relocateFiles: (moves) => calls.push(["apply", moves]),
+        analyze: async (paths) => calls.push(["analyze", paths]),
       },
+      busy: () => busy,
       presence: { missing, refresh: () => calls.push(["refresh"]) },
       cache: { invalidate: (paths) => calls.push(["invalidate", paths]) },
       selection: { clearSelection: () => calls.push(["clear"]) },
@@ -65,6 +64,43 @@ function fixture(additionalPaths = [], guardTagDraft = (run) => run()) {
   });
   return { actions, calls, replace, dispose, missing, startImport: () => (busy = true) };
 }
+test("a folder picker failure leaves the list intact and tells the user", async () => {
+  const f = fixture();
+  globalThis.__reportNative = {
+    open: async () => { throw new Error("picker unavailable"); },
+  };
+  try {
+    await f.actions.pickFolder();
+    assert.deepEqual(f.calls, [["toast", "Unable to open the folder picker. Error: picker unavailable", "error"]]);
+  } finally {
+    f.dispose();
+  }
+});
+
+test("an older folder picker result cannot add files after a newer picker or report", async () => {
+  const older = deferred();
+  const newer = deferred();
+  const retired = deferred();
+  const dialogs = [older, newer, retired];
+  const f = fixture();
+  globalThis.__reportNative = { open: () => dialogs.shift().promise };
+  try {
+    const first = f.actions.pickFolder();
+    const second = f.actions.pickFolder();
+    older.resolve("/older");
+    newer.resolve("/chosen");
+    await Promise.all([first, second]);
+
+    const pending = f.actions.pickFolder();
+    f.replace();
+    retired.resolve("/different-report");
+    await pending;
+    assert.deepEqual(f.calls, [["analyze", ["/chosen"]]]);
+  } finally {
+    f.dispose();
+  }
+});
+
 test("a retired report cannot submit a pending relocation dialog", async () => {
   const dialog = deferred();
   const f = fixture();
