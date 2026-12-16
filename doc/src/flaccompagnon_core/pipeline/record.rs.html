@@ -15,30 +15,30 @@
 <a href=#15 id=15 data-nosnippet>15</a>
 <a href=#16 id=16 data-nosnippet>16</a><span class="doccomment">/// The record we can already fill in before decoding anything, so an
 <a href=#17 id=17 data-nosnippet>17</a>/// unreadable file still produces a useful row.
-<a href=#18 id=18 data-nosnippet>18</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>skeleton(path: <span class="kw-2">&amp;</span>Path, fingerprints: bool) -&gt; FileAnalysis {
-<a href=#19 id=19 data-nosnippet>19</a>    <span class="comment">// Read once, up front, from the filesystem: available even for a file
-<a href=#20 id=20 data-nosnippet>20</a>    // whose audio fails to decode, so an unreadable track still reports an
-<a href=#21 id=21 data-nosnippet>21</a>    // honest size (and modification time) in the table. One `metadata` call
-<a href=#22 id=22 data-nosnippet>22</a>    // rather than two separate ones for size and mtime.
-<a href=#23 id=23 data-nosnippet>23</a>    </span><span class="kw">let </span>meta = std::fs::metadata(path);
-<a href=#24 id=24 data-nosnippet>24</a>    <span class="kw">let </span>digest = fingerprints.then(|| <span class="kw">crate</span>::hash::file_digest(path));
-<a href=#25 id=25 data-nosnippet>25</a>    <span class="comment">// A fingerprints-only request has no later decoder to report read failures.
-<a href=#26 id=26 data-nosnippet>26</a>    </span><span class="kw">let </span>error = meta.as_ref().err().map(ToString::to_string).or_else(|| {
-<a href=#27 id=27 data-nosnippet>27</a>        digest
-<a href=#28 id=28 data-nosnippet>28</a>            .as_ref()
-<a href=#29 id=29 data-nosnippet>29</a>            .and_then(|result| result.as_ref().err())
-<a href=#30 id=30 data-nosnippet>30</a>            .map(ToString::to_string)
-<a href=#31 id=31 data-nosnippet>31</a>    });
-<a href=#32 id=32 data-nosnippet>32</a>    <span class="kw">let </span>meta = meta.ok();
-<a href=#33 id=33 data-nosnippet>33</a>    <span class="kw">let </span>digest = digest.and_then(Result::ok);
-<a href=#34 id=34 data-nosnippet>34</a>    <span class="kw">let </span>size_bytes = meta.as_ref().map(|m| m.len()).unwrap_or(<span class="number">0</span>);
-<a href=#35 id=35 data-nosnippet>35</a>    <span class="kw">let </span>modified_unix = meta.as_ref().and_then(|m| m.modified().ok()).and_then(|t| {
-<a href=#36 id=36 data-nosnippet>36</a>        t.duration_since(std::time::UNIX_EPOCH)
-<a href=#37 id=37 data-nosnippet>37</a>            .ok()
-<a href=#38 id=38 data-nosnippet>38</a>            .and_then(|d| i64::try_from(d.as_secs()).ok())
-<a href=#39 id=39 data-nosnippet>39</a>    });
+<a href=#18 id=18 data-nosnippet>18</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>skeleton(
+<a href=#19 id=19 data-nosnippet>19</a>    path: <span class="kw-2">&amp;</span>Path,
+<a href=#20 id=20 data-nosnippet>20</a>    fingerprints: bool,
+<a href=#21 id=21 data-nosnippet>21</a>    cancelled: <span class="kw-2">&amp;</span><span class="kw">dyn </span>Fn() -&gt; bool,
+<a href=#22 id=22 data-nosnippet>22</a>) -&gt; (FileAnalysis, <span class="prelude-ty">Option</span>&lt;std::fs::Metadata&gt;) {
+<a href=#23 id=23 data-nosnippet>23</a>    <span class="comment">// Read once, up front, from the filesystem: available even for a file
+<a href=#24 id=24 data-nosnippet>24</a>    // whose audio fails to decode, so an unreadable track still reports an
+<a href=#25 id=25 data-nosnippet>25</a>    // honest size (and modification time) in the table. One `metadata` call
+<a href=#26 id=26 data-nosnippet>26</a>    // rather than two separate ones for size and mtime.
+<a href=#27 id=27 data-nosnippet>27</a>    </span><span class="kw">let </span>meta = std::fs::metadata(path);
+<a href=#28 id=28 data-nosnippet>28</a>    <span class="kw">let </span>digest = fingerprints.then(|| <span class="kw">crate</span>::hash::file_digest_cancellable(path, cancelled));
+<a href=#29 id=29 data-nosnippet>29</a>    <span class="comment">// A fingerprints-only request has no later decoder to report read failures.
+<a href=#30 id=30 data-nosnippet>30</a>    </span><span class="kw">let </span>error = meta.as_ref().err().map(ToString::to_string).or_else(|| {
+<a href=#31 id=31 data-nosnippet>31</a>        digest
+<a href=#32 id=32 data-nosnippet>32</a>            .as_ref()
+<a href=#33 id=33 data-nosnippet>33</a>            .and_then(|result| result.as_ref().err())
+<a href=#34 id=34 data-nosnippet>34</a>            .map(ToString::to_string)
+<a href=#35 id=35 data-nosnippet>35</a>    });
+<a href=#36 id=36 data-nosnippet>36</a>    <span class="kw">let </span>meta = meta.ok();
+<a href=#37 id=37 data-nosnippet>37</a>    <span class="kw">let </span>digest = digest.and_then(Result::ok);
+<a href=#38 id=38 data-nosnippet>38</a>    <span class="kw">let </span>size_bytes = meta.as_ref().map(|m| m.len()).unwrap_or(<span class="number">0</span>);
+<a href=#39 id=39 data-nosnippet>39</a>    <span class="kw">let </span>modified = meta.as_ref().and_then(<span class="kw">crate</span>::source_modified_time);
 <a href=#40 id=40 data-nosnippet>40</a>
-<a href=#41 id=41 data-nosnippet>41</a>    FileAnalysis {
+<a href=#41 id=41 data-nosnippet>41</a>    <span class="kw">let </span>result = FileAnalysis {
 <a href=#42 id=42 data-nosnippet>42</a>        album_loudness: <span class="prelude-val">None</span>,
 <a href=#43 id=43 data-nosnippet>43</a>        decoder_provenance: <span class="prelude-val">Some</span>(<span class="kw">crate</span>::provenance::DECODER_PROVENANCE.into()),
 <a href=#44 id=44 data-nosnippet>44</a>        analyses_run: <span class="prelude-val">None</span>,
@@ -57,55 +57,59 @@
 <a href=#57 id=57 data-nosnippet>57</a>        duration_secs: <span class="number">0.0</span>,
 <a href=#58 id=58 data-nosnippet>58</a>        size_bytes,
 <a href=#59 id=59 data-nosnippet>59</a>        bitrate_kbps: <span class="prelude-val">None</span>, <span class="comment">// filled in once `duration_secs` is known — see `analyze_file`
-<a href=#60 id=60 data-nosnippet>60</a>        </span>modified_unix,
-<a href=#61 id=61 data-nosnippet>61</a>        detections: Detections::not_analyzed(),
-<a href=#62 id=62 data-nosnippet>62</a>        cutoff_hz: <span class="prelude-val">None</span>,
-<a href=#63 id=63 data-nosnippet>63</a>        cutoff_ratio: <span class="prelude-val">None</span>,
-<a href=#64 id=64 data-nosnippet>64</a>        real_bit_depth: <span class="prelude-val">None</span>,
-<a href=#65 id=65 data-nosnippet>65</a>        bit_depth_evidence: <span class="prelude-val">None</span>,
-<a href=#66 id=66 data-nosnippet>66</a>        lattice_score: <span class="prelude-val">None</span>,
-<a href=#67 id=67 data-nosnippet>67</a>        fake_stereo: <span class="prelude-val">None</span>,
-<a href=#68 id=68 data-nosnippet>68</a>        phase_correlation: <span class="prelude-val">None</span>,
-<a href=#69 id=69 data-nosnippet>69</a>        phase_inverted: <span class="prelude-val">None</span>,
-<a href=#70 id=70 data-nosnippet>70</a>        stereo_balance: <span class="prelude-val">None</span>,
-<a href=#71 id=71 data-nosnippet>71</a>        high_frequency_stereo: <span class="prelude-val">None</span>,
-<a href=#72 id=72 data-nosnippet>72</a>        dc_offset: <span class="prelude-val">None</span>,
-<a href=#73 id=73 data-nosnippet>73</a>        local_phase: <span class="prelude-val">None</span>,
-<a href=#74 id=74 data-nosnippet>74</a>        badge: <span class="prelude-val">None</span>,
-<a href=#75 id=75 data-nosnippet>75</a>        clipping: ClippingInfo::unmeasured(),
-<a href=#76 id=76 data-nosnippet>76</a>        dr_db: <span class="prelude-val">None</span>,
-<a href=#77 id=77 data-nosnippet>77</a>        integrated_lufs: <span class="prelude-val">None</span>,
-<a href=#78 id=78 data-nosnippet>78</a>        loudness_peaks: <span class="prelude-val">None</span>,
-<a href=#79 id=79 data-nosnippet>79</a>        loudness_range_lu: <span class="prelude-val">None</span>,
-<a href=#80 id=80 data-nosnippet>80</a>        discontinuities: <span class="prelude-val">None</span>,
-<a href=#81 id=81 data-nosnippet>81</a>        flac_md5: <span class="prelude-val">None</span>,
-<a href=#82 id=82 data-nosnippet>82</a>        <span class="comment">// Computed here, beside `size_bytes` and `modified_unix`, and for the
-<a href=#83 id=83 data-nosnippet>83</a>        // same reason: it describes the file as an object rather than the
-<a href=#84 id=84 data-nosnippet>84</a>        // audio inside it, so a track that fails to decode still gets an
-<a href=#85 id=85 data-nosnippet>85</a>        // honest fingerprint. One extra read of the file — negligible next to
-<a href=#86 id=86 data-nosnippet>86</a>        // the spectral analysis and the lattice sweep that follow.
-<a href=#87 id=87 data-nosnippet>87</a>        </span>file_md5: digest.as_ref().map(|d| d.md5.clone()),
-<a href=#88 id=88 data-nosnippet>88</a>        file_crc32: digest.as_ref().map(|d| d.crc32.clone()),
-<a href=#89 id=89 data-nosnippet>89</a>        error,
-<a href=#90 id=90 data-nosnippet>90</a>    }
-<a href=#91 id=91 data-nosnippet>91</a>}
-<a href=#92 id=92 data-nosnippet>92</a>
-<a href=#93 id=93 data-nosnippet>93</a><span class="doccomment">/// Average bitrate in kbps from the file's own size and duration — see
-<a href=#94 id=94 data-nosnippet>94</a>/// [`FileAnalysis::bitrate_kbps`] for why this (not a codec-reported figure)
-<a href=#95 id=95 data-nosnippet>95</a>/// is what's shown.
-<a href=#96 id=96 data-nosnippet>96</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>bitrate_kbps(size_bytes: u64, duration_secs: f64) -&gt; <span class="prelude-ty">Option</span>&lt;u32&gt; {
-<a href=#97 id=97 data-nosnippet>97</a>    <span class="kw">if </span>duration_secs &lt;= <span class="number">0.0 </span>{
-<a href=#98 id=98 data-nosnippet>98</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#99 id=99 data-nosnippet>99</a>    }
-<a href=#100 id=100 data-nosnippet>100</a>    <span class="kw">let </span>kbps = (size_bytes <span class="kw">as </span>f64 * <span class="number">8.0</span>) / duration_secs / <span class="number">1000.0</span>;
-<a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">if </span>kbps.is_finite() &amp;&amp; kbps &gt;= <span class="number">0.0 </span>{
-<a href=#102 id=102 data-nosnippet>102</a>        <span class="prelude-val">Some</span>(kbps.round() <span class="kw">as </span>u32)
-<a href=#103 id=103 data-nosnippet>103</a>    } <span class="kw">else </span>{
-<a href=#104 id=104 data-nosnippet>104</a>        <span class="prelude-val">None
-<a href=#105 id=105 data-nosnippet>105</a>    </span>}
-<a href=#106 id=106 data-nosnippet>106</a>}
-<a href=#107 id=107 data-nosnippet>107</a>
-<a href=#108 id=108 data-nosnippet>108</a><span class="attr">#[cfg(test)]
-<a href=#109 id=109 data-nosnippet>109</a>#[path = <span class="string">"../../tests/unit/pipeline/record.rs"</span>]
-<a href=#110 id=110 data-nosnippet>110</a></span><span class="kw">mod </span>tests;
+<a href=#60 id=60 data-nosnippet>60</a>        </span>lossy_bandwidth_checked: <span class="bool-val">false</span>,
+<a href=#61 id=61 data-nosnippet>61</a>        lossy_bandwidth_hint: <span class="prelude-val">None</span>,
+<a href=#62 id=62 data-nosnippet>62</a>        modified_unix: modified.map(|(seconds, <span class="kw">_</span>)| seconds),
+<a href=#63 id=63 data-nosnippet>63</a>        modified_subsec_nanos: modified.map(|(<span class="kw">_</span>, nanos)| nanos),
+<a href=#64 id=64 data-nosnippet>64</a>        detections: Detections::not_analyzed(),
+<a href=#65 id=65 data-nosnippet>65</a>        cutoff_hz: <span class="prelude-val">None</span>,
+<a href=#66 id=66 data-nosnippet>66</a>        cutoff_ratio: <span class="prelude-val">None</span>,
+<a href=#67 id=67 data-nosnippet>67</a>        real_bit_depth: <span class="prelude-val">None</span>,
+<a href=#68 id=68 data-nosnippet>68</a>        bit_depth_evidence: <span class="prelude-val">None</span>,
+<a href=#69 id=69 data-nosnippet>69</a>        lattice_score: <span class="prelude-val">None</span>,
+<a href=#70 id=70 data-nosnippet>70</a>        fake_stereo: <span class="prelude-val">None</span>,
+<a href=#71 id=71 data-nosnippet>71</a>        phase_correlation: <span class="prelude-val">None</span>,
+<a href=#72 id=72 data-nosnippet>72</a>        phase_inverted: <span class="prelude-val">None</span>,
+<a href=#73 id=73 data-nosnippet>73</a>        stereo_balance: <span class="prelude-val">None</span>,
+<a href=#74 id=74 data-nosnippet>74</a>        high_frequency_stereo: <span class="prelude-val">None</span>,
+<a href=#75 id=75 data-nosnippet>75</a>        dc_offset: <span class="prelude-val">None</span>,
+<a href=#76 id=76 data-nosnippet>76</a>        local_phase: <span class="prelude-val">None</span>,
+<a href=#77 id=77 data-nosnippet>77</a>        badge: <span class="prelude-val">None</span>,
+<a href=#78 id=78 data-nosnippet>78</a>        clipping: ClippingInfo::unmeasured(),
+<a href=#79 id=79 data-nosnippet>79</a>        dr_db: <span class="prelude-val">None</span>,
+<a href=#80 id=80 data-nosnippet>80</a>        integrated_lufs: <span class="prelude-val">None</span>,
+<a href=#81 id=81 data-nosnippet>81</a>        loudness_peaks: <span class="prelude-val">None</span>,
+<a href=#82 id=82 data-nosnippet>82</a>        loudness_range_lu: <span class="prelude-val">None</span>,
+<a href=#83 id=83 data-nosnippet>83</a>        discontinuities: <span class="prelude-val">None</span>,
+<a href=#84 id=84 data-nosnippet>84</a>        flac_md5: <span class="prelude-val">None</span>,
+<a href=#85 id=85 data-nosnippet>85</a>        <span class="comment">// Computed here, beside `size_bytes` and `modified_unix`, and for the
+<a href=#86 id=86 data-nosnippet>86</a>        // same reason: it describes the file as an object rather than the
+<a href=#87 id=87 data-nosnippet>87</a>        // audio inside it, so a track that fails to decode still gets an
+<a href=#88 id=88 data-nosnippet>88</a>        // honest fingerprint. One extra read of the file — negligible next to
+<a href=#89 id=89 data-nosnippet>89</a>        // the spectral analysis and the lattice sweep that follow.
+<a href=#90 id=90 data-nosnippet>90</a>        </span>file_md5: digest.as_ref().map(|d| d.md5.clone()),
+<a href=#91 id=91 data-nosnippet>91</a>        file_crc32: digest.as_ref().map(|d| d.crc32.clone()),
+<a href=#92 id=92 data-nosnippet>92</a>        error,
+<a href=#93 id=93 data-nosnippet>93</a>    };
+<a href=#94 id=94 data-nosnippet>94</a>    (result, meta)
+<a href=#95 id=95 data-nosnippet>95</a>}
+<a href=#96 id=96 data-nosnippet>96</a>
+<a href=#97 id=97 data-nosnippet>97</a><span class="doccomment">/// Average bitrate in kbps from the file's own size and duration — see
+<a href=#98 id=98 data-nosnippet>98</a>/// [`FileAnalysis::bitrate_kbps`] for why this (not a codec-reported figure)
+<a href=#99 id=99 data-nosnippet>99</a>/// is what's shown.
+<a href=#100 id=100 data-nosnippet>100</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>bitrate_kbps(size_bytes: u64, duration_secs: f64) -&gt; <span class="prelude-ty">Option</span>&lt;u32&gt; {
+<a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">if </span>duration_secs &lt;= <span class="number">0.0 </span>{
+<a href=#102 id=102 data-nosnippet>102</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#103 id=103 data-nosnippet>103</a>    }
+<a href=#104 id=104 data-nosnippet>104</a>    <span class="kw">let </span>kbps = (size_bytes <span class="kw">as </span>f64 * <span class="number">8.0</span>) / duration_secs / <span class="number">1000.0</span>;
+<a href=#105 id=105 data-nosnippet>105</a>    <span class="kw">if </span>kbps.is_finite() &amp;&amp; kbps &gt;= <span class="number">0.0 </span>{
+<a href=#106 id=106 data-nosnippet>106</a>        <span class="prelude-val">Some</span>(kbps.round() <span class="kw">as </span>u32)
+<a href=#107 id=107 data-nosnippet>107</a>    } <span class="kw">else </span>{
+<a href=#108 id=108 data-nosnippet>108</a>        <span class="prelude-val">None
+<a href=#109 id=109 data-nosnippet>109</a>    </span>}
+<a href=#110 id=110 data-nosnippet>110</a>}
+<a href=#111 id=111 data-nosnippet>111</a>
+<a href=#112 id=112 data-nosnippet>112</a><span class="attr">#[cfg(test)]
+<a href=#113 id=113 data-nosnippet>113</a>#[path = <span class="string">"../../tests/unit/pipeline/record.rs"</span>]
+<a href=#114 id=114 data-nosnippet>114</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

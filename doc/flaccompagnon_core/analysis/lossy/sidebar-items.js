@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["supports_bandwidth_check"],"struct":["BandwidthHint"]};

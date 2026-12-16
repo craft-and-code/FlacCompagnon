@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["album_folder","analyze"]};
+window.SIDEBAR_ITEMS = {"fn":["album_folder","analyze","can_measure","measure"]};
