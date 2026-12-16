@@ -153,6 +153,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
             <Progress
               label={props.app.analysis.progressLabel}
               percent={props.app.analysis.progressPercent}
+              measuringAlbum={props.app.analysis.measuringAlbum}
               cancelDisabled={props.app.analysis.cancelling}
               onCancel={props.app.analysis.canCancel ? props.app.analysis.cancelTask : undefined}
             />

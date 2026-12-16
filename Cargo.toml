@@ -35,3 +35,11 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.flaccompagnon-spectrogram]
 opt-level = 3
+
+# The second pass streams each album through the shared decoder and R128 meter.
+[profile.dev.package.aede-audio]
+opt-level = 3
+[profile.dev.package.aede-dsp]
+opt-level = 3
+[profile.dev.package.ebur128]
+opt-level = 3

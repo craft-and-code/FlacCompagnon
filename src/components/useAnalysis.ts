@@ -39,6 +39,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
   const [loadedFromReport, setLoadedFromReport] = createSignal(false);
   const [reportPath, setReportPath] = createSignal<string | null>(null);
   const [previewingResults, setPreviewingResults] = createSignal(false);
+  const [measuringAlbum, setMeasuringAlbum] = createSignal(false);
   const [importError, setImportError] = createSignal<string | null>(null);
   const showImportError = (error: unknown) =>
     setImportError(error instanceof Error ? error.message : String(error));
@@ -79,19 +80,12 @@ export function useAnalysis(props: UseAnalysisArgs) {
     settle(() => {
       setTask(null);
       setPreviewingResults(false);
+      setMeasuringAlbum(false);
     });
   const updateProgress = (p: Progress, source: ProgressTask) => {
     if (task() !== source) return;
     const analyzing = source === "analysis";
-    if (analyzing && previewingResults() && p.current < p.total) return;
-    // The analysis worker publishes the album pass after the track count is complete.
-    if (analyzing && p.current >= p.total) {
-      batch(() => {
-        setProgressLabel(p.file ? "Measuring album loudness…" : "Preparing results…");
-        setProgressPercent(null);
-      });
-      return;
-    }
+    if (analyzing && (previewingResults() || measuringAlbum())) return;
     const verb = analyzing ? "Analyzing" : "Rendering";
     const complete = Math.min(p.current, p.total);
     const position = p.file ? Math.min(complete + 1, p.total) : complete;
@@ -117,7 +111,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     startTask("analysis", "Analyzing…");
     const previous = report();
     const nextTargets = [...new Set([...targets(), ...paths])];
-    let acceptsPreview = true;
+    let acceptsUpdates = true;
     const publish = (update: AnalysisPreview) => {
       const merged = mergeAnalysisReport(previous, update);
       if (update.report.files.length || Object.keys(update.album_updates).length > 0) {
@@ -131,23 +125,45 @@ export function useAnalysis(props: UseAnalysisArgs) {
       return merged;
     };
     try {
-      const result = await api.analyzePaths(paths, previous?.files ?? [], (preview) => {
-        if (!acceptsPreview || (!preview.report.files.length && !previous?.files.length)) return;
+      const result = await api.analyzePaths(paths, previous?.files ?? [], (update) => {
+        if (!acceptsUpdates) return;
         batch(() => {
-          publish(preview);
-          setPreviewingResults(true);
-          setKeepResultsWhileBusy(true);
-          setProgressLabel("Measuring album loudness…");
-          setProgressPercent(null);
+          switch (update.kind) {
+            case "tracks_ready":
+              if (update.report.files.length || previous?.files.length) {
+                publish(update);
+                setPreviewingResults(true);
+                setKeepResultsWhileBusy(true);
+                setProgressLabel("Preparing results…");
+                setProgressPercent(null);
+              }
+              break;
+            case "album_progress": {
+              setMeasuringAlbum(true);
+              const name = update.album ? ` — ${update.album}` : "";
+              setProgressLabel(`Measuring album loudness ${update.position}/${update.total}${name}`);
+              setProgressPercent(null);
+              break;
+            }
+            case "finalizing":
+              setMeasuringAlbum(false);
+              setProgressLabel("Preparing results…");
+              setProgressPercent(null);
+              break;
+          }
         });
       });
-      acceptsPreview = false;
+      acceptsUpdates = false;
       const { added, refreshed, report: merged } = publish(result);
       const completed = result.report.files.length;
       const count = `${completed} ${completed === 1 ? "file" : "files"}`;
       if (result.cancelled) {
         props.onToast(
-          completed ? `Analysis cancelled — kept ${count} from this scan.` : "Analysis cancelled.",
+          measuringAlbum()
+            ? "Album loudness skipped. Analyzed tracks are still in the list."
+            : completed
+              ? `Analysis cancelled — kept ${count} from this scan.`
+              : "Analysis cancelled.",
         );
       } else if (refreshed.length) {
         props.onToast(
@@ -163,7 +179,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     } catch (e) {
       showImportError(e);
     } finally {
-      acceptsPreview = false;
+      acceptsUpdates = false;
       await finishTask();
     }
   };
@@ -290,6 +306,9 @@ export function useAnalysis(props: UseAnalysisArgs) {
     },
     get importError() {
       return importError();
+    },
+    get measuringAlbum() {
+      return measuringAlbum();
     },
     get progressLabel() {
       return cancelling() ? "Cancelling…" : progressLabel();

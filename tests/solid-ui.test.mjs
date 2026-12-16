@@ -80,7 +80,7 @@ const native = {
     calls.push([command, args]);
     switch (command) {
       case "analyze_paths": {
-        if (analysisPreview) args.onTracksReady?.onmessage(analysisPreview);
+        if (analysisPreview) args.onUpdate.onmessage({ kind: "tracks_ready", ...analysisPreview });
         await analysisGate;
         if (analysisResult instanceof Error) throw analysisResult;
         const listed = new Set((args.listed ?? []).map((file) => file.path));
@@ -337,12 +337,8 @@ test("native drop replaces the file progress bar with finalization and then the 
     );
     assert.equal(root.querySelector(".progress-bar").style.width, "93%");
 
-    emitProgress(14, "Album loudness");
-    assert.equal(root.querySelector(".progress-bar"), null);
-    assert.equal(root.querySelector("#progress-text").textContent, "Measuring album loudness…");
-    assert.ok(button("Cancel"), "album measurement can still be cancelled");
-
-    emitProgress(14, "");
+    const updates = calls.find(([name]) => name === "analyze_paths")[1].onUpdate;
+    updates.onmessage({ kind: "finalizing" });
     assert.equal(root.querySelector(".progress-bar"), null);
     assert.equal(root.querySelector("#progress-text").textContent, "Preparing results…");
     assert.equal(root.querySelectorAll("tr[data-path]").length, 0);
@@ -370,13 +366,47 @@ test("an album import shows completed tracks before album loudness finishes", as
     await drop(["/fixture"]);
     assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
     assert.equal(root.querySelector(".progress-bar"), null);
-    assert.equal(root.querySelector("#progress-text").textContent, "Measuring album loudness…");
+    assert.equal(root.querySelector("#progress-text").textContent, "Preparing results…");
 
     finishAlbum();
     await tick();
     assert.equal(root.querySelector(".progress"), null);
     assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
     assert.match(root.querySelector(".toast").textContent, /Added 3 files/);
+  } finally {
+    finishAlbum();
+    dispose();
+    await tick();
+  }
+});
+
+test("album loudness shows the active album and can be skipped without losing tracks", async () => {
+  const dispose = await appFixture();
+  let finishAlbum;
+  analysisGate = new Promise((resolve) => (finishAlbum = resolve));
+  const previewReport = { root: "/fixture", files, has_flac: true };
+  analysisPreview = { report: previewReport, album_updates: {} };
+  try {
+    await drop(["/fixture"]);
+    const updates = calls.find(([name]) => name === "analyze_paths")[1].onUpdate;
+    updates.onmessage({ kind: "album_progress", position: 1, total: 2, album: "Album One" });
+    assert.match(root.querySelector("#progress-text").textContent, /1\/2.*Album One/);
+    assert.equal(root.querySelector(".progress .spinner"), null);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
+
+    updates.onmessage({ kind: "album_progress", position: 2, total: 2, album: "Album Two" });
+    assert.match(root.querySelector("#progress-text").textContent, /2\/2.*Album Two/);
+    click(button("Skip album loudness"));
+    assert.ok(calls.some(([name]) => name === "cancel_task"));
+    analysisResult = { ...analysisPreview, skipped: 0, cancelled: true };
+    finishAlbum();
+    await tick();
+    assert.equal(root.querySelector(".progress"), null);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
+    assert.match(root.querySelector(".toast").textContent, /Album loudness skipped/);
+
+    updates.onmessage({ kind: "album_progress", position: 2, total: 2, album: "Retired" });
+    assert.equal(root.querySelector(".progress"), null);
   } finally {
     finishAlbum();
     dispose();
@@ -416,7 +446,7 @@ test("retrying only album loudness keeps already analyzed tracks visible", async
     };
     await drop(["/fixture"]);
     assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
-    assert.equal(root.querySelector("#progress-text").textContent, "Measuring album loudness…");
+    assert.equal(root.querySelector("#progress-text").textContent, "Preparing results…");
 
     finishAlbum();
     await tick();

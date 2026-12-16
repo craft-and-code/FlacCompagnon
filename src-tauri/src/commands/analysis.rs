@@ -86,6 +86,19 @@ pub struct AnalysisPreview {
     album_updates: HashMap<String, Option<Value>>,
 }
 
+/// Updates sent to the frontend that owns this analysis request.
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AnalysisUpdate {
+    TracksReady(AnalysisPreview),
+    AlbumProgress {
+        position: usize,
+        total: usize,
+        album: String,
+    },
+    Finalizing,
+}
+
 fn analysis_paths(
     targets: &[String],
     listed: &HashMap<PathBuf, ListedEvidence>,
@@ -157,6 +170,7 @@ fn update_album_loudness(
     skipped: &[PathBuf],
     cancelled: &dyn Fn() -> bool,
     tracks_ready: impl FnOnce(&[FileAnalysis], &HashMap<String, Option<Value>>),
+    mut measuring_album: impl FnMut(usize, usize, &Path),
 ) -> HashMap<String, Option<Value>> {
     let mut albums = BTreeMap::<PathBuf, AlbumWork>::new();
     let mut fresh_rows = HashMap::new();
@@ -197,23 +211,32 @@ fn update_album_loudness(
         }
     }
     let pending = albums
-        .into_values()
-        .filter(|album| album.changed || (!cancelled() && !has_matching_album_proof(album)))
+        .into_iter()
+        .filter(|(_, album)| album.changed || (!cancelled() && !has_matching_album_proof(album)))
         .collect::<Vec<_>>();
     // Expire old evidence before the track preview so a changed album cannot
     // retain its previous proof if the measurement is later interrupted.
-    for album in &pending {
+    for (_, album) in &pending {
         for (path, _) in &album.previous {
             updates.insert(path.to_string_lossy().into_owned(), None);
         }
     }
-    if (!fresh.is_empty() || pending.iter().any(AlbumWork::can_measure)) && !cancelled() {
+    let measurable = pending
+        .iter()
+        .filter(|(_, album)| album.can_measure())
+        .count();
+    if (!fresh.is_empty() || measurable != 0) && !cancelled() {
         tracks_ready(fresh, &updates);
     }
-    for album in pending {
-        if cancelled() || !album.can_measure() {
-            continue;
+    for (index, (folder, album)) in pending
+        .into_iter()
+        .filter(|(_, album)| album.can_measure())
+        .enumerate()
+    {
+        if cancelled() {
+            break;
         }
+        measuring_album(index + 1, measurable, &folder);
         let paths = album.members.into_keys().collect::<Vec<_>>();
         let Ok(proof) = album_loudness::measure(&paths, [], cancelled) else {
             continue;
@@ -253,7 +276,7 @@ pub async fn analyze_paths(
     app: AppHandle,
     targets: Vec<String>,
     listed: Vec<ListedTrack>,
-    on_tracks_ready: Channel<AnalysisPreview>,
+    on_update: Channel<AnalysisUpdate>,
 ) -> Result<AnalysisBatch, String> {
     if targets.is_empty() {
         return Err("Nothing to analyze.".to_string());
@@ -298,16 +321,22 @@ pub async fn analyze_paths(
             &skipped,
             &cancelled,
             |tracks, updates| {
-                let _ = on_tracks_ready.send(AnalysisPreview {
+                let _ = on_update.send(AnalysisUpdate::TracksReady(AnalysisPreview {
                     report: core::folder_report(Path::new(&root), tracks.to_vec()),
                     album_updates: updates.clone(),
+                }));
+            },
+            |position, total, folder| {
+                let _ = on_update.send(AnalysisUpdate::AlbumProgress {
+                    position,
+                    total,
+                    album: file_name(folder),
                 });
-                progress(total, "Album loudness".into());
             },
         );
         let cancelled = cancelled();
         if !cancelled {
-            progress(total, String::new());
+            let _ = on_update.send(AnalysisUpdate::Finalizing);
         }
         Ok(AnalysisBatch {
             report: core::folder_report(Path::new(&root), files),

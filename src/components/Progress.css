@@ -30,6 +30,16 @@
 }
 /* The cancel button is `.icon-btn` (IconButton, variant "close") — see
    IconButton.css. */
+.progress-skip-album {
+  align-self: center;
+  flex: none;
+  white-space: nowrap;
+}
+.progress-skip-album:disabled {
+  color: var(--muted);
+  cursor: default;
+  text-decoration: none;
+}
 .progress-track {
   margin-top: 8px;
   height: 8px;

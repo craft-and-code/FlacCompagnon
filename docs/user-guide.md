@@ -14,7 +14,7 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) and admitted APE files can al
 
 1. Open FlacCompagnon.
 2. Drop a folder or audio files on the large central area.
-3. The list shows the files and their findings as soon as the track analyses finish. A short status below the list shows when album loudness is still being measured. If the import fails, the reason stays visible and completed tracks already shown stay in the list.
+3. The list shows the files and their findings as soon as the track analyses finish. The status below the list names the album being measured and its position in the batch. **Skip album loudness** ends the remaining album measurement and keeps the track results. If the import fails, the reason stays visible and completed tracks already shown stay in the list.
 
 The **Add titles…** button also opens a folder picker. Use it when you prefer a file dialog to drag and drop.
 

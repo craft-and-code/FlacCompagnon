@@ -200,6 +200,11 @@ export interface AnalysisPreview {
   album_updates: Record<string, unknown>;
 }
 
+export type AnalysisUpdate =
+  | ({ kind: "tracks_ready" } & AnalysisPreview)
+  | { kind: "album_progress"; position: number; total: number; album: string }
+  | { kind: "finalizing" };
+
 export interface AnalysisBatch extends AnalysisPreview {
   skipped: number;
   cancelled: boolean;

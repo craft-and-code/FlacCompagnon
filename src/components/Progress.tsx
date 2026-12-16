@@ -9,21 +9,35 @@ export interface ProgressProps {
   percent: number | null;
   onCancel?: () => void;
   cancelDisabled: boolean;
+  measuringAlbum?: boolean;
 }
 export function Progress(props: ProgressProps) {
   return (
     <section class="progress">
       <div class="progress-label">
-        {props.percent === null && <span class="spinner" aria-hidden="true" />}
-        <span id="progress-text">{props.label}</span>
+        {props.percent === null && !props.measuringAlbum && <span class="spinner" aria-hidden="true" />}
+        <span id="progress-text" aria-live={props.measuringAlbum ? "polite" : undefined}>
+          {props.label}
+        </span>
         {props.onCancel && (
-          <IconButton
-            icon={<X size={14} strokeWidth={1.8} />}
-            title="Cancel"
-            variant="close"
-            disabled={props.cancelDisabled}
-            onClick={() => props.onCancel?.()}
-          />
+          props.measuringAlbum ? (
+            <button
+              type="button"
+              class="link-btn progress-skip-album"
+              disabled={props.cancelDisabled}
+              onClick={() => props.onCancel?.()}
+            >
+              Skip album loudness
+            </button>
+          ) : (
+            <IconButton
+              icon={<X size={14} strokeWidth={1.8} />}
+              title="Cancel"
+              variant="close"
+              disabled={props.cancelDisabled}
+              onClick={() => props.onCancel?.()}
+            />
+          )
         )}
       </div>
       {props.percent !== null && (

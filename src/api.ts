@@ -7,7 +7,7 @@ import { analysisWasRun } from "./format";
 import type {
   AddableTag,
   AnalysisBatch,
-  AnalysisPreview,
+  AnalysisUpdate,
   ConvertSettings,
   ConvertSource,
   ConvertSummary,
@@ -35,11 +35,11 @@ import type {
 export const analyzePaths = (
   targets: string[],
   files: FileAnalysis[],
-  onTracksReady: (preview: AnalysisPreview) => void,
+  onUpdate: (update: AnalysisUpdate) => void,
 ) =>
   invoke<AnalysisBatch>("analyze_paths", {
     targets,
-    onTracksReady: new Channel(onTracksReady),
+    onUpdate: new Channel(onUpdate),
     listed: files.map((file) => ({
       path: file.path,
       size_bytes: file.size_bytes,
