@@ -20,7 +20,7 @@ Le bouton **Add titles…** permet aussi de choisir un dossier dans le sélecteu
 
 Cliquez sur **Cancel** pour interrompre une analyse, y compris pendant le parcours des dossiers. Les résultats déjà terminés sont conservés. Ajoutez de nouveau le même dossier pour analyser les pistes restantes, nouvelles ou modifiées. FlacCompagnon réutilise un résultat si la taille du fichier et son horodatage complet correspondent. Un ancien rapport qui ne conserve que les secondes reste lisible et ses pistes sont réanalysées à leur ajout. Pour forcer une nouvelle analyse, retirez d’abord la ligne de la piste. Si un fichier change pendant son analyse, la ligne signale la modification. Ajoutez de nouveau le fichier une fois la modification terminée.
 
-Chaque ligne représente une piste. Les colonnes visibles décrivent par exemple le format, la fréquence d’échantillonnage, le nombre de bits, une éventuelle détection et les mesures de niveau. Un résultat attire votre attention sur une caractéristique mesurée ; il ne remplace pas l’écoute.
+Chaque ligne représente une piste. Les colonnes visibles décrivent par exemple le format, la fréquence d’échantillonnage, le nombre de bits, une éventuelle détection et les mesures de niveau. Un résultat attire votre attention sur une caractéristique mesurée ; il ne remplace pas l’écoute. **Folder** et **Path** indiquent où se trouve chaque piste, ce qui aide quand la liste réunit plusieurs dossiers ; survolez-les pour voir le dossier complet.
 
 > **Repère à l’écran :** utilisez la petite loupe d’une ligne pour retrouver le fichier dans le Finder ou l’Explorateur. Le bouton de lecture voisin lance directement cette piste.
 

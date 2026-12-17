@@ -29,6 +29,8 @@ import {
   fmtDuration,
   fmtModified,
   fmtSize,
+  folderName,
+  parentDir,
 } from "../format";
 import type { FileAnalysis, TagSet } from "../types";
 import { DcOffsetCell } from "./DcOffsetCell";
@@ -89,7 +91,9 @@ export type ColumnKey =
   | "year"
   | "genre"
   | "encoder"
-  | "md5";
+  | "md5"
+  | "folder"
+  | "path";
 export interface ColumnDef {
   key: ColumnKey;
   label: string;
@@ -387,6 +391,32 @@ const columns: ColumnDef[] = [
     label: "Encoder",
     defaultVisible: false,
     render: (_f, t) => tagCell(t?.encoder),
+  },
+  // Where each file lives, for lists gathered from several folders. The full
+  // folder is the tooltip of both, since a long one is cut to the column.
+  {
+    key: "folder",
+    label: "Folder",
+    sort: "folder",
+    defaultVisible: true,
+    initialAfter: "encoder",
+    render: (f) => (
+      <td class="c-path" title={parentDir(f.path)}>
+        {folderName(f.path) || "—"}
+      </td>
+    ),
+  },
+  {
+    key: "path",
+    label: "Path",
+    sort: "path",
+    defaultVisible: true,
+    initialAfter: "folder",
+    render: (f) => (
+      <td class="c-path c-path-full" title={parentDir(f.path)}>
+        {parentDir(f.path) || "—"}
+      </td>
+    ),
   },
   {
     key: "md5",

@@ -376,3 +376,15 @@ thead th.col-drop-before {
 thead th.col-drop-after {
   box-shadow: inset -3px 0 0 var(--text);
 }
+
+/* Folder and Path cells: a deep folder must not stretch the table or wrap
+   into a second line; the full folder is in the cell's tooltip. */
+tbody td.c-path {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+tbody td.c-path-full {
+  max-width: 360px;
+  color: var(--muted);
+}
