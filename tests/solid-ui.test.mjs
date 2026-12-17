@@ -1615,6 +1615,32 @@ test("selection, mixed checkbox, tag drafts and discard confirmation remain reac
   }
 });
 
+test("the tag panel's View mode shows whole values without edit controls and is remembered", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector("tr[data-path] .fname"));
+    await tick();
+    click(button("View"));
+    await tick();
+    assert.equal(root.querySelector(".tag-field input"), null);
+    assert.ok(root.querySelector(".tag-panel-actions").hidden);
+    const title = [...root.querySelectorAll(".tag-values-row")].find((row) =>
+      row.querySelector("dt").textContent === "Title",
+    );
+    assert.match(title.textContent, /Original title/);
+    assert.ok([...root.querySelectorAll(".tag-values-row dt")].some((dt) => dt.textContent === "Path"));
+    assert.equal(localStorage.getItem("tagPanelMode"), "view");
+    click(button("Edit"));
+    await tick();
+    assert.ok(root.querySelector(".tag-field input"));
+    assert.equal(localStorage.getItem("tagPanelMode"), "edit");
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 const onlineAlbum = {
   source: "MusicBrainz",
   id: "00000000-0000-0000-0000-000000000001",

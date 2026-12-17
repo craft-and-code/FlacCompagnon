@@ -37,8 +37,9 @@ export interface CoverArtProps {
   /// CoverModal) rather than sharing this box's carousel state, since closing
   /// it shouldn't leave this box's mini-carousel wherever the lightbox ended.
   onOpenLightbox: (covers: CoverArtData[], index: number) => void;
-  /// Removes pictures of the selected type from every selected file.
-  onDelete: () => void;
+  /// Removes pictures of the selected type from every selected file. Absent
+  /// in the tag panel's read-only view, which then offers no delete button.
+  onDelete?: () => void;
   /// Extracts every distinct picture in `covers`, not just the one currently
   /// shown — a selection whose files don't all share the exact same image
   /// needs all of them written, or clicking through the carousel and
@@ -175,12 +176,14 @@ export function CoverArt(props: CoverArtProps) {
                 }
                 onClick={() => props.onExtract(props.covers)}
               />
-              <IconButton
-                icon={<Trash2 size={14} strokeWidth={1.6} />}
-                title={`Delete ${pictureTypeLabel(props.pictureType)} images`}
-                variant="danger-persistent"
-                onClick={props.onDelete}
-              />
+              {props.onDelete && (
+                <IconButton
+                  icon={<Trash2 size={14} strokeWidth={1.6} />}
+                  title={`Delete ${pictureTypeLabel(props.pictureType)} images`}
+                  variant="danger-persistent"
+                  onClick={() => props.onDelete?.()}
+                />
+              )}
             </>
           )}
           <select

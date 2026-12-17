@@ -13,8 +13,16 @@
   display: flex;
   width: max-content;
 }
-.tag-marquee-track:not(.tag-marquee-static) {
+.tag-marquee-track:not(.tag-marquee-static, .tag-marquee-bounce) {
   animation: tag-marquee-scroll 9s linear infinite;
+}
+/* One copy, out to its end and back; the duration comes from the distance
+   (MarqueeText.tsx), so long and short values move at the same speed. */
+.tag-marquee-bounce {
+  animation: tag-marquee-bounce 8s ease-in-out infinite;
+}
+.tag-marquee-bounce .tag-marquee-item {
+  padding-right: 0;
 }
 .tag-marquee-item {
   flex: none;
@@ -30,5 +38,25 @@
   }
   to {
     transform: translateX(-50%);
+  }
+}
+@keyframes tag-marquee-bounce {
+  0%,
+  20% {
+    transform: translateX(0);
+  }
+  50%,
+  70% {
+    transform: translateX(var(--marquee-shift));
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+/* A moving line is motion; with Reduce Motion on it stays at its start and
+   the full value remains in the tooltip. */
+@media (prefers-reduced-motion: reduce) {
+  .tag-marquee-track {
+    animation: none !important;
   }
 }
