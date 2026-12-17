@@ -513,6 +513,56 @@ test("native drop reports track progress until the results arrive", async () => 
   }
 });
 
+test("the analysis screen shows stages, workers, an estimate and verdicts as files finish", async () => {
+  const dispose = await appFixture({ fileCount: 3 });
+  let finishAnalysis;
+  analysisGate = new Promise((resolve) => (finishAnalysis = resolve));
+  const send = async (name, payload) => {
+    for (const listener of listeners.get(name) ?? []) listener({ payload });
+    await tick();
+  };
+  const status = {
+    phase: "analyzing",
+    root: "/fixture",
+    found: 4,
+    skipped: 1,
+    scan_ms: 800,
+    total: 3,
+    total_bytes: 3_000_000,
+    done: 0,
+    done_bytes: 0,
+    elapsed_ms: 1_000,
+    threads: 2,
+    active: [{ file: "Long mix.flac", stage: "transcoding_search", elapsed_ms: 4_200, size_bytes: 1_000_000 }],
+  };
+  try {
+    await drop(["/fixture"]);
+    await send("analyze://status", { ...status, phase: "scanning", active: [] });
+    assert.match(root.querySelector(".analysis-dashboard h2").textContent, /Scanning folders/);
+
+    await send("analyze://status", status);
+    const text = () => root.querySelector(".analysis-dashboard").textContent;
+    assert.match(text(), /Reusing earlier results/);
+    assert.match(text(), /Long mix\.flac.*Transcoding search/);
+    assert.match(text(), /estimating…/);
+    assert.match(text(), /found 4 audio files/);
+
+    await send("analyze://file", { file: { ...files[0], fake_stereo: true }, elapsed_ms: 1_500 });
+    await send("analyze://status", { ...status, done: 1, done_bytes: 1_000_000, elapsed_ms: 20_800 });
+    assert.match(text(), /less than a minute left/);
+    assert.match(text(), /Doubtful.*Identical stereo channels/);
+    assert.equal(root.querySelectorAll(".analysis-log-line").length, 4);
+
+    finishAnalysis();
+    await tick();
+    assert.equal(root.querySelector(".analysis-dashboard"), null);
+  } finally {
+    finishAnalysis();
+    dispose();
+    await tick();
+  }
+});
+
 test("import includes track LUFS in JSON and leaves album loudness to the menu", async () => {
   const dispose = await appFixture();
   try {
