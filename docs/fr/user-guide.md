@@ -50,6 +50,8 @@ Choisissez **Spectrogram** ou **Waveform**. Cliquez sur une alerte pour examiner
 
 **Load** indique si la sélection d’une ligne charge son spectrogramme. **Automatically** (par défaut) le lance dès que la sélection se stabilise. **On click** laisse l’aperçu vide avec un bouton **Load spectrogram**, ce qui évite des décodages quand vous parcourez une longue liste ; ouvrir **Full analysis** charge toujours la piste.
 
+**Full screen (F)**, à côté des boutons de zoom, affiche la vue actuelle du spectrogramme sans rien d’autre que les données : fond noir, axes fins en kHz et en temps avec des valeurs rondes, échelle en dB et une ligne d’informations sur le fichier. Le zoom, la palette et la ligne de coupure de la vue sont conservés. **F** ou **Échap** ramène à l’inspecteur.
+
 Utilisez **Marker** ou **Area** pour annoter le signal. **Save view** crée un PNG numéroté dans le dossier `spectrograms/` voisin. Ouvrez **Versions** puis **Resume** pour retrouver les réglages et les annotations. Les anciens PNG sans ces données restent consultables comme images.
 
 ### Mesurer le niveau sonore d’un album

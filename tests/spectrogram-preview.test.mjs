@@ -8,6 +8,7 @@ const bundled = await buildSolid({
   stdin: {
     contents: `export { previewStream } from "./src/inspection/previewStream";
     export * from "./src/inspection/spectrogramPrefs";
+    export { roundTicks } from "./src/inspection/RawSpectrogram";
     export { channels } from "@tauri-apps/api/core";`,
     resolveDir: process.cwd(),
   },
@@ -76,4 +77,11 @@ test("spectrogram modes default to Normal and automatic loading without storage"
   actual.setSpectrogramLoad("click");
   assert.equal(actual.spectrogramSpeed(), "fast");
   assert.equal(actual.spectrogramLoad(), "click");
+});
+
+test("the raw view labels its axes with round values", () => {
+  assert.deepEqual(actual.roundTicks(0, 22050, 8), [0, 5000, 10000, 15000, 20000]);
+  assert.deepEqual(actual.roundTicks(-115, 0, 6, [5, 10, 20, 30]), [-100, -80, -60, -40, -20, 0]);
+  assert.deepEqual(actual.roundTicks(0, 150, 8, [10, 15, 30, 60]), [0, 30, 60, 90, 120, 150]);
+  assert.deepEqual(actual.roundTicks(12.3, 12.9, 6), [12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9]);
 });

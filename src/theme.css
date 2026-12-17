@@ -37,6 +37,11 @@
   /* Ground of a pressed toggle button (see shared.css). */
   --selected: color-mix(in srgb, var(--accent) 12%, transparent);
   --drop-veil: var(--image-veil);
+  /* The raw full-screen spectrogram: pure black so the palette's darkest
+     step reads as silence, thin light-grey axes, nothing else. */
+  --raw-ground: #000;
+  --raw-ink: #d8d8d8;
+  --raw-faint: #888;
 }
 body {
   font-size: 14px;
