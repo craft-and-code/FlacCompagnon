@@ -29,6 +29,11 @@
   --transcoded: var(--error);
   --shadow: var(--overlay-shadow);
   --row-hover: var(--surface-raised);
+  /* Unfilled part of a progress, seek or volume bar. `--bg-elev2` sat at about
+     1.05:1 against the footer surface, so the bars' length was invisible
+     until they filled; this reads at about 2:1 without competing with the
+     accent fill (4.9:1). */
+  --track: #454c60;
   --drop-veil: var(--image-veil);
 }
 body {
