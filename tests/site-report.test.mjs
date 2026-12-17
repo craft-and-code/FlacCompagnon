@@ -77,6 +77,33 @@ test("invalid JSON, unsupported versions and malformed evidence preserve the dis
   }
 });
 
+test("website import preserves evidence from reports with the original transcoding verdicts", async () => {
+  const f = fixture();
+  const detection = (transcoding) => ({
+    upscaling: false,
+    upsampling: false,
+    transcoding,
+    detail: "Spectral analysis detail",
+    summary: "Clean",
+  });
+  await f.importer.open([file(envelope(
+    ["none", "detected", "suspected"].map((verdict) => ({
+      ...track(`${verdict}.flac`),
+      detections: detection(verdict),
+    })),
+  ))]);
+  assert.deepEqual(f.shown.map(({ source_data }) => source_data.detections.transcoding), [
+    false,
+    true,
+    undefined,
+  ]);
+  assert.equal(f.shown[2].source_data.detections.detail, "Spectral analysis detail");
+  const displayed = f.shown;
+  await f.importer.open([file(envelope([{ ...track(), detections: detection("unexpected") }]))]);
+  assert.equal(f.shown, displayed);
+  assert.ok(f.states.at(-1).error);
+});
+
 test("oversized or multiple dropped files are rejected before reading", async () => {
   const f = fixture();
   const unreadable = file("", {
