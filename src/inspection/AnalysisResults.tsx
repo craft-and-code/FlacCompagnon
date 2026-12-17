@@ -2,6 +2,7 @@ import { For, Show, type JSX } from "solid-js";
 import { ChevronRight, CircleCheck, TriangleAlert, CircleHelp } from "lucide-solid";
 import { analysisWasRun } from "../format";
 import type { TagSet } from "../types";
+import { missingChecks } from "./coverage";
 import { findings, type Track } from "./evidence";
 import { SourceQuality } from "./SourceQuality";
 import { useLanguage } from "./translation";
@@ -112,12 +113,8 @@ export function Verdict(props: { track: Track }) {
     (f.clipping?.true_peak_dbtp ?? 0) > 0
   )
     warnings.push(t("Peak above 0 dBTP", "Crête au-dessus de 0 dBTP"));
-  const incomplete =
-    f.error ||
-    f.detections?.summary !== "Clean" ||
-    !f.clipping ||
-    f.lattice_score == null ||
-    f.analyses_run != null;
+  const missing = missingChecks(f, t);
+  const incomplete = f.error || f.detections?.summary !== "Clean" || missing.length > 0;
   const title = f.error
     ? t("Analysis failed", "Échec de l’analyse")
     : warnings.length
@@ -135,19 +132,36 @@ export function Verdict(props: { track: Track }) {
         <CircleCheck size={32} />
       )}
       <div>
-        <h3>
+        <h3
+          title={
+            !f.error && !warnings.length && incomplete
+              ? t(
+                  "Nothing suspicious was found, but some checks gave no result, so this is not a full all-clear.",
+                  "Rien de suspect n’a été trouvé, mais certains contrôles n’ont pas donné de résultat : ce n’est donc pas un feu vert complet.",
+                )
+              : undefined
+          }
+        >
           {t("Analysis", "Analyse")} · {title}
         </h3>
         <p>
           {f.error ||
             warnings.join(" · ") ||
             (incomplete
-              ? t("Some checks are missing.", "Certains contrôles sont absents.")
+              ? t(
+                  "No problem found, but not every check gave a result:",
+                  "Aucun problème trouvé, mais tous les contrôles n’ont pas donné de résultat :",
+                )
               : t(
                   "No suspicious conversion or clipping reported.",
                   "Aucune conversion suspecte ni saturation signalée.",
                 ))}
         </p>
+        <Show when={!f.error && !warnings.length && missing.length}>
+          <ul class="inspect-verdict-missing">
+            <For each={missing}>{(reason) => <li>{reason}</li>}</For>
+          </ul>
+        </Show>
         <Show when={f.flac_md5?.state === "Match"}>
           <small>
             {t("FLAC checksum matched in the report.", "Signature FLAC conforme dans le rapport.")}
