@@ -16,6 +16,7 @@ import type {
   FileAnalysis,
   FolderReport,
   InspectionEnvelope,
+  InspectionLoudnessPoint,
   InspectionOverview,
   InspectionTransform,
   LookupCandidate,
@@ -164,8 +165,8 @@ export const listAddableTags = (path: string) =>
 // match the `playback://finished` event to the track that was actually
 // still playing when it fired (a fast stop+replay could otherwise let a
 // stale "finished" from the previous track trigger auto-advance).
-export const playTrack = (path: string, output?: PlaybackOutputSettings) =>
-  invoke<number>("play_track", { path, output });
+export const playTrack = (path: string, output?: PlaybackOutputSettings, startSeconds?: number) =>
+  invoke<number>("play_track", { path, output, ...(startSeconds == null ? {} : { startSeconds }) });
 export const playbackGain = () => invoke<PlaybackGain>("playback_gain");
 export const playbackProfile = (
   profile: string | null = null,
@@ -282,6 +283,8 @@ export const inspectionSpectrum = (id: number, request: InspectionTransform) =>
   invoke<ArrayBuffer>("inspection_spectrum", { id, request });
 export const inspectionWaveform = (id: number, start: number, end: number, channel: string, split: boolean) =>
   invoke<InspectionEnvelope[]>("inspection_waveform", { id, start, end, channel, split });
+export const inspectionLoudness = (id: number) =>
+  invoke<InspectionLoudnessPoint[]>("inspection_loudness", { id });
 export const inspectionVersions = (id: number, prefix: string) =>
   invoke<string[]>("inspection_versions", { id, prefix });
 export const inspectionImage = (id: number, prefix: string, name: string) =>

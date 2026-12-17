@@ -63,12 +63,12 @@ export function usePlayback(
     setActiveQueue(null);
     void api.stopPlayback().catch((error) => onToast()(String(error), "error"));
   };
-  const startTrack = async (path: string) => {
+  const startTrack = async (path: string, startSeconds?: number) => {
     const opening: NowPlaying = { path, requestId: null, transport: null };
     current.current = opening;
     setNowPlaying(opening);
     setPaused(false);
-    setPosition(0);
+    setPosition(startSeconds ?? 0);
     pending.current.clear();
     const settings = { ...outputRef.current };
     if (settings.profile_json) {
@@ -96,7 +96,7 @@ export function usePlayback(
     const result = await requests.current.run(async (isCurrent) => {
       await readiness.current.wait();
       if (!isCurrent()) throw new Error("Playback request was superseded.");
-      return api.playTrack(path, settings);
+      return api.playTrack(path, settings, startSeconds);
     });
     if (result.status === "superseded" || !result.isCurrent()) return;
     if (result.status === "success") {
@@ -117,9 +117,9 @@ export function usePlayback(
     await startTrack(path);
   };
   // A bounded inspection must not advance into the next song on natural completion.
-  const audition = async (path: string) => {
+  const audition = async (path: string, startSeconds?: number) => {
     setActiveQueue([path]);
-    await startTrack(path);
+    await startTrack(path, startSeconds);
   };
   const togglePlay = (path: string) => {
     if (current.current?.path === path) {

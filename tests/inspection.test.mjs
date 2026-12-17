@@ -4,7 +4,7 @@ import { loadSolid } from "./solid-build.mjs";
 import { JSDOM } from "jsdom";
 import { loadTypeScript } from "./load-typescript.mjs";
 
-const { pan, windowAt, position, frequency } = await loadTypeScript(
+const { pan, windowAt, position, frequency, timeAt, timeFraction, visibleEvent } = await loadTypeScript(
   new URL("../src/inspection/geometry.ts", import.meta.url),
 );
 
@@ -62,6 +62,14 @@ test("a marker stays at its frequency when switching scales and zoom", () => {
       assert.ok(Math.abs(frequency(position(hz, band, log), band, log) - hz) < 1e-6);
     }
   }
+});
+
+test("an event remains shaded when its onset is left of the zoomed viewport", () => {
+  const span = { start: 5, end: 9 };
+  assert.deepEqual(visibleEvent(span, 4, 2), { first: -0.25, left: 0, right: 0.25 });
+  assert.equal(visibleEvent(span, 4), undefined);
+  assert.equal(visibleEvent(span, 10), undefined);
+  assert.equal(timeAt(timeFraction(7, span), span), 7);
 });
 
 const { spectrum, locate, envelope } = await loadTypeScript(
@@ -251,6 +259,58 @@ test("the overview handles off-centre pointer capture, cancellation, taps and ke
   window.close();
 });
 
+test("loudness loads on demand and a chart click plays at the zoomed source time", async () => {
+  const { window } = new JSDOM("<div id='root'></div>");
+  for (const key of ["window", "document", "Node", "Element", "HTMLElement", "getComputedStyle"])
+    globalThis[key] = window[key];
+  const previousObserver = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+  const { mount } = await loadSolid(
+    `
+    import {createSignal,createComponent} from "solid-js";
+    import {render} from "solid-js/web";
+    import {LoudnessPlot} from "./src/inspection/LoudnessPlot.tsx";
+    export function mount(root,load,playFrom){
+      const [span,zoom]=createSignal({start:0,end:40});
+      const dispose=render(()=>createComponent(LoudnessPlot,{
+        load,playFrom,get span(){return span()},events:[],cursor:25
+      }),root);
+      return {dispose,zoom};
+    }
+  `,
+    {},
+    "dom",
+  );
+  let loads = 0;
+  const played = [];
+  const { dispose, zoom } = mount(document.getElementById("root"), async () => {
+    loads++;
+    return [{ time: 25, momentary: -18, shortTerm: -20 }];
+  }, (at) => played.push(at));
+  const toggle = document.querySelector("[aria-expanded]");
+  try {
+    assert.equal(loads, 0);
+    toggle.click();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(toggle.getAttribute("aria-expanded"), "true");
+    const surface = document.querySelector('[aria-label="Play from the loudness chart"]');
+    surface.querySelector("canvas").getBoundingClientRect = () => ({ left: 10, width: 100 });
+    zoom({start: 20, end: 30});
+    surface.dispatchEvent(new window.MouseEvent("click", {bubbles: true, clientX: 80, detail: 1}));
+    surface.click();
+    assert.deepEqual(played, [27, 25]);
+    toggle.click();
+    assert.equal(toggle.getAttribute("aria-expanded"), "false");
+    toggle.click();
+    assert.equal(loads, 1);
+    assert.match(document.body.textContent, /400 ms · -18\.0 LUFS/);
+  } finally {
+    dispose();
+    window.close();
+    globalThis.ResizeObserver = previousObserver;
+  }
+});
+
 test("area editor precedes the note list and deleting an earlier note preserves the active edit", async () => {
   const { window } = new JSDOM("<div id='root'></div>");
   for (const key of ["window", "document", "Node", "Element", "HTMLElement", "getComputedStyle"])
@@ -357,5 +417,51 @@ test("browser seeking keeps the current play intent through rapid inputs and res
     dispose();
     [globalThis.AudioContext, globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] =
       old;
+  }
+});
+
+test("starting inspection playback at a chart cue opens at that time and tracks the first transport", async () => {
+  const { setup } = await loadSolid(
+    `
+    import {createRoot, createSignal} from "solid-js";
+    import {useNativeListen} from "./src/inspection/useNativeListen.ts";
+    export const setup = () => createRoot(dispose => {
+      const [transport, setTransport] = createSignal(null);
+      const [position, setPosition] = createSignal(0);
+      const calls = [];
+      let onEnd;
+      const playback = {
+        get nowPlaying(){ return transport(); },
+        get position(){ return position(); },
+        paused: false,
+        audition(path, time){
+          calls.push(["open", path, time]);
+          setPosition(time ?? 0);
+          setTransport({path, transport: null});
+        },
+        seek(time){ calls.push(["seek", time]); setPosition(time); },
+        stopIfPlaying(path){ calls.push(["stop", path]); setTransport(null); },
+        observeEnd(listener){ onEnd = listener; return () => {}; },
+      };
+      const player = useNativeListen(playback, "track.flac", 0);
+      return {dispose, player, setPosition, calls, opened(){
+        setTransport({path: "track.flac", transport: {mode: "pcm"}});
+      }, finished(){ return onEnd("track.flac"); }};
+    });
+    `,
+    {},
+    "dom",
+  );
+  const session = setup();
+  try {
+    session.player.play({ start: 5, end: 15 }, 8);
+    session.opened();
+    session.setPosition(9);
+    assert.deepEqual(session.calls, [["open", "track.flac", 8]]);
+    assert.equal(session.player.cursor(), 9);
+    assert.equal(session.finished(), true);
+    assert.deepEqual(session.calls.at(-1), ["stop", "track.flac"]);
+  } finally {
+    session.dispose();
   }
 });

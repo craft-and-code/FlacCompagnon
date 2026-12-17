@@ -2,6 +2,23 @@ export type Span = { start: number; end: number };
 export type Band = { low: number; high: number };
 export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
+export function timeFraction(time: number, span: Span) {
+  return (time - span.start) / (span.end - span.start);
+}
+
+export function timeAt(fraction: number, span: Span) {
+  return span.start + fraction * (span.end - span.start);
+}
+
+/** Keep the visible part of an event even when its onset is left of the viewport. */
+export function visibleEvent(span: Span, time?: number, length = 0) {
+  if (time == null || !Number.isFinite(time)) return;
+  const first = timeFraction(time, span);
+  const last = timeFraction(time + length, span);
+  if (first > 1 || last < 0) return;
+  return { first, left: Math.max(0, first), right: Math.min(1, last) };
+}
+
 /** Keep the same duration even if the pointer leaves either edge. */
 export function windowAt(center: number, width: number, duration: number): Span {
   const size = clamp(width, Math.min(0.004, duration), duration);

@@ -12,7 +12,7 @@ export function useNativeListen(playback: Playback, path: string, initial: numbe
   const mine = () => playback.nowPlaying?.path === path;
   const ready = () => mine() && !!playback.nowPlaying?.transport;
   const playing = () => mine() && !playback.paused;
-  let opening = false;
+  let openingAt: number | undefined;
   let selection: Span | undefined;
   function seek(time: number, span?: Span) {
     setCue(time);
@@ -21,47 +21,52 @@ export function useNativeListen(playback: Playback, path: string, initial: numbe
   }
   function stop() {
     selection = undefined;
-    opening = false;
+    openingAt = undefined;
     if (!playing()) return;
     if (ready()) void playback.togglePause();
     else playback.stopIfPlaying(path);
   }
-  function play(span: Span) {
-    const from = cue() >= span.start && cue() < span.end ? cue() : span.start;
+  function play(span: Span, at = cue()) {
+    const from = at >= span.start && at < span.end ? at : span.start;
     selection = span;
     setCue(from);
     if (ready()) {
       playback.seek(from);
       if (playback.paused) void playback.togglePause();
     } else {
-      opening = true;
-      void playback.audition(path);
+      openingAt = from;
+      void playback.audition(path, from);
     }
   }
   onCleanup(
     playback.observeEnd((ended) => {
       if (ended !== path || !selection) return false;
-      setCue(selection.start);
-      if (!loop()) return false;
-      opening = true;
-      void playback.audition(path);
+      const start = selection.start;
+      setCue(start);
+      if (loop()) {
+        openingAt = start;
+        void playback.audition(path, start);
+      } else playback.stopIfPlaying(path);
       return true;
     }),
   );
   createEffect(() => {
     if (!mine()) {
       selection = undefined;
-      opening = false;
+      openingAt = undefined;
       return;
     }
     if (!ready()) return;
-    if (opening) {
-      opening = false;
-      const start = untrack(cue);
-      if (start > 0) playback.seek(start);
-      return;
-    }
     const position = playback.position;
+    if (openingAt !== undefined) {
+      const pendingCue = untrack(cue);
+      const openedAt = openingAt;
+      openingAt = undefined;
+      if (pendingCue !== openedAt) {
+        playback.seek(pendingCue);
+        return;
+      }
+    }
     if (!playback.paused && selection && position >= selection.end) {
       const start = selection.start;
       if (!loop()) stop();

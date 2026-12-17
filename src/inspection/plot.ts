@@ -1,5 +1,6 @@
-import { clamp, frequency, hz, position, seconds } from "./geometry";
-import type { Options, Snapshot, Spectrum, Summary } from "./model";
+import { clamp, frequency, hz, position, seconds, visibleEvent, type Span } from "./geometry";
+import type { Finding } from "./evidence";
+import type { Channel, Options, Snapshot, Spectrum, Summary } from "./model";
 
 // Signal intensity lookup tables are data palettes, independent of status colours.
 const ramps: Record<Options["palette"], string[]> = {
@@ -57,6 +58,32 @@ export function canvasFrame(canvas: HTMLCanvasElement) {
   return { ctx, w, h, text, line, color };
 }
 type Frame = ReturnType<typeof canvasFrame>;
+
+export function drawEvents(frame: Frame, span: Span, events: Finding[], channel: Channel = "mix") {
+  const { w, h, line, color, text, ctx } = frame;
+  for (const event of events) {
+    if (channel !== "mix" && event.channel && event.channel !== (channel === "left" ? 1 : 2))
+      continue;
+    const region = visibleEvent(span, event.time, event.length);
+    if (!region) continue;
+    const left = w * region.left;
+    const ink = color(event.warning ? "warning" : "accent");
+    if (event.length) {
+      ctx.fillStyle = ink;
+      ctx.globalAlpha = 0.16;
+      ctx.fillRect(left, 0, w * (region.right - region.left), h);
+      ctx.globalAlpha = 1;
+    }
+    if (region.first >= 0) line(left, 0, left, h, ink, true);
+    if (events.length === 1) {
+      const box = ctx.measureText(event.title).width + 14;
+      const start = clamp(left + 4, 0, Math.max(0, w - box));
+      ctx.fillStyle = color("background");
+      ctx.fillRect(start, 5, box, 21);
+      text(event.title, start + 7, 16, "left", ink);
+    }
+  }
+}
 
 export function drawSpectrum(
   frame: Frame,

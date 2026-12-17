@@ -3,7 +3,7 @@ import { Repeat, Save } from "lucide-solid";
 import { createMemo, createSignal, Show } from "solid-js";
 import { type Snapshot, type Options, type Tool, type Note, type AudioSource } from "./model";
 import { findings, type Track, type Finding } from "./evidence";
-import { seconds, windowAt, type Span } from "./geometry";
+import { clamp, seconds, windowAt, type Span } from "./geometry";
 import { useLanguage } from "./translation";
 import { PlotToolbar } from "./PlotToolbar";
 import { Overview } from "./Overview";
@@ -135,6 +135,16 @@ export function Inspector(props: {
     (selected() ? [selected()!] : items().filter((item) => item.warning)).filter(
       (item) => item.time != null,
     );
+  const loudnessEvents = () =>
+    selected()
+      ? events()
+      : items().filter((item) => item.time != null && (item.warning || item.level));
+  function playFrom(time: number) {
+    const range = span();
+    // At the last source frame there is no audible interval left to start.
+    const latest = Math.max(range.start, range.end - 1 / rate);
+    void player.play(range, clamp(time, range.start, latest));
+  }
   return (
     <div class="inspect-desk">
       <section class="inspect-work">
@@ -167,6 +177,9 @@ export function Inspector(props: {
           waves={signal.waves()}
           draft={draft()?.note}
           events={events()}
+          loudness={props.driver.loudness}
+          loudnessEvents={loudnessEvents()}
+          playFrom={playFrom}
           cutoff={props.track?.cutoff_hz}
           edit={edit}
           select={select}

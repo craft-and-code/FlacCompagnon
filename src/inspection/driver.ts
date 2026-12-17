@@ -1,7 +1,9 @@
 import type { Options, Peaks, Summary, Spectrum, Channel } from "./model";
 import type { Span } from "./geometry";
+import type { InspectionLoudnessPoint } from "../types";
 
 export type Driver = {
+  loudness?: () => Promise<InspectionLoudnessPoint[]>;
   signal(
     options: () => Options,
     span: () => Span,
@@ -20,7 +22,7 @@ export type Driver = {
     playing: () => boolean;
     cursor: () => number;
     seek: (time: number, span?: Span) => void;
-    play: (range: Span) => void;
+    play: (range: Span, from?: number) => void;
     stop: () => void;
     loop: () => boolean;
     toggleLoop: () => void;

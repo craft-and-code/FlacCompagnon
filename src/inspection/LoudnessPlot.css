@@ -1,0 +1,59 @@
+.inspect-loudness {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-top: 8px;
+}
+.inspect-loudness > div {
+  min-width: 0;
+  width: 100%;
+}
+.inspect-loudness > .phemios-button {
+  font-family: var(--sans);
+}
+.inspect-loudness-axis {
+  position: relative;
+}
+.inspect-loudness-axis > div {
+  position: absolute;
+  inset: 5px 6px 5px 0;
+  padding: 0;
+}
+.inspect-loudness-axis span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+}
+.inspect-loudness-hit {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: crosshair;
+}
+.inspect-loudness-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.inspect-loudness-hit canvas {
+  display: block;
+  width: 100%;
+  height: 96px;
+}
+.inspect-line.inspect-loudness-legend {
+  justify-content: flex-start;
+  padding: 6px 8px 0 var(--axis);
+  font-variant-numeric: tabular-nums;
+}
+.inspect-loudness-legend [data-curve]::before {
+  display: inline-block;
+  width: 12px;
+  margin-right: 5px;
+  border-top: 2px solid var(--mint);
+  vertical-align: middle;
+  content: "";
+}
+.inspect-loudness-legend [data-curve="shortTerm"]::before {
+  border-top: 2px dashed var(--gold);
+}

@@ -1,11 +1,16 @@
 //! A single verified track for an interactive inspector. Retain at most one
 //! bounded PCM copy. Large programmes trade extra decode passes for bounded RAM.
 mod envelope;
+mod loudness;
+mod revision;
 use crate::analysis::{analyzer::CLIP_THRESHOLD, clipping::ClipState, truepeak::TruePeak};
 use crate::spectrogram::{AnalysisOptions, SignalInfo, Spectrogram, SpectrogramBuilder};
 use crate::{decode::measure, hash::file_digest_cancellable, AnalysisError};
 pub use envelope::Envelope;
+pub use loudness::LoudnessPoint;
+use revision::{unchanged, Revision};
 use serde::Serialize;
+use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 
 /// A representative clipped plateau onset. Channels are numbered from one.
@@ -44,14 +49,9 @@ pub struct Overview {
 pub struct Source {
     path: PathBuf,
     decoder: Option<String>,
-    identity: (u64, Option<std::time::SystemTime>),
+    revision: Revision,
     info: SignalInfo,
     pcm: Option<Vec<f32>>,
-}
-
-fn identity(path: &Path) -> Result<(u64, Option<std::time::SystemTime>), AnalysisError> {
-    let m = path.metadata()?;
-    Ok((m.len(), m.modified().ok()))
 }
 
 fn invalid() -> AnalysisError {
@@ -65,8 +65,31 @@ impl Source {
         decoder: Option<String>,
         cancelled: &dyn Fn() -> bool,
     ) -> Result<(Self, Overview), AnalysisError> {
-        let stamp = identity(path)?;
+        let stamp = path.metadata()?;
+        let result = Self::open_once(path, decoder.clone(), cancelled, &stamp);
+        if result.is_ok() || cancelled() {
+            return result;
+        }
+        let Ok(after) = path.metadata() else {
+            return result;
+        };
+        if crate::hash::same_file_and_mtime(&stamp, &after)
+            && !crate::hash::same_source(&stamp, &after)
+        {
+            Self::open_once(path, decoder, cancelled, &after)
+        } else {
+            result
+        }
+    }
+
+    fn open_once(
+        path: &Path,
+        decoder: Option<String>,
+        cancelled: &dyn Fn() -> bool,
+        stamp: &Metadata,
+    ) -> Result<(Self, Overview), AnalysisError> {
         let digest = file_digest_cancellable(path, cancelled)?;
+        unchanged(path, stamp, cancelled)?;
         let mut clip = ClipState::new(CLIP_THRESHOLD);
         let mut clips = Vec::new();
         let mut index = 0u64;
@@ -92,7 +115,7 @@ impl Source {
                 let source = Self {
                     path: path.into(),
                     decoder: decoder.clone(),
-                    identity: stamp,
+                    revision: Revision::new(stamp.clone(), digest.sha256.clone()),
                     info: SignalInfo {
                         channels,
                         sample_rate: info.sample_rate,
@@ -131,9 +154,10 @@ impl Source {
             },
         )?;
         let info = source.info;
-        if index != info.frames || identity(path)? != stamp {
+        if index != info.frames {
             return Err(invalid());
         }
+        unchanged(path, stamp, cancelled)?;
         meter.flush_tail();
         let (channel, frame) = meter.location();
         let values = clip.finish(info.channels, index);
@@ -165,7 +189,6 @@ impl Source {
             || start < 0.0
             || start >= end
             || end > self.info.frames as f64 / rate + 1.0 / rate
-            || identity(&self.path)? != self.identity
         {
             return Err(invalid());
         }
@@ -183,6 +206,7 @@ impl Source {
         cancelled: &dyn Fn() -> bool,
         mut push: impl FnMut(&[f32]) -> Result<(), AnalysisError>,
     ) -> Result<(), AnalysisError> {
+        let stamp = self.revision.admit(&self.path, cancelled)?;
         let channels = self.info.channels;
         let offset = |n: u64| {
             usize::try_from(n)
@@ -230,7 +254,7 @@ impl Source {
                 },
             )?;
         }
-        Ok(())
+        unchanged(&self.path, &stamp, cancelled)
     }
 
     /// Build a linear-power spectrum for only the selected interval.

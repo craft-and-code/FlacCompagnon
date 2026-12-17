@@ -2,7 +2,7 @@
 pub mod images;
 
 use flaccompagnon_core::{
-    inspection::{Envelope, Overview, Source},
+    inspection::{Envelope, LoudnessPoint, Overview, Source},
     is_supported_audio,
     spectrogram::{self, Aggregation, AnalysisOptions, Channels, Window},
 };
@@ -103,6 +103,23 @@ fn selected(channel: &str) -> Result<Option<usize>, String> {
         "right" => Ok(Some(1)),
         _ => Err("Unknown channel".into()),
     }
+}
+
+/// Full-track loudness samples, available on demand in the interactive inspector.
+#[tauri::command]
+pub async fn inspection_loudness(
+    state: State<'_, Inspection>,
+    id: u64,
+) -> Result<Vec<LoudnessPoint>, String> {
+    let session = state.session(id)?;
+    spawn_blocking(move || {
+        session
+            .source()?
+            .loudness(&|| session.stale())
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Spectral parameters independent of display palette and vertical scaling.

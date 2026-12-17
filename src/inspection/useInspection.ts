@@ -68,6 +68,7 @@ export function useInspection(
         return { image, view, name };
       },
       driver: {
+        loudness: () => api.inspectionLoudness(id),
         signal: nativeSignalSource(id, info),
         listen: (_channel, _error, initial) => useNativeListen(playback, track.path, initial),
       },

@@ -32,7 +32,12 @@ mod session;
 pub use options::{Device, OutputSettings, Transport};
 
 enum Cmd {
-    Play(PathBuf, OutputSettings, u64),
+    Play {
+        path: PathBuf,
+        options: OutputSettings,
+        start_seconds: f64,
+        id: u64,
+    },
     Stop(u64),
     Quiet(u64, mpsc::Sender<Result<(), String>>),
     Pause(u64),
@@ -147,12 +152,22 @@ fn control_current<P>(
 }
 /// Queue a Play and return its identity immediately. Started/error events carry
 /// the eventual open result, even if it arrives before the IPC acknowledgement.
-pub fn request_play(path: PathBuf, options: OutputSettings) -> Result<u64, String> {
+pub fn request_play(
+    path: PathBuf,
+    options: OutputSettings,
+    start_seconds: f64,
+) -> Result<u64, String> {
+    aede_audio::output::validate_position(start_seconds)?;
     aede_audio::room_capture::admit_playback()?;
     let sender = SENDER.get().ok_or("Playback engine not started.")?;
     let id = REQUEST_SEQ.next();
     sender
-        .send(Cmd::Play(path, options, id))
+        .send(Cmd::Play {
+            path,
+            options,
+            start_seconds,
+            id,
+        })
         .map_err(|_| "Playback engine is not running.")?;
     Ok(id)
 }

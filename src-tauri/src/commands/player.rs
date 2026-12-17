@@ -5,8 +5,16 @@ use std::path::PathBuf;
 
 /// Queue one preview. Started/error events identify its native open result.
 #[tauri::command]
-pub fn play_track(path: String, output: Option<playback::OutputSettings>) -> Result<u64, String> {
-    playback::request_play(PathBuf::from(path), output.unwrap_or_default())
+pub fn play_track(
+    path: String,
+    output: Option<playback::OutputSettings>,
+    start_seconds: Option<f64>,
+) -> Result<u64, String> {
+    playback::request_play(
+        PathBuf::from(path),
+        output.unwrap_or_default(),
+        start_seconds.unwrap_or_default(),
+    )
 }
 /// Retire current and pending playback; native cleanup is asynchronous.
 #[tauri::command]

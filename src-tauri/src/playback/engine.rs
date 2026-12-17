@@ -139,7 +139,12 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                 }
                 Ok(())
             }),
-            Ok(Cmd::Play(path, options, id)) => {
+            Ok(Cmd::Play {
+                path,
+                options,
+                start_seconds,
+                id,
+            }) => {
                 if !REQUEST_SEQ.is_current(id) {
                     continue;
                 }
@@ -148,10 +153,18 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                         return Err(error);
                     }
                     close(&mut current)?;
-                    let player = Session::open(&path, &options, &mut measurements, move || {
+                    let mut player =
+                        Session::open(&path, &options, &mut measurements, move || {
+                            REQUEST_SEQ.admit(id)
+                        })?;
+                    // Set the cue before publishing and resuming the PCM/DoP transport.
+                    let positioned = (|| {
+                        if start_seconds > 0.0 {
+                            player.seek(start_seconds, || REQUEST_SEQ.admit(id))?;
+                        }
                         REQUEST_SEQ.admit(id)
-                    })?;
-                    if let Err(message) = REQUEST_SEQ.admit(id) {
+                    })();
+                    if let Err(message) = positioned {
                         if let Err(error) = player.close() {
                             warning(&app, id, error);
                         }

@@ -191,6 +191,8 @@ const native = {
         return new Float32Array(args.request.fft / 2 + 1).buffer;
       case "inspection_waveform":
         return [{ min: [-1], max: [1], rms: [0.5] }];
+      case "inspection_loudness":
+        return [{ time: 12, momentary: -18, shortTerm: -20 }];
       default:
         return undefined;
     }
@@ -387,11 +389,15 @@ test("track inspection keeps the table, exposes the report and seeks without pau
     assert.equal(root.querySelector(".inspect-report"), report);
     assert.ok(report.open);
     click(report.querySelector("summary"));
-    click(button("Play selection"));
+    click(button("Loudness · LUFS"));
     await tick();
+    click(root.querySelector(".inspect-loudness-hit"), { clientX: 50, detail: 1 });
+    await tick();
+    assert.equal(sent("play_track").at(-1).startSeconds, 90);
     for (const listener of listeners.get("playback://started") ?? [])
       listener({ payload: { request_id: 42, transport: pcmTransport } });
     await tick();
+    assert.deepEqual(sent("seek_playback"), []);
     const slider = root.querySelector('.inspect-player input[type="range"]');
     input(slider, "36");
     assert.deepEqual(sent("seek_playback").at(-1), { requestId: 42, seconds: 36 });

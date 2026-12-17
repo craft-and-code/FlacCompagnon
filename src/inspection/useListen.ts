@@ -28,9 +28,11 @@ export function useListen(
     cancelAnimationFrame(frame);
     setPlaying(false);
   }
-  async function play(span: Span) {
+  async function play(span: Span, at = cursor()) {
     stop();
     current = span;
+    const offset = at >= span.start && at < span.end ? at : span.start;
+    seek(offset);
     const ticket = generation;
     // Keep the intent alive across consecutive inputs before resume() resolves.
     setPlaying(true);
@@ -54,7 +56,6 @@ export function useListen(
         node.connect(gain);
       }
       gain.connect(ctx.destination);
-      const offset = cursor() >= span.start && cursor() < span.end ? cursor() : span.start;
       node.loop = loop();
       node.loopStart = span.start;
       node.loopEnd = span.end;

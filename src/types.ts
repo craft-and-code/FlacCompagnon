@@ -1,6 +1,11 @@
 // Types mirroring the Rust `serde` payloads exchanged with the Tauri backend.
 
 export type InspectionEnvelope = { min: number[]; max: number[]; rms: number[] };
+export type InspectionLoudnessPoint = {
+  time: number;
+  momentary: number | null;
+  shortTerm: number | null;
+};
 export interface InspectionPeaks {
   clips: { start: number; channel: number; end?: number }[];
   count: number;

@@ -13,6 +13,7 @@ export type Finding = {
   channel?: number;
   clip?: boolean;
   warning?: boolean;
+  level?: boolean;
 };
 export type Track = Partial<FileAnalysis> & Pick<FileAnalysis, "file_name" | "format">;
 
@@ -109,6 +110,7 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
   if (peaks?.truePeak)
     list.push({
       title: t("True peak", "Crête vraie"),
+      level: true,
       graph: "waveform",
       time: peaks.time,
       channel: peaks.channel,
@@ -157,6 +159,7 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
   if (loud && Number.isFinite(loud.start_secs))
     list.push({
       title: t("Loudest passage", "Passage le plus fort"),
+      level: true,
       detail: seconds(loud.start_secs) + " · 3 s",
       time: loud.start_secs,
       length: 3,

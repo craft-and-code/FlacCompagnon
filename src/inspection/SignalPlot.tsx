@@ -2,8 +2,9 @@ import { createEffect, createSignal, For, onMount, Show } from "solid-js";
 import { MapPin } from "lucide-solid";
 import type { Note, Snapshot, Spectrum, Summary, Tool } from "./model";
 import type { Finding } from "./evidence";
-import { clamp, db, frequency, hz, position, seconds } from "./geometry";
-import { canvasFrame, drawMean, drawSpectrum, drawWave, timeTicks } from "./plot";
+import { clamp, db, frequency, hz, position, seconds, timeAt, timeFraction } from "./geometry";
+import { canvasFrame, drawEvents, drawMean, drawSpectrum, drawWave, timeTicks } from "./plot";
+import { LoudnessPlot, type LoudnessLoader } from "./LoudnessPlot";
 import { useLanguage } from "./translation";
 import { usePlotWidth } from "./usePlotWidth";
 import "./SignalPlot.css";
@@ -19,6 +20,9 @@ export function SignalPlot(props: {
   draft?: Note;
   cutoff?: number | null;
   events: Finding[];
+  loudness?: LoudnessLoader;
+  loudnessEvents: Finding[];
+  playFrom: (time: number) => void;
   seek: (time: number) => void;
   select: (note: Note) => void;
   edit: (index: number) => void;
@@ -35,8 +39,8 @@ export function SignalPlot(props: {
   const opts = () => props.view.options;
   const spec = () => opts().graph === "spectrum";
   const span = () => props.view.span;
-  const x = (time: number) => (time - span().start) / (span().end - span().start);
-  const at = (ratio: number) => span().start + ratio * (span().end - span().start);
+  const x = (time: number) => timeFraction(time, span());
+  const at = (ratio: number) => timeAt(ratio, span());
   const freq = (y: number) => clamp(frequency(y, props.view.band, opts().log), 0, props.rate / 2);
   const y = (f: number) => position(f, props.view.band, opts().log);
   const pct = (n: number) => n * 100 + "%";
@@ -61,39 +65,7 @@ export function SignalPlot(props: {
           (crest ? db(crest) + " dB" : "—"),
       );
     }
-    const { w, h, line, color, text, ctx } = frame;
-    for (const event of props.events) {
-      if (
-        event.time == null ||
-        !Number.isFinite(event.time) ||
-        x(event.time) > 1 ||
-        x(event.time) < 0
-      )
-        continue;
-      if (
-        opts().channel !== "mix" &&
-        event.channel &&
-        event.channel !== (opts().channel === "left" ? 1 : 2)
-      )
-        continue;
-      const left = w * x(event.time),
-        ink = color(event.warning ? "warning" : "accent");
-      if (event.length) {
-        ctx.fillStyle = ink;
-        ctx.globalAlpha = 0.16;
-        ctx.fillRect(left, 0, (w * event.length) / (span().end - span().start), h);
-        ctx.globalAlpha = 1;
-      }
-      line(left, 0, left, h, ink, true);
-      if (props.events.length === 1) {
-        const label = event.title,
-          box = ctx.measureText(label).width + 14;
-        const start = clamp(left + 4, 0, w - box);
-        ctx.fillStyle = color("background");
-        ctx.fillRect(start, 5, box, 21);
-        text(label, start + 7, 16, "left", ink);
-      }
-    }
+    drawEvents(frame, span(), props.events, opts().channel);
   });
   function point(event: PointerEvent) {
     const rect = signal.getBoundingClientRect();
@@ -274,6 +246,17 @@ export function SignalPlot(props: {
         <span>{readout() || t("Move over the signal", "Survolez le signal")}</span>
         <span>{spec() ? opts().floor + " … " + opts().ceiling + " dBFS" : metrics()}</span>
       </div>
+      <Show when={props.loudness} keyed>
+        {(load) => (
+          <LoudnessPlot
+            load={load}
+            span={span()}
+            cursor={props.cursor}
+            events={props.loudnessEvents}
+            playFrom={props.playFrom}
+          />
+        )}
+      </Show>
       <div hidden={!spec()} class="inspect-average">
         <div class="inspect-line">
           <strong>{t("Mean spectrum", "Spectre moyen")}</strong>

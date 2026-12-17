@@ -134,6 +134,7 @@ pub struct LoudnessMeter {
     short_powers: Vec<f64>,
     short_valid: bool,
     valid: bool,
+    track_statistics: bool,
     peaks: LoudnessPeaksMeter,
 }
 
@@ -169,8 +170,16 @@ impl LoudnessMeter {
             short_powers: Vec::new(),
             short_valid: true,
             valid: true,
+            track_statistics: true,
             peaks: LoudnessPeaksMeter::new(sample_rate, block_frames, short_frames),
         })
+    }
+
+    pub(crate) fn for_trace(sample_rate: u32, channels: usize) -> Option<Self> {
+        let mut meter = Self::new(sample_rate, channels)?;
+        // A chart needs complete rolling windows, but no programme gates or maxima.
+        meter.track_statistics = false;
+        Some(meter)
     }
 
     /// Push a complete decoded frame, with one normalized sample per channel.
@@ -211,6 +220,9 @@ impl LoudnessMeter {
         self.short_ring[self.short_ring_at] = short_power;
         self.short_ring_at = (self.short_ring_at + 1) % self.short_ring.len();
         self.frames += 1;
+        if !self.track_statistics {
+            return;
+        }
         let window_power = self.window_power.total();
         let short_window_power = self.short_window_power.total();
         self.peaks
@@ -236,6 +248,27 @@ impl LoudnessMeter {
                 self.short_powers.push(power);
             }
         }
+    }
+
+    pub(crate) fn window_lengths(&self) -> [u64; 2] {
+        [self.power_ring.len() as u64, self.short_ring.len() as u64]
+    }
+
+    pub(crate) fn window_levels(&self) -> [Option<f32>; 2] {
+        let [momentary, short_term] = self.window_lengths();
+        let level = |valid, length, sum| {
+            (self.valid && valid && self.frames >= length)
+                .then(|| power_to_lufs(sum / length as f64))
+                .flatten()
+        };
+        [
+            level(true, momentary, self.window_power.total()),
+            level(
+                self.short_valid,
+                short_term,
+                self.short_window_power.total(),
+            ),
+        ]
     }
 
     /// Return the absolute- and relative-gated programme loudness in LUFS.
