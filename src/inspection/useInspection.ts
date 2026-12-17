@@ -5,7 +5,7 @@ import type { Session } from "./AudioPanel";
 import type { AudioSource, Snapshot } from "./model";
 import { nativeSignalSource } from "./useNativeSignal";
 import { previewStream } from "./previewStream";
-import { FAST_FFT, spectrogramSpeed } from "./spectrogramPrefs";
+import { FAST_FFT, spectrogramLoad, spectrogramSpeed } from "./spectrogramPrefs";
 import { useNativeListen, type Playback } from "./useNativeListen";
 import { prefix, readVersion, type Version } from "./versions";
 
@@ -98,7 +98,7 @@ export function useInspection(
   createEffect(() => {
     // Skip transient selections while moving through a long list.
     if (expanded()) return start();
-    if (started()) return;
+    if (started() || spectrogramLoad() === "click") return;
     const timer = setTimeout(start, 160);
     onCleanup(() => clearTimeout(timer));
   });
@@ -106,5 +106,5 @@ export function useInspection(
     closed = true;
     if (started()) void api.closeInspection(id).catch(() => {});
   });
-  return { session, error, growing: stream.growing };
+  return { session, error, start, started, growing: stream.growing };
 }

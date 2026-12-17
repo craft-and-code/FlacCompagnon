@@ -183,3 +183,10 @@
     font-size: 11px;
   }
 }
+.track-preview-wait {
+  cursor: default;
+  align-content: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 12px;
+}

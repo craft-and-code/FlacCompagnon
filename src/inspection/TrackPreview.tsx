@@ -8,7 +8,7 @@ import { AnalysisMetrics, Verdict } from "./AnalysisResults";
 import type { Session } from "./AudioPanel";
 import { initialView, type Snapshot, type Spectrum } from "./model";
 import type { GrowingPreview } from "./previewStream";
-import { FAST_FFT } from "./spectrogramPrefs";
+import { FAST_FFT, spectrogramSpeed } from "./spectrogramPrefs";
 import { hz } from "./geometry";
 import { canvasFrame, drawSpectrum } from "./plot";
 
@@ -35,34 +35,54 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
             aria-hidden={!!inspection.path()}
           >
             <Show when={!inspection.path()}>
-              <button
-                class="track-preview-plot"
-                type="button"
-                disabled={inspection.disabled()}
-                onClick={open}
-                aria-label={"Inspect spectrogram for " + file.file_name}
-              >
-                <Show
-                  when={inspection.audio()?.session()}
-                  keyed
-                  fallback={
+              <Show
+                when={!inspection.audio()?.started() && inspection.audio()}
+                keyed
+                fallback={
+                  <button
+                    class="track-preview-plot"
+                    type="button"
+                    disabled={inspection.disabled()}
+                    onClick={open}
+                    aria-label={"Inspect spectrogram for " + file.file_name}
+                  >
                     <Show
-                      when={!inspection.audio()?.error() && inspection.audio()?.growing()}
-                      fallback={<span role="status">{status()}</span>}
+                      when={inspection.audio()?.session()}
+                      keyed
+                      fallback={
+                        <Show
+                          when={!inspection.audio()?.error() && inspection.audio()?.growing()}
+                          fallback={<span role="status">{status()}</span>}
+                        >
+                          {(growing) => (
+                            <GrowingSpectrum preview={growing()} cutoff={file.cutoff_hz} />
+                          )}
+                        </Show>
+                      }
                     >
-                      {(growing) => <GrowingSpectrum preview={growing()} cutoff={file.cutoff_hz} />}
+                      {(session) => (
+                        <SpectrumThumbnail
+                          session={session}
+                          cutoff={file.cutoff_hz}
+                          preview={inspection.audio()?.growing}
+                        />
+                      )}
                     </Show>
-                  }
-                >
-                  {(session) => (
-                    <SpectrumThumbnail
-                      session={session}
-                      cutoff={file.cutoff_hz}
-                      preview={inspection.audio()?.growing}
-                    />
-                  )}
-                </Show>
-              </button>
+                  </button>
+                }
+              >
+                {(audio) => (
+                  <div class="track-preview-plot track-preview-wait">
+                    <Button tone="primary" disabled={inspection.disabled()} onClick={audio.start}>
+                      Load spectrogram
+                    </Button>
+                    <span>
+                      {spectrogramSpeed() === "fast" ? "Fast" : "Normal"} · loads on click · change
+                      it in Full analysis
+                    </span>
+                  </div>
+                )}
+              </Show>
               <div class="track-preview-data">
                 <div class="track-preview-heading">
                   <h2 title={file.file_name}>{file.file_name}</h2>

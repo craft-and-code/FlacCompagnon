@@ -1,11 +1,17 @@
 import { Button } from "@phemios/ui";
 import { For } from "solid-js";
 import { useLanguage } from "./translation";
-import { setSpectrogramSpeed, spectrogramSpeed } from "./spectrogramPrefs";
+import {
+  setSpectrogramLoad,
+  setSpectrogramSpeed,
+  spectrogramLoad,
+  spectrogramSpeed,
+} from "./spectrogramPrefs";
 import "./SpectrogramModes.css";
 
-/** How precisely new tracks are drawn, app-wide. It applies from the next
- * track opened; verdicts and measurements never depend on it. */
+/** Two app-wide choices: how precisely new tracks are drawn, and whether
+ * selecting a row loads its spectrogram by itself. Both apply from the next
+ * track opened; verdicts and measurements never depend on them. */
 export function SpectrogramModes() {
   const t = useLanguage();
   const group = <T extends string>(
@@ -46,6 +52,24 @@ export function SpectrogramModes() {
           hint: t(
             "Overlapping 4096-point FFT after decoding: slower, finer detail.",
             "FFT de 4096 points avec chevauchement après le décodage : plus lent, plus fin.",
+          ),
+        },
+      ])}
+      {group(t("Load", "Chargement"), spectrogramLoad, setSpectrogramLoad, [
+        {
+          value: "auto",
+          text: t("Automatically", "Automatique"),
+          hint: t(
+            "Selecting a row loads its spectrogram.",
+            "Sélectionner une ligne charge son spectrogramme.",
+          ),
+        },
+        {
+          value: "click",
+          text: t("On click", "Au clic"),
+          hint: t(
+            "Selecting a row waits for Load spectrogram, saving work on long lists.",
+            "Sélectionner une ligne attend « Charger le spectrogramme », pour les longues listes.",
           ),
         },
       ])}

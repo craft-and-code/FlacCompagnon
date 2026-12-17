@@ -48,6 +48,8 @@ Choisissez **Spectrogram** ou **Waveform**. Cliquez sur une alerte pour examiner
 
 **Quality** règle le dessin des nouvelles pistes. **Normal** (par défaut) attend la piste décodée puis utilise une FFT de 4096 points avec chevauchement. **Fast** calcule le spectrogramme de toute la piste pendant le passage qui ouvre le fichier, avec une FFT de 2048 points par pas, sans chevauchement : l’aperçu se remplit depuis la gauche avec un pourcentage, et une longue piste Hi-Res est prête environ deux fois plus vite. Le zoom et les autres réglages calculent toujours leur propre vue. Aucun mode ne modifie un verdict ou une mesure. Le choix s’applique à la piste ouverte suivante et reste mémorisé.
 
+**Load** indique si la sélection d’une ligne charge son spectrogramme. **Automatically** (par défaut) le lance dès que la sélection se stabilise. **On click** laisse l’aperçu vide avec un bouton **Load spectrogram**, ce qui évite des décodages quand vous parcourez une longue liste ; ouvrir **Full analysis** charge toujours la piste.
+
 Utilisez **Marker** ou **Area** pour annoter le signal. **Save view** crée un PNG numéroté dans le dossier `spectrograms/` voisin. Ouvrez **Versions** puis **Resume** pour retrouver les réglages et les annotations. Les anciens PNG sans ces données restent consultables comme images.
 
 ### Mesurer le niveau sonore d’un album

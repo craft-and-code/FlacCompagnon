@@ -69,8 +69,11 @@ test("a preview that stops short gives up shortly after the track opened", async
   }
 });
 
-test("spectrogram quality defaults to Normal without storage", () => {
+test("spectrogram modes default to Normal and automatic loading without storage", () => {
   assert.equal(actual.spectrogramSpeed(), "normal");
+  assert.equal(actual.spectrogramLoad(), "auto");
   actual.setSpectrogramSpeed("fast");
+  actual.setSpectrogramLoad("click");
   assert.equal(actual.spectrogramSpeed(), "fast");
+  assert.equal(actual.spectrogramLoad(), "click");
 });
