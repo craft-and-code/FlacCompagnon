@@ -276,8 +276,9 @@ export const convertFiles = (
     copyOthers,
   });
 
-export const openInspection = (id: number, path: string) =>
-  invoke<InspectionOverview>("open_inspection", { id, path });
+/** With `fast`, the whole-track spectrogram streams to `preview` while decoding. */
+export const openInspection = <T>(id: number, path: string, fast: boolean, preview: Channel<T>) =>
+  invoke<InspectionOverview>("open_inspection", { id, path, fast, preview });
 export const closeInspection = (id: number) => invoke<void>("close_inspection", { id });
 export const inspectionSpectrum = (id: number, request: InspectionTransform) =>
   invoke<ArrayBuffer>("inspection_spectrum", { id, request });

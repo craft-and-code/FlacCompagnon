@@ -46,6 +46,8 @@ Les deux vues affichent la qualité du fichier, les alertes et les mesures clés
 
 Choisissez **Spectrogram** ou **Waveform**. Cliquez sur une alerte pour examiner la vue correspondante. Certaines observations concernent toute la piste. Seuls les événements datés sont localisés. Tracez une sélection pour zoomer, puis déplacez le cadre dans **Overview**. Un clic sur la barre de lecture déplace le curseur du lecteur natif en conservant la lecture ou la pause. Le canal choisi modifie le graphique. L’écoute suit la sortie audio configurée.
 
+**Quality** règle le dessin des nouvelles pistes. **Normal** (par défaut) attend la piste décodée puis utilise une FFT de 4096 points avec chevauchement. **Fast** calcule le spectrogramme de toute la piste pendant le passage qui ouvre le fichier, avec une FFT de 2048 points par pas, sans chevauchement : l’aperçu se remplit depuis la gauche avec un pourcentage, et une longue piste Hi-Res est prête environ deux fois plus vite. Le zoom et les autres réglages calculent toujours leur propre vue. Aucun mode ne modifie un verdict ou une mesure. Le choix s’applique à la piste ouverte suivante et reste mémorisé.
+
 Utilisez **Marker** ou **Area** pour annoter le signal. **Save view** crée un PNG numéroté dans le dossier `spectrograms/` voisin. Ouvrez **Versions** puis **Resume** pour retrouver les réglages et les annotations. Les anciens PNG sans ces données restent consultables comme images.
 
 ### Mesurer le niveau sonore d’un album

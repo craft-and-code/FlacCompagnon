@@ -4,6 +4,8 @@ import type { FileAnalysis } from "../types";
 import type { Session } from "./AudioPanel";
 import type { AudioSource, Snapshot } from "./model";
 import { nativeSignalSource } from "./useNativeSignal";
+import { previewStream } from "./previewStream";
+import { FAST_FFT, spectrogramSpeed } from "./spectrogramPrefs";
 import { useNativeListen, type Playback } from "./useNativeListen";
 import { prefix, readVersion, type Version } from "./versions";
 
@@ -17,9 +19,12 @@ export function useInspection(
   const [session, setSession] = createSignal<Session>();
   const [error, setError] = createSignal("");
   const id = crypto.getRandomValues(new Uint32Array(1))[0];
+  const fast = spectrogramSpeed() === "fast";
+  const stream = previewStream();
   let closed = false;
   async function load() {
-    const info = await api.openInspection(id, track.path);
+    const info = await api.openInspection(id, track.path, fast, stream.channel);
+    stream.opened();
     if (closed) return;
     if (track.file_crc32 && info.crc !== track.file_crc32.toLowerCase()) {
       setError(
@@ -52,8 +57,16 @@ export function useInspection(
       setError("Saved views are unavailable. Check access to spectrograms/.");
     }
     if (closed) return;
+    // The Fast preview already holds the whole-track view the first plot asks for.
+    const seed: Parameters<typeof nativeSignalSource>[2] = fast
+      ? {
+          request: { start: 0, end: info.duration, fft: FAST_FFT, window: "Hann", channel: "mix" },
+          result: stream.complete,
+        }
+      : undefined;
     setSession({
       source: audio,
+      fft: fast ? FAST_FFT : undefined,
       versions,
       persistent: true,
       native: true,
@@ -69,15 +82,15 @@ export function useInspection(
       },
       driver: {
         loudness: () => api.inspectionLoudness(id),
-        signal: nativeSignalSource(id, info),
+        signal: nativeSignalSource(id, info, seed),
         listen: (_channel, _error, initial) => useNativeListen(playback, track.path, initial),
       },
     });
   }
-  let started = false;
+  const [started, setStarted] = createSignal(false);
   function start() {
-    if (started || closed) return;
-    started = true;
+    if (started() || closed) return;
+    setStarted(true);
     void load().catch((e) => {
       if (!closed) setError(String(e));
     });
@@ -85,13 +98,13 @@ export function useInspection(
   createEffect(() => {
     // Skip transient selections while moving through a long list.
     if (expanded()) return start();
-    if (started) return;
+    if (started()) return;
     const timer = setTimeout(start, 160);
     onCleanup(() => clearTimeout(timer));
   });
   onCleanup(() => {
     closed = true;
-    if (started) void api.closeInspection(id).catch(() => {});
+    if (started()) void api.closeInspection(id).catch(() => {});
   });
-  return { session, error };
+  return { session, error, growing: stream.growing };
 }

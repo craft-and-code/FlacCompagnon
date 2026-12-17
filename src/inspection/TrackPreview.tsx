@@ -6,7 +6,9 @@ import type { useTrackInspection } from "../components/useTrackInspection";
 import { usePlotWidth } from "./usePlotWidth";
 import { AnalysisMetrics, Verdict } from "./AnalysisResults";
 import type { Session } from "./AudioPanel";
-import { initialView } from "./model";
+import { initialView, type Snapshot, type Spectrum } from "./model";
+import type { GrowingPreview } from "./previewStream";
+import { FAST_FFT } from "./spectrogramPrefs";
 import { hz } from "./geometry";
 import { canvasFrame, drawSpectrum } from "./plot";
 
@@ -43,9 +45,22 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
                 <Show
                   when={inspection.audio()?.session()}
                   keyed
-                  fallback={<span role="status">{status()}</span>}
+                  fallback={
+                    <Show
+                      when={!inspection.audio()?.error() && inspection.audio()?.growing()}
+                      fallback={<span role="status">{status()}</span>}
+                    >
+                      {(growing) => <GrowingSpectrum preview={growing()} cutoff={file.cutoff_hz} />}
+                    </Show>
+                  }
                 >
-                  {(session) => <SpectrumThumbnail session={session} cutoff={file.cutoff_hz} />}
+                  {(session) => (
+                    <SpectrumThumbnail
+                      session={session}
+                      cutoff={file.cutoff_hz}
+                      preview={inspection.audio()?.growing}
+                    />
+                  )}
                 </Show>
               </button>
               <div class="track-preview-data">
@@ -71,7 +86,9 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
   );
 }
 
-function SpectrumThumbnail(props: { session: Session; cutoff: number | null }) {
+type Preview = () => GrowingPreview | undefined;
+
+function SpectrumThumbnail(props: { session: Session; cutoff: number | null; preview?: Preview }) {
   const stored = props.session.versions.find((v) => !v.view || v.view.options.graph === "spectrum");
   const [broken, setBroken] = createSignal(false);
   if (stored) {
@@ -87,38 +104,81 @@ function SpectrumThumbnail(props: { session: Session; cutoff: number | null }) {
   return <LiveSpectrum {...props} />;
 }
 
-function LiveSpectrum(props: { session: Session; cutoff: number | null }) {
+function LiveSpectrum(props: { session: Session; cutoff: number | null; preview?: Preview }) {
   const { source, driver } = props.session;
-  const { duration, sampleRate } = source.buffer;
-  const view = initialView(source.buffer);
+  const view = initialView(source.buffer, props.session.fft);
   const signal = driver.signal(
     () => view.options,
     () => view.span,
   );
+  // Keep the finished Fast preview on screen while the view adopts it.
+  const image = () => {
+    const preview = props.session.fft ? props.preview?.() : undefined;
+    const finished = preview && preview.done === preview.spectrum.columns;
+    return signal.image() ?? (finished ? preview.spectrum : undefined);
+  };
+  return (
+    <SpectrumCanvas
+      image={image}
+      view={view}
+      rate={source.buffer.sampleRate}
+      duration={source.buffer.duration}
+      cutoff={props.cutoff}
+      caption="Spectrogram"
+      waiting={
+        signal.failed() ? "Spectrum unavailable · Open for details" : "Computing spectrogram…"
+      }
+    />
+  );
+}
+
+/** The Fast preview while Rust is still decoding: finished columns from the left. */
+function GrowingSpectrum(props: { preview: GrowingPreview; cutoff: number | null }) {
+  const view = () => initialView(props.preview, FAST_FFT);
+  const percent = () =>
+    Math.floor((100 * props.preview.done) / props.preview.spectrum.columns) + "%";
+  return (
+    <SpectrumCanvas
+      image={() => props.preview.spectrum}
+      redraw={() => props.preview.done}
+      view={view()}
+      rate={props.preview.sampleRate}
+      duration={props.preview.duration}
+      cutoff={props.cutoff}
+      caption={"Computing spectrogram (Fast) · " + percent()}
+    />
+  );
+}
+
+function SpectrumCanvas(props: {
+  image: () => Spectrum | undefined;
+  redraw?: () => unknown;
+  view: Snapshot;
+  rate: number;
+  duration: number;
+  cutoff: number | null;
+  caption: string;
+  waiting?: string;
+}) {
   let canvas!: HTMLCanvasElement;
   const width = usePlotWidth(() => canvas);
   createEffect(() => {
-    const image = signal.image();
-    if (width() && image) drawSpectrum(canvasFrame(canvas), image, view, sampleRate, props.cutoff);
+    props.redraw?.();
+    const image = props.image();
+    if (width() && image)
+      drawSpectrum(canvasFrame(canvas), image, props.view, props.rate, props.cutoff);
   });
   return (
     <>
       <canvas
         ref={canvas}
         role="img"
-        aria-label={`Spectrogram from 0 Hz to ${hz(sampleRate / 2)}, ${fmtDuration(duration)}`}
+        aria-label={`Spectrogram from 0 Hz to ${hz(props.rate / 2)}, ${fmtDuration(props.duration)}`}
       />
-      <Show
-        when={signal.image()}
-        fallback={
-          <span role="status">
-            {signal.failed() ? "Spectrum unavailable · Open for details" : "Computing spectrogram…"}
-          </span>
-        }
-      >
-        <span class="track-preview-caption">Spectrogram</span>
+      <Show when={props.image()} fallback={<span role="status">{props.waiting}</span>}>
+        <span class="track-preview-caption">{props.caption}</span>
         <span class="track-preview-scale">
-          {hz(sampleRate / 2)} · {fmtDuration(duration)}
+          {hz(props.rate / 2)} · {fmtDuration(props.duration)}
         </span>
       </Show>
     </>

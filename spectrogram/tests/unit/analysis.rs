@@ -247,3 +247,43 @@ fn bulk_ring_writes_preserve_distinct_levels_on_each_side_of_a_transition() {
     assert!((data.level_db(18, 32).unwrap() - expected(0.25)).abs() < 0.001);
     assert!((data.level_db(62, 32).unwrap() - expected(0.50)).abs() < 0.001);
 }
+
+#[test]
+fn settled_columns_match_the_finished_image_while_the_stream_is_still_running() {
+    let samples = tone(2, false);
+    let settings = AnalysisOptions {
+        aggregation: Aggregation::MeanPower,
+        hop_size: Some(512),
+        ..options()
+    };
+    let mut builder = SpectrogramBuilder::new(
+        SignalInfo {
+            sample_rate: 48000,
+            channels: 2,
+            frames: 4096,
+        },
+        settings.clone(),
+    )
+    .unwrap();
+    let mut streamed = Vec::new();
+    for packet in samples.chunks(2 * 300) {
+        builder.push_interleaved(packet).unwrap();
+        let from = (streamed.len() / 257) as u32;
+        streamed.extend(builder.columns(from, builder.settled_columns()));
+    }
+    let settled = streamed.len() / 257;
+    assert!(
+        settled > 40 && settled < 80,
+        "{settled} columns settled early"
+    );
+    let done = compute(&samples, 2, settings);
+    for (column, powers) in streamed.chunks(257).enumerate() {
+        for (row, &power) in powers.iter().enumerate() {
+            let expected = done.power_rows()[row * 80 + column];
+            assert!(
+                (power - expected).abs() <= expected.abs() * 1e-6,
+                "{column},{row}"
+            );
+        }
+    }
+}

@@ -14,6 +14,7 @@ import { channels, type Options, type Tool, type Channel, type AudioSource } fro
 import { useLanguage } from "./translation";
 import { SelectField } from "./SelectField";
 import { Settings } from "./Settings";
+import { SpectrogramModes } from "./SpectrogramModes";
 
 export function PlotToolbar(props: {
   options: Options;
@@ -49,6 +50,7 @@ export function PlotToolbar(props: {
             {t("Waveform", "Forme d’onde")}
           </Button>
         </div>
+        <SpectrogramModes />
         <Button
           icon={<SlidersHorizontal />}
           aria-expanded={settings()}

@@ -2,48 +2,19 @@
 //! bounded PCM copy. Large programmes trade extra decode passes for bounded RAM.
 mod envelope;
 mod loudness;
+mod overview;
+mod preview;
 mod revision;
 use crate::analysis::{analyzer::CLIP_THRESHOLD, clipping::ClipState, truepeak::TruePeak};
 use crate::spectrogram::{AnalysisOptions, SignalInfo, Spectrogram, SpectrogramBuilder};
 use crate::{decode::measure, hash::file_digest_cancellable, AnalysisError};
 pub use envelope::Envelope;
 pub use loudness::LoudnessPoint;
+pub use overview::{Clip, Overview, Peaks};
+pub use preview::{PreviewEvent, PreviewSink};
 use revision::{unchanged, Revision};
-use serde::Serialize;
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
-
-/// A representative clipped plateau onset. Channels are numbered from one.
-#[derive(Serialize)]
-pub struct Clip {
-    start: f64,
-    channel: usize,
-}
-
-/// Location of the reconstructed maximum, plus the first 256 clipping onsets.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Peaks {
-    clips: Vec<Clip>,
-    count: u64,
-    peak: f32,
-    true_peak: f32,
-    time: f64,
-    channel: usize,
-}
-
-/// Data needed to navigate before picking a transform.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Overview {
-    sample_rate: u32,
-    number_of_channels: usize,
-    duration: f64,
-    peaks: Peaks,
-    overview: Envelope,
-    digest: String,
-    crc: String,
-}
 
 /// Exact source identity, dimensions and optional decoded sample cache.
 pub struct Source {
@@ -65,8 +36,20 @@ impl Source {
         decoder: Option<String>,
         cancelled: &dyn Fn() -> bool,
     ) -> Result<(Self, Overview), AnalysisError> {
+        Self::open_with_preview(path, decoder, None, cancelled).map(|(s, o, _)| (s, o))
+    }
+
+    /// As [`Source::open`], also computing a spectrogram of the whole track
+    /// with these options in the same decode pass and reporting its columns
+    /// as they finish. The spectrogram is `None` if it could not be built.
+    pub fn open_with_preview(
+        path: &Path,
+        decoder: Option<String>,
+        preview: Option<(&AnalysisOptions, PreviewSink<'_>)>,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<(Self, Overview, Option<Spectrogram>), AnalysisError> {
         let stamp = path.metadata()?;
-        let result = Self::open_once(path, decoder.clone(), cancelled, &stamp);
+        let result = Self::open_once(path, decoder.clone(), preview, cancelled, &stamp);
         if result.is_ok() || cancelled() {
             return result;
         }
@@ -76,7 +59,7 @@ impl Source {
         if crate::hash::same_file_and_mtime(&stamp, &after)
             && !crate::hash::same_source(&stamp, &after)
         {
-            Self::open_once(path, decoder, cancelled, &after)
+            Self::open_once(path, decoder, preview, cancelled, &after)
         } else {
             result
         }
@@ -85,6 +68,22 @@ impl Source {
     fn open_once(
         path: &Path,
         decoder: Option<String>,
+        preview: Option<(&AnalysisOptions, PreviewSink<'_>)>,
+        cancelled: &dyn Fn() -> bool,
+        stamp: &Metadata,
+    ) -> Result<(Self, Overview, Option<Spectrogram>), AnalysisError> {
+        std::thread::scope(|scope| {
+            let worker =
+                preview.map(|(options, sink)| preview::Worker::spawn(scope, options.clone(), sink));
+            let (source, overview) = Self::decode_once(path, decoder, &worker, cancelled, stamp)?;
+            Ok((source, overview, worker.and_then(preview::Worker::finish)))
+        })
+    }
+
+    fn decode_once(
+        path: &Path,
+        decoder: Option<String>,
+        worker: &Option<preview::Worker<'_>>,
         cancelled: &dyn Fn() -> bool,
         stamp: &Metadata,
     ) -> Result<(Self, Overview), AnalysisError> {
@@ -112,15 +111,19 @@ impl Source {
                         let mut samples = Vec::new();
                         samples.try_reserve_exact(n).ok().map(|_| samples)
                     });
+                let signal = SignalInfo {
+                    channels,
+                    sample_rate: info.sample_rate,
+                    frames,
+                };
+                if let Some(worker) = worker {
+                    worker.start(signal);
+                }
                 let source = Self {
                     path: path.into(),
                     decoder: decoder.clone(),
                     revision: Revision::new(stamp.clone(), digest.sha256.clone()),
-                    info: SignalInfo {
-                        channels,
-                        sample_rate: info.sample_rate,
-                        frames,
-                    },
+                    info: signal,
                     pcm,
                 };
                 Ok((source, TruePeak::new(channels), Envelope::new(frames)))
@@ -135,6 +138,9 @@ impl Source {
                 }
                 if let Some(data) = &mut source.pcm {
                     data.extend_from_slice(samples)
+                }
+                if let Some(worker) = worker {
+                    worker.push(samples);
                 }
                 for frame in samples.chunks_exact(info.channels) {
                     meter.push_frame(frame);

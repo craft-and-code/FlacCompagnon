@@ -1,0 +1,36 @@
+//! What the inspector learns while opening a track, before any transform.
+
+use super::envelope::Envelope;
+use serde::Serialize;
+
+/// A representative clipped plateau onset. Channels are numbered from one.
+#[derive(Serialize)]
+pub struct Clip {
+    pub(super) start: f64,
+    pub(super) channel: usize,
+}
+
+/// Location of the reconstructed maximum, plus the first 256 clipping onsets.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Peaks {
+    pub(super) clips: Vec<Clip>,
+    pub(super) count: u64,
+    pub(super) peak: f32,
+    pub(super) true_peak: f32,
+    pub(super) time: f64,
+    pub(super) channel: usize,
+}
+
+/// Data needed to navigate before picking a transform.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Overview {
+    pub(super) sample_rate: u32,
+    pub(super) number_of_channels: usize,
+    pub(super) duration: f64,
+    pub(super) peaks: Peaks,
+    pub(super) overview: Envelope,
+    pub(super) digest: String,
+    pub(super) crc: String,
+}

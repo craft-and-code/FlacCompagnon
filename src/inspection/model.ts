@@ -4,7 +4,7 @@ import { SPECTROGRAM_COLORS } from "../spectrogramColors";
 export const palettes = [...SPECTROGRAM_COLORS, "mono"] as const;
 export const inks = ["mint", "gold", "pink", "blue"] as const;
 export const windows = ["Hann", "Hamming", "Blackman-Harris"] as const;
-export const fftSizes = [1024, 4096, 8192, 16384] as const;
+export const fftSizes = [1024, 2048, 4096, 8192, 16384] as const;
 export const channels = ["mix", "left", "right"] as const;
 export type Channel = (typeof channels)[number];
 export type Options = {
@@ -59,9 +59,13 @@ export type Spectrum = { powers: Float32Array; mean: Float32Array; columns: numb
 export type PlotResult = { id: number; spectrum: Spectrum };
 export type Translator = (english: string, french: string) => string;
 
-export function initialView(buffer: AudioSource["buffer"]): Snapshot {
+/** The first view of a track: all of it, at the Fast preview's FFT in Fast mode. */
+export function initialView(
+  buffer: Pick<AudioSource["buffer"], "duration" | "sampleRate">,
+  fft: Options["fft"] = defaults.fft,
+): Snapshot {
   return {
-    options: defaults,
+    options: { ...defaults, fft },
     span: { start: 0, end: buffer.duration },
     band: { low: 0, high: buffer.sampleRate / 2 },
     notes: [],
