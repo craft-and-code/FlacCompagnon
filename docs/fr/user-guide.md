@@ -100,7 +100,7 @@ Une écoute mise en pause par la conversion reprend à la fin du lot.
 
 ## Écouter une piste
 
-La barre inférieure est le lecteur. Cliquez sur le bouton lecture d’une ligne, ou sélectionnez des pistes puis utilisez le bouton principal de la barre. Pendant la lecture, la gauche de la barre affiche la pochette, le titre, l’artiste et le format de la piste ; la durée et la taille totales de la liste reviennent à l’arrêt.
+La barre inférieure est le lecteur. Cliquez sur le bouton lecture d’une ligne, ou sélectionnez des pistes puis utilisez le bouton principal de la barre. Pendant la lecture, la gauche de la barre affiche la pochette, le titre, l’artiste et le format de la piste ; la durée et la taille totales de la liste reviennent à l’arrêt. La bande à gauche des boutons fait défiler le niveau de la piste sur les dernières secondes ; elle reste plate si le système demande de réduire les animations.
 
 La file de lecture est fixée au lancement. Parmi les pistes affichées, plusieurs pistes sélectionnées jouent dans l’ordre du tableau. Une seule piste sélectionnée lance la lecture à cet endroit, puis elle se poursuit dans la liste. Sans sélection visible, la lecture démarre en haut. Le bouton de lecture d’une ligne non sélectionnée lance la lecture à cet endroit et la poursuit dans la liste affichée. Modifier la sélection pendant la lecture ne change pas la file en cours. Les boutons précédent et suivant suivent cette file. Le curseur permet de régler le volume ; la barre de progression permet de se déplacer dans le morceau. Couper ou rétablir le son conserve le niveau du curseur, y compris à zéro.
 

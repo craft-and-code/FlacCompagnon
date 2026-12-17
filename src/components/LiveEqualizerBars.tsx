@@ -1,4 +1,4 @@
-import { createEffect, createSignal, on, onCleanup } from "solid-js";
+import { createSignal } from "solid-js";
 // Audio-reactive equalizer bars for the currently playing row — Qobuz-style,
 // but driven by the track's actual loudness rather than a canned animation.
 //
@@ -14,8 +14,7 @@ import { createEffect, createSignal, on, onCleanup } from "solid-js";
 // earned yet) — the four bars fake independent movement by smoothing that
 // same value at four deliberately spread-out rates, rather than showing
 // four identical bars ticking in lockstep.
-import { listen } from "@tauri-apps/api/event";
-import type { PlaybackLevel } from "../types";
+import { usePlaybackLevel } from "./usePlaybackLevel";
 import "./LiveEqualizerBars.css";
 // Each is how much of the gap to the new level that bar closes per ~60ms
 // update — low means it lags well behind, high means it's almost instant.
@@ -29,25 +28,19 @@ function flat(): number[] {
 }
 export function LiveEqualizerBars(props: { requestId: number }) {
   const [heights, setHeights] = createSignal<number[]>(flat());
-  createEffect(
-    on(
-      () => [props.requestId],
-      () => {
-        setHeights(flat());
-        // 0..1 smoothed level per bar, kept outside Solid state so each event can
-        // ease toward the new target without waiting on a render round-trip.
-        let smoothed = BAR_SMOOTHING.map(() => 0);
-        const unlisten = listen<PlaybackLevel>("playback://level", (e) => {
-          if (e.payload.request_id !== props.requestId) return; // a superseded track
-          const target = Math.min(1, Math.max(0, e.payload.level));
-          smoothed = smoothed.map((v, i) => v + (target - v) * BAR_SMOOTHING[i]);
-          setHeights(smoothed.map((v) => MIN_HEIGHT_PX + v * (MAX_HEIGHT_PX - MIN_HEIGHT_PX)));
-        });
-        onCleanup(() => {
-          void unlisten.then((f) => f());
-        });
-      },
-    ),
+  // 0..1 smoothed level per bar, kept outside Solid state so each event can
+  // ease toward the new target without waiting on a render round-trip.
+  let smoothed = BAR_SMOOTHING.map(() => 0);
+  usePlaybackLevel(
+    () => props.requestId,
+    (target) => {
+      smoothed = smoothed.map((v, i) => v + (target - v) * BAR_SMOOTHING[i]);
+      setHeights(smoothed.map((v) => MIN_HEIGHT_PX + v * (MAX_HEIGHT_PX - MIN_HEIGHT_PX)));
+    },
+    () => {
+      smoothed = BAR_SMOOTHING.map(() => 0);
+      setHeights(flat());
+    },
   );
   return (
     <span class="eq-bars">
