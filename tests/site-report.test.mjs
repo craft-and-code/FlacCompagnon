@@ -2,13 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { JSDOM } from "jsdom";
 import { createReportImport, MAX_REPORT_BYTES } from "../site/report-import.js";
 import { reportPage } from "../scripts/site/report-page.mjs";
 import { reportTranslate } from "../site/report-copy.js";
 
 // The parser's only browser initialization is Solid's event registration; no DOM rendering is simulated.
 globalThis.window = { document: { addEventListener() {} } };
-const { parseAnalysisDocument } =
+const { parseAnalysisDocument, mountAnalysisReport } =
   await import("../site/vendor/phemios-analysis/flac-analysis-report.js");
 delete globalThis.window;
 const track = (name = "Track.flac") => ({
@@ -189,6 +190,36 @@ test("both reader pages deny network connections and expose local-only import", 
     ),
     /Phémios/,
   );
+});
+
+test("the web report presents measured values without slider rails", async () => {
+  const css = await readFile(new URL("../site/report-viewer.css", import.meta.url), "utf8");
+  const dom = new JSDOM('<div class="reader-details"></div>');
+  const { window } = dom;
+  const style = window.document.createElement("style");
+  style.textContent = css;
+  window.document.head.append(style);
+  globalThis.window = window;
+  globalThis.document = window.document;
+  let view;
+  try {
+    view = mountAnalysisReport(window.document.querySelector(".reader-details"), {
+      document: JSON.stringify({ ...track(), integrated_lufs: -13.2, dr_db: 11 }),
+      locale: "en",
+      translate: reportTranslate("en"),
+    });
+    const card = window.document.querySelector(".far-measures figure");
+    assert.match(card.textContent, /-13\.2\s*LUFS/);
+    assert.match(card.querySelector("p").textContent, /zero/);
+    assert.equal(window.getComputedStyle(card.querySelector(".far-marker-hint")).display, "none");
+    assert.equal(window.getComputedStyle(card.querySelector(".far-scale-labels")).display, "none");
+    assert.notEqual(window.getComputedStyle(card.querySelector("p")).display, "none");
+  } finally {
+    view?.dispose();
+    delete globalThis.window;
+    delete globalThis.document;
+    window.close();
+  }
 });
 
 test("the vendored renderer matches its immutable provenance", async () => {
