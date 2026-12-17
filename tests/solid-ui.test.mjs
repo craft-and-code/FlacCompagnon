@@ -3,6 +3,8 @@ import test from "node:test";
 import { JSDOM } from "jsdom";
 import { loadSolid } from "./solid-build.mjs";
 
+const pcmTransport = { mode: "pcm", source_rate: 44100, output_rate: 44100 };
+
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
   url: "http://localhost",
   pretendToBeVisual: true,
@@ -388,7 +390,7 @@ test("track inspection keeps the table, exposes the report and seeks without pau
     click(button("Play selection"));
     await tick();
     for (const listener of listeners.get("playback://started") ?? [])
-      listener({ payload: { request_id: 42, transport: { mode: "pcm" } } });
+      listener({ payload: { request_id: 42, transport: pcmTransport } });
     await tick();
     const slider = root.querySelector('.inspect-player input[type="range"]');
     input(slider, "36");
@@ -1962,7 +1964,7 @@ test("conversion pauses an opening preview once it starts and preserves the conv
     assert.deepEqual(callsFor("pause_playback"), []);
 
     for (const listener of listeners.get("playback://started") ?? []) {
-      listener({ payload: { request_id: 42, transport: { mode: "pcm" } } });
+      listener({ payload: { request_id: 42, transport: pcmTransport } });
     }
     await tick();
     assert.deepEqual(callsFor("pause_playback"), [{ requestId: 42 }]);
@@ -2776,6 +2778,32 @@ test("toggling a column retains the menu checkbox and its keyboard focus", async
   }
 });
 
+test("the playback tooltip reports the opened PCM rates and updates after a stream reopen", async () => {
+  const dispose = await appFixture();
+  const status = () => root.querySelector(".playback-output-status");
+  const opened = (request_id, output_rate) => {
+    for (const listener of listeners.get("playback://started") ?? []) {
+      listener({ payload: { request_id, transport: { mode: "pcm", source_rate: 44100, output_rate } } });
+    }
+  };
+  try {
+    await drop(["/fixture"]);
+    click(button("Play"));
+    await tick();
+    opened(42, 48000);
+    assert.equal(status().textContent, "Playing PCM");
+    assert.match(status().title, /Source PCM: 44\.1 kHz\nOutput stream: 48 kHz\nApp resampling: Yes/);
+
+    click(button("Pause"));
+    opened(42, 44100);
+    opened(41, 96000);
+    assert.equal(status().textContent, "Paused PCM");
+    assert.match(status().title, /Source PCM: 44\.1 kHz\nOutput stream: 44\.1 kHz\nApp resampling: No/);
+  } finally {
+    dispose();
+  }
+});
+
 test("refreshing DAC choices retains the saved device when it becomes available", async () => {
   const fixture = actual.mountOutput(root);
   try {
@@ -2850,7 +2878,7 @@ test("keyboard and background media commands share playback while editors keep t
     await tick();
     assert.equal(plays().length, 1);
     assert.equal(plays()[0][1].path, files[0].path);
-    emit("playback://started", { request_id: 42, transport: { mode: "pcm" } });
+    emit("playback://started", { request_id: 42, transport: pcmTransport });
     key(root, " ");
     await tick();
     assert.equal(calls.filter(([name]) => name === "pause_playback").length, 1);
@@ -2871,7 +2899,7 @@ test("keyboard and background media commands share playback while editors keep t
     key(root, "ArrowRight", { ctrlKey: true });
     await tick();
     assert.equal(plays().at(-1)[1].path, files[1].path);
-    emit("playback://started", { request_id: 42, transport: { mode: "pcm" } });
+    emit("playback://started", { request_id: 42, transport: pcmTransport });
     key(root, "ArrowLeft", { metaKey: true });
     await tick();
     assert.equal(plays().at(-1)[1].path, files[0].path);

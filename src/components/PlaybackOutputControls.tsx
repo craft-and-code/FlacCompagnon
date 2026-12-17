@@ -1,5 +1,6 @@
 import { RefreshCw } from "lucide-solid";
 import { createMemo, createUniqueId } from "solid-js";
+import { formatSampleRate } from "../format";
 // Settings are desired output for the next track; the status is native evidence.
 import type { PlaybackDevice, PlaybackOutputSettings, PlaybackTransport } from "../types";
 import { IconButton } from "./IconButton";
@@ -31,12 +32,22 @@ export function PlaybackOutputControls(props: Props) {
     const verb = props.paused ? "Paused" : "Playing";
     switch (transport.mode) {
       case "dop":
-        return `${verb} original DSD${(transport.source_rate / 2822400) * 64} via DoP · ${transport.carrier_rate / 1000} kHz carrier`;
+        return `${verb} original DSD${(transport.source_rate / 2822400) * 64} via DoP · ${formatSampleRate(transport.carrier_rate)} carrier`;
       case "integer":
-        return `${verb} integer PCM · ${transport.source_bits} bit · ${transport.source_rate / 1000} kHz`;
+        return `${verb} integer PCM · ${transport.source_bits} bit · ${formatSampleRate(transport.source_rate)}`;
       case "pcm":
         return `${verb} PCM`;
     }
+  };
+  const playbackDetails = () => {
+    const transport = props.transport;
+    if (props.opening || !transport) return undefined;
+    const source = formatSampleRate(transport.source_rate);
+    if (transport.mode === "dop") {
+      return `Source DSD: ${source}\nDoP carrier: ${formatSampleRate(transport.carrier_rate)}\nApp resampling: No`;
+    }
+    const rate = transport.mode === "pcm" ? transport.output_rate : transport.source_rate;
+    return `Source PCM: ${source}\nOutput stream: ${formatSampleRate(rate)}\nApp resampling: ${rate === transport.source_rate ? "No" : "Yes"}`;
   };
   const missing = createMemo(
     () =>
@@ -130,7 +141,12 @@ export function PlaybackOutputControls(props: Props) {
           <span>My DAC supports DoP</span>
         </label>
       )}
-      <span class="playback-output-status" role="status" title={playbackStatus()}>
+      <span
+        class="playback-output-status"
+        role="status"
+        title={playbackDetails() ?? playbackStatus()}
+        aria-description={playbackDetails()}
+      >
         {playbackStatus()}
       </span>
       <span class="playback-output-note" id={helpId} title={help()}>

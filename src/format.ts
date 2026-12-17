@@ -14,6 +14,12 @@ import type {
   TagSet,
 } from "./types";
 
+export function formatSampleRate(rate: number): string {
+  if (rate >= 1_000_000) return `${rate / 1_000_000} MHz`;
+  if (rate >= 1000) return `${rate / 1000} kHz`;
+  return `${rate} Hz`;
+}
+
 /// Audio extensions, stripped when suggesting a file name from a dropped
 /// file and used by [`isAudioPath`]. Mirrors `SUPPORTED_EXTENSIONS` in
 /// `core/src/scan.rs` — the backend decides what it can actually decode, this
