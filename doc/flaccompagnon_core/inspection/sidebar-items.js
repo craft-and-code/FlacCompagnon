@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["Clip","Envelope","Overview","Peaks","Source"]};
+window.SIDEBAR_ITEMS = {"struct":["Clip","Envelope","LoudnessPoint","Overview","Peaks","Source"]};
