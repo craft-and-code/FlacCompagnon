@@ -124,15 +124,29 @@ mod tests;
 
 // Shared by the EAC multi-pass check and file hashing: replacement is not an unchanged source.
 pub(crate) fn same_source(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    if !same_file_and_mtime(a, b) {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        a.ctime() == b.ctime() && a.ctime_nsec() == b.ctime_nsec()
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
+}
+
+/// A weaker comparison for deciding whether to start a fresh read of the same file.
+/// Unix change time still has to match before accepting any completed analysis.
+pub(crate) fn same_file_and_mtime(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
     let base =
         a.is_file() && b.is_file() && a.len() == b.len() && a.modified().ok() == b.modified().ok();
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        base && a.dev() == b.dev()
-            && a.ino() == b.ino()
-            && a.ctime() == b.ctime()
-            && a.ctime_nsec() == b.ctime_nsec()
+        base && a.dev() == b.dev() && a.ino() == b.ino()
     }
     #[cfg(not(unix))]
     {

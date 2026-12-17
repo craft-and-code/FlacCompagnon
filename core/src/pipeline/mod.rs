@@ -19,6 +19,7 @@ mod additional;
 mod dsd;
 mod measurements;
 mod record;
+mod source;
 use measurements::apply_outcome;
 pub mod transcode;
 
@@ -29,7 +30,8 @@ use crate::decode;
 use crate::decode::FlacMd5Status;
 use crate::types::{FileAnalysis, ScanOptions};
 use crate::{AnalysisKind as Kind, AnalysisSelection};
-use record::{bitrate_kbps, skeleton};
+use record::bitrate_kbps;
+use source::analyze_selected_cancellable;
 
 /// Analyze a single audio file end-to-end.
 ///
@@ -78,32 +80,6 @@ pub fn analyze_file_selected(
     selection: AnalysisSelection,
 ) -> FileAnalysis {
     analyze_selected_cancellable(path, opts, selection, &|| false)
-}
-
-fn analyze_selected_cancellable(
-    path: &Path,
-    opts: &ScanOptions,
-    selection: AnalysisSelection,
-    cancelled: &(dyn Fn() -> bool + Sync),
-) -> FileAnalysis {
-    let fingerprints = selection.enabled(Kind::Fingerprints) && !cancelled();
-    let (result, before) = skeleton(path, fingerprints, cancelled);
-    let result = analyze_contents(path, opts, selection, cancelled, result);
-
-    // Fingerprinting, PCM analysis and the lattice sweep each open the path.
-    // Individually valid passes can still have measured different versions.
-    if before.is_some_and(|before| {
-        before.is_file()
-            && !std::fs::metadata(path).is_ok_and(|after| crate::hash::same_source(&before, &after))
-    }) {
-        let (mut refreshed, _) = skeleton(path, false, cancelled);
-        refreshed.error = Some(
-            "Audio source changed during analysis. Add the file again to reanalyze it.".into(),
-        );
-        refreshed.restrict_to(selection);
-        return refreshed;
-    }
-    result
 }
 
 fn analyze_contents(

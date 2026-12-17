@@ -227,6 +227,86 @@ fn replacing_a_track_between_fingerprinting_and_decoding_discards_mixed_results(
     assert_eq!(std::fs::read(path).unwrap(), replacement);
 }
 
+#[cfg(unix)]
+#[test]
+fn a_same_size_edit_with_restored_mtime_gets_fresh_pcm_and_fingerprints() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("track.mp3");
+    let original = lossy_fixture("lossy-bandwidth/limited-320.mp3");
+    let replacement = lossy_fixture("lossy-bandwidth/full-320.mp3");
+    std::fs::copy(&original, &path).unwrap();
+    let before = path.metadata().unwrap();
+    let original_digest = crate::hash::file_digest(&original).unwrap();
+    let expected = analyze_file(&replacement, &ScanOptions::default());
+    assert_ne!(expected.file_crc32.as_ref(), Some(&original_digest.crc32));
+    let checks = AtomicUsize::new(0);
+    let result = analyze_file_cancellable(&path, &ScanOptions::default(), &|| {
+        if checks.fetch_add(1, Ordering::Relaxed) == 4 {
+            let mut file = std::fs::File::create(&path).unwrap();
+            std::io::copy(&mut std::fs::File::open(&replacement).unwrap(), &mut file).unwrap();
+            file.set_times(std::fs::FileTimes::new().set_modified(before.modified().unwrap()))
+                .unwrap();
+        }
+        false
+    });
+    let after = path.metadata().unwrap();
+    assert!(crate::hash::same_file_and_mtime(&before, &after));
+    assert!(!crate::hash::same_source(&before, &after));
+    assert_eq!(result.error, None);
+    assert_eq!(result.cutoff_hz, expected.cutoff_hz);
+    assert_eq!(result.file_crc32, expected.file_crc32);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_macos_extended_attribute_during_analysis_does_not_invalidate_the_track() {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    // Cover a metadata change during hashing and one after fingerprinting returns.
+    for update_at in [2, 4] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("track.flac");
+        std::fs::copy(
+            lossy_fixture("flac-integrity/spectrogram-24-streaminfo.flac"),
+            &path,
+        )
+        .unwrap();
+        let expected = crate::hash::file_digest(&path).unwrap();
+        let before = path.metadata().unwrap();
+        let filename = CString::new(path.as_os_str().as_bytes()).unwrap();
+        let checks = AtomicUsize::new(0);
+        let result = analyze_file_cancellable(&path, &ScanOptions::default(), &|| {
+            if checks.fetch_add(1, Ordering::Relaxed) == update_at {
+                let value = b"selected";
+                // Both pointers remain valid for the duration of this call.
+                let updated = unsafe {
+                    libc::setxattr(
+                        filename.as_ptr(),
+                        c"com.flaccompagnon.test-selection".as_ptr(),
+                        value.as_ptr().cast(),
+                        value.len(),
+                        0,
+                        0,
+                    )
+                };
+                assert_eq!(updated, 0, "{}", std::io::Error::last_os_error());
+            }
+            false
+        });
+        let after = path.metadata().unwrap();
+        assert_eq!(before.modified().unwrap(), after.modified().unwrap());
+        assert!(!crate::hash::same_source(&before, &after));
+        assert_eq!(crate::hash::file_digest(&path).unwrap(), expected);
+        assert_eq!(result.error, None);
+        assert_eq!(result.file_crc32, Some(expected.crc32));
+        assert_eq!(result.flac_md5, Some(FlacMd5Status::Match));
+    }
+}
+
 #[test]
 fn cancelling_during_primary_decode_discards_pcm_and_flac_measurements() {
     use std::sync::atomic::{AtomicUsize, Ordering};
