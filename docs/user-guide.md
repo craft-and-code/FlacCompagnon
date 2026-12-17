@@ -104,7 +104,7 @@ Select **Generate spectrograms** for native Rust PNGs. In **Spectrograms → Siz
 
 ## Listen to a track
 
-The bottom bar is the player. Click a row’s play button, or select tracks and use the main button in the bar. While a track plays, the left of the bar shows its cover, title, artist and format; the total duration and size of the list return when playback stops.
+The bottom bar is the player. Click a row’s play button, or select tracks and use the main button in the bar. While a track plays, the left of the bar shows its cover, title, artist and format; the total duration and size of the list return when playback stops. The strip to the left of the buttons scrolls the playing track’s level over the last few seconds; it stays flat when the system asks to reduce motion.
 
 The playback queue is captured when playback starts. Of the tracks shown in the table, several selected tracks play in display order, one selected track starts there and continues down the list, and no selection starts at the top. Clicking Play on an unselected row starts there and continues through the displayed list. Changing the selection while playing does not change that queue. Previous and next follow the captured queue. Use the slider for volume and the progress bar to move through the track. The mute button preserves the slider level, including zero.
 
