@@ -20,6 +20,7 @@ mod dsd;
 mod measurements;
 mod record;
 mod source;
+pub mod stage;
 use measurements::apply_outcome;
 pub mod transcode;
 
@@ -95,6 +96,7 @@ fn analyze_contents(
         return result;
     }
 
+    stage::enter(stage::Stage::Probing);
     let dsd_input = decode::has_dsd_signature(path);
     let native = additional::probe(path, selection, dsd_input);
     let is_flac = match decode::is_flac_source(path) {
@@ -127,6 +129,7 @@ fn analyze_contents(
     // The real signature selects DSD analysis; an incorrect extension remains
     // a reported mismatch, not a reason to send DSD to a PCM/FLAC decoder.
     if dsd_input {
+        stage::enter(stage::Stage::Decoding);
         dsd::analyze(path, opts, &mut result, selection, cancelled);
         flag_container_mismatch(path, &mut result, false);
         result.restrict_to(selection);
@@ -135,6 +138,7 @@ fn analyze_contents(
 
     match native {
         Ok(Some(source)) => {
+            stage::enter(stage::Stage::Decoding);
             additional::analyze(source, &mut result, selection, cancelled);
             flag_container_mismatch(path, &mut result, false);
             return result;
@@ -153,6 +157,7 @@ fn analyze_contents(
     // file), fall back to symphonia so the analysis still happens; the MD5
     // column then reports the error.
     let mut flac_md5_status: Option<FlacMd5Status> = None;
+    stage::enter(stage::Stage::Decoding);
     let decoded = if is_flac {
         match decode::decode_and_analyze_flac_selected(
             path,
@@ -196,6 +201,7 @@ fn analyze_contents(
             let transcoded = if selection.enabled(Kind::Authenticity)
                 && !outcome.codec.as_deref().is_some_and(is_lossy_codec)
             {
+                stage::enter(stage::Stage::TranscodingSearch);
                 Some(transcode::detect(
                     path,
                     &crate::transcode::AacParams::default(),
