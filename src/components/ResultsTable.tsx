@@ -3,6 +3,7 @@ import { createMemo, createSignal, Show } from "solid-js";
 import type { AlbumLoudness } from "../albumEvidence";
 import type { MutableRef } from "../handles";
 import type { CoverArt, FileAnalysis, TagSet } from "../types";
+import { ColumnHeader } from "./ColumnHeader";
 import { ColumnMenu } from "./ColumnMenu";
 import { dropZone } from "./dropZones";
 import "./ResultsTable.css";
@@ -218,35 +219,12 @@ export function ResultsTable(props: ResultsTableProps) {
               ),
             )}
             {middleColumns().map((col) => (
-              <th
-                data-col-key={col.key}
-                class={
-                  columnDragState.dragState.key === col.key && columnDragState.dragState.dragging
-                    ? "col-dragging"
-                    : columnDragState.dragState.dropTarget?.key === col.key
-                      ? columnDragState.dragState.dropTarget.before
-                        ? "col-drop-before"
-                        : "col-drop-after"
-                      : undefined
-                }
-                onMouseDown={(ev) => columnDragState.onColumnMouseDown(col.key, ev)}
-              >
-                {col.sort ? (
-                  <button
-                    type="button"
-                    class="th-sort"
-                    onClick={() => {
-                      if (columnDragState.consumeClickSuppression()) return;
-                      props.onSortChange(col.sort as SortColumn);
-                    }}
-                  >
-                    {col.label}
-                    {sortIndicator(col.sort)}
-                  </button>
-                ) : (
-                  col.label
-                )}
-              </th>
+              <ColumnHeader
+                col={col}
+                drag={columnDragState}
+                sortIndicator={sortIndicator}
+                onSort={props.onSortChange}
+              />
             ))}
             <th />
           </tr>
