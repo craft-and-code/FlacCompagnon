@@ -34,6 +34,8 @@
      until they filled; this reads at about 2:1 without competing with the
      accent fill (4.9:1). */
   --track: #454c60;
+  /* Ground of a pressed toggle button (see shared.css). */
+  --selected: color-mix(in srgb, var(--accent) 12%, transparent);
   --drop-veil: var(--image-veil);
 }
 body {

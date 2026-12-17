@@ -58,6 +58,8 @@ Vous pouvez sélectionner des pistes et consulter leurs tags pendant la mesure. 
 
 Sélectionnez une ou plusieurs pistes dans la liste. Le volet **Tags** apparaît à gauche. **Renumber** met à jour le numéro et le nombre total de pistes pour les lignes sélectionnées et visibles, dans l’ordre du tri affiché. Si les résultats, la sélection ou l’ordre changent avant la confirmation, vérifiez la liste et ouvrez de nouveau **Renumber**. Si la mise à jour d’un fichier échoue, l’opération se poursuit et le bilan indique la première erreur.
 
+**View** et **Edit**, en haut du volet, choisissent son comportement, et ce choix est mémorisé. **View** affiche seulement les tags, chaque valeur sur une ligne : une valeur plus longue que le volet défile au survol, apparaît en entier dans son infobulle et se copie d’un clic ; le dossier et le chemin de la piste sont aussi indiqués. **Edit**, par défaut, est l’éditeur décrit ci-dessous. Des modifications non enregistrées maintiennent le volet en Edit.
+
 Vous y retrouvez l’image de l’album et les champs courants : titre, artiste, album, artiste de l’album, année, genre, numéro de piste et commentaire. Modifiez un ou plusieurs champs, puis utilisez **Save** au bas du volet pour écrire les changements dans les fichiers sélectionnés.
 
 L’image suit le rôle choisi dans la liste sous la jaquette, par exemple _Front cover_ ou _Back cover_. Changez ce rôle pour afficher l’image correspondante. Vous pouvez :
