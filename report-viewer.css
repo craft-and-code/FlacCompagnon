@@ -71,6 +71,25 @@ flac-report-viewer {
 .reader-details .flac-analysis-report {
   border-radius: var(--radius-card);
 }
+.reader-details .far-measures {
+  gap: 12px;
+}
+.reader-details .far-measures > figure {
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.reader-details .far-measures > figure > strong {
+  font-family: var(--mono);
+}
+.reader-details .far-measures > figure > p {
+  margin-top: 6px;
+}
+/* Each value already has its explanation in the card. Timeline markers belong to a separate figure. */
+.reader-details .far-measures :is(.far-marker-hint, .far-scale-labels) {
+  display: none;
+}
 @media (max-width: 600px) {
   .report-page {
     padding: 32px 16px;

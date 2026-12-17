@@ -1,6 +1,35 @@
 // Local file admission is separate from presentation so late reads cannot restore a cleared report.
 export const MAX_REPORT_BYTES = 16 * 1024 * 1024;
 
+function normalizeLegacyDetections(text) {
+  if (!/"transcoding"\s*:\s*"(?:none|detected|suspected)"/.test(text)) return text;
+  let document;
+  try {
+    document = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  const report = document?.format === "flaccompagnon-report" ? document.report : document;
+  const files = Array.isArray(report?.files) ? report.files : [report];
+  let changed = false;
+  for (const file of files) {
+    const detection = file?.detections;
+    switch (detection?.transcoding) {
+      case "detected":
+      case "none":
+        detection.transcoding = detection.transcoding === "detected";
+        changed = true;
+        break;
+      case "suspected":
+        // Keep the diagnostic text without promoting a suspicion to a detection.
+        delete detection.transcoding;
+        changed = true;
+        break;
+    }
+  }
+  return changed ? JSON.stringify(document) : text;
+}
+
 export function createReportImport({ show, clear, state }) {
   let generation = 0;
   return {
@@ -17,7 +46,7 @@ export function createReportImport({ show, clear, state }) {
         const document = await file.text();
         if (ticket !== generation) return;
         // show validates before replacing an existing report, including when the renderer loads lazily.
-        await show(document, () => ticket === generation);
+        await show(normalizeLegacyDetections(document), () => ticket === generation);
         if (ticket === generation) state({ busy: false, error: null, name: file.name });
       } catch (error) {
         if (ticket === generation)
