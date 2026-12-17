@@ -129,14 +129,14 @@
   position: absolute;
   left: 0;
   right: 0;
-  height: 4px;
+  height: 6px;
   border-radius: var(--radius-xs);
-  background: var(--bg-elev2);
+  background: var(--track);
 }
 .playback-track-fill {
   position: absolute;
   left: 0;
-  height: 4px;
+  height: 6px;
   border-radius: var(--radius-xs);
   background: var(--accent);
   pointer-events: none;
@@ -144,13 +144,13 @@
 .playback-track-head {
   position: absolute;
   top: 50%;
-  width: 10px;
-  height: 10px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--text);
   transform: translate(-50%, -50%);
   pointer-events: none;
-  box-shadow: 0 0 0 2px var(--bg-elev);
+  box-shadow: 0 0 0 3px var(--bg-elev);
 }
 .playback-track.disabled {
   cursor: default;
