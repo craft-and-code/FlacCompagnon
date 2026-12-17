@@ -147,6 +147,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                 <Footer
                   files={props.app.analysis.orderedFiles}
                   selectedPaths={props.app.selection.selectedPaths}
+                  tags={props.app.cache.tags}
                   nowPlaying={props.app.playback.nowPlaying}
                   paused={props.app.playback.paused}
                   position={props.app.playback.position}

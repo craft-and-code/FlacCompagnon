@@ -1,13 +1,14 @@
-import { createMemo } from "solid-js";
+import { createMemo, Show } from "solid-js";
 // A footer bar grafted directly onto the bottom of the results table — see
 // Footer.css and ResultsTable.css's `.table-wrap` for the flat-seam styling
 // that makes the two read as one piece. Rendered as the table's own next
 // sibling inside `.results` (App.tsx), not elsewhere, so it only ever
 // spans the table's width, not the tag panel beside it, and shares its
 // `hasResults` condition — nothing to summarize or play before then.
-import type { FileAnalysis } from "../types";
+import type { FileAnalysis, TagSet } from "../types";
 import "./Footer.css";
 import { FooterStats } from "./FooterStats";
+import { NowPlayingInfo } from "./NowPlayingInfo";
 import { PlaybackOutputControls } from "./PlaybackOutputControls";
 import { PlaybackSeekBar } from "./PlaybackSeekBar";
 import { PlaybackTransport } from "./PlaybackTransport";
@@ -16,6 +17,7 @@ import type { usePlaybackOutput } from "./usePlaybackOutput";
 export interface FooterProps {
   files: FileAnalysis[];
   selectedPaths: string[];
+  tags: Pick<ReadonlyMap<string, TagSet | null>, "get">;
   nowPlaying: NowPlaying | null;
   paused: boolean;
   position: number;
@@ -46,7 +48,12 @@ export function Footer(props: FooterProps) {
   return (
     <div class="footer">
       <div class="footer-main">
-        <FooterStats files={props.files} selectedPaths={props.selectedPaths} />
+        <Show
+          when={playingFile()}
+          fallback={<FooterStats files={props.files} selectedPaths={props.selectedPaths} />}
+        >
+          {(file) => <NowPlayingInfo file={file()} tag={props.tags.get(file().path)} />}
+        </Show>
         <PlaybackTransport
           canGoPrevious={props.canGoPrevious}
           canGoNext={props.canGoNext}
