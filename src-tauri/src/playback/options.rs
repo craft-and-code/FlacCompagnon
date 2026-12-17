@@ -58,7 +58,10 @@ impl OutputSettings {
 #[derive(Clone, Serialize)]
 #[serde(tag = "mode", rename_all = "lowercase")]
 pub enum Transport {
-    Pcm,
+    Pcm {
+        source_rate: u32,
+        output_rate: u32,
+    },
     Integer {
         source_rate: u32,
         source_bits: u32,

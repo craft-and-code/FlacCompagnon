@@ -97,7 +97,13 @@ impl Session {
     }
     pub fn transport(&self) -> Transport {
         match self {
-            Self::Pcm { .. } => Transport::Pcm,
+            Self::Pcm { player, .. } => {
+                let (source_rate, output_rate) = player.pcm_rates();
+                Transport::Pcm {
+                    source_rate,
+                    output_rate,
+                }
+            }
             Self::Integer(p) => {
                 let i = p.info();
                 Transport::Integer {

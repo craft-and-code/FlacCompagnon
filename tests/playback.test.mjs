@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTypeScript } from "./load-typescript.mjs";
 import { playbackFixture, deferred, flushPlayback } from "./playback-fixture.mjs";
+
+const pcmTransport = { mode: "pcm", source_rate: 44100, output_rate: 44100 };
 const { firstPlayablePath } = await loadTypeScript(
   new URL("../src/components/playbackQueue.ts", import.meta.url),
 );
@@ -95,7 +97,7 @@ test("an older pause failure cannot undo a newer pause on the same track", async
     await flushPlayback();
     f.plays[0].resolve(42);
     await start;
-    f.emit("started", { request_id: 42, transport: { mode: "pcm" } });
+    f.emit("started", { request_id: 42, transport: pcmTransport });
 
     f.view.togglePause();
     f.view.togglePause();
@@ -182,7 +184,7 @@ test("an obsolete open failure cannot stop the successor after acknowledgement",
   await flushPlayback();
   f.plays[1].resolve(43);
   await next;
-  f.emit("started", { request_id: 43, transport: { mode: "pcm" } });
+  f.emit("started", { request_id: 43, transport: pcmTransport });
   f.plays[0].reject(new Error("old decode failure"));
   await old;
   f.emit("error", { request_id: 42, message: "old event" });
@@ -285,7 +287,7 @@ test("footer callbacks cancel an opening track and cannot start an empty filtere
   assert.deepEqual(calls.at(-1), ["stop"]);
   queue = f.queue({
     ...args,
-    nowPlaying: { path: "a", requestId: 42, transport: { mode: "pcm" } },
+    nowPlaying: { path: "a", requestId: 42, transport: pcmTransport },
   });
   queue.onPlayPause();
   assert.deepEqual(calls.at(-1), ["pause"]);

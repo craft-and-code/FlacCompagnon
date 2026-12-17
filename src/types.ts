@@ -505,7 +505,7 @@ export interface PlaybackDevice {
   name: string;
 }
 export type PlaybackTransport =
-  | { mode: "pcm" }
+  | { mode: "pcm"; source_rate: number; output_rate: number }
   | {
       mode: "integer";
       source_rate: number;

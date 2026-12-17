@@ -33,9 +33,17 @@ fn transport_json_does_not_label_the_dop_carrier_as_pcm_audio() {
     assert_eq!(value["source_rate"], 2_822_400);
     assert_eq!(value["carrier_rate"], 176_400);
     assert_eq!(value["source_channels"], 1);
+}
+
+#[test]
+fn pcm_transport_reports_the_decoder_and_opened_stream_rates() {
     assert_eq!(
-        serde_json::to_value(Transport::Pcm).unwrap(),
-        serde_json::json!({"mode":"pcm"})
+        serde_json::to_value(Transport::Pcm {
+            source_rate: 44_100,
+            output_rate: 48_000,
+        })
+        .unwrap(),
+        serde_json::json!({"mode":"pcm","source_rate":44_100,"output_rate":48_000})
     );
 }
 
