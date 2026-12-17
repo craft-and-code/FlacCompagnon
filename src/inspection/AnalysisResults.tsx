@@ -2,8 +2,10 @@ import { For, Show, type JSX } from "solid-js";
 import { ChevronRight, CircleCheck, TriangleAlert, CircleHelp } from "lucide-solid";
 import { analysisWasRun } from "../format";
 import type { TagSet } from "../types";
-import { missingChecks } from "./coverage";
-import { findings, type Track } from "./evidence";
+import { VerdictIcon } from "../components/VerdictCell";
+import { VERDICT_LABELS, verdictOf } from "../verdict";
+import { missingChecks, trackNotes, trackWarnings } from "./coverage";
+import type { Track } from "./evidence";
 import { SourceQuality } from "./SourceQuality";
 import { useLanguage } from "./translation";
 import "./AnalysisResults.css";
@@ -96,24 +98,9 @@ export function AnalysisResults(props: {
 export function Verdict(props: { track: Track }) {
   const t = useLanguage(),
     f = props.track;
-  const warnings = [
-    ...new Set(
-      findings(f, undefined, t)
-        .filter((item) => item.warning)
-        .map((item) => item.title),
-    ),
-  ];
-  if (f.ext_mismatch) warnings.unshift(t("File extension mismatch", "Extension incohérente"));
-  if (f.fake_stereo) warnings.push(t("Identical stereo channels", "Canaux stéréo identiques"));
-  if (["Mismatch", "Error"].includes(f.flac_md5?.state ?? ""))
-    warnings.unshift(t("File integrity", "Intégrité du fichier"));
-  if (
-    analysisWasRun(f, "clipping") &&
-    !f.clipping?.clipped &&
-    (f.clipping?.true_peak_dbtp ?? 0) > 0
-  )
-    warnings.push(t("Peak above 0 dBTP", "Crête au-dessus de 0 dBTP"));
+  const warnings = trackWarnings(f, t);
   const missing = missingChecks(f, t);
+  const notes = trackNotes(f, t);
   const incomplete = f.error || f.detections?.summary !== "Clean" || missing.length > 0;
   const title = f.error
     ? t("Analysis failed", "Échec de l’analyse")
@@ -121,7 +108,9 @@ export function Verdict(props: { track: Track }) {
       ? t("Check this track", "Piste à vérifier")
       : incomplete
         ? t("Partial analysis", "Analyse partielle")
-        : t("No alerts detected", "Aucune alerte détectée");
+        : notes.length
+          ? t("No alerts, with notes", "Aucune alerte, avec remarques")
+          : t("No alerts detected", "Aucune alerte détectée");
   return (
     <div class="inspect-verdict" data-warning={warnings.length > 0} data-incomplete={!!incomplete}>
       {warnings.length ? (
@@ -143,6 +132,10 @@ export function Verdict(props: { track: Track }) {
           }
         >
           {t("Analysis", "Analyse")} · {title}
+          <span class={`verdict verdict-${verdictOf(f).level} inspect-verdict-level`}>
+            <VerdictIcon level={verdictOf(f).level} />
+            {VERDICT_LABELS[verdictOf(f).level]}
+          </span>
         </h3>
         <p>
           {f.error ||
@@ -152,10 +145,15 @@ export function Verdict(props: { track: Track }) {
                   "No problem found, but not every check gave a result:",
                   "Aucun problème trouvé, mais tous les contrôles n’ont pas donné de résultat :",
                 )
-              : t(
-                  "No suspicious conversion or clipping reported.",
-                  "Aucune conversion suspecte ni saturation signalée.",
-                ))}
+              : notes.length
+                ? t(
+                    `Worth a look, but no sign of a fake or damaged file: ${notes.join(" · ")}.`,
+                    `À regarder, mais rien n’indique un faux ou un fichier abîmé : ${notes.join(" · ")}.`,
+                  )
+                : t(
+                    "No suspicious conversion or clipping reported.",
+                    "Aucune conversion suspecte ni saturation signalée.",
+                  ))}
         </p>
         <Show when={!f.error && !warnings.length && missing.length}>
           <ul class="inspect-verdict-missing">

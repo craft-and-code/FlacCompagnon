@@ -467,7 +467,7 @@ test("starting inspection playback at a chart cue opens at that time and tracks 
 });
 
 test("a partial analysis names the checks that gave no result", async () => {
-  const { missingChecks } = await loadTypeScript(new URL("../src/inspection/coverage.ts", import.meta.url));
+  const { missingChecks } = await loadSolid(`export { missingChecks } from "./src/inspection/coverage";`);
   const t = (english) => english;
   const clean = {
     file_name: "a.flac", format: "FLAC", sample_rate: 44100,

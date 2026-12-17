@@ -38,6 +38,7 @@ import { DiscontinuityCell } from "./DiscontinuityCell";
 import { HighFrequencyStereoCell } from "./HighFrequencyStereoCell";
 import { LocalPhaseCell } from "./LocalPhaseCell";
 import { LoudnessPeakCell } from "./LoudnessPeakCell";
+import { VerdictCell } from "./VerdictCell";
 import {
   ClippingCell,
   DetectionsCell,
@@ -53,6 +54,7 @@ import {
 } from "./ResultCells";
 import type { SortColumn } from "./tableSort";
 export type ColumnKey =
+  | "verdict"
   | "format"
   | "quality"
   | "codec"
@@ -105,6 +107,9 @@ export interface ColumnDef {
   defaultVisible: boolean;
   /// Position a newly introduced column after this neighbour; later user moves persist.
   initialAfter?: ColumnKey;
+  /// Position a newly introduced column first instead, for one that answers
+  /// the question the table exists for.
+  initialFirst?: boolean;
   /// Quality/MD5 only: an extra, data-driven condition ResultsTable applies
   /// on top of the user's own visibility choice — see the module doc
   /// comment. `undefined` for every other column, which is shown/hidden by
@@ -121,6 +126,14 @@ function tagCell(value: string | null | undefined): JSX.Element {
   return <td class={value ? undefined : "c-muted"}>{value || "—"}</td>;
 }
 const columns: ColumnDef[] = [
+  {
+    key: "verdict",
+    label: "Verdict",
+    sort: "verdict",
+    defaultVisible: true,
+    initialFirst: true,
+    render: (f) => <VerdictCell file={f} />,
+  },
   {
     key: "format",
     label: "Format",
