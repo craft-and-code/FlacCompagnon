@@ -62,6 +62,7 @@ export function Footer(props: FooterProps) {
           playing={props.nowPlaying != null && !props.paused && !opening()}
           opening={opening()}
           disabled={props.nowPlaying == null && !props.canStart}
+          requestId={props.nowPlaying?.requestId ?? null}
           onPrevious={props.onPrevious}
           onTogglePause={props.onTogglePause}
           onNext={props.onNext}
