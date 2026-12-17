@@ -10,12 +10,13 @@ import { nextSort, sortFiles, type SortColumn, type SortState } from "./tableSor
 import { useAnalysis } from "./useAnalysis";
 import { useMissingFiles } from "./useMissingFiles";
 import { useSelection } from "./useSelection";
-import { useTagCache, useTagPrefetch } from "./useTagCache";
+import { useTagCache } from "./useTagCache";
 import { useToast } from "./useToast";
 /** Own the complete list, its display projection and its path-qualified caches. */
 export function createWorkspace(toastState: ReturnType<typeof useToast>) {
   const [searchQuery, setSearchQuery] = createSignal("");
   const [lossyFilter, setLossyFilter] = createSignal<LossyFilter>("all");
+  const [renderedPaths, setRenderedPaths] = createSignal<string[]>([]);
   const cache = useTagCache();
   // Selection and caches follow the file list: a row that no longer exists
   // can't stay selected, and a cleared list drops its cached tags entirely.
@@ -36,14 +37,6 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
   });
   const orderedPaths = createMemo(() => analysis.orderedFiles.map((f) => f.path));
   const albumLevels = createMemo(() => albumLoudnessByPath(analysis.report?.files ?? []));
-  createEffect(
-    on(
-      () => [orderedPaths(), cache.retain],
-      () => {
-        cache.retain(new Set(orderedPaths()));
-      },
-    ),
-  );
   // Whether the listed files are still on disk. Frontend-only and never
   // exported — see useMissingFiles.ts for why it stays out of `FileAnalysis`.
   const presence = useMissingFiles({
@@ -90,7 +83,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
         lossyQuery ||
         hintQuery ||
         matchesSearch(
-          fileSearchFields(f, cache.tags.get(f.path), albumLevels().get(f.path)?.lufs),
+          fileSearchFields(f, cache.searchTags.get(f.path), albumLevels().get(f.path)?.lufs),
           query,
         )
       ) {
@@ -127,10 +120,10 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
       },
     ),
   );
-  useTagPrefetch(
-    () => orderedPaths(),
-    () => cache.fetchMissing,
-  );
+  createEffect(on(
+    () => [orderedPaths(), renderedPaths(), selection.selectedPaths] as const,
+    ([listed, rendered, selected]) => cache.prefetch(listed, rendered, selected),
+  ));
   const hasResults = createMemo(() => analysis.report != null && analysis.orderedFiles.length > 0);
   // Memoized, not just computed: this array feeds the tag panel's derived
   // state (distinct covers, extended rows), and a fresh identity on every
@@ -156,6 +149,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     setSearchQuery,
     detectionFilter: { value: lossyFilter, set: setLossyFilter },
     cache,
+    setRenderedPaths,
     analysis,
     orderedPaths,
     presence,

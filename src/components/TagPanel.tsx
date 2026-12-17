@@ -59,6 +59,8 @@ export interface TagPanelProps {
   discogsCredential: DiscogsCredential;
   /// A scan may still read the selected files while their staged edits are visible.
   savingBlocked: boolean;
+  readingTags?: boolean;
+  limitedArtwork?: boolean;
   onClose: () => void;
   onSaved: (paths: string[]) => void;
   onToast: (msg: string, kind?: "info" | "error") => void;
@@ -105,7 +107,8 @@ export function TagPanel(props: TagPanelProps) {
     cancelCoverImport();
     editor.reset();
   };
-  const canSave = () => !props.savingBlocked && editor.dirty && !editor.saving && !coverLoading();
+  const canSave = () =>
+    !props.savingBlocked && !props.readingTags && editor.dirty && !editor.saving && !coverLoading();
   const covers = createMemo(() => distinctCovers(props.tagSets, pictureType()));
   const extended = createMemo(() => extendedRows(props.tagSets));
   // What the "Extended tags (N)" button's count shows — the base rows with
@@ -213,7 +216,10 @@ export function TagPanel(props: TagPanelProps) {
 
       <div class="tag-panel-body">
         <TagPictureWarnings tagSets={props.tagSets} />
-        {taggable() ? (
+        {props.limitedArtwork && <p class="muted">Artwork previews cover a subset of this selection.</p>}
+        {props.readingTags ? (
+          <p class="muted" role="status">Reading tags for the selection…</p>
+        ) : taggable() ? (
           <TagFields
             values={editor.values}
             onFieldChange={editor.setField}

@@ -2026,7 +2026,7 @@ test("ten thousand path-keyed rows stay bounded and keep an editor through cache
     await tick();
     assert.equal(root.querySelector(".fname-input"), editor);
     assert.equal(editor.value, "Kept draft");
-    fixture.scrollRef.current.scrollToPath(fixture.files.at(-1).path);
+    fixture.scrollRef.current.scrollToPath(fixture.files[199].path);
     await tick();
     assert.ok(root.querySelectorAll("tr[data-path]").length <= 60);
     assert.equal(root.querySelector(".fname-input"), editor);
@@ -2038,6 +2038,43 @@ test("ten thousand path-keyed rows stay bounded and keep an editor through cache
     assert.equal(root.querySelector("tr[data-path]").dataset.path, fixture.files[0].path);
   } finally {
     fixture.dispose();
+  }
+});
+
+test("fifty thousand results stay navigable and artwork reads follow the mounted rows", async () => {
+  const dispose = await appFixture({ fileCount: 50000 });
+  try {
+    const last = files.at(-1);
+    trackTags.set(last.path, { artist: "Unique album artist for pagination" });
+    await drop(["/fixture"]);
+    assert.ok(root.querySelector("tr[data-path]"));
+    assert.ok(root.querySelectorAll("tr[data-path]").length <= 60);
+    const pagination = () => root.querySelector("nav[aria-label='Results pagination']");
+    assert.match(pagination().textContent, /1–200\s*\/\s*50,000/);
+    const page = pagination().querySelector("input");
+    input(page, "250");
+    page.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await tick();
+    assert.match(pagination().textContent, /49,801–50,000\s*\/\s*50,000/);
+    assert.equal(root.querySelector("tr[data-path]").getAttribute("aria-rowindex"), "49802");
+    assert.ok(button("Next page").disabled);
+
+    const reads = calls.filter(([command]) => command === "read_tags_batch").map(([, args]) => args);
+    const artwork = reads.filter((args) => args.includePictures !== false);
+    const metadata = reads.filter((args) => args.includePictures === false);
+    assert.ok(artwork.length > 0 && artwork.every((args) => args.paths.length <= 8));
+    assert.ok(metadata.length > 1 && metadata.every((args) => args.paths.length <= 256));
+
+    input(root.querySelector('input[placeholder="Filter…"]'), "Unique album artist for pagination");
+    await tick();
+    assert.equal(pagination(), null);
+    assert.equal(root.querySelector("tr[data-path]")?.dataset.path, last.path);
+    input(root.querySelector('input[placeholder="Filter…"]'), "");
+    await tick();
+    assert.match(pagination().textContent, /1–200\s*\/\s*50,000/);
+  } finally {
+    dispose();
+    await tick();
   }
 });
 

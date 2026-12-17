@@ -2,7 +2,9 @@ use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use lofty::picture::{MimeType, Picture};
 use lofty::tag::Tag;
 
-use super::super::{copy_tags, read_tags, write_tags, TagEdits};
+use super::super::{
+    copy_tags, read_tags, read_tags_with_pictures, write_tags, FieldEdit, TagEdits,
+};
 use super::image::decode_cover;
 use super::*;
 
@@ -53,6 +55,25 @@ fn set_png(picture_type: &str, png: &[u8]) -> CoverEdit {
         data_base64: B64.encode(png),
         picture_type: picture_type.to_string(),
     }
+}
+
+#[test]
+fn metadata_only_tag_reads_keep_text_without_embedded_artwork() {
+    let path = synth_wav();
+    write_tags(
+        &path,
+        &TagEdits {
+            artist: FieldEdit::Set("Fixture Artist".into()),
+            pictures: vec![set_png("CoverFront", &tiny_png(1, 1))],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+
+    let metadata = read_tags_with_pictures(&path, false).unwrap();
+    assert_eq!(metadata.artist.as_deref(), Some("Fixture Artist"));
+    assert!(metadata.pictures.is_empty());
+    assert_eq!(read_tags(&path).unwrap().pictures.len(), 1);
 }
 
 #[test]

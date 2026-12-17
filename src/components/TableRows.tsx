@@ -26,6 +26,7 @@ type Props = Pick<
   | "onTogglePlay"
   | "onDelete"
 > & {
+  pageOffset: number;
   indices: number[];
   offsets: number[];
   columns: ColumnDef[];
@@ -47,9 +48,12 @@ export function TableRows(props: Props) {
       .map((index) => props.displayedFiles[index]?.path)
       .filter((path): path is string => path != null),
   );
+  const trailingGap = () =>
+    props.offsets[props.displayedFiles.length] -
+    (props.offsets[(props.indices[props.indices.length - 1] ?? -1) + 1] ?? 0);
   let lastNameClick: { path: string; time: number } | null = null;
 
-  return (
+  const rows = (
     <For each={paths()}>
       {(path, position) => {
         const index = () => positions().get(path) ?? 0;
@@ -68,7 +72,7 @@ export function TableRows(props: Props) {
             )}
             <ResultRow
               file={file()}
-              rowIndex={index() + 2}
+              rowIndex={props.pageOffset + index() + 2}
               cover={props.covers.get(path)}
               tag={props.tags.get(path) ?? null}
               columns={props.columns}
@@ -130,5 +134,13 @@ export function TableRows(props: Props) {
         );
       }}
     </For>
+  );
+  return (
+    <>
+      {rows}
+      <tr class="table-spacer" aria-hidden="true">
+        <td colSpan={props.totalColumns} style={{ height: `${trailingGap()}px` }} />
+      </tr>
+    </>
   );
 }

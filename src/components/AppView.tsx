@@ -14,6 +14,7 @@ import { Footer } from "./Footer";
 import { DropGuard, Progress } from "./Progress";
 import { ResultsSummary } from "./ResultsSummary";
 import { ResultsTable } from "./ResultsTable";
+import { MAX_SELECTED_ARTWORK } from "./useTagCache";
 import { SpectrogramReport } from "./SpectrogramReport";
 import { useTrackInspection } from "./useTrackInspection";
 import { TrackPreview } from "../inspection/TrackPreview";
@@ -77,6 +78,8 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
               coverDragOver={props.app.drop.overCover}
               discogsCredential={props.app.discogsCredential}
               savingBlocked={props.app.appBusy()}
+              readingTags={props.app.cache.indexing() && props.app.selection.selectedPaths.length > 1}
+              limitedArtwork={props.app.cache.large() && props.app.selection.selectedPaths.length > MAX_SELECTED_ARTWORK}
               onClose={props.app.guardedDeselectAll}
               onSaved={props.app.cache.invalidate}
               onToast={props.app.toastState.showToast}
@@ -111,6 +114,8 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                 <TrackPreview inspection={inspection} />
                 <ResultsTable
                   scrollRef={props.app.resultsTableRef}
+                  onRenderedPaths={props.app.setRenderedPaths}
+                  indexingTags={props.app.cache.indexing() && !!props.app.searchQuery().trim()}
                   filterKey={`${props.app.detectionFilter.value()}: ${props.app.searchQuery()}`}
                   files={props.app.analysis.orderedFiles}
                   covers={props.app.cache.covers}

@@ -222,7 +222,19 @@ fn parse_err(path: &Path, e: impl std::fmt::Display) -> TagError {
 /// (the tag type a player would actually look at — see
 /// [`lofty::file::FileType::primary_tag_type`]).
 pub fn read_tags(path: &Path) -> Result<TagSet, TagError> {
-    let tagged = read_from_path(path).map_err(|e| parse_err(path, e))?;
+    read_tags_with_pictures(path, true)
+}
+
+/// Read tags for a catalogue index without embedding cover previews in its payload.
+pub fn read_tags_with_pictures(path: &Path, include_pictures: bool) -> Result<TagSet, TagError> {
+    let options = lofty::config::ParseOptions::new()
+        .read_cover_art(include_pictures)
+        .read_properties(include_pictures);
+    let tagged = lofty::probe::Probe::open(path)
+        .map_err(|e| parse_err(path, e))?
+        .options(options)
+        .read()
+        .map_err(|e| parse_err(path, e))?;
     let mut out = TagSet::default();
 
     let Some(tag) = tagged.primary_tag() else {
@@ -271,7 +283,9 @@ pub fn read_tags(path: &Path) -> Result<TagSet, TagError> {
         }
     }
 
-    (out.pictures, out.picture_warnings) = cover::extract_all(tag, "embedded picture");
+    if include_pictures {
+        (out.pictures, out.picture_warnings) = cover::extract_all(tag, "embedded picture");
+    }
 
     Ok(out)
 }

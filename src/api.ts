@@ -127,8 +127,8 @@ export const renameFile = (path: string, newStem: string, listedPaths: string[])
 
 // Tags: read-only batch used to pre-fill the thumbnail column and (later)
 // the tag panel. Errors are per-file (e.g. DSD isn't taggable), not thrown.
-export const readTagsBatch = (paths: string[]) =>
-  invoke<TagReadResult[]>("read_tags_batch", { paths });
+export const readTagsBatch = (paths: string[], includePictures = true) =>
+  invoke<TagReadResult[]>("read_tags_batch", includePictures ? { paths } : { paths, includePictures });
 
 // Tags: batch write — the tag panel's Save button. Applies the same edits to
 // every file in `paths`; per-file failures are reported in the summary

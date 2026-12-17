@@ -1,0 +1,29 @@
+.results-pagination {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 3px 4px 5px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.results-pagination label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.results-pagination input {
+  width: 7ch;
+  min-width: 0;
+  height: 20px;
+  padding-inline: 3px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  font: inherit;
+}

@@ -11,7 +11,7 @@ fn only_the_absent_paths_come_back() {
     let as_dir = dir.path().join("now-a-folder.flac");
     std::fs::create_dir(&as_dir).expect("mkdir");
 
-    let out = missing_paths(vec![
+    let out = find_missing_paths(vec![
         here.to_string_lossy().into(),
         gone.to_string_lossy().into(),
         as_dir.to_string_lossy().into(),
@@ -23,7 +23,7 @@ fn only_the_absent_paths_come_back() {
 
 #[test]
 fn an_empty_request_is_an_empty_answer() {
-    assert!(missing_paths(Vec::new()).is_empty());
+    assert!(find_missing_paths(Vec::new()).is_empty());
 }
 #[test]
 fn relative_file_manager_arguments_cannot_be_interpreted_as_options() {

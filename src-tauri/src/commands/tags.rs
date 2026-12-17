@@ -35,7 +35,10 @@ pub struct TagWriteSummary {
 /// selected in the results table — this does not expand folders, unlike
 /// `analyze_paths`). Backs the tag panel's pre-fill.
 #[tauri::command]
-pub async fn read_tags_batch(paths: Vec<String>) -> Result<Vec<TagReadResult>, String> {
+pub async fn read_tags_batch(
+    paths: Vec<String>,
+    include_pictures: Option<bool>,
+) -> Result<Vec<TagReadResult>, String> {
     if paths.is_empty() {
         return Err("Nothing to read.".to_string());
     }
@@ -45,7 +48,7 @@ pub async fn read_tags_batch(paths: Vec<String>) -> Result<Vec<TagReadResult>, S
             .iter()
             .map(|p| {
                 let path = p.to_string_lossy().to_string();
-                match core::tags::read_tags(p) {
+                match core::tags::read_tags_with_pictures(p, include_pictures.unwrap_or(true)) {
                     Ok(tags) => TagReadResult {
                         path,
                         tags: Some(tags),

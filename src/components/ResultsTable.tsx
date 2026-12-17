@@ -1,20 +1,22 @@
 import { ChevronDown, ChevronUp } from "lucide-solid";
-import { createMemo, createSignal } from "solid-js";
+import { createMemo, createSignal, Show } from "solid-js";
 import type { AlbumLoudness } from "../albumEvidence";
 import type { MutableRef } from "../handles";
 import type { CoverArt, FileAnalysis, TagSet } from "../types";
 import { ColumnMenu } from "./ColumnMenu";
 import { dropZone } from "./dropZones";
 import "./ResultsTable.css";
+import { ResultsPagination } from "./ResultsPagination";
 import type { ColumnDef } from "./resultColumns";
 import { TableRows } from "./TableRows";
 import type { SortColumn, SortState } from "./tableSort";
 import { useColumnDrag } from "./useColumnDrag";
 import { useColumnPrefs } from "./useColumnPrefs";
+import { usePaginatedTableWindow } from "./usePaginatedTableWindow";
 import type { NowPlaying } from "./usePlayback";
 import { useRowDrag } from "./useRowDrag";
 import { useTableColumnWidths } from "./useTableColumnWidths";
-import { useTableWindow, type TableScrollHandle } from "./useTableWindow";
+import type { TableScrollHandle } from "./useTableWindow";
 // Columns that precede the reorderable ones and never move: the drag handle,
 // reveal, thumbnail and filename cells. "File" sorts (there's a real column
 // beneath it) but its position is fixed, same as the trailing delete column.
@@ -31,10 +33,8 @@ export interface ResultsTableProps {
   files: FileAnalysis[];
   covers: Map<string, CoverArt | null>;
   /// Backs the optional tag-derived columns (Artist, Album, ...) — the same
-  /// cache the tag panel and thumbnail column already share, prefetched for
-  /// every file in `App.tsx`, so showing one of these columns for the first
-  /// time doesn't trigger a new read.
-  tags: Map<string, TagSet | null>;
+  /// cache the tag panel and thumbnail column already share.
+  tags: Pick<ReadonlyMap<string, TagSet | null>, "get">;
   nowPlaying: NowPlaying | null;
   selectedPaths: string[];
   /// The parent's filtered/sorted list, shared with the playback queue.
@@ -42,6 +42,8 @@ export interface ResultsTableProps {
   albumLevels?: ReadonlyMap<string, AlbumLoudness>;
   filterKey: string;
   scrollRef?: MutableRef<TableScrollHandle | null>;
+  onRenderedPaths?: (paths: string[]) => void;
+  indexingTags?: boolean;
   /// `null` means the natural/manual (drag-reordered) order — lifted up to
   /// App.tsx (not owned here) because Play/Previous/Next and the natural
   /// end-of-track auto-advance need to walk the exact same order this table
@@ -74,13 +76,14 @@ export function ResultsTable(props: ResultsTableProps) {
     current: HTMLTableElement | null;
   };
   const orderedPaths = createMemo(() => props.files.map((f) => f.path));
-  const displayedPaths = createMemo(() => props.displayedFiles.map((f) => f.path));
-  const tableWindowState = useTableWindow(
-    () => displayedPaths(),
-    () => JSON.stringify([props.filterKey, props.sort]),
+  const resetKey = createMemo(() => JSON.stringify([props.filterKey, props.sort]));
+  const { pages, window: tableWindowState } = usePaginatedTableWindow(
+    () => props.displayedFiles,
+    resetKey,
     () => props.editingPath,
-    () => tableRef,
-    () => props.scrollRef,
+    tableRef,
+    props.scrollRef,
+    props.onRenderedPaths,
   );
   const noMatches = createMemo(() => props.files.length > 0 && props.displayedFiles.length === 0);
   // Tracks only the most recent click on *a* name cell — clicking a
@@ -167,7 +170,7 @@ export function ResultsTable(props: ResultsTableProps) {
     ) : (
       <ChevronUp size={12} strokeWidth={2.4} />
     ));
-  return (
+  const table = (
     // Dropping audio anywhere on this list adds it, the same way the
     // empty-state dropzone this replaces does — see dropZones.ts.
     <div
@@ -252,33 +255,20 @@ export function ResultsTable(props: ResultsTableProps) {
           {noMatches() && (
             <tr>
               <td class="no-matches muted" colSpan={totalColumns()}>
-                No files match the filter.
+                {props.indexingTags ? "Searching tags…" : "No files match the filter."}
               </td>
             </tr>
           )}
           <TableRows
             {...props}
+            displayedFiles={pages.rows()}
+            pageOffset={pages.offset()}
             indices={tableWindowState.indices}
             offsets={tableWindowState.offsets}
             columns={middleColumns()}
             totalColumns={totalColumns()}
             drag={rowDragState}
           />
-          <tr class="table-spacer" aria-hidden="true">
-            <td
-              colSpan={totalColumns()}
-              style={{
-                height: `${
-                  tableWindowState.offsets[props.displayedFiles.length] -
-                  (tableWindowState.indices.length
-                    ? tableWindowState.offsets[
-                        tableWindowState.indices[tableWindowState.indices.length - 1] + 1
-                      ]
-                    : 0)
-                }px`,
-              }}
-            />
-          </tr>
         </tbody>
       </table>
       <ColumnMenu
@@ -290,5 +280,21 @@ export function ResultsTable(props: ResultsTableProps) {
         onClose={() => setColMenu(null)}
       />
     </div>
+  );
+  return (
+    <>
+      <Show when={pages.count() > 1}>
+        <ResultsPagination
+          page={pages.index()}
+          pages={pages.count()}
+          offset={pages.offset()}
+          count={pages.rows().length}
+          total={props.displayedFiles.length}
+          disabled={props.editingPath != null}
+          onPage={pages.select}
+        />
+      </Show>
+      {table}
+    </>
   );
 }
