@@ -1,0 +1,64 @@
+// What each results-table column measures, in a sentence or two, for the
+// Help window. One long static list (AGENTS.md's exception to the size rule).
+// Typed by `ColumnKey`, so a new column does not compile until it is
+// described here too. Fuller articles live in docs/, one per measurement.
+import type { ColumnKey } from "./resultColumns";
+
+export const COLUMN_HELP: Record<ColumnKey, string> = {
+  verdict:
+    "One answer per file to “can I trust it?”, folded from the other columns: see Verdicts.",
+  format: "The real container, read from the file itself. Red when it does not match the extension.",
+  quality:
+    "A quality badge (Hi-Res, CD, lossy…) from the file’s specifications and any explicit quality tag, compared with the checks that ran.",
+  codec:
+    "The codec inside a container that can hold several (ALAC or AAC in M4A, Vorbis or Opus in OGG). Blank for single-codec formats such as FLAC.",
+  rate: "Declared sample rate in kHz. A high rate alone says nothing about the source: compare it with Cutoff.",
+  bits: "Declared bit depth, or float for floating-point files.",
+  realBits:
+    "Effective bit depth measured from the samples. Lower than the declared depth means padded low bits (upscaling); grid-based estimates are marked as such.",
+  bitrate: "Average bitrate of the whole file: size × 8 ÷ duration.",
+  length: "Playing time.",
+  modified: "The file’s modification date on disk.",
+  size: "File size on disk in decimal units (1 kB = 1000 bytes); hover for the exact byte count.",
+  detections:
+    "The three authenticity detections: Upscaling (unused precision), Upsampling (a high rate with limited bandwidth) and Transcoding (a lossy codec’s quantization lattice inside a lossless file). Clean when none fires.",
+  cutoff:
+    "Highest frequency with appreciable content. A sharp cutoff near 16–20 kHz is typical of lossy sources, but a cutoff alone never names a codec.",
+  channels: "Number of audio channels.",
+  stereo:
+    "Relationship between left and right: Fake stereo for identical or near-identical channels, the whole-track correlation, and a likely polarity inversion.",
+  localPhase:
+    "Lowest left/right correlation over short windows: finds passages in opposite phase that a positive whole-track average hides.",
+  bandPhase: "The same short-window phase check in four frequency bands.",
+  balance: "Level difference between left and right (RMS), or a silent channel.",
+  hfStereo:
+    "Width of the 6–20 kHz range compared with 1.5–5 kHz. Persistent narrowing can come from a lossy codec’s intensity stereo, or be intentional.",
+  dcOffset:
+    "Largest constant offset of a channel, as a percentage of full scale. Hover for each channel’s signed value.",
+  clicks:
+    "Conservative candidates for short click-like impulses, with times on hover. Places to listen to, not proof of damage.",
+  dropouts: "Exact-zero gaps inside the audio, which can come from a damaged rip or edit.",
+  clipping:
+    "Clipping events (3 or more consecutive samples at full scale) and the sample peak in dBFS.",
+  truePeak:
+    "Inter-sample peak in dBTP (4× oversampling). Above 0 dBTP some players and converters may overload; common on loud masters.",
+  loudness: "Integrated loudness in LUFS (EBU R128).",
+  albumLoudness: "Integrated loudness of the album the track belongs to, from Analysis › Measure Album Loudness.",
+  momentary: "Loudest 400 ms window, in LUFS; hover for where it is.",
+  shortTerm: "Loudest 3-second window, in LUFS; hover for where it is.",
+  lra: "Loudness range in LU: how much the loudness varies across the track.",
+  dynamics:
+    "Dynamic range (DR): peak against the RMS of the loudest passages. Low values mean heavy compression; it says nothing about losslessness.",
+  artist: "Artist tag.",
+  album: "Album tag.",
+  title: "Title tag.",
+  track: "Track number tag.",
+  year: "Year or date tag.",
+  genre: "Genre tag.",
+  encoder: "The tool that produced the file, when it left its name (FLAC vendor string, ID3 TSSE).",
+  md5: "FLAC only: whether the decoded audio matches the MD5 stored in the file. Mismatch means the audio is damaged.",
+  folder: "Name of the folder holding the track; hover for the full path.",
+  path: "Full folder path of the track.",
+  fileMd5: "MD5 of the file’s bytes, tags included: for comparing copies and downloads.",
+  fileCrc32: "CRC32 of the file’s bytes, as used by .sfv files; searchable.",
+};
