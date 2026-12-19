@@ -74,15 +74,10 @@
 .inspect-readout {
   min-height: 20px;
 }
-.inspect-playhead,
 .inspect-mark,
 .inspect-reticle {
   pointer-events: none;
   position: absolute;
-}
-.inspect-playhead {
-  inset-block: 0;
-  border-left: 1px solid var(--text);
 }
 .inspect-mark {
   border: 1px solid var(--ink);

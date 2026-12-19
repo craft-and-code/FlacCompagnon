@@ -31,7 +31,7 @@ export function useNativeListen(playback: Playback, path: string, initial: numbe
     selection = span;
     setCue(from);
     if (ready()) {
-      playback.seek(from);
+      if (from !== playback.position) playback.seek(from);
       if (playback.paused) void playback.togglePause();
     } else {
       openingAt = from;

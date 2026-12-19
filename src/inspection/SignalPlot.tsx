@@ -5,6 +5,7 @@ import type { Finding } from "./evidence";
 import { clamp, db, frequency, hz, position, seconds, timeAt, timeFraction } from "./geometry";
 import { canvasFrame, drawEvents, drawMean, drawSpectrum, drawWave, timeTicks } from "./plot";
 import { LoudnessPlot, type LoudnessLoader } from "./LoudnessPlot";
+import { Playhead } from "./Playhead";
 import { useLanguage } from "./translation";
 import { usePlotWidth } from "./usePlotWidth";
 import "./SignalPlot.css";
@@ -236,7 +237,7 @@ export function SignalPlot(props: {
               <MapPin class="inspect-reticle" size={24} style={{ left: pct(p.x), top: pct(p.y) }} />
             )}
           </Show>
-          <div class="inspect-playhead" style={{ left: pct(clamp(x(props.cursor), 0, 1)) }} />
+          <Playhead time={props.cursor} span={span()} />
         </div>
       </div>
       <div class="inspect-line inspect-ticks">

@@ -139,11 +139,21 @@ export function Inspector(props: {
     selected()
       ? events()
       : items().filter((item) => item.time != null && (item.warning || item.level));
-  function playFrom(time: number) {
+  function playableTime(time: number, range: Span) {
+    return clamp(time, range.start, Math.max(range.start, range.end - 1 / rate));
+  }
+  function seekInView(time: number) {
+    player.seek(playableTime(time, span()), span());
+  }
+  function seekOverview(time: number) {
     const range = span();
-    // At the last source frame there is no audible interval left to start.
-    const latest = Math.max(range.start, range.end - 1 / rate);
-    void player.play(range, clamp(time, range.start, latest));
+    const next =
+      time < range.start || time >= range.end ? windowAt(time, width(), duration) : range;
+    if (next !== range) change({ span: next });
+    player.seek(playableTime(time, next), next);
+  }
+  function playFrom(time: number) {
+    void player.play(span(), playableTime(time, span()));
   }
   return (
     <div class="inspect-desk">
@@ -183,7 +193,7 @@ export function Inspector(props: {
           cutoff={props.track?.cutoff_hz}
           edit={edit}
           select={select}
-          seek={(time) => player.seek(time, span())}
+          seek={seekInView}
           refs={(a, b) => {
             plot = a;
             average = b;
@@ -209,7 +219,7 @@ export function Inspector(props: {
             max={span().end}
             step="any"
             value={player.cursor()}
-            onInput={(e) => player.seek(e.currentTarget.valueAsNumber, span())}
+            onInput={(e) => seekInView(e.currentTarget.valueAsNumber)}
           />
           <Show when={player.mono && buffer.numberOfChannels === 2 && options().channel === "mix"}>
             <Button aria-pressed={player.mono?.()} onClick={player.toggleMono}>
@@ -222,7 +232,14 @@ export function Inspector(props: {
         </Show>
         <Show when={signal.overview()} keyed>
           {(summary) => (
-            <Overview summary={summary} span={span()} duration={duration} move={move} />
+            <Overview
+              summary={summary}
+              span={span()}
+              duration={duration}
+              cursor={player.cursor()}
+              move={(next) => change({ span: next })}
+              seek={seekOverview}
+            />
           )}
         </Show>
         <div class="inspect-line">

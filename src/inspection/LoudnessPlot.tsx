@@ -11,6 +11,7 @@ import {
 import type { InspectionLoudnessPoint } from "../types";
 import type { Finding } from "./evidence";
 import { clamp, seconds, timeAt, timeFraction, type Span } from "./geometry";
+import { Playhead } from "./Playhead";
 import { canvasFrame, drawEvents } from "./plot";
 import { useLanguage } from "./translation";
 import { usePlotWidth } from "./usePlotWidth";
@@ -178,10 +179,7 @@ function LoudnessCurve(props: Timeline & { points: InspectionLoudnessPoint[] }) 
           >
             <canvas ref={canvas} aria-hidden="true" />
           </button>
-          <div
-            class="inspect-playhead"
-            style={{ left: `${clamp(timeFraction(props.cursor, props.span), 0, 1) * 100}%` }}
-          />
+          <Playhead time={props.cursor} span={props.span} />
         </div>
       </div>
       <div class="inspect-line inspect-loudness-legend">
