@@ -2,7 +2,7 @@ import { createMemo, Show } from "solid-js";
 // The chip strip above the table: how many files, and how many tripped each
 // detection. Only non-zero counts get a chip, so a clean folder shows one
 // chip rather than a row of zeroes.
-import { Folder } from "lucide-solid";
+import { Folder, PanelLeftOpen } from "lucide-solid";
 import * as api from "../api";
 import { detectionLabels } from "../format";
 import type { FolderReport, LossyFilter } from "../types";
@@ -25,6 +25,8 @@ export interface ResultsSummaryProps {
   /// report, never exported (see useMissingFiles.ts).
   missing: Set<string>;
   onToast: (msg: string, kind?: "info" | "error") => void;
+  /// Present while the tag panel is closed: brings it back.
+  onShowTags?: () => void;
 }
 export function ResultsSummary(props: ResultsSummaryProps) {
   const chips = createMemo(() => {
@@ -76,6 +78,19 @@ export function ResultsSummary(props: ResultsSummaryProps) {
   return (
     <div class="results-head">
       <div class="summary">
+        <Show when={props.onShowTags}>
+          {(open) => (
+            <button
+              type="button"
+              class="results-tags-btn"
+              title="Show the tag panel"
+              onClick={() => open()()}
+            >
+              <PanelLeftOpen size={14} strokeWidth={1.6} aria-hidden="true" />
+              Tags
+            </button>
+          )}
+        </Show>
         <span class="count">
           {props.report.files.length} files
           {props.selectedCount > 0 && (

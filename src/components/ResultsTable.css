@@ -362,6 +362,31 @@ td.detections {
    header just dims in place, cursor included, since it's still visible
    under the cursor the whole time (unlike a row, which can scroll out from
    under a tall ghost stack). */
+/* The grip only shows on hover, so a header row at rest stays plain text.
+   It sits in the cell's 12 px left padding, so showing it never moves the
+   label. (`th` is sticky, hence already the positioning context.) */
+thead th[data-col-key] {
+  cursor: grab;
+}
+.th-plain {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.col-grip {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+thead th[data-col-key]:hover .col-grip,
+thead th.col-dragging .col-grip {
+  opacity: 1;
+}
 thead th.col-dragging {
   cursor: grabbing;
   opacity: 0.35;
@@ -375,4 +400,16 @@ thead th.col-drop-before {
 }
 thead th.col-drop-after {
   box-shadow: inset -3px 0 0 var(--text);
+}
+
+/* Folder and Path cells: a deep folder must not stretch the table or wrap
+   into a second line; the full folder is in the cell's tooltip. */
+tbody td.c-path {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+tbody td.c-path-full {
+  max-width: 360px;
+  color: var(--muted);
 }

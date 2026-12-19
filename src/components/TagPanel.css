@@ -32,6 +32,22 @@
   margin: 0;
   font-size: 14px;
 }
+/* View/Edit, at the right of the strip just before the close button. */
+.tag-panel-mode {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  align-self: center;
+}
+/* Compact: the strip stays the height it had with the title alone. */
+.tag-panel-mode .phemios-button {
+  min-height: 24px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.tag-panel-actions[hidden] {
+  display: none;
+}
 /* Closing the panel just deselects every row (`onClose` in TagPanel.tsx) —
    there's otherwise no way back to the empty state once a selection opens
    it. Uses IconButton (`.icon-btn`, variant "close" — see IconButton.css).

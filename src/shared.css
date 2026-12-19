@@ -96,3 +96,18 @@
 .hidden {
   display: none !important;
 }
+
+/* A pressed toggle in a group of Phémios buttons (the inspector's graph and
+   tool pickers, the tag panel's View/Edit switch): accent outline and tint,
+   so the active choice reads without relying on a fill colour alone.
+   `:root` and `:not(:disabled)` lift it above Phémios' own `:hover` rule,
+   which is loaded later, so a pressed button stays pressed under the pointer. */
+:root [aria-pressed="true"].phemios-button:not(:disabled),
+:root [aria-pressed="true"].phemios-icon-button:not(:disabled) {
+  --button-background: var(--selected);
+  --button-border: var(--accent);
+  --button-color: var(--accent);
+  background: var(--selected);
+  border-color: var(--accent);
+  color: var(--accent);
+}

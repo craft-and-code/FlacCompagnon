@@ -20,7 +20,9 @@ Le bouton **Add titles…** permet aussi de choisir un dossier dans le sélecteu
 
 Cliquez sur **Cancel** pour interrompre une analyse, y compris pendant le parcours des dossiers. Les résultats déjà terminés sont conservés. Ajoutez de nouveau le même dossier pour analyser les pistes restantes, nouvelles ou modifiées. FlacCompagnon réutilise un résultat si la taille du fichier et son horodatage complet correspondent. Un ancien rapport qui ne conserve que les secondes reste lisible et ses pistes sont réanalysées à leur ajout. Pour forcer une nouvelle analyse, retirez d’abord la ligne de la piste. Si un fichier change pendant son analyse, la ligne signale la modification. Ajoutez de nouveau le fichier une fois la modification terminée.
 
-Chaque ligne représente une piste. Les colonnes visibles décrivent par exemple le format, la fréquence d’échantillonnage, le nombre de bits, une éventuelle détection et les mesures de niveau. Un résultat attire votre attention sur une caractéristique mesurée ; il ne remplace pas l’écoute.
+Chaque ligne représente une piste. Les colonnes visibles décrivent par exemple le format, la fréquence d’échantillonnage, le nombre de bits, une éventuelle détection et les mesures de niveau. Un résultat attire votre attention sur une caractéristique mesurée ; il ne remplace pas l’écoute. **Folder** et **Path** indiquent où se trouve chaque piste, ce qui aide quand la liste réunit plusieurs dossiers ; survolez-les pour voir le dossier complet. Pour déplacer une colonne, maintenez son en-tête un instant puis faites-la glisser ; un clic droit sur les en-têtes affiche ou masque les colonnes.
+
+**Verdict** donne une réponse par fichier : **OK** (aucun problème d’authenticité ou d’intégrité trouvé), **Doubtful** (rien n’est prouvé, mais l’inspecteur demande de vérifier la piste — par exemple des canaux stéréo identiques — ou un contrôle n’a pas donné de résultat), **Fake** (suréchantillonné en bits ou en fréquence, ou transcodé), **Damaged** (le son ne correspond pas à la signature MD5 FLAC) ou **Unreadable** (le fichier n’a pas pu être analysé). Chaque niveau a sa couleur, son icône et son mot. Survolez un verdict pour en voir la raison ; un fichier illisible garde son verdict à côté du message d’erreur ; la bande en haut du pied de tableau explique chaque niveau et compte les fichiers concernés. Le tri par Verdict place en premier les fichiers à vérifier. Le verdict n’ajoute aucune mesure : il résume les détections des autres colonnes.
 
 > **Repère à l’écran :** utilisez la petite loupe d’une ligne pour retrouver le fichier dans le Finder ou l’Explorateur. Le bouton de lecture voisin lance directement cette piste.
 
@@ -35,6 +37,8 @@ Pour comprendre une colonne, ouvrez l’article correspondant dans la section [A
 Après l’analyse d’un album, le verdict et les mesures de la première piste disponible apparaissent au-dessus du tableau. Le spectrogramme s’affiche dès qu’il est prêt. Cliquez sur une autre ligne pour changer de piste. Si vous chargez un rapport JSON, les résultats apparaissent immédiatement et le décodage du son attend l’ouverture de la vue détaillée.
 
 Cliquez sur le spectrogramme ou sur **Full analysis**, ou double-cliquez sur une ligne. Deux clics espacés sur le nom permettent toujours de renommer le fichier. Les flèches suivent le tri et le filtre du tableau. **Back to table** ou **Échap** ramène à la liste.
+
+**Partial analysis** signifie que rien de suspect n’a été trouvé, mais que certains contrôles n’ont pas donné de résultat : ce n’est donc pas un feu vert complet. Le verdict indique ce qui manque. Le cas le plus courant est un fichier Hi-Res ou DSD : la recherche de transcodage ne couvre que 32, 44,1 et 48 kHz, elle ne peut donc pas dire si un tel fichier vient d’une source AAC ou MP3. Un rapport limité à certains contrôles, ou enregistré par une ancienne version, est aussi partiel.
 
 Les deux vues affichent la qualité du fichier, les alertes et les mesures clés. **Advanced** ajoute le graphique et ses outils. Dépliez **Full analysis results** pour consulter les résultats, y compris ceux des colonnes masquées. Si un tag indique explicitement une qualité, FlacCompagnon la compare aux caractéristiques du fichier et aux mesures disponibles. Le rapport reste lisible si le fichier manque. Si son empreinte a changé, relancez l’analyse avant de comparer le son au rapport.
 
@@ -53,6 +57,8 @@ Vous pouvez sélectionner des pistes et consulter leurs tags pendant la mesure. 
 ## Modifier les tags et les images
 
 Sélectionnez une ou plusieurs pistes dans la liste. Le volet **Tags** apparaît à gauche. **Renumber** met à jour le numéro et le nombre total de pistes pour les lignes sélectionnées et visibles, dans l’ordre du tri affiché. Si les résultats, la sélection ou l’ordre changent avant la confirmation, vérifiez la liste et ouvrez de nouveau **Renumber**. Si la mise à jour d’un fichier échoue, l’opération se poursuit et le bilan indique la première erreur.
+
+**View** et **Edit**, en haut du volet, choisissent son comportement, et ce choix est mémorisé. **View** affiche seulement les tags, chaque valeur sur une ligne : une valeur plus longue que le volet défile au survol, apparaît en entier dans son infobulle et se copie d’un clic ; le dossier et le chemin de la piste sont aussi indiqués. **Edit**, par défaut, est l’éditeur décrit ci-dessous. Des modifications non enregistrées maintiennent le volet en Edit.
 
 Vous y retrouvez l’image de l’album et les champs courants : titre, artiste, album, artiste de l’album, année, genre, numéro de piste et commentaire. Modifiez un ou plusieurs champs, puis utilisez **Save** au bas du volet pour écrire les changements dans les fichiers sélectionnés.
 
@@ -96,7 +102,7 @@ Une écoute mise en pause par la conversion reprend à la fin du lot.
 
 ## Écouter une piste
 
-La barre inférieure est le lecteur. Cliquez sur le bouton lecture d’une ligne, ou sélectionnez des pistes puis utilisez le bouton principal de la barre.
+La barre inférieure est le lecteur. Cliquez sur le bouton lecture d’une ligne, ou sélectionnez des pistes puis utilisez le bouton principal de la barre. Pendant la lecture, la gauche de la barre affiche la pochette, le titre, l’artiste et le format de la piste ; la durée et la taille totales de la liste reviennent à l’arrêt. La bande à gauche des boutons fait défiler le niveau de la piste sur les dernières secondes ; elle reste plate si le système demande de réduire les animations.
 
 La file de lecture est fixée au lancement. Parmi les pistes affichées, plusieurs pistes sélectionnées jouent dans l’ordre du tableau. Une seule piste sélectionnée lance la lecture à cet endroit, puis elle se poursuit dans la liste. Sans sélection visible, la lecture démarre en haut. Le bouton de lecture d’une ligne non sélectionnée lance la lecture à cet endroit et la poursuit dans la liste affichée. Modifier la sélection pendant la lecture ne change pas la file en cours. Les boutons précédent et suivant suivent cette file. Le curseur permet de régler le volume ; la barre de progression permet de se déplacer dans le morceau. Couper ou rétablir le son conserve le niveau du curseur, y compris à zéro.
 

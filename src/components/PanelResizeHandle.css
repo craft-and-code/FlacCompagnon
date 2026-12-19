@@ -1,0 +1,36 @@
+/* A strip over the panel's right border, wider than the border itself so it
+   is easy to catch; the line only shows on hover, drag or keyboard focus. */
+.panel-resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  /* Stops short of .tag-panel-close, 6px in from the same edge. */
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.panel-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2px;
+  background: transparent;
+  transition: background 0.12s;
+}
+.panel-resize-handle:hover::after,
+.panel-resize-handle:focus-visible::after,
+body.panel-resizing .panel-resize-handle::after {
+  background: var(--accent);
+}
+.panel-resize-handle:focus-visible {
+  outline: none;
+}
+body.panel-resizing,
+body.panel-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}

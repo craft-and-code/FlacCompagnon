@@ -1,5 +1,6 @@
 import { IconButton, PlayButton } from "@phemios/ui";
 import { SkipBack, SkipForward } from "lucide-solid";
+import { PlaybackScope } from "./PlaybackScope";
 import "./PlaybackTransport.css";
 
 export interface PlaybackTransportProps {
@@ -8,6 +9,8 @@ export interface PlaybackTransportProps {
   playing: boolean;
   opening?: boolean;
   disabled?: boolean;
+  /// The playing request, whose live level the scope beside the buttons draws.
+  requestId?: number | null;
   onPrevious: () => void;
   onTogglePause: () => void;
   onNext: () => void;
@@ -17,6 +20,7 @@ export interface PlaybackTransportProps {
 export function PlaybackTransport(props: PlaybackTransportProps) {
   return (
     <div class="playback-transport">
+      <PlaybackScope requestId={props.requestId ?? null} />
       <IconButton
         icon={<SkipBack size={19} strokeWidth={1.6} />}
         size="row"

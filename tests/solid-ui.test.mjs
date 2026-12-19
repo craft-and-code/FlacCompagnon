@@ -904,6 +904,22 @@ test("playing a row outside a multi-selection can advance through the table", as
   }
 });
 
+test("an unreadable file keeps its Verdict cell beside the error message", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  try {
+    files = [{ ...files[0], error: "decode error" }, files[1]];
+    await drop(["/fixture"]);
+    const row = root.querySelector(`tr[data-path="${files[0].path}"]`);
+    assert.match(row.querySelector(".verdict").textContent, /Unreadable/);
+    assert.match(row.querySelector(".c-bad").textContent, /decode error/);
+    const cells = (tr) =>
+      [...tr.children].reduce((sum, td) => sum + Number(td.getAttribute("colspan") ?? 1), 0);
+    assert.equal(cells(row), cells(root.querySelector(`tr[data-path="${files[1].path}"]`)));
+  } finally {
+    dispose();
+  }
+});
+
 test("lossy and bandwidth chips filter the table without presenting an authenticity verdict", async () => {
   const dispose = await appFixture({ fileCount: 3 });
   try {
@@ -1543,6 +1559,32 @@ test("selection, mixed checkbox, tag drafts and discard confirmation remain reac
     await tick();
     assert.equal(currentTitle.value, "Unsaved");
     assert.equal(root.querySelector("tr.selected").dataset.path, files[0].path);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the tag panel's View mode shows whole values without edit controls and is remembered", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector("tr[data-path] .fname"));
+    await tick();
+    click(button("View"));
+    await tick();
+    assert.equal(root.querySelector(".tag-field input"), null);
+    assert.ok(root.querySelector(".tag-panel-actions").hidden);
+    const title = [...root.querySelectorAll(".tag-values-row")].find((row) =>
+      row.querySelector("dt").textContent === "Title",
+    );
+    assert.match(title.textContent, /Original title/);
+    assert.ok([...root.querySelectorAll(".tag-values-row dt")].some((dt) => dt.textContent === "Path"));
+    assert.equal(localStorage.getItem("tagPanelMode"), "view");
+    click(button("Edit"));
+    await tick();
+    assert.ok(root.querySelector(".tag-field input"));
+    assert.equal(localStorage.getItem("tagPanelMode"), "edit");
   } finally {
     dispose();
     await tick();
@@ -2528,12 +2570,17 @@ test("an artwork read failure stays silent after the tag panel closes", async ()
     });
     await drop(["/fixture/cover.png"], 150);
     assert.ok(calls.some(([command]) => command === "read_cover_image"));
-    click(button("Close (deselect)"));
+    click(button("Hide the tag panel"));
     await tick();
     assert.equal(root.querySelector(".tag-panel"), null);
     failRead(Error("retired cover read"));
     await tick();
     assert.doesNotMatch(root.textContent, /retired cover read/);
+    // Hiding keeps the selection, and the summary strip brings the panel back.
+    assert.ok(root.querySelector("tr.selected"));
+    click(button("Tags"));
+    await tick();
+    assert.ok(root.querySelector(".tag-panel"));
   } finally {
     dispose();
     await tick();

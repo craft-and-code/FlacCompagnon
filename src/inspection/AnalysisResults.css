@@ -66,3 +66,16 @@
   border-bottom: 1px solid var(--border);
   padding-bottom: 12px;
 }
+.inspect-verdict-missing {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+/* The table's verdict word, so the inspector and the Verdict column never
+   read differently for the same file. */
+.inspect-verdict-level {
+  margin-left: 10px;
+  font-size: 13px;
+  vertical-align: middle;
+}

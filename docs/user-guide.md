@@ -20,7 +20,9 @@ The **Add titles…** button also opens a folder picker. Use it when you prefer 
 
 Select **Cancel** to stop a scan, even while the app is listing files. Any tracks that finished analysis are kept. Add the same folder again to analyze remaining, new or modified tracks. FlacCompagnon reuses results when the file size and full modification timestamp match. An older report that stores only whole seconds stays readable and its tracks are analyzed again when added. To force a fresh analysis, remove the track’s row before adding it again. If a file changes while it is being scanned, its row reports the change. Add the file again after the edit has finished.
 
-Each row represents one track. Visible columns can show the format, sample rate, bit depth, a detection and level measurements. A result calls attention to a measured property; it does not replace listening.
+Each row represents one track. Visible columns can show the format, sample rate, bit depth, a detection and level measurements. A result calls attention to a measured property; it does not replace listening. **Folder** and **Path** show where each track lives, which helps when the list gathers several folders; hover either one for the full folder. To move a column, hold its header for a moment and drag it left or right; right-click the header row to show or hide columns.
+
+**Verdict** gives one answer per file: **OK** (no authenticity or integrity problem found), **OK in a double ring** (also fine, with a mastering note worth a glance: a peak above 0 dBTP, a possible click, a narrow or phase-shifted stereo image — common on commercial releases and no sign of a fake — or a Hi-Res rate the transcoding search has no tables for), **Doubtful** (nothing proven wrong, but the inspector asks you to check the track — for example identical stereo channels, a wrong extension, clipping or a possible dropout — or a check gave no result), **Fake** (upscaled, upsampled or transcoded), **Damaged** (the audio does not match the FLAC MD5 signature) or **Unreadable** (the file could not be analyzed). Each level has its own colour, icon and word. Hover a verdict for the reason; an unreadable file keeps its verdict beside the error message; the strip at the top of the footer explains each level and counts the files that have it. Sorting by Verdict lists the files that need attention first. The verdict adds no measurement of its own: it summarizes the detections in the other columns.
 
 > **On-screen cue:** use the small magnifier on a row to reveal the file in Finder or Explorer. The nearby play button starts that track.
 
@@ -35,6 +37,8 @@ To understand a column, open its article in [Analyses](index.md). Every article 
 After an album scan, the verdict and measurements for the first available track appear above the table. The spectrogram appears as soon as it is ready. Click another row to preview that track. A JSON report shows its results immediately and waits for you to open the inspector before decoding audio.
 
 Click the spectrogram or **Full analysis**, or double-click a row. Two spaced clicks on the filename still start a rename. The arrows in the inspector follow the current sort and filter. **Back to table** or **Escape** returns to the list.
+
+**Partial analysis** means nothing suspicious was found, but some checks gave no result, so it is not a full all-clear. The verdict lists what is missing. The most common case is a Hi-Res or DSD file: the transcoding search only covers 32, 44.1 and 48 kHz, so it cannot say whether such a file came from an AAC or MP3 source. A report made with only some checks selected, or saved by an older version, is also partial.
 
 Both views show the file quality, alerts and key measurements. **Advanced** adds the graph and its tools. Expand **Full analysis results** to see measurements even if their columns are hidden. If an explicit quality tag is present, FlacCompagnon compares it with the file specifications and the available checks. A missing recording leaves its report readable. If the file checksum has changed, analyze the track again before comparing it with the graph.
 
@@ -52,7 +56,9 @@ You can select tracks and inspect their tags during the measurement. **Cancel al
 
 ## Edit tags and artwork
 
-Select one or more tracks in the list. The **Tags** panel opens on the left.
+Select one or more tracks in the list. The **Tags** panel opens on the left. Its close button hides the panel and keeps your selection; a **Tags** button then appears beside the file count above the table to bring it back, and the choice is remembered.
+
+**View** and **Edit** at the top of the panel choose how it behaves, and the choice is remembered. **View** only shows the tags, each value on one line: a value longer than the panel slides slowly to its end and back, shows in full in its tooltip and is copied by a click; after the common fields come the encoder and every other tag the files carry (ISRC, ReplayGain, MusicBrainz ids, custom tags), under their raw names, followed by the track’s folder and path. **Edit**, the default, is the editor described below. Unsaved changes keep the panel in Edit. Drag the panel’s right edge to make it wider or narrower (the arrow keys work too once the edge has focus); the width is remembered, and a double click on the edge restores the default.
 
 It contains the album artwork and the common fields: title, artist, album, album artist, year, genre, track number and comment. Edit one or more fields, then use **Save** at the bottom of the panel to write the changes to the selected files.
 
@@ -104,7 +110,7 @@ Select **Generate spectrograms** for native Rust PNGs. In **Spectrograms → Siz
 
 ## Listen to a track
 
-The bottom bar is the player. Click a row’s play button, or select tracks and use the main button in the bar.
+The bottom bar is the player. Click a row’s play button, or select tracks and use the main button in the bar. While a track plays, the left of the bar shows its cover, title, artist and format; the total duration and size of the list return when playback stops. The strip to the left of the buttons scrolls the playing track’s level over the last few seconds; it stays flat when the system asks to reduce motion.
 
 The playback queue is captured when playback starts. Of the tracks shown in the table, several selected tracks play in display order, one selected track starts there and continues down the list, and no selection starts at the top. Clicking Play on an unselected row starts there and continues through the displayed list. Changing the selection while playing does not change that queue. Previous and next follow the captured queue. Use the slider for volume and the progress bar to move through the track. The mute button preserves the slider level, including zero.
 
