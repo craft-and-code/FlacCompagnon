@@ -1,5 +1,11 @@
 import { Accessor, createEffect, createSignal, on } from "solid-js";
 import * as api from "../api";
+import {
+  setSpectrogramLoad,
+  setSpectrogramSpeed,
+  spectrogramLoad,
+  spectrogramSpeed,
+} from "../inspection/spectrogramPrefs";
 import { isSpectrogramColor } from "../spectrogramColors";
 import type { SpectrogramColor, SpectrogramSize } from "../types";
 export const SPECTROGRAM_SIZE_STORAGE_KEY = "spectrogramSize";
@@ -55,7 +61,13 @@ export function useSpectrogramSettings() {
     () => readSpectrogramColor,
     () => api.syncSpectrogramColor,
   );
+  // The inspector's two choices live in spectrogramPrefs (its toolbar sets
+  // them too); only their menu checkmarks are kept in step here.
+  createEffect(() => void api.syncSpectrogramSpeed(spectrogramSpeed()).catch(() => {}));
+  createEffect(() => void api.syncSpectrogramLoad(spectrogramLoad()).catch(() => {}));
   return {
+    setSpeed: setSpectrogramSpeed,
+    setLoad: setSpectrogramLoad,
     get size() {
       return size();
     },

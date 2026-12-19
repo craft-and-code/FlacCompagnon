@@ -81,6 +81,9 @@ export const generateSpectrograms = (
 
 export const syncSpectrogramSize = (size: SpectrogramSize) => emit("spectrogram://size", size);
 export const syncSpectrogramColor = (color: SpectrogramColor) => emit("spectrogram://color", color);
+// The native menu shows the inspector's choices with the same checkmarks.
+export const syncSpectrogramSpeed = (speed: string) => emit("spectrogram://speed", speed);
+export const syncSpectrogramLoad = (load: string) => emit("spectrogram://load", load);
 
 // Report export is two separate commands (not one that always writes both)
 // so the menu bar's standalone "Export CSV"/"Export JSON" can write just one

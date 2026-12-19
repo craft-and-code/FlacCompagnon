@@ -52,6 +52,8 @@ Choose **Spectrogram** or **Waveform**. Click a finding to see the relevant view
 
 **Load** sets whether selecting a row loads its spectrogram. **Automatically** (default) starts as soon as the selection settles. **On click** leaves the preview empty with a **Load spectrogram** button, which saves decoding while you move through a long list; opening **Full analysis** always loads the track.
 
+Both choices are also in the menu bar, under **Spectrograms › Inspector Quality** and **Spectrograms › Inspector Loading**; the menu and the inspector’s switches always show the same choice.
+
 **Full screen (F)**, beside the zoom buttons, shows the current spectrogram view with nothing but data: a black background, thin axes in kHz and time with round values, a dB scale and one line of file facts. It keeps the zoom, palette and cutoff line of the view. Press **F** or **Escape** to return to the inspector.
 
 Use **Marker** or **Area** to add notes. **Save view** creates a numbered PNG in the adjacent `spectrograms/` folder. Choose **Versions** to open a saved view and **Resume** to restore its settings and annotations. Older plain PNGs are previews only.
