@@ -77,8 +77,9 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 /// Decode and verify a track once. With `fast`, the same pass also computes
 /// the whole-track spectrogram and streams its finished columns to `preview`:
 /// first `{sampleRate, frames, width, height}` as JSON, then binary messages
-/// of a little-endian `u32` first column followed by `f32` powers. In both
-/// modes `preview` also hears where opening stands, as JSON with a `stage`
+/// of a little-endian `u32` first column followed by `f32` powers. Only
+/// `{ready: true}` confirms the latest attempt, which may have been retried.
+/// In both modes `preview` also hears where opening stands, as JSON with a `stage`
 /// (`hashing`, `decoding` with `done` and `total` frames, `measuring`).
 #[tauri::command]
 pub async fn open_inspection(
@@ -100,6 +101,7 @@ pub async fn open_inspection(
     if let Some(old) = state.lock()?.replace(session.clone()) {
         old.cancelled.store(true, Ordering::Relaxed)
     }
+    let completion = preview.clone();
     let (source, overview) = spawn_blocking(move || {
         let decoder = spectrogram::requires_dsd_decoder(&session.path)
             .then(crate::ffmpeg::resolve_ffmpeg)
@@ -178,6 +180,10 @@ pub async fn open_inspection(
         .filter(|s| s.id == id)
         .ok_or("Inspection closed")?;
     current.source = Some(Arc::new(source));
+    drop(slot);
+    if fast {
+        let _ = completion.send(InvokeResponseBody::Json(r#"{"ready":true}"#.into()));
+    }
     Ok(overview)
 }
 
