@@ -80,7 +80,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
               savingBlocked={props.app.appBusy()}
               readingTags={props.app.cache.indexing() && props.app.selection.selectedPaths.length > 1}
               limitedArtwork={props.app.cache.large() && props.app.selection.selectedPaths.length > MAX_SELECTED_ARTWORK}
-              onClose={props.app.guardedDeselectAll}
+              onClose={inspection.closeTags}
               onSaved={props.app.cache.invalidate}
               onToast={props.app.toastState.showToast}
             />
@@ -110,6 +110,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   setLossyFilter={props.app.detectionFilter.set}
                   missing={props.app.presence.missing}
                   onToast={props.app.toastState.showToast}
+                  onShowTags={inspection.tagsHidden() ? inspection.openTags : undefined}
                 />
                 <TrackPreview inspection={inspection} />
                 <ResultsTable
