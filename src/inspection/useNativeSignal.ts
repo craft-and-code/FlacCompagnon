@@ -26,13 +26,23 @@ function unpack(buffer: ArrayBuffer, fft: number): Spectrum {
 
 /** Share the last transform (including in-flight work) across the table and detail view.
  * Its lifetime is that of the verified native source, never the entire album. */
-export function nativeSignalSource(id: number, info: InspectionOverview) {
-  let last: { key: string; result: Promise<Spectrum> } | undefined;
+export function nativeSignalSource(
+  id: number,
+  info: InspectionOverview,
+  seed?: { request: AnalysisRequest; result: Promise<Spectrum> },
+) {
+  const key = (r: AnalysisRequest) => JSON.stringify([r.start, r.end, r.fft, r.window, r.channel]);
+  const compute = (request: AnalysisRequest) =>
+    api.inspectionSpectrum(id, request).then((data) => unpack(data, request.fft));
+  // A Fast preview that stopped short is computed the usual way instead.
+  let last: { key: string; result: Promise<Spectrum> } | undefined = seed && {
+    key: key(seed.request),
+    result: seed.result.catch(() => compute(seed.request)),
+  };
   function transform(request: AnalysisRequest) {
-    const key = JSON.stringify(request);
-    if (last?.key === key) return last.result;
-    const result = api.inspectionSpectrum(id, request).then((data) => unpack(data, request.fft));
-    last = { key, result };
+    if (last?.key === key(request)) return last.result;
+    const result = compute(request);
+    last = { key: key(request), result };
     void result.catch(() => {
       if (last?.result === result) last = undefined;
     });

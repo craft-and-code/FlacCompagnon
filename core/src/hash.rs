@@ -69,6 +69,16 @@ pub fn file_digest_cancellable(
     path: &Path,
     cancelled: &dyn Fn() -> bool,
 ) -> std::io::Result<FileDigest> {
+    file_digest_reporting(path, cancelled, &|_, _| {})
+}
+
+/// [`file_digest_cancellable`], also telling `read` how many of the file's
+/// bytes have been read after each chunk: `(done, total)`.
+pub fn file_digest_reporting(
+    path: &Path,
+    cancelled: &dyn Fn() -> bool,
+    read: &dyn Fn(u64, u64),
+) -> std::io::Result<FileDigest> {
     let named = std::fs::symlink_metadata(path)?;
     if !named.is_file() {
         return Err(std::io::Error::other("hashing requires a regular file"));
@@ -90,6 +100,9 @@ pub fn file_digest_cancellable(
     let mut md5 = Md5::new();
     let mut crc = crc32fast::Hasher::new();
     let mut buf = vec![0u8; CHUNK];
+    let total = before.len();
+    let mut done = 0u64;
+    read(0, total);
     loop {
         if cancelled() {
             return Err(std::io::Error::other("cancelled"));
@@ -105,6 +118,8 @@ pub fn file_digest_cancellable(
         sha.push(0, chunk).map_err(std::io::Error::other)?;
         md5.update(chunk);
         crc.update(chunk);
+        done = done.saturating_add(n as u64);
+        read(done, total);
     }
     let after = file.metadata()?;
     let named_after = std::fs::symlink_metadata(path)?;

@@ -78,7 +78,7 @@ pub fn cancel_task() {
 /// How many worker threads to run over `total` items: one per CPU core minus
 /// one (so the UI thread still gets scheduled on a busy machine), at least
 /// one, and never more than there are items to do.
-fn worker_count(total: usize) -> usize {
+pub(crate) fn worker_count(total: usize) -> usize {
     std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(4)

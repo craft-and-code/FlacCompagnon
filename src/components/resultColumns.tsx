@@ -29,6 +29,8 @@ import {
   fmtDuration,
   fmtModified,
   fmtSize,
+  folderName,
+  parentDir,
 } from "../format";
 import type { FileAnalysis, TagSet } from "../types";
 import { DcOffsetCell } from "./DcOffsetCell";
@@ -36,6 +38,7 @@ import { DiscontinuityCell } from "./DiscontinuityCell";
 import { HighFrequencyStereoCell } from "./HighFrequencyStereoCell";
 import { LocalPhaseCell } from "./LocalPhaseCell";
 import { LoudnessPeakCell } from "./LoudnessPeakCell";
+import { VerdictCell } from "./VerdictCell";
 import {
   ClippingCell,
   DetectionsCell,
@@ -51,6 +54,7 @@ import {
 } from "./ResultCells";
 import type { SortColumn } from "./tableSort";
 export type ColumnKey =
+  | "verdict"
   | "format"
   | "quality"
   | "codec"
@@ -89,7 +93,9 @@ export type ColumnKey =
   | "year"
   | "genre"
   | "encoder"
-  | "md5";
+  | "md5"
+  | "folder"
+  | "path";
 export interface ColumnDef {
   key: ColumnKey;
   label: string;
@@ -101,6 +107,9 @@ export interface ColumnDef {
   defaultVisible: boolean;
   /// Position a newly introduced column after this neighbour; later user moves persist.
   initialAfter?: ColumnKey;
+  /// Position a newly introduced column first instead, for one that answers
+  /// the question the table exists for.
+  initialFirst?: boolean;
   /// Quality/MD5 only: an extra, data-driven condition ResultsTable applies
   /// on top of the user's own visibility choice — see the module doc
   /// comment. `undefined` for every other column, which is shown/hidden by
@@ -117,6 +126,14 @@ function tagCell(value: string | null | undefined): JSX.Element {
   return <td class={value ? undefined : "c-muted"}>{value || "—"}</td>;
 }
 const columns: ColumnDef[] = [
+  {
+    key: "verdict",
+    label: "Verdict",
+    sort: "verdict",
+    defaultVisible: true,
+    initialFirst: true,
+    render: (f) => <VerdictCell file={f} />,
+  },
   {
     key: "format",
     label: "Format",
@@ -387,6 +404,32 @@ const columns: ColumnDef[] = [
     label: "Encoder",
     defaultVisible: false,
     render: (_f, t) => tagCell(t?.encoder),
+  },
+  // Where each file lives, for lists gathered from several folders. The full
+  // folder is the tooltip of both, since a long one is cut to the column.
+  {
+    key: "folder",
+    label: "Folder",
+    sort: "folder",
+    defaultVisible: true,
+    initialAfter: "encoder",
+    render: (f) => (
+      <td class="c-path" title={parentDir(f.path)}>
+        {folderName(f.path) || "—"}
+      </td>
+    ),
+  },
+  {
+    key: "path",
+    label: "Path",
+    sort: "path",
+    defaultVisible: true,
+    initialAfter: "folder",
+    render: (f) => (
+      <td class="c-path c-path-full" title={parentDir(f.path)}>
+        {parentDir(f.path) || "—"}
+      </td>
+    ),
   },
   {
     key: "md5",

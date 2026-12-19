@@ -21,6 +21,8 @@ function menuFixture() {
     reset: () => calls.push("reset"),
     setSpectrogramSize: (size) => calls.push(size),
     setSpectrogramColor: (color) => calls.push(color),
+    setSpectrogramSpeed: (speed) => calls.push(`speed ${speed}`),
+    setSpectrogramLoad: (load) => calls.push(`load ${load}`),
   };
   return { calls, actions };
 }
@@ -81,6 +83,18 @@ test("conversion blocks every routed native action until the app becomes availab
   ]);
   dispatchMenuAction("unknown", actions, true);
   assert.equal(calls.length, nativeActions.length);
+});
+
+test("the inspector's quality and loading can be chosen from the menu even while busy", () => {
+  const { calls, actions } = menuFixture();
+  for (const action of [
+    "spectrogram_speed_fast",
+    "spectrogram_speed_normal",
+    "spectrogram_load_click",
+    "spectrogram_load_auto",
+  ])
+    dispatchMenuAction(action, actions, false);
+  assert.deepEqual(calls, ["speed fast", "speed normal", "load click", "load auto"]);
 });
 
 test("conversion blocks delete, selection and navigation shortcuts even without a modal", () => {

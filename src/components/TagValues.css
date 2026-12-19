@@ -1,0 +1,49 @@
+/* Labels in a narrow first column so values get the whole remaining width,
+   each on a single line (see TagValues.tsx). */
+.tag-values {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+.tag-values-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-height: 28px;
+}
+/* Raw tag names (MUSICBRAINZ_ALBUMARTISTID) are longer than the label
+   column; they end in "…" with the full name in the tooltip. */
+.tag-values-row dt {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tag-values-row dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 13px;
+}
+.tag-values-copy {
+  display: flex;
+  width: 100%;
+  padding: 4px 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: copy;
+}
+.tag-values-copy:hover {
+  background: var(--bg-elev2);
+}
+.tag-values-mono {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+}

@@ -96,3 +96,60 @@
 .hidden {
   display: none !important;
 }
+
+/* A pressed toggle in a group of Phémios buttons (the inspector's graph and
+   tool pickers, the tag panel's View/Edit switch): accent outline and tint,
+   so the active choice reads without relying on a fill colour alone.
+   `:root` and `:not(:disabled)` lift it above Phémios' own `:hover` rule,
+   which is loaded later, so a pressed button stays pressed under the pointer. */
+:root [aria-pressed="true"].phemios-button:not(:disabled),
+:root [aria-pressed="true"].phemios-icon-button:not(:disabled) {
+  --button-background: var(--selected);
+  --button-border: var(--accent);
+  --button-color: var(--accent);
+  background: var(--selected);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* A step-by-step list of a long task (the analysis screen, opening a track
+   in the inspector): done, active and waiting steps. */
+.stage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.stage-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* The marker says the state by shape as well as colour: tick, dot, ring. */
+.stage-list li::before {
+  flex: none;
+  width: 14px;
+  text-align: center;
+}
+.stage-list li[data-state="done"]::before {
+  content: "✓";
+  color: var(--ok);
+}
+.stage-list li[data-state="active"]::before {
+  content: "●";
+  color: var(--accent);
+}
+.stage-list li[data-state="active"] > span:first-child {
+  font-weight: 600;
+}
+.stage-list li[data-state="waiting"]::before {
+  content: "○";
+  color: var(--muted);
+}
+.stage-list li > span:last-child {
+  margin-left: auto;
+  text-align: right;
+}

@@ -9,6 +9,7 @@ import { fmtDuration } from "../format";
 import { AnalysisResults } from "./AnalysisResults";
 import { ReportDetails } from "./ReportDetails";
 import { AudioPanel } from "./AudioPanel";
+import { OpeningStatus } from "./OpeningStatus";
 import type { useInspection } from "./useInspection";
 import "./inspection.css";
 import "./TrackInspector.css";
@@ -152,9 +153,12 @@ function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useI
         keyed
         fallback={
           <Show when={!error()}>
-            <p role="status">
-              <span class="spinner" /> Preparing the signal…
-            </p>
+            <OpeningStatus
+              step={props.audio.step()}
+              since={props.audio.since()}
+              track={props.track}
+              fast={props.audio.fast}
+            />
           </Show>
         }
       >

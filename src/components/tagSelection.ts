@@ -20,6 +20,13 @@ export function fieldValues(tagSets: TagSet[]): Record<TagTextField, TagFieldVal
 }
 /// Tri-state compilation flag: true/false when every file agrees, `null` when
 /// they don't (rendered as an indeterminate checkbox).
+/// The encoding tool every file names, flagged `mixed` when they differ.
+/// Read-only, so it is not part of `fieldValues`' editable set.
+export function encoderValue(tagSets: TagSet[]): TagFieldValue {
+  const values = new Set(tagSets.map((t) => t.encoder ?? ""));
+  const mixed = values.size > 1;
+  return { value: mixed ? "" : ([...values][0] ?? ""), mixed };
+}
 export function compilationValue(tagSets: TagSet[]): boolean | null {
   const values = new Set(tagSets.map((t) => t.compilation));
   return values.size === 1 ? [...values][0] : null;

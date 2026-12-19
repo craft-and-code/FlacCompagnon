@@ -2,7 +2,9 @@
 pub mod images;
 
 use flaccompagnon_core::{
-    inspection::{Envelope, LoudnessPoint, Overview, Source},
+    inspection::{
+        Envelope, LoudnessPoint, OpenStage, Overview, PreviewEvent, PreviewSink, Source,
+    },
     is_supported_audio,
     spectrogram::{self, Aggregation, AnalysisOptions, Channels, Window},
 };
@@ -12,8 +14,13 @@ use std::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex,
     },
+    time::{Duration, Instant},
 };
-use tauri::{async_runtime::spawn_blocking, ipc::Response, State};
+use tauri::{
+    async_runtime::spawn_blocking,
+    ipc::{Channel, InvokeResponseBody, Response},
+    State,
+};
 
 #[derive(Clone)]
 struct Session {
@@ -60,11 +67,26 @@ pub fn close_inspection(state: State<'_, Inspection>, id: u64) -> Result<(), Str
 }
 
 /// Open a signal independently from its report, which may remain useful offline.
+/// Columns of the Fast preview, the full track at this width.
+const PREVIEW_WIDTH: u32 = 800;
+/// Fast preview transform: no window overlap, one 2048-point FFT per hop.
+const PREVIEW_FFT: usize = 2048;
+/// The least time between two decoding progress messages.
+const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+
+/// Decode and verify a track once. With `fast`, the same pass also computes
+/// the whole-track spectrogram and streams its finished columns to `preview`:
+/// first `{sampleRate, frames, width, height}` as JSON, then binary messages
+/// of a little-endian `u32` first column followed by `f32` powers. In both
+/// modes `preview` also hears where opening stands, as JSON with a `stage`
+/// (`hashing`, `decoding` with `done` and `total` frames, `measuring`).
 #[tauri::command]
 pub async fn open_inspection(
     state: State<'_, Inspection>,
     id: u64,
     path: PathBuf,
+    fast: bool,
+    preview: Channel,
 ) -> Result<Overview, String> {
     if !is_supported_audio(&path) || !path.is_absolute() {
         return Err("Expected an audio file".into());
@@ -82,7 +104,70 @@ pub async fn open_inspection(
         let decoder = spectrogram::requires_dsd_decoder(&session.path)
             .then(crate::ffmpeg::resolve_ffmpeg)
             .flatten();
-        Source::open(&session.path, decoder, &|| session.stale())
+        let options = AnalysisOptions {
+            width: PREVIEW_WIDTH,
+            height: (PREVIEW_FFT / 2 + 1) as u32,
+            window: Window::Hann,
+            channels: Channels::MeanPower,
+            fft_size: Some(PREVIEW_FFT),
+            hop_size: Some(PREVIEW_FFT),
+            aggregation: Aggregation::MeanPower,
+            ..Default::default()
+        };
+        let sink = |event: PreviewEvent<'_>| {
+            let body = match event {
+                PreviewEvent::Started(info) => InvokeResponseBody::Json(
+                    serde_json::json!({
+                        "sampleRate": info.sample_rate,
+                        "frames": info.frames,
+                        "width": PREVIEW_WIDTH,
+                        "height": PREVIEW_FFT / 2 + 1,
+                    })
+                    .to_string(),
+                ),
+                PreviewEvent::Columns { first, powers } => {
+                    let mut bytes = Vec::with_capacity(4 + powers.len() * 4);
+                    bytes.extend_from_slice(&first.to_le_bytes());
+                    for power in powers {
+                        bytes.extend_from_slice(&power.to_le_bytes());
+                    }
+                    InvokeResponseBody::Raw(bytes)
+                }
+            };
+            // A closed window only means nobody is watching any more.
+            let _ = preview.send(body);
+        };
+        // Hashing and decoding report hundreds of steps; ten a second keep
+        // the status line moving without flooding the webview. Each stage's
+        // first report (done = 0) always goes through.
+        let last_step = Mutex::new(None::<Instant>);
+        let progress = |stage: OpenStage| {
+            let (name, done, total) = match stage {
+                OpenStage::Measuring => {
+                    let json = serde_json::json!({ "stage": "measuring" });
+                    let _ = preview.send(InvokeResponseBody::Json(json.to_string()));
+                    return;
+                }
+                OpenStage::Hashing { done, total } => ("hashing", done, total),
+                OpenStage::Decoding { done, total } => ("decoding", done, total),
+            };
+            {
+                let Ok(mut last) = last_step.lock() else {
+                    return;
+                };
+                if done > 0 && last.is_some_and(|at| at.elapsed() < PROGRESS_EVERY) {
+                    return;
+                }
+                *last = Some(Instant::now());
+            }
+            let json = serde_json::json!({ "stage": name, "done": done, "total": total });
+            let _ = preview.send(InvokeResponseBody::Json(json.to_string()));
+        };
+        let preview = fast.then_some((&options, &sink as PreviewSink<'_>));
+        Source::open_with_preview(&session.path, decoder, preview, &progress, &|| {
+            session.stale()
+        })
+            .map(|(source, overview, _)| (source, overview))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -141,7 +226,7 @@ pub async fn inspection_spectrum(
 ) -> Result<Response, String> {
     let session = state.session(id)?;
     let fft = request.fft;
-    if !matches!(fft, 1024 | 4096 | 8192 | 16384) {
+    if !matches!(fft, 1024 | 2048 | 4096 | 8192 | 16384) {
         return Err("Invalid FFT size".into());
     }
     let window = match request.window.as_str() {

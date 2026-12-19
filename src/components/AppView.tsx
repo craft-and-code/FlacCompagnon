@@ -11,7 +11,8 @@ import type { createAppState } from "./createAppState";
 import { DeferredPanel } from "./DeferredPanel";
 import { Dropzone } from "./Dropzone";
 import { Footer } from "./Footer";
-import { DropGuard, Progress } from "./Progress";
+import { AnalysisProgress } from "./AnalysisProgress";
+import { DropGuard } from "./Progress";
 import { ResultsSummary } from "./ResultsSummary";
 import { ResultsTable } from "./ResultsTable";
 import { MAX_SELECTED_ARTWORK } from "./useTagCache";
@@ -80,7 +81,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
               savingBlocked={props.app.appBusy()}
               readingTags={props.app.cache.indexing() && props.app.selection.selectedPaths.length > 1}
               limitedArtwork={props.app.cache.large() && props.app.selection.selectedPaths.length > MAX_SELECTED_ARTWORK}
-              onClose={props.app.guardedDeselectAll}
+              onClose={inspection.closeTags}
               onSaved={props.app.cache.invalidate}
               onToast={props.app.toastState.showToast}
             />
@@ -110,6 +111,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   setLossyFilter={props.app.detectionFilter.set}
                   missing={props.app.presence.missing}
                   onToast={props.app.toastState.showToast}
+                  onShowTags={inspection.tagsHidden() ? inspection.openTags : undefined}
                 />
                 <TrackPreview inspection={inspection} />
                 <ResultsTable
@@ -147,6 +149,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                 <Footer
                   files={props.app.analysis.orderedFiles}
                   selectedPaths={props.app.selection.selectedPaths}
+                  tags={props.app.cache.tags}
                   nowPlaying={props.app.playback.nowPlaying}
                   paused={props.app.playback.paused}
                   position={props.app.playback.position}
@@ -167,12 +170,14 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
             )}
 
           {props.app.analysis.busy && (
-            <Progress
+            <AnalysisProgress
+              analyzing={!props.app.analysis.keepResultsWhileBusy}
               label={props.app.analysis.progressLabel}
               percent={props.app.analysis.progressPercent}
               measuringAlbum={props.app.analysis.measuringAlbum}
               cancelDisabled={props.app.analysis.cancelling}
               onCancel={props.app.analysis.canCancel ? props.app.analysis.cancelTask : undefined}
+              onToast={props.app.toastState.showToast}
             />
           )}
         </div>
@@ -214,12 +219,9 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         )}
       </div>
 
-      {/* Blocks every control app-wide while a conversion runs — "the whole
-            app should freeze" was explicit in the request, so this is a plain
-            click-blocking overlay rather than threading a `disabled` prop
-            through the toolbar, the table and the footer individually. Sits
-            below the conversion panel itself (see z-index in App.css), which
-            stays interactive for its own Cancel button. */}
+      {/* Freezes the whole app while a conversion runs (an explicit request): one
+          click-blocking overlay instead of a `disabled` prop everywhere. It sits
+          below the conversion panel (z-index in App.css), whose Cancel still works. */}
       {props.app.convert.busy && <div class="app-freeze-overlay" />}
 
       {props.app.drop.blocked && (
