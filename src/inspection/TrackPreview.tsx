@@ -7,6 +7,7 @@ import { usePlotWidth } from "./usePlotWidth";
 import { AnalysisMetrics, Verdict } from "./AnalysisResults";
 import type { Session } from "./AudioPanel";
 import { initialView, type Snapshot, type Spectrum } from "./model";
+import { openingLine } from "./openingSteps";
 import type { GrowingPreview } from "./previewStream";
 import { FAST_FFT, spectrogramSpeed } from "./spectrogramPrefs";
 import { hz } from "./geometry";
@@ -26,7 +27,7 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
           if (inspection.missing(file.path)) return "Audio file missing";
           const audio = inspection.audio();
           if (!audio) return "Open the analysis to inspect the audio";
-          return audio.error() || "Preparing spectrogram…";
+          return audio.error() || openingLine(audio.step());
         }
         return (
           <section

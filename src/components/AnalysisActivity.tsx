@@ -11,7 +11,7 @@ export function AnalysisActivity(props: { status: AnalysisStatus }) {
   return (
     <section class="analysis-card analysis-activity">
       <h3 class="analysis-card-title">Stages</h3>
-      <ol class="analysis-stages">
+      <ol class="stage-list">
         <li data-state={scanning() ? "active" : "done"}>
           <span>Scanning folders</span>
           <span class="analysis-muted">

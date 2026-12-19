@@ -4,6 +4,12 @@ import type { Spectrum } from "./model";
 
 type Start = { sampleRate: number; frames: number; width: number; height: number };
 
+/** Where Rust's opening pass stands (see `open_inspection`). */
+export type OpenStage =
+  | { stage: "hashing"; done: number; total: number }
+  | { stage: "decoding"; done: number; total: number }
+  | { stage: "measuring" };
+
 /** A whole-track spectrogram filling in from left to right while Rust decodes. */
 export type GrowingPreview = {
   sampleRate: number;
@@ -17,9 +23,11 @@ export type GrowingPreview = {
 const LATE_MS = 2000;
 
 /** Receive the Fast preview's columns (see `open_inspection`). `complete`
- * settles once every column arrived, or rejects if the stream stops short. */
+ * settles once every column arrived, or rejects if the stream stops short.
+ * `stage` follows the opening pass in either mode. */
 export function previewStream() {
   const [growing, setGrowing] = createSignal<GrowingPreview>();
+  const [stage, setStage] = createSignal<OpenStage>();
   let finish!: (spectrum: Spectrum) => void;
   let fail!: (error: Error) => void;
   const complete = new Promise<Spectrum>((resolve, reject) => {
@@ -30,7 +38,11 @@ export function previewStream() {
   let start: Start | undefined;
   let spectrum: Spectrum | undefined;
   let done = 0;
-  const channel = new Channel<Start | ArrayBuffer>((message) => {
+  const channel = new Channel<Start | OpenStage | ArrayBuffer>((message) => {
+    if (!(message instanceof ArrayBuffer) && "stage" in message) {
+      setStage(message);
+      return;
+    }
     if (!(message instanceof ArrayBuffer)) {
       start = message;
       done = 0;
@@ -62,5 +74,5 @@ export function previewStream() {
   function opened() {
     setTimeout(() => fail(Error("Preview incomplete")), done === start?.width ? 0 : LATE_MS);
   }
-  return { channel, growing, complete, opened };
+  return { channel, growing, stage, complete, opened };
 }

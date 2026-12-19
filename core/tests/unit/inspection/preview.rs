@@ -50,7 +50,7 @@ fn the_opening_pass_preview_matches_a_separate_transform() {
         }
     };
     let (source, overview, preview) =
-        Source::open_with_preview(&path, None, Some((&fast(), &sink)), &|| false).unwrap();
+        Source::open_with_preview(&path, None, Some((&fast(), &sink)), &|_| {}, &|| false).unwrap();
     let preview = preview.expect("preview built during the opening pass");
     let streamed = streamed.into_inner().unwrap();
     assert_eq!(
@@ -75,6 +75,6 @@ fn opening_without_a_preview_builds_none() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("tone.wav");
     tone(&path, 4096);
-    let (_, _, preview) = Source::open_with_preview(&path, None, None, &|| false).unwrap();
+    let (_, _, preview) = Source::open_with_preview(&path, None, None, &|_| {}, &|| false).unwrap();
     assert!(preview.is_none());
 }

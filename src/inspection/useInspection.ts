@@ -4,6 +4,7 @@ import type { FileAnalysis } from "../types";
 import type { Session } from "./AudioPanel";
 import type { AudioSource, Snapshot } from "./model";
 import { nativeSignalSource } from "./useNativeSignal";
+import type { OpenStep } from "./openingSteps";
 import { previewStream } from "./previewStream";
 import { FAST_FFT, spectrogramLoad, spectrogramSpeed } from "./spectrogramPrefs";
 import { useNativeListen, type Playback } from "./useNativeListen";
@@ -22,6 +23,11 @@ export function useInspection(
   const fast = spectrogramSpeed() === "fast";
   const stream = previewStream();
   let closed = false;
+  // Rust reports its own stages through the preview stream; reading the
+  // saved views back afterwards is the webview's own last step.
+  const [views, setViews] = createSignal<OpenStep>();
+  const [since, setSince] = createSignal(performance.now());
+  const step = (): OpenStep => views() ?? stream.stage() ?? { stage: "waiting" };
   async function load() {
     const info = await api.openInspection(id, track.path, fast, stream.channel);
     stream.opened();
@@ -41,10 +47,12 @@ export function useInspection(
     };
     const stem = prefix(audio.name);
     const versions: Version[] = [];
+    setViews({ stage: "views", done: 0, total: 0 });
     try {
       const names = await api.inspectionVersions(id, stem);
-      for (const name of names) {
+      for (const [index, name] of names.entries()) {
         if (closed) return;
+        setViews({ stage: "views", done: index, total: names.length });
         try {
           const bytes = await api.inspectionImage(id, stem, name);
           const version = await readVersion(new File([bytes], name, { type: "image/png" }), audio);
@@ -90,6 +98,7 @@ export function useInspection(
   const [started, setStarted] = createSignal(false);
   function start() {
     if (started() || closed) return;
+    setSince(performance.now());
     setStarted(true);
     void load().catch((e) => {
       if (!closed) setError(String(e));
@@ -106,5 +115,5 @@ export function useInspection(
     closed = true;
     if (started()) void api.closeInspection(id).catch(() => {});
   });
-  return { session, error, start, started, growing: stream.growing };
+  return { session, error, start, started, growing: stream.growing, step, since, fast };
 }

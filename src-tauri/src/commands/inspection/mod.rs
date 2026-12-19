@@ -2,7 +2,9 @@
 pub mod images;
 
 use flaccompagnon_core::{
-    inspection::{Envelope, LoudnessPoint, Overview, PreviewEvent, PreviewSink, Source},
+    inspection::{
+        Envelope, LoudnessPoint, OpenStage, Overview, PreviewEvent, PreviewSink, Source,
+    },
     is_supported_audio,
     spectrogram::{self, Aggregation, AnalysisOptions, Channels, Window},
 };
@@ -12,6 +14,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex,
     },
+    time::{Duration, Instant},
 };
 use tauri::{
     async_runtime::spawn_blocking,
@@ -68,11 +71,15 @@ pub fn close_inspection(state: State<'_, Inspection>, id: u64) -> Result<(), Str
 const PREVIEW_WIDTH: u32 = 800;
 /// Fast preview transform: no window overlap, one 2048-point FFT per hop.
 const PREVIEW_FFT: usize = 2048;
+/// The least time between two decoding progress messages.
+const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
 /// Decode and verify a track once. With `fast`, the same pass also computes
 /// the whole-track spectrogram and streams its finished columns to `preview`:
 /// first `{sampleRate, frames, width, height}` as JSON, then binary messages
-/// of a little-endian `u32` first column followed by `f32` powers.
+/// of a little-endian `u32` first column followed by `f32` powers. In both
+/// modes `preview` also hears where opening stands, as JSON with a `stage`
+/// (`hashing`, `decoding` with `done` and `total` frames, `measuring`).
 #[tauri::command]
 pub async fn open_inspection(
     state: State<'_, Inspection>,
@@ -130,8 +137,36 @@ pub async fn open_inspection(
             // A closed window only means nobody is watching any more.
             let _ = preview.send(body);
         };
+        // Hashing and decoding report hundreds of steps; ten a second keep
+        // the status line moving without flooding the webview. Each stage's
+        // first report (done = 0) always goes through.
+        let last_step = Mutex::new(None::<Instant>);
+        let progress = |stage: OpenStage| {
+            let (name, done, total) = match stage {
+                OpenStage::Measuring => {
+                    let json = serde_json::json!({ "stage": "measuring" });
+                    let _ = preview.send(InvokeResponseBody::Json(json.to_string()));
+                    return;
+                }
+                OpenStage::Hashing { done, total } => ("hashing", done, total),
+                OpenStage::Decoding { done, total } => ("decoding", done, total),
+            };
+            {
+                let Ok(mut last) = last_step.lock() else {
+                    return;
+                };
+                if done > 0 && last.is_some_and(|at| at.elapsed() < PROGRESS_EVERY) {
+                    return;
+                }
+                *last = Some(Instant::now());
+            }
+            let json = serde_json::json!({ "stage": name, "done": done, "total": total });
+            let _ = preview.send(InvokeResponseBody::Json(json.to_string()));
+        };
         let preview = fast.then_some((&options, &sink as PreviewSink<'_>));
-        Source::open_with_preview(&session.path, decoder, preview, &|| session.stale())
+        Source::open_with_preview(&session.path, decoder, preview, &progress, &|| {
+            session.stale()
+        })
             .map(|(source, overview, _)| (source, overview))
     })
     .await
