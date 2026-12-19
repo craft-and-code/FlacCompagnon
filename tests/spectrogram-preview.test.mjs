@@ -50,10 +50,47 @@ test("the Fast preview fills in from the left and completes with every column", 
   send(columns(2, 9, 9)); // out of order: ignored, never painted in the wrong place
   assert.equal(stream.growing().done, 1);
   send(columns(1, 3, 4, 5, 6));
+  assert.equal(stream.growing().confirmed, false);
+  send({ ready: true });
   const spectrum = await stream.complete;
   assert.deepEqual([...spectrum.powers], [1, 2, 3, 4, 5, 6]);
   assert.deepEqual([...spectrum.mean], [3, 4]);
   assert.equal(stream.growing().done, 3);
+});
+
+test("the Fast preview uses the accepted retry instead of the completed first attempt", async () => {
+  const stream = actual.previewStream();
+  const send = stream.channel.send;
+  const info = { sampleRate: 44100, frames: 44100, width: 2, height: 1 };
+  send(info);
+  send(columns(0, 1, 2));
+  assert.equal(stream.growing().done, 2);
+
+  // The ordered channel can still be delivering the retry after the invoke returns.
+  stream.opened();
+  send(info);
+  assert.equal(stream.growing(), undefined);
+  send(columns(0, 3, 4));
+  send({ ready: true });
+
+  const spectrum = await stream.complete;
+  assert.deepEqual([...spectrum.powers], [3, 4]);
+  assert.deepEqual([...spectrum.mean], [3.5]);
+  assert.equal(stream.growing().confirmed, true);
+});
+
+test("an incomplete accepted retry never reuses a complete rejected preview", async () => {
+  const stream = actual.previewStream();
+  const send = stream.channel.send;
+  const info = { sampleRate: 44100, frames: 44100, width: 2, height: 1 };
+  send(info);
+  send(columns(0, 1, 2));
+  send(info);
+  send(columns(0, 3));
+  send({ ready: true });
+  stream.opened();
+  await assert.rejects(stream.complete, /incomplete/);
+  assert.equal(stream.growing().confirmed, false);
 });
 
 test("a preview that stops short gives up shortly after the track opened", async () => {

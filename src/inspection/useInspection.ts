@@ -30,7 +30,6 @@ export function useInspection(
   const step = (): OpenStep => views() ?? stream.stage() ?? { stage: "waiting" };
   async function load() {
     const info = await api.openInspection(id, track.path, fast, stream.channel);
-    stream.opened();
     if (closed) return;
     if (track.file_crc32 && info.crc !== track.file_crc32.toLowerCase()) {
       setError(
@@ -38,6 +37,7 @@ export function useInspection(
       );
       return;
     }
+    if (fast) stream.opened();
     const audio: AudioSource = {
       name: track.file_name,
       buffer: info,

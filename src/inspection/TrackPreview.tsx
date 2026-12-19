@@ -135,8 +135,7 @@ function LiveSpectrum(props: { session: Session; cutoff: number | null; preview?
   // Keep the finished Fast preview on screen while the view adopts it.
   const image = () => {
     const preview = props.session.fft ? props.preview?.() : undefined;
-    const finished = preview && preview.done === preview.spectrum.columns;
-    return signal.image() ?? (finished ? preview.spectrum : undefined);
+    return signal.image() ?? (preview?.confirmed ? preview.spectrum : undefined);
   };
   return (
     <SpectrumCanvas
