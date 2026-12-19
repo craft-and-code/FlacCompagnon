@@ -94,7 +94,10 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
             </p>
           )}
           {!props.app.hasResults() && !props.app.analysis.busy && (
-            <Dropzone dragOver={props.app.drop.overList} />
+            <Dropzone
+              dragOver={props.app.drop.overList}
+              onPick={() => void props.app.pickFolder()}
+            />
           )}
 
           {props.app.hasResults() &&

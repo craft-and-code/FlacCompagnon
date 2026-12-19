@@ -13,7 +13,7 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) et les profils APE admis peuv
 ## Analyser des fichiers par glisser-déposer
 
 1. Ouvrez FlacCompagnon.
-2. Glissez un dossier ou des fichiers audio sur la grande zone centrale.
+2. Glissez un dossier ou des fichiers audio sur la grande zone centrale, ou cliquez dessus pour choisir un dossier.
 3. Les pistes et leurs résultats, dont les LUFS intégrés par piste, apparaissent à la fin de l’analyse. En cas d’échec de l’import, le motif s’affiche et les résultats précédents restent dans la liste.
 
 Le bouton **Add titles…** permet aussi de choisir un dossier dans le sélecteur de fichiers. C’est pratique si vous préférez ne pas utiliser le glisser-déposer.

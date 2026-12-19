@@ -13,7 +13,7 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) and admitted APE files can al
 ## Analyze files by drag and drop
 
 1. Open FlacCompagnon.
-2. Drop a folder or audio files on the large central area.
+2. Drop a folder or audio files on the large central area, or click it to choose a folder.
 3. The list shows the files and their findings, including the integrated LUFS for each track, when the analysis finishes. If the import fails, the reason stays visible and earlier results stay in the list.
 
 The **Add titles…** button also opens a folder picker. Use it when you prefer a file dialog to drag and drop.

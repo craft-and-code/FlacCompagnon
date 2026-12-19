@@ -19,6 +19,11 @@
    "drop target" at rest, and swapping them for a solid line reads as the box
    turning into something else), and the background stays put — the icon swap
    in Dropzone.tsx carries the "release now" signal instead. */
+.dropzone {
+  cursor: pointer;
+}
+.dropzone:hover,
+.dropzone:focus-visible,
 .dropzone.drag-over {
   border-color: var(--accent);
 }
