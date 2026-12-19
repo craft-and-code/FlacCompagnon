@@ -11,6 +11,7 @@ import { FooterStats } from "./FooterStats";
 import { PlaybackOutputControls } from "./PlaybackOutputControls";
 import { PlaybackSeekBar } from "./PlaybackSeekBar";
 import { PlaybackTransport } from "./PlaybackTransport";
+import { VerdictLegend } from "./VerdictLegend";
 import type { NowPlaying } from "./usePlayback";
 import type { usePlaybackOutput } from "./usePlaybackOutput";
 export interface FooterProps {
@@ -45,6 +46,7 @@ export function Footer(props: FooterProps) {
   });
   return (
     <div class="footer">
+      <VerdictLegend files={props.files} />
       <div class="footer-main">
         <FooterStats files={props.files} selectedPaths={props.selectedPaths} />
         <PlaybackTransport

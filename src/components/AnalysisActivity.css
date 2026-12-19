@@ -1,0 +1,61 @@
+.analysis-stages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.analysis-stages li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* The marker says the state by shape as well as colour: tick, dot, ring. */
+.analysis-stages li::before {
+  flex: none;
+  width: 14px;
+  text-align: center;
+}
+.analysis-stages li[data-state="done"]::before {
+  content: "✓";
+  color: var(--ok);
+}
+.analysis-stages li[data-state="active"]::before {
+  content: "●";
+  color: var(--accent);
+}
+.analysis-stages li[data-state="active"] > span:first-child {
+  font-weight: 600;
+}
+.analysis-stages li[data-state="waiting"]::before {
+  content: "○";
+  color: var(--muted);
+}
+.analysis-stages li > span:last-child {
+  margin-left: auto;
+  text-align: right;
+}
+.analysis-active {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12.5px;
+}
+.analysis-active-file {
+  width: 44%;
+}
+.analysis-active-time {
+  width: 4.5em;
+}
+.analysis-active td {
+  padding: 5px 8px 5px 0;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.analysis-active tr:last-child td {
+  border-bottom: 0;
+}

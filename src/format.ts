@@ -316,6 +316,20 @@ export function baseName(path: string): string {
   return pathParts(path).filter(Boolean).pop() ?? path;
 }
 
+/// The folder holding a file, in full — what the results table's Path column
+/// shows. Empty for a bare file name.
+export function parentDir(path: string): string {
+  const parts = pathParts(path);
+  if (parts.length < 2) return "";
+  return parts.slice(0, -1).join(pathSeparator(path)) || pathSeparator(path);
+}
+
+/// The name of the folder holding a file — the Folder column.
+export function folderName(path: string): string {
+  const dir = parentDir(path);
+  return dir ? baseName(dir) : "";
+}
+
 /// Splits a file name into its editable stem and its extension (dot
 /// included, e.g. ".flac"), for the results table's inline rename field —
 /// only the stem is editable there, the extension shows next to it as plain
@@ -439,6 +453,7 @@ export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null, albumLufs
   const shortTerm = loudnessPeakValue(f.loudness_peaks?.short_term);
   const parts = [
     f.file_name,
+    f.path ? folderName(f.path) : "",
     f.format,
     f.codec ?? "",
     f.ext_mismatch ? "extension mismatch" : "",

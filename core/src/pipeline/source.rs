@@ -41,6 +41,7 @@ fn analyze_once(
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Result<FileAnalysis, SourceChange> {
     let fingerprints = selection.enabled(AnalysisKind::Fingerprints) && !cancelled();
+    super::stage::enter(super::stage::Stage::Fingerprinting);
     let (record, before) = skeleton(path, fingerprints, cancelled);
     let check = || check_source(path, before.as_ref().filter(|meta| meta.is_file()));
     check()?;

@@ -27,7 +27,7 @@ Built with **Rust** and **Tauri v2**, it compiles to a small native app for **Li
 
 ### 1. Authenticity detections
 
-FlacCompagnon runs three **independent** authenticity detections. A file can trip none, one, or several; if none fire it is reported **Clean**. The **Detections** column shows a coloured tag per finding, and hovering it explains the reasoning.
+FlacCompagnon runs three **independent** authenticity detections. A file can trip none, one, or several; if none fire it is reported **Clean**. The **Detections** column shows a coloured tag per finding, and hovering it explains the reasoning. The **Verdict** column folds these and the FLAC MD5 check into one word per file (OK, OK with a note, Doubtful, Fake, Damaged, Unreadable), with a legend at the top of the footer.
 
 | Detection       | Meaning                                                                                                                                                                                                                                                                                                                                                               |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

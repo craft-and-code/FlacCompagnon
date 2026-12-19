@@ -1,0 +1,75 @@
+.analysis-log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.analysis-log-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.analysis-log-head h3 {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.analysis-log-hint {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.analysis-log-head .phemios-button {
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+/* Terminal look: the app's darkest ground, monospace, lines never wrap so a
+   long reason scrolls sideways instead of breaking the columns. */
+.analysis-log-lines {
+  flex: 1;
+  min-height: 96px;
+  max-height: 220px;
+  overflow: auto;
+  padding: 8px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--muted);
+  user-select: text;
+}
+.analysis-log-line {
+  display: flex;
+  gap: 10px;
+  white-space: pre;
+}
+.analysis-log-kind {
+  flex: none;
+  width: 4ch;
+}
+.analysis-log-file {
+  flex: none;
+  min-width: 22ch;
+  color: var(--text);
+}
+.log-done .analysis-log-kind {
+  color: var(--ok);
+}
+.log-note .analysis-log-kind {
+  color: var(--warn);
+}
+.log-warn .analysis-log-kind {
+  color: var(--bad);
+}
+.log-fail .analysis-log-kind {
+  color: var(--mid);
+}
+.analysis-log-empty {
+  font-style: italic;
+}

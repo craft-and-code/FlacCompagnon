@@ -6,7 +6,10 @@
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
 };
 
 use flaccompagnon_core::{
@@ -17,7 +20,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter};
 
-use super::batch::{display_root, parallel_map_completed, start_batch, Progress};
+use super::analysis_status::Tracker;
+use super::batch::{display_root, parallel_map_completed, start_batch, worker_count, Progress};
 use super::file_name;
 
 /// Previously listed track, with the information needed for album measurements.
@@ -170,8 +174,11 @@ pub async fn analyze_paths(
             .map(|track| (track.path, track.evidence))
             .collect();
         let mut opts = ScanOptions::default();
+        let root = display_root(&targets);
+        let tracker = Arc::new(Tracker::new(app.clone(), root.clone()));
         let (paths, skipped) = analysis_paths(&targets, &listed, opts.recursive, &cancelled)?;
         let total = paths.len();
+        tracker.scanned(&paths, skipped, worker_count(total));
         if paths
             .iter()
             .take_while(|_| !cancelled())
@@ -189,13 +196,23 @@ pub async fn analyze_paths(
                 },
             );
         };
-        let files = parallel_map_completed(
-            &paths,
-            cancelled,
-            |path| analyze_track(path, &opts, &cancelled),
-            |done, path| progress(done.saturating_sub(1), file_name(path)),
-        );
-        let root = display_root(&targets);
+        let files = tracker.ticking(|| {
+            parallel_map_completed(
+                &paths,
+                cancelled,
+                |path| {
+                    let hook = Arc::clone(&tracker);
+                    let at = path.clone();
+                    let result = core::with_stage_hook(
+                        move |stage| hook.stage(&at, stage),
+                        || analyze_track(path, &opts, &cancelled),
+                    );
+                    tracker.finish(path, result.as_ref());
+                    result
+                },
+                |done, path| progress(done.saturating_sub(1), file_name(path)),
+            )
+        });
         let album_updates = invalidate_album_evidence(&files, &listed);
         Ok(AnalysisBatch {
             report: core::folder_report(Path::new(&root), files),
