@@ -186,8 +186,10 @@ export function ResultRow(props: ResultRowProps) {
       class={rowClass(props.selected, props.dragging, props.dropEdge)}
       onClick={props.onRowClick}
       onDblClick={(event) => {
-        if (event.button || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
-        if ((event.target as Element).closest("button, a, input, select, textarea, .drag-handle")) return;
+        if (event.button || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
+          return;
+        if ((event.target as Element).closest("button, a, input, select, textarea, .drag-handle"))
+          return;
         props.onInspect();
       }}
     >
@@ -203,13 +205,39 @@ export function ResultRow(props: ResultRowProps) {
         onSubmit={props.onSubmitRename}
       />
       {props.file.error ? (
-        <td colSpan={props.columns.length} class="c-bad">
-          Error: {props.file.error}
-        </td>
+        <ErrorCells file={props.file} tag={props.tag} columns={props.columns} />
       ) : (
         <For each={props.columns}>{(col) => <>{col.render(props.file, props.tag)}</>}</For>
       )}
       {deleteCell()}
     </tr>
+  );
+}
+
+/// An unreadable file has no measurements, so its error message spans the
+/// row. The Verdict cell keeps its own place, wherever the user moved it, so
+/// "Unreadable" still lines up with the other files' verdicts.
+function ErrorCells(props: Pick<ResultRowProps, "file" | "tag" | "columns">) {
+  const at = () => props.columns.findIndex((col) => col.key === "verdict");
+  const message = (span: number) => (
+    <td colSpan={span} class="c-bad">
+      Error: {props.file.error}
+    </td>
+  );
+  return (
+    <>
+      {(() => {
+        const before = at();
+        if (before < 0) return message(props.columns.length);
+        const after = props.columns.length - before - 1;
+        return (
+          <>
+            {before > 0 && (after > 0 ? <td colSpan={before} /> : message(before))}
+            {props.columns[before].render(props.file, props.tag)}
+            {after > 0 && message(after)}
+          </>
+        );
+      })()}
+    </>
   );
 }

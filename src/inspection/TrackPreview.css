@@ -95,9 +95,30 @@
 .track-preview .inspect-verdict h3 {
   font-size: 14px;
 }
-.track-preview .inspect-verdict svg {
+/* Only the large headline icon: the small one inside the verdict word
+   keeps its own size, or it grows over the heading text. */
+.track-preview .inspect-verdict > svg {
   height: 24px;
   width: 24px;
+}
+/* The preview has a fixed height, so the list of checks a partial
+   analysis is missing shrinks to its first reason on one line; the full
+   list is in the inspector. */
+.track-preview .inspect-verdict-missing {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12px;
+}
+.track-preview .inspect-verdict-missing li {
+  display: inline;
+}
+.track-preview .inspect-verdict-missing li + li {
+  display: none;
 }
 .track-preview .inspect-verdict small {
   display: none;

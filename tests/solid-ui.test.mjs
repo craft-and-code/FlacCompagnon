@@ -904,6 +904,22 @@ test("playing a row outside a multi-selection can advance through the table", as
   }
 });
 
+test("an unreadable file keeps its Verdict cell beside the error message", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  try {
+    files = [{ ...files[0], error: "decode error" }, files[1]];
+    await drop(["/fixture"]);
+    const row = root.querySelector(`tr[data-path="${files[0].path}"]`);
+    assert.match(row.querySelector(".verdict").textContent, /Unreadable/);
+    assert.match(row.querySelector(".c-bad").textContent, /decode error/);
+    const cells = (tr) =>
+      [...tr.children].reduce((sum, td) => sum + Number(td.getAttribute("colspan") ?? 1), 0);
+    assert.equal(cells(row), cells(root.querySelector(`tr[data-path="${files[1].path}"]`)));
+  } finally {
+    dispose();
+  }
+});
+
 test("lossy and bandwidth chips filter the table without presenting an authenticity verdict", async () => {
   const dispose = await appFixture({ fileCount: 3 });
   try {
