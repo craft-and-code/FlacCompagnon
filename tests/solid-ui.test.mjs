@@ -2620,12 +2620,17 @@ test("an artwork read failure stays silent after the tag panel closes", async ()
     });
     await drop(["/fixture/cover.png"], 150);
     assert.ok(calls.some(([command]) => command === "read_cover_image"));
-    click(button("Close (deselect)"));
+    click(button("Hide the tag panel"));
     await tick();
     assert.equal(root.querySelector(".tag-panel"), null);
     failRead(Error("retired cover read"));
     await tick();
     assert.doesNotMatch(root.textContent, /retired cover read/);
+    // Hiding keeps the selection, and the summary strip brings the panel back.
+    assert.ok(root.querySelector("tr.selected"));
+    click(button("Tags"));
+    await tick();
+    assert.ok(root.querySelector(".tag-panel"));
   } finally {
     dispose();
     await tick();

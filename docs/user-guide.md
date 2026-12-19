@@ -58,7 +58,7 @@ You can select tracks and inspect their tags during the measurement. **Cancel al
 
 ## Edit tags and artwork
 
-Select one or more tracks in the list. The **Tags** panel opens on the left.
+Select one or more tracks in the list. The **Tags** panel opens on the left. Its close button hides the panel and keeps your selection; a **Tags** button then appears beside the file count above the table to bring it back, and the choice is remembered.
 
 **View** and **Edit** at the top of the panel choose how it behaves, and the choice is remembered. **View** only shows the tags, each value on one line: a value longer than the panel slides slowly to its end and back, shows in full in its tooltip and is copied by a click; after the common fields come the encoder and every other tag the files carry (ISRC, ReplayGain, MusicBrainz ids, custom tags), under their raw names, followed by the track’s folder and path. **Edit**, the default, is the editor described below. Unsaved changes keep the panel in Edit. Drag the panel’s right edge to make it wider or narrower (the arrow keys work too once the edge has focus); the width is remembered, and a double click on the edge restores the default.
 
