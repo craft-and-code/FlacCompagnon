@@ -231,6 +231,8 @@ export function createAppState() {
     reset,
     setSpectrogramSize: spectrogram.setSize,
     setSpectrogramColor: spectrogram.setColor,
+    setSpectrogramSpeed: spectrogram.setSpeed,
+    setSpectrogramLoad: spectrogram.setLoad,
   }));
   useMenuActions(
     () => menuActions(),
@@ -275,6 +277,7 @@ export function createAppState() {
     guardedSelectAll,
     guardedDeselectAll,
     guardedInvertSelection,
+    guardTagDraft,
     renumberTracks,
     pickFolder,
     exports,

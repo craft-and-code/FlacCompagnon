@@ -23,6 +23,10 @@ const ramps: Record<Options["palette"], string[]> = {
   legacy_intensity: ["040411", "271251", "731164", "c32752", "ec6327", "fed954", "fff9df"],
   mono: ["000000", "ffffff"],
 };
+/** The palette as a CSS gradient from loud (top) to silent (bottom), for a dB scale. */
+export function paletteGradient(palette: Options["palette"]) {
+  return "linear-gradient(to top, " + ramps[palette].map((v) => "#" + v).join(", ") + ")";
+}
 export function canvasFrame(canvas: HTMLCanvasElement) {
   const w = canvas.clientWidth,
     h = canvas.clientHeight,

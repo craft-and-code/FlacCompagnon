@@ -4,6 +4,16 @@ import { useInspection } from "../inspection/useInspection";
 import type { Snapshot } from "../inspection/model";
 
 export const RENAME_CLICK_GAP_MS = 500;
+const TAGS_HIDDEN_KEY = "tagPanelHidden";
+
+// Same wrapped-localStorage pattern as useColumnPrefs.ts.
+function readHidden(): boolean {
+  try {
+    return localStorage.getItem(TAGS_HIDDEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 /** The first selection normally inserts the tag sidebar to the left of the
  * table. Delay that layout shift until a second pointer click can land on
@@ -11,6 +21,17 @@ export const RENAME_CLICK_GAP_MS = 500;
 export function useTrackInspection(app: ReturnType<typeof createAppState>) {
   const [path, choose] = createSignal<string>();
   const [hold, delay] = createSignal(false);
+  // Closing the tag panel only hides it; the selection stays, and the
+  // summary strip offers a Tags button to bring it back. Remembered.
+  const [tagsHidden, setTagsHidden] = createSignal(readHidden());
+  const hideTags = (hidden: boolean) => {
+    setTagsHidden(hidden);
+    try {
+      localStorage.setItem(TAGS_HIDDEN_KEY, hidden ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+  };
   const drafts = new Map<string, Snapshot>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(timer));
@@ -73,6 +94,10 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
     choose,
     select,
     open,
-    showTags: () => !hold() && app.selection.selectedPaths.length > 0,
+    showTags: () => !hold() && !tagsHidden() && app.selection.selectedPaths.length > 0,
+    tagsHidden,
+    // Unsaved edits live in the panel, so hiding it asks first, like deselecting.
+    closeTags: () => app.guardTagDraft(() => hideTags(true)),
+    openTags: () => hideTags(false),
   };
 }

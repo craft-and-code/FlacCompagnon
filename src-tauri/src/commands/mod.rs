@@ -6,6 +6,7 @@
 //! integrations in separate backend modules, all testable without a GUI.
 //!
 //! * [`analysis`] — run the detector over a set of targets.
+//!   Its live phase, file and stage detail is in `analysis_status`.
 //! * [`album_loudness`] — measure complete groups of listed tracks on demand.
 //! * [`batch`] — the cancellation flag and progress plumbing those long jobs
 //!   share, plus target expansion.
@@ -26,6 +27,7 @@
 
 pub mod album_loudness;
 pub mod analysis;
+mod analysis_status;
 pub mod batch;
 pub mod convert;
 pub mod credentials;

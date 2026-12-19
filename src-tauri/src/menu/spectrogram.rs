@@ -38,15 +38,37 @@ const COLORS: &[(&str, &str, &str)] = &[
     ),
 ];
 
+/// How the inspector draws a newly opened track; Normal first, the default.
+const SPEEDS: &[(&str, &str, &str)] = &[
+    ("spectrogram_speed_normal", "normal", "Normal (precise)"),
+    ("spectrogram_speed_fast", "fast", "Fast (drawn while decoding)"),
+];
+/// Whether selecting a row loads its spectrogram; Automatically first, the default.
+const LOADS: &[(&str, &str, &str)] = &[
+    ("spectrogram_load_auto", "auto", "Automatically"),
+    ("spectrogram_load_click", "click", "On Click"),
+];
+
 pub(super) fn is_action(id: &str) -> bool {
-    SIZES.iter().chain(COLORS).any(|choice| choice.0 == id)
+    SIZES
+        .iter()
+        .chain(COLORS)
+        .chain(SPEEDS)
+        .chain(LOADS)
+        .any(|choice| choice.0 == id)
 }
 
+/// PNG export choices (size, colour), then the inspector's own two choices
+/// under a separator, mirroring the switches on its toolbar.
 pub(super) fn build(app: &tauri::App) -> tauri::Result<Submenu<Wry>> {
     let size = choices(app, "Size", "spectrogram://size", SIZES)?;
     let color = choices(app, "Color", "spectrogram://color", COLORS)?;
+    let speed = choices(app, "Inspector Quality", "spectrogram://speed", SPEEDS)?;
+    let load = choices(app, "Inspector Loading", "spectrogram://load", LOADS)?;
     SubmenuBuilder::new(app.handle(), "Spectrograms")
         .items(&[&size, &color])
+        .separator()
+        .items(&[&speed, &load])
         .build()
 }
 

@@ -10,6 +10,7 @@ import { Overview } from "./Overview";
 import { Notes, type Draft } from "./Notes";
 import { Findings } from "./Findings";
 import { SignalPlot } from "./SignalPlot";
+import { RawSpectrogram, useRawShortcut } from "./RawSpectrogram";
 import type { Driver } from "./driver";
 import "./Inspector.css";
 
@@ -131,6 +132,9 @@ export function Inspector(props: {
     }
   }
   const spec = () => options().graph === "spectrum";
+  const [raw, setRaw] = createSignal(false);
+  const fullscreen = () => (spec() && signal.image() ? () => setRaw(true) : undefined);
+  useRawShortcut(() => fullscreen()?.());
   const events = () =>
     (selected() ? [selected()!] : items().filter((item) => item.warning)).filter(
       (item) => item.time != null,
@@ -159,7 +163,17 @@ export function Inspector(props: {
           buffer={buffer}
           width={width()}
           names={channelNames}
+          fullscreen={fullscreen()}
         />
+        <Show when={raw()}>
+          <RawSpectrogram
+            image={signal.image()}
+            view={props.view}
+            audio={props.audio}
+            track={props.track}
+            close={() => setRaw(false)}
+          />
+        </Show>
         <Show when={signal.failed()}>
           <p role="alert">
             {t(

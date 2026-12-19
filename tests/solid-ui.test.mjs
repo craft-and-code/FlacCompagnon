@@ -513,6 +513,56 @@ test("native drop reports track progress until the results arrive", async () => 
   }
 });
 
+test("the analysis screen shows stages, workers, an estimate and verdicts as files finish", async () => {
+  const dispose = await appFixture({ fileCount: 3 });
+  let finishAnalysis;
+  analysisGate = new Promise((resolve) => (finishAnalysis = resolve));
+  const send = async (name, payload) => {
+    for (const listener of listeners.get(name) ?? []) listener({ payload });
+    await tick();
+  };
+  const status = {
+    phase: "analyzing",
+    root: "/fixture",
+    found: 4,
+    skipped: 1,
+    scan_ms: 800,
+    total: 3,
+    total_bytes: 3_000_000,
+    done: 0,
+    done_bytes: 0,
+    elapsed_ms: 1_000,
+    threads: 2,
+    active: [{ file: "Long mix.flac", stage: "transcoding_search", elapsed_ms: 4_200, size_bytes: 1_000_000 }],
+  };
+  try {
+    await drop(["/fixture"]);
+    await send("analyze://status", { ...status, phase: "scanning", active: [] });
+    assert.match(root.querySelector(".analysis-dashboard h2").textContent, /Scanning folders/);
+
+    await send("analyze://status", status);
+    const text = () => root.querySelector(".analysis-dashboard").textContent;
+    assert.match(text(), /Reusing earlier results/);
+    assert.match(text(), /Long mix\.flac.*Transcoding search/);
+    assert.match(text(), /estimating…/);
+    assert.match(text(), /found 4 audio files/);
+
+    await send("analyze://file", { file: { ...files[0], fake_stereo: true }, elapsed_ms: 1_500 });
+    await send("analyze://status", { ...status, done: 1, done_bytes: 1_000_000, elapsed_ms: 20_800 });
+    assert.match(text(), /less than a minute left/);
+    assert.match(text(), /Doubtful.*Identical stereo channels/);
+    assert.equal(root.querySelectorAll(".analysis-log-line").length, 4);
+
+    finishAnalysis();
+    await tick();
+    assert.equal(root.querySelector(".analysis-dashboard"), null);
+  } finally {
+    finishAnalysis();
+    dispose();
+    await tick();
+  }
+});
+
 test("import includes track LUFS in JSON and leaves album loudness to the menu", async () => {
   const dispose = await appFixture();
   try {
@@ -899,6 +949,22 @@ test("playing a row outside a multi-selection can advance through the table", as
     }
     await tick();
     assert.deepEqual(plays(), [files[1].path, files[2].path]);
+  } finally {
+    dispose();
+  }
+});
+
+test("an unreadable file keeps its Verdict cell beside the error message", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  try {
+    files = [{ ...files[0], error: "decode error" }, files[1]];
+    await drop(["/fixture"]);
+    const row = root.querySelector(`tr[data-path="${files[0].path}"]`);
+    assert.match(row.querySelector(".verdict").textContent, /Unreadable/);
+    assert.match(row.querySelector(".c-bad").textContent, /decode error/);
+    const cells = (tr) =>
+      [...tr.children].reduce((sum, td) => sum + Number(td.getAttribute("colspan") ?? 1), 0);
+    assert.equal(cells(row), cells(root.querySelector(`tr[data-path="${files[1].path}"]`)));
   } finally {
     dispose();
   }
@@ -1543,6 +1609,32 @@ test("selection, mixed checkbox, tag drafts and discard confirmation remain reac
     await tick();
     assert.equal(currentTitle.value, "Unsaved");
     assert.equal(root.querySelector("tr.selected").dataset.path, files[0].path);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the tag panel's View mode shows whole values without edit controls and is remembered", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector("tr[data-path] .fname"));
+    await tick();
+    click(button("View"));
+    await tick();
+    assert.equal(root.querySelector(".tag-field input"), null);
+    assert.ok(root.querySelector(".tag-panel-actions").hidden);
+    const title = [...root.querySelectorAll(".tag-values-row")].find((row) =>
+      row.querySelector("dt").textContent === "Title",
+    );
+    assert.match(title.textContent, /Original title/);
+    assert.ok([...root.querySelectorAll(".tag-values-row dt")].some((dt) => dt.textContent === "Path"));
+    assert.equal(localStorage.getItem("tagPanelMode"), "view");
+    click(button("Edit"));
+    await tick();
+    assert.ok(root.querySelector(".tag-field input"));
+    assert.equal(localStorage.getItem("tagPanelMode"), "edit");
   } finally {
     dispose();
     await tick();
@@ -2528,12 +2620,17 @@ test("an artwork read failure stays silent after the tag panel closes", async ()
     });
     await drop(["/fixture/cover.png"], 150);
     assert.ok(calls.some(([command]) => command === "read_cover_image"));
-    click(button("Close (deselect)"));
+    click(button("Hide the tag panel"));
     await tick();
     assert.equal(root.querySelector(".tag-panel"), null);
     failRead(Error("retired cover read"));
     await tick();
     assert.doesNotMatch(root.textContent, /retired cover read/);
+    // Hiding keeps the selection, and the summary strip brings the panel back.
+    assert.ok(root.querySelector("tr.selected"));
+    click(button("Tags"));
+    await tick();
+    assert.ok(root.querySelector(".tag-panel"));
   } finally {
     dispose();
     await tick();

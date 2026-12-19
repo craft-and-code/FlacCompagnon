@@ -2,6 +2,7 @@ import { Button, IconButton } from "@phemios/ui";
 import {
   AudioLines,
   ChartNoAxesColumn,
+  Fullscreen,
   MapPin,
   Maximize2,
   SlidersHorizontal,
@@ -14,6 +15,7 @@ import { channels, type Options, type Tool, type Channel, type AudioSource } fro
 import { useLanguage } from "./translation";
 import { SelectField } from "./SelectField";
 import { Settings } from "./Settings";
+import { SpectrogramModes } from "./SpectrogramModes";
 
 export function PlotToolbar(props: {
   options: Options;
@@ -26,6 +28,8 @@ export function PlotToolbar(props: {
   buffer: AudioSource["buffer"];
   width: number;
   names: Record<Channel, string>;
+  /** Opens the raw full-screen spectrogram; absent while there is none to show. */
+  fullscreen?: () => void;
 }) {
   const t = useLanguage(),
     [settings, setSettings] = createSignal(false);
@@ -49,6 +53,7 @@ export function PlotToolbar(props: {
             {t("Waveform", "Forme d’onde")}
           </Button>
         </div>
+        <SpectrogramModes />
         <Button
           icon={<SlidersHorizontal />}
           aria-expanded={settings()}
@@ -107,6 +112,12 @@ export function PlotToolbar(props: {
             label={t("Full track", "Afficher toute la piste")}
             icon={<Maximize2 size={18} />}
             onClick={props.reset}
+          />
+          <IconButton
+            label={t("Full screen (F)", "Plein écran (F)")}
+            icon={<Fullscreen size={18} />}
+            disabled={!props.fullscreen}
+            onClick={() => props.fullscreen?.()}
           />
           <IconButton
             label={t("Zoom in", "Zoomer")}

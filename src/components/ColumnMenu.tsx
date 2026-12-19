@@ -56,6 +56,7 @@ export function ColumnMenu(props: ColumnMenuProps) {
           style={{ left: `${props.x}px`, top: `${props.y}px` }}
           onClick={(ev) => ev.stopPropagation()}
         >
+          <p class="column-menu-hint">To move a column, hold its header and drag it.</p>
           <For each={props.rows.map((row) => row.col)}>
             {(col) => (
               <div class="column-menu-row">

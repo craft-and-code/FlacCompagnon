@@ -1,4 +1,3 @@
-import { Button } from "@phemios/ui";
 import { createComputed, createMemo, createSignal, on, onCleanup } from "solid-js";
 import type { MutableRef } from "../handles";
 import { bindHandle } from "../handles";
@@ -10,7 +9,6 @@ import { bindHandle } from "../handles";
 // OS file-drop arrives as a Tauri window event, outside Solid: the app-level
 // handler needs to ask "is the pointer over the cover box?" and, if an image
 // lands there, hand it in.
-import { X } from "lucide-solid";
 import * as api from "../api";
 import { PICTURE_TYPE_LABELS, commonDir, pictureTypeLabel } from "../format";
 import type { CoverArt as CoverArtData, LookupRelease, TagSet } from "../types";
@@ -18,16 +16,21 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { CoverArt } from "./CoverArt";
 import { CoverModal } from "./CoverModal";
 import { ExtendedTagsModal } from "./ExtendedTagsModal";
-import { IconButton } from "./IconButton";
 import { LatestRequest } from "./latestRequest";
 import { LookupModal } from "./LookupModal";
 import { TagFields } from "./TagFields";
+import { TagPanelActions } from "./TagPanelActions";
+import { PanelResizeHandle } from "./PanelResizeHandle";
+import { TagPanelHead } from "./TagPanelHead";
+import { TagValues } from "./TagValues";
 import { TagPictureWarnings } from "./TagPictureWarnings";
 import type { TagTextField } from "./tagLayout";
 import "./TagPanel.css";
-import { applyExtraEdits, commonReleaseId, distinctCovers, extendedRows } from "./tagSelection";
+import { applyExtraEdits, commonReleaseId, distinctCovers, encoderValue, extendedRows } from "./tagSelection";
 import type { DiscogsCredential } from "./useDiscogsCredential";
 import { useTagEditor } from "./useTagEditor";
+import { usePanelWidth } from "./usePanelWidth";
+import { useTagPanelMode } from "./useTagPanelMode";
 export interface TagPanelHandle {
   /// Stage a dropped image only if the original selection and role remain
   /// active when its backend read finishes. A newer drop supersedes this one.
@@ -89,6 +92,8 @@ export function TagPanel(props: TagPanelProps) {
   createComputed(
     on(() => JSON.stringify([props.selectedPaths, pictureType()]), cancelCoverImport, { defer: true }),
   );
+  const { mode, choose } = useTagPanelMode();
+  const panelWidth = usePanelWidth("tagPanelWidth");
   const editor = useTagEditor({
     get paths() {
       return props.selectedPaths;
@@ -127,6 +132,7 @@ export function TagPanel(props: TagPanelProps) {
     props.handleRef,
     (() => ({
       async importCover(read: Promise<CoverArtData>) {
+        if (mode() === "view") throw new Error("Switch the tag panel to Edit to replace artwork.");
         setCoverLoading(true);
         const result = await coverRequest.run(() => read);
         if (!result.isCurrent() || result.status === "superseded") return;
@@ -183,21 +189,14 @@ export function TagPanel(props: TagPanelProps) {
   };
   const taggable = createMemo(() => props.tagSets.length > 0);
   return (
-    <aside class="tag-panel">
-      <div class="tag-panel-head">
-        <h2>Tags</h2>
-        {/* The selected-track count used to live here as text ("N tracks"),
-            but ResultsSummary now shows "N selected" above the table, so
-            repeating it here was a duplicate — dropped, leaving just the
-            close button. */}
-        <IconButton
-          icon={<X size={14} strokeWidth={1.8} />}
-          title="Close (deselect)"
-          variant="close"
-          class="tag-panel-close"
-          onClick={props.onClose}
-        />
-      </div>
+    <aside class="tag-panel" style={{ width: panelWidth.width() ? `${panelWidth.width()}px` : undefined }}>
+      <PanelResizeHandle label="Resize the tag panel" onResize={panelWidth.choose} onReset={() => panelWidth.choose(null)} />
+      <TagPanelHead
+        mode={mode()}
+        dirty={editor.dirty || coverLoading()}
+        onModeChange={choose}
+        onClose={props.onClose}
+      />
 
       <CoverArt
         covers={shownCovers()}
@@ -210,7 +209,7 @@ export function TagPanel(props: TagPanelProps) {
         dragOver={props.coverDragOver}
         loading={coverLoading()}
         onOpenLightbox={(covers, index) => setLightbox({ covers, index })}
-        onDelete={() => setDeleteCoverOpen(true)}
+        onDelete={mode() === "edit" ? () => setDeleteCoverOpen(true) : undefined}
         onExtract={extractCovers}
       />
 
@@ -219,6 +218,15 @@ export function TagPanel(props: TagPanelProps) {
         {props.limitedArtwork && <p class="muted">Artwork previews cover a subset of this selection.</p>}
         {props.readingTags ? (
           <p class="muted" role="status">Reading tags for the selection…</p>
+        ) : taggable() && mode() === "view" ? (
+          <TagValues
+            values={editor.values}
+            compilation={editor.compilation}
+            extended={effectiveExtended()}
+            encoder={encoderValue(props.tagSets)}
+            selectedPaths={props.selectedPaths}
+            onCopied={() => props.onToast("Copied to the clipboard.")}
+          />
         ) : taggable() ? (
           <TagFields
             values={editor.values}
@@ -234,26 +242,15 @@ export function TagPanel(props: TagPanelProps) {
         )}
       </div>
 
-      <div class="tag-panel-actions">
-        <Button
-          class="btn btn-ghost"
-          disabled={(!editor.dirty && !coverLoading()) || editor.saving}
-          onClick={resetDraft}
-          tone="ghost"
-        >
-          Reset
-        </Button>
-        <Button
-          class="btn"
-          disabled={!canSave()}
-          onClick={() => {
-            if (canSave()) void editor.save();
-          }}
-          tone="primary"
-        >
-          Save
-        </Button>
-      </div>
+      <TagPanelActions
+        hidden={mode() === "view"}
+        canReset={(editor.dirty || coverLoading()) && !editor.saving}
+        canSave={canSave()}
+        onReset={resetDraft}
+        onSave={() => {
+          if (canSave()) void editor.save();
+        }}
+      />
 
       <ConfirmDialog
         open={deleteCoverOpen()}
