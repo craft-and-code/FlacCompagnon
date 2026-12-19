@@ -143,7 +143,7 @@ Paths are written **absolute**, so the playlist plays from anywhere on the machi
 
 ### 9. Playback
 
-Click the play icon on any row to preview it — no tag panel or selection required. A footer bar carries the transport: **Previous / Play-Pause / Next**, a seek bar (click or drag anywhere on the track), and a volume control (the slider stays hidden until you hover it, so it never crowds the seek bar; click the speaker icon to mute, click again to restore full volume).
+Click the play icon on any row to preview it — no tag panel or selection required. A footer bar shows what is playing (cover, title, artist, format) and carries the transport: **Previous / Play-Pause / Next**, a seek bar (click or drag anywhere on the track), and a volume control (click the speaker icon to mute, click again to restore full volume).
 
 The output controls include the shared Aède equalizer: load the current profile, choose 1–32 parametric bands or graphic modes with 10/15/31 sliders, keep channels linked or edit left/right independently, then Apply the draft. Modes retain their settings. The response plot comes from the real Rust coefficients at the stated display clock; playback validates the actual clock again. Presets use Aède's common local-user library, shared with the CLI and Phémios.
 
