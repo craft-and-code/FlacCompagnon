@@ -53,7 +53,14 @@ pub(super) fn probe(path: &Path, gapless: bool) -> Result<ProbedTrack, AnalysisE
         },
     )
     .map_err(|e| AnalysisError::Decode(e.to_string()))?;
-    let (format, track_id, params) = (shared.format, shared.track_id, shared.params);
+    let (mut format, track_id, mut params) = (shared.format, shared.track_id, shared.params);
+    if let Some(extent) = super::aiff::sound_extent(path)? {
+        params.n_frames = Some(extent.frames);
+        format = Box::new(super::aiff::BoundedAiff {
+            inner: format,
+            extent,
+        });
+    }
 
     Ok(ProbedTrack {
         format,

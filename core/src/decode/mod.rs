@@ -15,6 +15,8 @@
 //! * [`dsd`] — optional legacy external input for other DSD profiles.
 //! * [`playback`] — decoding for the preview player rather than for analysis:
 //!   whole-file and progressive variants, no analyzer involved.
+//! * [`aiff`] — COMM's frame count as the AIFF length and packet bound,
+//!   where the pinned demuxer reads past the sound data.
 //! * [`probe`] — the shared "open the file, find its default track" step, plus
 //!   the header-only [`probe_info`].
 //! * [`detect_container`] — what the file *actually* is, from its magic bytes, versus
@@ -27,6 +29,7 @@
 //! [`StreamAnalyzer`]: crate::analysis::analyzer::StreamAnalyzer
 
 pub mod additional;
+mod aiff;
 pub mod container;
 pub mod dsd;
 pub mod dsd_native;
