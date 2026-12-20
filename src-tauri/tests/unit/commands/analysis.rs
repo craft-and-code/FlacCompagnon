@@ -15,6 +15,7 @@ fn evidence(path: &Path, has_album_evidence: bool) -> ListedEvidence {
         decoder_provenance: None,
         lossy_bandwidth_checked: false,
         has_album_evidence,
+        analyses_run: None,
     }
 }
 
@@ -32,6 +33,7 @@ fn rescanning_a_folder_only_schedules_files_missing_from_the_list() {
             &targets,
             &HashMap::from([(old.clone(), evidence(&old, true))]),
             true,
+            AnalysisSelection::all(),
             &|| false,
         )
         .unwrap(),
@@ -45,6 +47,7 @@ fn rescanning_a_folder_only_schedules_files_missing_from_the_list() {
                 (new.clone(), evidence(&new, true))
             ]),
             true,
+            AnalysisSelection::all(),
             &|| false,
         )
         .unwrap(),
@@ -67,7 +70,10 @@ fn cancelling_while_checking_existing_tracks_does_not_schedule_a_partial_scan() 
     assert!(core::gather_targets_cancellable(&targets, true, &|| callback(usize::MAX)).is_some());
     let first_existing_track = checks.replace(0) + 1;
 
-    let plan = analysis_paths(&targets, &listed, true, &|| callback(first_existing_track)).unwrap();
+    let plan = analysis_paths(&targets, &listed, true, AnalysisSelection::all(), &|| {
+        callback(first_existing_track)
+    })
+    .unwrap();
     assert_eq!(plan, (vec![], 0));
 }
 
@@ -82,12 +88,12 @@ fn desktop_reschedules_legacy_lossy_rows_without_repeating_a_completed_bandwidth
     let targets = [track.to_str().unwrap().to_string()];
 
     assert_eq!(
-        analysis_paths(&targets, &listed, true, &|| false).unwrap(),
+        analysis_paths(&targets, &listed, true, AnalysisSelection::all(), &|| false).unwrap(),
         (vec![track.clone()], 0)
     );
     listed.get_mut(&track).unwrap().lossy_bandwidth_checked = true;
     assert_eq!(
-        analysis_paths(&targets, &listed, true, &|| false).unwrap(),
+        analysis_paths(&targets, &listed, true, AnalysisSelection::all(), &|| false).unwrap(),
         (vec![], 1)
     );
 }
@@ -105,13 +111,13 @@ fn desktop_reanalyzes_an_unchanged_track_measured_with_a_superseded_decoder() {
     let targets = [track.to_str().unwrap().to_string()];
 
     assert_eq!(
-        analysis_paths(&targets, &listed, true, &|| false).unwrap(),
+        analysis_paths(&targets, &listed, true, AnalysisSelection::all(), &|| false).unwrap(),
         (vec![track.clone()], 0)
     );
     listed.get_mut(&track).unwrap().decoder_provenance =
         Some(core::provenance::DECODER_PROVENANCE.into());
     assert_eq!(
-        analysis_paths(&targets, &listed, true, &|| false).unwrap(),
+        analysis_paths(&targets, &listed, true, AnalysisSelection::all(), &|| false).unwrap(),
         (vec![], 1)
     );
 }
@@ -132,14 +138,14 @@ fn same_size_edit_within_one_second_is_scheduled_again() {
     let targets = [dir.path().to_str().unwrap().to_string()];
 
     assert_eq!(
-        analysis_paths(&targets, &listed, true, &|| false).unwrap(),
+        analysis_paths(&targets, &listed, true, AnalysisSelection::all(), &|| false).unwrap(),
         (vec![], 1)
     );
 
     std::fs::write(&track, b"edited").unwrap();
     set_time(200_000_000);
     assert_eq!(
-        analysis_paths(&targets, &listed, true, &|| false).unwrap(),
+        analysis_paths(&targets, &listed, true, AnalysisSelection::all(), &|| false).unwrap(),
         (vec![track], 0)
     );
 }
@@ -166,7 +172,7 @@ fn a_seconds_only_report_does_not_hide_a_same_size_edit_in_the_same_second() {
     let targets = [track.to_str().unwrap().to_string()];
     let listed = HashMap::from([(track.clone(), previous)]);
     assert_eq!(
-        analysis_paths(&targets, &listed, true, &|| false).unwrap(),
+        analysis_paths(&targets, &listed, true, AnalysisSelection::all(), &|| false).unwrap(),
         (vec![track], 0)
     );
 }
@@ -185,7 +191,13 @@ fn desktop_import_measures_track_lufs_and_retires_only_the_changed_album_proof()
     for path in [&first, &second, &other] {
         std::fs::write(path, reference).unwrap();
     }
-    let track = analyze_track(&second, &ScanOptions::default(), &|| false).unwrap();
+    let track = analyze_track(
+        &second,
+        &ScanOptions::default(),
+        AnalysisSelection::all(),
+        &|| false,
+    )
+    .unwrap();
     assert!(track.integrated_lufs.is_some());
     assert!(track.album_loudness.is_none());
     let listed = HashMap::from([
@@ -198,4 +210,29 @@ fn desktop_import_measures_track_lufs_and_retires_only_the_changed_album_proof()
         invalidate_album_evidence(&[track], &listed),
         HashMap::from([(first.to_str().unwrap().into(), None)])
     );
+}
+
+#[test]
+fn a_row_measured_with_fewer_checks_is_reused_only_for_checks_it_covers() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.flac");
+    std::fs::write(&track, []).unwrap();
+    let targets = [track.to_str().unwrap().to_string()];
+    let mut row = evidence(&track, false);
+    row.lossy_bandwidth_checked = true;
+    row.analyses_run = Some(vec!["flac-md5".into(), "fingerprints".into()]);
+    let listed = HashMap::from([(track.clone(), row)]);
+    let md5_only = AnalysisSelection::from_names(["flac-md5"]).unwrap();
+
+    assert_eq!(
+        analysis_paths(&targets, &listed, true, md5_only, &|| false).unwrap(),
+        (vec![], 1)
+    );
+    assert_eq!(
+        analysis_paths(&targets, &listed, true, AnalysisSelection::all(), &|| false).unwrap(),
+        (vec![track.clone()], 0)
+    );
+    let record = &listed[&track];
+    assert!(record.coverage().union(md5_only).covers(md5_only));
+    assert!(!record.coverage().covers(AnalysisSelection::all()));
 }

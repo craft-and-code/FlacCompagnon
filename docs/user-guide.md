@@ -4,7 +4,9 @@ FlacCompagnon brings library analysis, listening, tag editing and conversion tog
 
 ## Help inside the app
 
-The **Tools** menu holds the two commands that change something outside the list: **Add Missing MD5 Signatures…** and **Check for Updates…** (see below).
+The **Tools** menu holds **Settings…** (⌘, on macOS, Ctrl+, elsewhere) and the two commands that change something outside the list: **Add Missing MD5 Signatures…** and **Check for Updates…** (see below).
+
+**Settings** gathers the app's choices in one window; each change applies at once and is remembered. **Analysis** chooses the checks the next analysis runs, grouped as authenticity, integrity, levels, channels and defects: fewer checks finish sooner, for example **Authenticity and integrity only** on a large library. A column whose check did not run says so in its tooltip; the Verdict stays **OK** with that as its note while the authenticity checks and, for a FLAC, its MD5 check ran, and is **Doubtful** otherwise, and analyzing the same files again with more checks measures only what they are missing. **Spectrograms** holds the PNG size and colours and the inspector's quality and loading, the same choices as the Spectrograms menu and the inspector's toolbar. **Tags and updates** chooses whether the tag panel opens in Edit or View and whether to check for updates at startup.
 
 The **Help** menu opens a window with five topics: getting started, what each verdict means, what every table column measures, the inspector and spectrogram settings, and the keyboard shortcuts. Each menu item opens its own topic; the list on the left switches between them.
 

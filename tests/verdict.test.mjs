@@ -76,3 +76,15 @@ test("the new verdict column starts first in a saved column order", () => {
   const saved = ALL_COLUMNS.map((c) => c.key).filter((key) => key !== "verdict");
   assert.equal(reconcile({ order: saved, hidden: [] }).order[0], "verdict");
 });
+
+test("checks skipped in Settings are a note only while the verdict's own checks ran", () => {
+  const partial = { ...clean, clipping: null, analyses_run: ["authenticity", "spectrum", "bit-depth", "flac-md5"] };
+  const verdict = verdictOf(partial);
+  assert.equal(verdict.level, "notice");
+  assert.match(verdict.reason, /ran only some checks/);
+  // Without the MD5 check a FLAC's integrity is unknown, and without the
+  // authenticity checks nothing is known: both stay Doubtful.
+  assert.equal(verdictOf({ ...partial, analyses_run: ["authenticity", "spectrum"] }).level, "doubtful");
+  assert.equal(verdictOf({ ...partial, analyses_run: ["loudness"] }).level, "doubtful");
+  assert.equal(verdictOf({ ...partial, format: "MP3", analyses_run: ["authenticity"] }).level, "notice");
+});

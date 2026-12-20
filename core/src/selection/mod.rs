@@ -97,6 +97,11 @@ impl AnalysisSelection {
         self.0 & other.0 == other.0
     }
 
+    /// Every measurement requested by either selection.
+    pub const fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
     /// Whether every supported measurement was requested.
     pub const fn is_full(self) -> bool {
         self.0 == Self::all().0

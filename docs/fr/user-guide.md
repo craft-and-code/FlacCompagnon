@@ -62,6 +62,10 @@ La colonne **Album LUFS** affiche la mesure sur chacune des pistes qu’elle cou
 
 Vous pouvez sélectionner des pistes et consulter leurs tags pendant la mesure. **Cancel album measurement** conserve les albums déjà mesurés pendant cette opération. Utilisez **Save…** ou **File → Export → JSON** pour garder les mesures dans le rapport.
 
+### Réglages (Settings)
+
+**Tools → Settings…** (⌘, sous macOS, Ctrl+, ailleurs) réunit les choix de l’application dans une seule fenêtre ; chaque changement s’applique aussitôt et reste mémorisé. **Analysis** choisit les contrôles de la prochaine analyse, groupés en authenticité, intégrité, niveaux, canaux et défauts : moins de contrôles finissent plus vite, par exemple **Authenticity and integrity only** sur une grande bibliothèque. Une colonne dont le contrôle n’a pas été exécuté l’indique dans son info-bulle ; le Verdict reste **OK** avec cette remarque tant que les contrôles d’authenticité et, pour un FLAC, son contrôle MD5 ont été exécutés, et passe à **Doubtful** sinon, et une nouvelle analyse avec plus de contrôles ne mesure que ce qui manque. **Spectrograms** regroupe la taille et les couleurs des PNG ainsi que la qualité et le chargement de l’inspecteur, les mêmes choix que le menu Spectrograms et la barre de l’inspecteur. **Tags and updates** choisit si le volet des tags s’ouvre en Edit ou en View et s’il faut rechercher les mises à jour au démarrage.
+
 ### Ajouter une signature MD5 FLAC manquante
 
 Certains encodeurs laissent la signature MD5 FLAC vide : la colonne **MD5** indique alors **No signature** et le fichier ne pourra pas être vérifié plus tard. Choisissez **Tools → Add Missing MD5 Signatures…** pour l’écrire. Une sélection limite la commande aux pistes choisies ; sans sélection, elle traite tous les FLAC de la liste sans signature. Une confirmation indique d’abord le nombre de fichiers.

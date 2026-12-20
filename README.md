@@ -67,6 +67,10 @@ The **MD5** column only appears when the analysis actually includes FLAC files, 
 
 **Tools → Add Missing MD5 Signatures…** writes the missing signature into the selected FLAC files (or every listed one without a signature). Each file is decoded completely first, damaged files are skipped, existing signatures are never replaced, and only those 16 bytes of the header change; the file is then verified against its new signature and analyzed again. See [FLAC MD5](docs/flac-md5.md#adding-a-missing-signature).
 
+### Settings
+
+**Tools → Settings…** (⌘, / Ctrl+,) gathers the app's choices in one window: the **checks the next analysis runs** (all by default; for example only authenticity and integrity, to scan a large library faster), the spectrogram PNG size and colours, the inspector's quality and loading, the tag panel's View or Edit mode and the update check at startup. Changes apply at once and are remembered. Rows analyzed with fewer checks name the missing ones in their tooltips; analyzing them again with more checks measures only what they lack.
+
 ### 4. Spectrogram generation
 
 Click **Generate spectrograms** to render a lossless PNG per track entirely in Rust. **Spectrograms → Size** offers a **1200 × 627** standard plot (default) or **1800 × 940**; margins hold the time/frequency axes, level color bar, title/artist, audio properties and FlacCompagnon signature. **Spectrograms → Color** chooses **Green** (shared with Aède), **Blue**, **Amber** or **Violet**, remembered across restarts. Images are written atomically in `spectrograms/` beside the audio. The reusable `flaccompagnon-spectrogram` crate owns computation and rendering; there is no Python, system-font or FFmpeg renderer. Admitted DSF/DFF, DST and SACD ISO programmes use the shared native wideband decoder. Optional FFmpeg remains only for existing out-of-profile uncompressed DSD. See the [spectrogram guide](docs/spectrograms.md) and [reusable crate API](spectrogram/README.md).

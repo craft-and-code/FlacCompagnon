@@ -15,7 +15,7 @@
 
 mod spectrogram;
 
-use tauri::menu::{MenuBuilder, SubmenuBuilder, HELP_SUBMENU_ID};
+use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder, HELP_SUBMENU_ID};
 use tauri::Emitter;
 
 #[cfg(target_os = "macos")]
@@ -33,6 +33,7 @@ const APP_ACTIONS: &[&str] = &[
     "reset",
     "add_flac_md5",
     "check_for_updates",
+    "preferences",
     "help_overview",
     "help_verdicts",
     "help_columns",
@@ -59,7 +60,12 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
 
     // Actions that change files or reach the network, kept apart from the
     // read-only analysis so neither is ever one stray click away.
+    let preferences = MenuItemBuilder::with_id("preferences", "Settings…")
+        .accelerator("CmdOrCtrl+,")
+        .build(handle)?;
     let tools_menu = SubmenuBuilder::new(handle, "Tools")
+        .item(&preferences)
+        .separator()
         .text("add_flac_md5", "Add Missing MD5 Signatures…")
         .separator()
         .text("check_for_updates", "Check for Updates…")

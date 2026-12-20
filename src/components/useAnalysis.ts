@@ -2,6 +2,7 @@ import { batch, createMemo, createSignal } from "solid-js";
 // Manual display order drives exports and stays independent of path sorting.
 import { removeRowsKeepingAlbumEvidence, repointAlbumEvidencePaths } from "../albumEvidence";
 import * as api from "../api";
+import { analysesToRun } from "../preferences/analysisChecks";
 import { baseName } from "../format";
 import type { FolderReport, Progress, ProgressTask, Relocation } from "../types";
 import { filesInDisplayOrder, mergeAnalysisReport } from "./analysisReport";
@@ -90,7 +91,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     const previous = report();
     const nextTargets = [...new Set([...targets(), ...paths])];
     try {
-      const result = await api.analyzePaths(paths, previous?.files ?? []);
+      const result = await api.analyzePaths(paths, previous?.files ?? [], analysesToRun());
       const { added, refreshed, report: merged } = mergeAnalysisReport(previous, result);
       for (const file of result.report.files) imported.delete(file.path);
       batch(() => {

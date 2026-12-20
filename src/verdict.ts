@@ -90,6 +90,14 @@ export function verdictOf(f: Track): Verdict {
   // answer at that rate. It is OK with that as its note.
   if (missing.length === 1 && latticeRateUncovered(f))
     return ok("No authenticity or integrity problem found.", missing[0]);
+  // Settings › Analysis can skip checks on purpose. When the ones this
+  // verdict is made of still ran (authenticity, and the MD5 of a FLAC), the
+  // skipped ones are a note, not a reason to doubt the file.
+  const run = f.analyses_run;
+  const coversVerdict =
+    run?.includes("authenticity") && (f.format !== "FLAC" || run.includes("flac-md5"));
+  if (coversVerdict && missing.length === 1)
+    return ok("No authenticity or integrity problem found.", missing[0]);
   if (missing.length) return { level: "doubtful", reason: missing.join(" ") };
   if (f.badge?.includes("unverified"))
     return { level: "doubtful", reason: "The container could not be analyzed." };

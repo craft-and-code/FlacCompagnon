@@ -99,7 +99,10 @@ pub use analysis::detections::Detections;
 pub use decode::{probe_info, BasicInfo, FlacMd5Status};
 pub use hash::{file_digest, FileDigest};
 pub use pipeline::stage::{with_stage_hook, Stage};
-pub use pipeline::{analyze_file, analyze_file_cancellable, analyze_file_selected};
+pub use pipeline::{
+    analyze_file, analyze_file_cancellable, analyze_file_selected,
+    analyze_file_selected_cancellable,
+};
 pub use scan::{
     analyze_folder, display_root, folder_report, gather_targets, gather_targets_cancellable,
     is_supported_audio, list_audio_files, matches_source_metadata, source_modified_time,

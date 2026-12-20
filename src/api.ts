@@ -54,10 +54,12 @@ const listedTrack = (file: FileAnalysis) => ({
   lossy_bandwidth_checked:
     file.lossy_bandwidth_checked === true || file.lossy_bandwidth_hint != null,
   has_album_evidence: file.album_loudness != null,
+  analyses_run: file.analyses_run ?? null,
 });
 
-export const analyzePaths = (targets: string[], files: FileAnalysis[]) =>
-  invoke<AnalysisBatch>("analyze_paths", { targets, listed: files.map(listedTrack) });
+/** `analyses` is Settings › Checks to run; `null` runs every check. */
+export const analyzePaths = (targets: string[], files: FileAnalysis[], analyses: string[] | null) =>
+  invoke<AnalysisBatch>("analyze_paths", { targets, listed: files.map(listedTrack), analyses });
 
 export const measureAlbumLoudness = (
   files: FileAnalysis[],

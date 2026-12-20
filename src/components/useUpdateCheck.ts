@@ -26,17 +26,21 @@ function readStartupPreference() {
   }
 }
 
+// One app-wide value: the update window and Settings set the same one.
+const [atStartup, setAtStartupSignal] = createSignal(readStartupPreference());
+export const checkUpdatesAtStartup = atStartup;
+export function setCheckUpdatesAtStartup(on: boolean) {
+  setAtStartupSignal(on);
+  try {
+    localStorage.setItem(STARTUP_KEY, on ? "yes" : "no");
+  } catch {
+    /* storage disabled: the choice lasts until the app quits */
+  }
+}
+
 export function useUpdateCheck() {
   const [state, setState] = createSignal<UpdateState>({ step: "closed" });
-  const [atStartup, setAtStartupSignal] = createSignal(readStartupPreference());
-  const setAtStartup = (on: boolean) => {
-    setAtStartupSignal(on);
-    try {
-      localStorage.setItem(STARTUP_KEY, on ? "yes" : "no");
-    } catch {
-      /* storage disabled: the choice lasts until the app quits */
-    }
-  };
+  const setAtStartup = setCheckUpdatesAtStartup;
   const check = async () => {
     setState({ step: "checking" });
     try {
