@@ -2108,6 +2108,41 @@ test("native conversion and cover drops keep their separate targets", async () =
   }
 });
 
+test("reversing the scroll at the end of the results leaves the wheel in control", async () => {
+  localStorage.clear();
+  const fixture = actual.mountTable(root, actual.fixtureFiles(100));
+  try {
+    await tick();
+    const viewport = root.querySelector(".table-wrap");
+    let scrollTop = 0;
+    const writes = [];
+    Object.defineProperty(viewport, "scrollTop", {
+      get: () => scrollTop,
+      set: (top) => {
+        writes.push(top);
+        scrollTop = top;
+      },
+    });
+
+    // WebKit can report elastic overscroll past the last row before returning
+    // inside the viewport as the user reverses direction.
+    for (const top of [3000, 3003.5, 3001.5, 2996.75, 2981.5]) {
+      scrollTop = top;
+      viewport.dispatchEvent(new Event("scroll"));
+      assert.equal(scrollTop, top);
+    }
+    assert.deepEqual(writes, []);
+    assert.equal([...viewport.querySelectorAll("tr[data-path]")].at(-1)?.dataset.path, fixture.files.at(-1).path);
+
+    fixture.update({ displayedFiles: fixture.files.slice(0, 3), filterKey: "short" });
+    await tick();
+    assert.deepEqual(writes, [0]);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 3);
+  } finally {
+    fixture.dispose();
+  }
+});
+
 test("ten thousand path-keyed rows stay bounded and keep an editor through cache and scroll changes", async () => {
   localStorage.clear();
   const fixture = actual.mountTable(root);
