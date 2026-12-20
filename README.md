@@ -65,7 +65,7 @@ The **MD5** column only appears when the analysis actually includes FLAC files, 
 - **Mismatch** — signature present but the audio does **not** match (corruption or a non-conforming encoder).
 - **No signature** — the file was encoded without an MD5 (nothing to verify against).
 
-**Tools → Add Missing MD5 Signatures…** writes the missing signature into the selected FLAC files (or every listed one without a signature). Each file is decoded completely first, damaged files are skipped, existing signatures are never replaced, and only those 16 bytes of the header change; the file is then verified against its new signature and analyzed again. See [FLAC MD5](docs/flac-md5.md#adding-a-missing-signature).
+**Tools → Add Missing MD5 Signatures…** re-encodes unsigned native FLAC files losslessly using Aède’s shared FLAC encoder. Each output keeps the original PCM and tags, is verified before it replaces the source, and is analyzed again. Damaged files and files that already carry a signature are skipped. See [FLAC MD5](docs/flac-md5.md#adding-a-missing-signature).
 
 ### 4. Spectrogram generation
 

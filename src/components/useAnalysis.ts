@@ -14,7 +14,13 @@ export interface UseAnalysisArgs {
   onFilesChanged: (present: Set<string>) => void;
   onFilesRefreshed: (paths: string[]) => void;
 }
-type Task = ProgressTask | "album" | "report" | "signature";
+type Task = ProgressTask | "album" | "report" | "signature" | "signature-refresh";
+const progressVerbs = {
+  analysis: "Analyzing",
+  spectrogram: "Rendering",
+  signature: "Adding MD5 signatures",
+  "signature-refresh": "Refreshing MD5 results",
+};
 
 export function useAnalysis(props: UseAnalysisArgs) {
   const [report, setReport] = createSignal<FolderReport | null>(null);
@@ -57,19 +63,20 @@ export function useAnalysis(props: UseAnalysisArgs) {
   const startTask = (kind: Task, label: string) =>
     batch(() => {
       setProgressLabel(label);
-      setProgressPercent(kind === "analysis" || kind === "spectrogram" ? 0 : null);
+      setProgressPercent(kind === "album" || kind === "report" ? null : 0);
       setTask(kind);
     });
   const finishTask = () => settle(() => setTask(null));
-  const updateProgress = (p: Progress, source: ProgressTask) => {
-    if (task() !== source) return;
-    const analyzing = source === "analysis";
-    const verb = analyzing ? "Analyzing" : "Rendering";
+  const updateProgress = (p: Progress, source: ProgressTask | "signature") => {
+    const active = task();
+    const progressTask = active === "signature-refresh" && source === "analysis" ? active : source;
+    if (active !== progressTask) return;
+    const verb = progressVerbs[progressTask];
     const complete = Math.min(p.current, p.total);
     const position = p.file ? Math.min(complete + 1, p.total) : complete;
     const percent = p.total > 0 ? Math.round((complete / p.total) * 100) : 0;
     batch(() => {
-      setProgressPercent(analyzing ? Math.min(99, percent) : percent);
+      setProgressPercent(source === "analysis" ? Math.min(99, percent) : percent);
       setProgressLabel(`${verb} ${position}/${p.total}${p.file ? ` — ${p.file}` : ""}`);
     });
   };
@@ -83,10 +90,10 @@ export function useAnalysis(props: UseAnalysisArgs) {
     setImportError(null);
     props.onFilesChanged(new Set());
   };
-  const analyze = async (paths: string[]) => {
+  const analyze = async (paths: string[], kind: "analysis" | "signature-refresh" = "analysis") => {
     if (busy() || paths.length === 0) return;
     setImportError(null);
-    startTask("analysis", "Analyzing…");
+    startTask(kind, `${progressVerbs[kind]}…`);
     const previous = report();
     const nextTargets = [...new Set([...targets(), ...paths])];
     try {
@@ -133,7 +140,9 @@ export function useAnalysis(props: UseAnalysisArgs) {
   );
   const md5Signing = useMd5Signing({
     ...taskOptions("signature", "Preparing MD5 signatures…"),
-    reanalyze: (paths) => analyze(paths),
+    onProgress: ({ position, total, file }) =>
+      updateProgress({ current: position - 1, total, file }, "signature"),
+    reanalyze: (paths) => analyze(paths, "signature-refresh"),
   });
   const loadReport = async (path: string) => {
     if (busy()) return;
@@ -228,7 +237,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
       return cancelling();
     },
     get keepResultsWhileBusy() {
-      return task() === "album" || task() === "spectrogram" || task() === "signature";
+      return task() === "album" || task() === "spectrogram" || task() === "signature" || task() === "signature-refresh";
     },
     get importError() {
       return importError();

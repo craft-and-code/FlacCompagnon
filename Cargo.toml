@@ -15,9 +15,9 @@ license = "MIT"
 authors = ["FlacCompagnon contributors"]
 
 [workspace.dependencies]
-# One immutable shared source for decode-only analysis and minimal App playback.
-aede-audio = { git = "https://github.com/craft-and-code/aede", rev = "5dc8755aa02b428fdf59e854fdc7b3e98b7abd40", default-features = false }
-aede-autoeq = { git = "https://github.com/craft-and-code/aede", rev = "5dc8755aa02b428fdf59e854fdc7b3e98b7abd40", default-features = false }
+# One immutable shared source for decoding, playback and lossless FLAC encoding.
+aede-audio = { git = "https://github.com/craft-and-code/aede", rev = "ebbe851ad9c681d7f49a17af422f9516d27c9c4d", default-features = false }
+aede-autoeq = { git = "https://github.com/craft-and-code/aede", rev = "ebbe851ad9c681d7f49a17af422f9516d27c9c4d", default-features = false }
 
 [profile.release]
 opt-level = 3

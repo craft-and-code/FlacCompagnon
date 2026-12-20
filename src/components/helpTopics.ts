@@ -43,7 +43,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Tools",
-        text: "Add Missing MD5 Signatures… writes the FLAC MD5 an encoder left out, after decoding each file completely; existing signatures are never replaced. Check for Updates… asks GitHub for the latest release and can download its installer, checked against GitHub’s checksum.",
+        text: "Add Missing MD5 Signatures… re-encodes unsigned FLAC files losslessly and verifies the new signature before replacing each file. Check for Updates… asks GitHub for the latest release and can download its installer, checked against GitHub’s checksum.",
       },
       {
         term: "More",

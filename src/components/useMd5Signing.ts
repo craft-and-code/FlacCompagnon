@@ -3,14 +3,14 @@ import { createSignal, type Accessor } from "solid-js";
 // encoder left the STREAMINFO MD5 empty, ask once, sign them, then analyze
 // them again so every column reflects the file as it now is on disk.
 import { addFlacMd5 } from "../api";
-import type { FileAnalysis, FolderReport, SignBatch } from "../types";
+import type { FileAnalysis, FolderReport, SignBatch, SignProgress } from "../types";
 
 interface Options {
   busy: Accessor<boolean>;
   report: Accessor<FolderReport | null>;
   start: () => void;
   finish: () => Promise<void>;
-  onProgressLabel: (label: string) => void;
+  onProgress: (progress: SignProgress) => void;
   onToast: (message: string, kind?: "info" | "error") => void;
   reanalyze: (paths: string[]) => Promise<void>;
 }
@@ -58,9 +58,7 @@ export function useMd5Signing(options: Options) {
     options.start();
     let result: SignBatch | null = null;
     try {
-      result = await addFlacMd5(paths, ({ position, total, file }) =>
-        options.onProgressLabel(`Adding MD5 signatures ${position}/${total} — ${file}`),
-      );
+      result = await addFlacMd5(paths, options.onProgress);
     } catch (error) {
       options.onToast(String(error), "error");
     } finally {

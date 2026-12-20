@@ -77,8 +77,7 @@ export const measureAlbumLoudness = (
     onProgress: new Channel(onProgress),
   });
 
-// Tools → Add Missing MD5 Signatures…: writes 16 bytes of STREAMINFO in each
-// FLAC that has no signature, after decoding it completely.
+// Tools → Add Missing MD5 Signatures… re-encodes and verifies unsigned FLAC files.
 export const addFlacMd5 = (paths: string[], onProgress: (progress: SignProgress) => void) =>
   invoke<SignBatch>("add_flac_md5", { paths, onProgress: new Channel(onProgress) });
 

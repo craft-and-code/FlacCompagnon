@@ -32,7 +32,6 @@ export function Progress(props: ProgressProps) {
             <IconButton
               icon={<X size={14} strokeWidth={1.8} />}
               title="Cancel"
-              variant="close"
               disabled={props.cancelDisabled}
               onClick={() => props.onCancel?.()}
             />

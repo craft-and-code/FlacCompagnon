@@ -22,14 +22,14 @@ A mismatch concerns audio integrity. A file can have `MD5 OK` while its file-byt
 
 ## Adding a missing signature
 
-**Tools → Add Missing MD5 Signatures…** writes the signature into FLAC files whose STREAMINFO holds sixteen zero bytes. It is implemented in `flaccompagnon_services::flac_signature::add_missing_md5`, in this order:
+**Tools → Add Missing MD5 Signatures…** re-encodes native FLAC files whose STREAMINFO holds sixteen zero bytes. It operates on selected tracks, or on every unsigned FLAC in the list when there is no selection.
 
-1. The file must start with `fLaC` followed by a 34-byte STREAMINFO block (RFC 9639 §8.2); Ogg FLAC and files with a prefix are refused. A file with a non-zero signature is left untouched, even when that signature is wrong: a mismatch is evidence of damage and must stay visible.
-2. The whole file goes through the same validating decoder as the check above, and the digest is computed over the same byte layout (`flaccompagnon_core::decode::compute_flac_md5`). Missing, repeated or truncated frames refuse the file instead of signing it.
-3. If the file's size and modification time are unchanged, the 16 bytes at offset 26 are written in place and flushed to disk. Nothing else in the file moves, so tags, padding and the file size stay as they were.
-4. The file is verified again against the new signature. If that fails, the zeros are written back and the file is reported as not signed.
+1. The file must start with `fLaC` followed by a 34-byte STREAMINFO block (RFC 9639 §8.2). A file with a nonzero signature is left untouched, including a file whose signature does not match.
+2. Aède validates the complete source and re-encodes the original integer PCM at the same sample rate, channel order and bit depth. The reference encoder writes a new STREAMINFO MD5 and Aède compares it with the original PCM digest.
+3. FlacCompagnon retains the metadata blocks, including tags, artwork and cuesheets. It also retains extended attributes and ACLs on macOS. It discards the old seek table because those offsets belong to the previous compressed frames. The compressed file size may change.
+4. FlacCompagnon verifies the temporary file and confirms that the source is unchanged before replacing it atomically. Cancellation or failure before replacement preserves the original.
 
-The tests compare the written signature with an MD5 computed independently from the encoded integer samples, read it back with a second FLAC decoder (claxon), and check that signed, damaged, foreign and cancelled files keep every other byte.
+Tests compare decoded PCM with an independent FLAC decoder, check the computed signature, and verify that the encoded frames change while the tags are preserved.
 
 ## Limits and tests
 

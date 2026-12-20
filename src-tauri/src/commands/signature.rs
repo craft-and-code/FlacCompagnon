@@ -1,4 +1,4 @@
-//! Add the MD5 signature to FLAC files whose encoder left it out (Tools menu).
+//! Re-encode FLAC files whose encoder left the MD5 empty (Tools menu).
 //! The work and its safety checks live in `services::flac_signature`; this only
 //! walks the list, reports progress and gathers the outcome.
 
