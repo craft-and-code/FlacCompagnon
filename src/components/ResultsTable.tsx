@@ -1,8 +1,9 @@
-import { ChevronDown, ChevronUp } from "lucide-solid";
-import { createMemo, createSignal, Show } from "solid-js";
+import type { Finding } from "../inspection/evidence";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type { AlbumLoudness } from "../albumEvidence";
 import type { MutableRef } from "../handles";
 import type { CoverArt, FileAnalysis, TagSet } from "../types";
+import { ColumnHeader } from "./ColumnHeader";
 import { ColumnMenu } from "./ColumnMenu";
 import { dropZone } from "./dropZones";
 import "./ResultsTable.css";
@@ -62,7 +63,7 @@ export interface ResultsTableProps {
   /// Opens the rename field for `path` — only ever called for the sole
   /// selected row, well after the click that selected it (see
   /// `RENAME_CLICK_GAP_MS`).
-  onInspect: (path: string) => void;
+  onInspect: (path: string, finding?: Finding) => void;
   onStartRename: (path: string) => void;
   onCancelRename: () => void;
   onSubmitRename: (path: string, newStem: string) => void;
@@ -162,14 +163,6 @@ export function ResultsTable(props: ResultsTableProps) {
       ? `${Math.ceil(columnWidths().reduce((total, width) => total + width, 0))}px`
       : undefined,
   );
-  const sortIndicator = (col?: SortColumn) =>
-    col &&
-    props.sort?.column === col &&
-    (props.sort.direction === "asc" ? (
-      <ChevronDown size={12} strokeWidth={2.4} />
-    ) : (
-      <ChevronUp size={12} strokeWidth={2.4} />
-    ));
   const table = (
     // Dropping audio anywhere on this list adds it, the same way the
     // empty-state dropzone this replaces does — see dropZones.ts.
@@ -201,53 +194,16 @@ export function ResultsTable(props: ResultsTableProps) {
           }}
         >
           <tr>
-            {LEAD_HEADERS.map((h) =>
-              h.sort ? (
-                <th>
-                  <button
-                    type="button"
-                    class="th-sort"
-                    onClick={() => props.onSortChange(h.sort as SortColumn)}
-                  >
-                    {h.label}
-                    {sortIndicator(h.sort)}
-                  </button>
-                </th>
-              ) : (
-                <th>{h.label}</th>
-              ),
-            )}
-            {middleColumns().map((col) => (
-              <th
-                data-col-key={col.key}
-                class={
-                  columnDragState.dragState.key === col.key && columnDragState.dragState.dragging
-                    ? "col-dragging"
-                    : columnDragState.dragState.dropTarget?.key === col.key
-                      ? columnDragState.dragState.dropTarget.before
-                        ? "col-drop-before"
-                        : "col-drop-after"
-                      : undefined
-                }
-                onMouseDown={(ev) => columnDragState.onColumnMouseDown(col.key, ev)}
-              >
-                {col.sort ? (
-                  <button
-                    type="button"
-                    class="th-sort"
-                    onClick={() => {
-                      if (columnDragState.consumeClickSuppression()) return;
-                      props.onSortChange(col.sort as SortColumn);
-                    }}
-                  >
-                    {col.label}
-                    {sortIndicator(col.sort)}
-                  </button>
-                ) : (
-                  col.label
-                )}
-              </th>
-            ))}
+            <For each={[...LEAD_HEADERS, ...middleColumns()]}>
+              {(col) => (
+                <ColumnHeader
+                  col={col}
+                  drag={columnDragState}
+                  sort={props.sort}
+                  onSort={props.onSortChange}
+                />
+              )}
+            </For>
             <th />
           </tr>
         </thead>

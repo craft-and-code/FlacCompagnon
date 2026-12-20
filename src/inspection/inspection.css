@@ -1,5 +1,4 @@
 .inspection {
-  --selected: color-mix(in srgb, var(--accent) 12%, transparent);
   --mint: var(--clean);
   --blue: var(--accent);
   --pink: var(--transcoded);
@@ -13,8 +12,6 @@
 .inspection .phemios-button {
   padding: 7px 10px;
 }
-.inspection [aria-pressed="true"].phemios-button,
-.inspection [aria-pressed="true"].phemios-icon-button,
 .inspection .phemios-button[aria-expanded="true"] {
   --button-background: var(--selected);
   --button-border: var(--accent);

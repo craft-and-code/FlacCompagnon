@@ -1,0 +1,67 @@
+/* Labels in a narrow first column so values get the whole remaining width,
+   each on a single line (see TagValues.tsx). */
+.tag-values {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+.tag-values-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-height: 28px;
+}
+/* Longer labels are clipped to keep the value aligned with the other rows. */
+.tag-values-row dt {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tag-values-row dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 13px;
+}
+.tag-values-copy {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tag-values-copy:hover {
+  background: var(--bg-elev2);
+}
+.tag-values-mono {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+}
+
+.tag-values-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tag-values-section {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.tag-values-section h3 {
+  margin: 0 0 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}

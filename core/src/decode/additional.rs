@@ -1,5 +1,5 @@
 //! PCM visits and applicable signal analysis over the shared native readers.
-use super::BasicInfo;
+use super::{pcm::PcmSink, BasicInfo};
 use crate::AnalysisError;
 use std::path::Path;
 fn basic(info: aede_audio::native::Info) -> BasicInfo {
@@ -17,7 +17,7 @@ pub(super) fn probe_info(path: &Path) -> Result<Option<BasicInfo>, AnalysisError
 }
 pub(super) fn visit_pcm(
     path: &Path,
-    sink: &mut dyn FnMut(&[f32]) -> Result<(), AnalysisError>,
+    sink: &mut PcmSink<'_>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Option<(BasicInfo, u64)>, AnalysisError> {
     let Some(source) = aede_audio::native::Decoder::open(path)
@@ -30,7 +30,7 @@ pub(super) fn visit_pcm(
 
 fn visit_source(
     mut source: aede_audio::native::Decoder,
-    sink: &mut dyn FnMut(&[f32]) -> Result<(), AnalysisError>,
+    sink: &mut PcmSink<'_>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(BasicInfo, u64), AnalysisError> {
     let info = basic(source.info());
@@ -51,7 +51,7 @@ fn visit_source(
         frames = frames
             .checked_add((samples.len() / info.channels) as u64)
             .ok_or_else(|| AnalysisError::Decode("PCM frame count overflow".into()))?;
-        sink(&samples)?;
+        sink(&samples, info.channels)?;
     }
     if cancelled() {
         return Err(AnalysisError::Decode("cancelled".into()));
@@ -74,7 +74,7 @@ pub(crate) fn analyze(
     );
     let (info, frames) = visit_source(
         source,
-        &mut |samples| {
+        &mut |samples, _| {
             for frame in samples.chunks_exact(native.channels) {
                 analyzer.push_frame(frame, None);
             }

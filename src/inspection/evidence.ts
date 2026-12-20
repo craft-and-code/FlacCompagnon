@@ -13,6 +13,9 @@ export type Finding = {
   channel?: number;
   clip?: boolean;
   warning?: boolean;
+  /// A mastering or production remark.
+  minor?: boolean;
+  click?: boolean;
   level?: boolean;
 };
 export type Track = Partial<FileAnalysis> & Pick<FileAnalysis, "file_name" | "format">;
@@ -80,7 +83,15 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
         );
     const entries = Array.isArray(events.events) ? events.events.slice(0, 32) : [];
     if (!entries.length)
-      list.push({ title, help, graph: "waveform", detail: String(events.count), warning: true });
+      list.push({
+        title,
+        help,
+        graph: "waveform",
+        detail: String(events.count),
+        warning: true,
+        minor: click,
+        click,
+      });
     for (const e of entries) {
       if (
         !Number.isFinite(e?.start_secs) ||
@@ -97,6 +108,8 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
         channel: e.channel,
         length: e.duration_secs,
         warning: true,
+        minor: click,
+        click,
         detail:
           seconds(e.start_secs) +
           " · " +
@@ -115,6 +128,7 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
       time: peaks.time,
       channel: peaks.channel,
       warning: peaks.truePeak > 1,
+      minor: true,
       detail: db(peaks.truePeak) + " dBTP · " + seconds(peaks.time),
       help: t(
         "An estimated inter-sample maximum above 0 dBTP may overload some playback systems.",
@@ -139,6 +153,7 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
         ? file?.local_phase?.window_secs
         : undefined,
       warning: true,
+      minor: true,
       help: t(
         "Compare stereo and mono playback for cancellations.",
         "Comparez l’écoute stéréo et mono pour repérer les pertes de niveau.",
@@ -150,6 +165,7 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
       detail: entire,
       graph: "spectrum",
       warning: true,
+      minor: true,
       help: t(
         "Compare the left and right spectra. A narrower image may be intentional.",
         "Comparez les spectres gauche et droit. Le resserrement peut être intentionnel.",

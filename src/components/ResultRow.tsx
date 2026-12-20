@@ -7,6 +7,7 @@ import { FilenameCell } from "./FilenameCell";
 // immediately and fills in later without needing a distinct loading state.
 import { GripVertical, Music, Play, Search, Square, Trash2 } from "lucide-solid";
 import { coverDataUrl } from "../format";
+import type { Finding } from "../inspection/evidence";
 import type { CoverArt, FileAnalysis, TagSet } from "../types";
 import { IconButton } from "./IconButton";
 import { LiveEqualizerBars } from "./LiveEqualizerBars";
@@ -64,7 +65,7 @@ export interface ResultRowProps {
   /// from them. A dedicated handle removes the ambiguity: it's the only
   /// place the cursor changes, and the only place a drag can start.
   onMouseDown: (ev: MouseEvent) => void;
-  onInspect: () => void;
+  onInspect: (finding?: Finding) => void;
   onRowClick: (ev: MouseEvent) => void;
 }
 /// Row buttons must not also start a drag or change the selection, so they
@@ -186,8 +187,10 @@ export function ResultRow(props: ResultRowProps) {
       class={rowClass(props.selected, props.dragging, props.dropEdge)}
       onClick={props.onRowClick}
       onDblClick={(event) => {
-        if (event.button || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
-        if ((event.target as Element).closest("button, a, input, select, textarea, .drag-handle")) return;
+        if (event.button || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
+          return;
+        if ((event.target as Element).closest("button, a, input, select, textarea, .drag-handle"))
+          return;
         props.onInspect();
       }}
     >
@@ -203,11 +206,18 @@ export function ResultRow(props: ResultRowProps) {
         onSubmit={props.onSubmitRename}
       />
       {props.file.error ? (
-        <td colSpan={props.columns.length} class="c-bad">
-          Error: {props.file.error}
-        </td>
+        props.columns.length > 0 && (
+          <td colSpan={props.columns.length} class="c-bad">Error: {props.file.error}</td>
+        )
       ) : (
-        <For each={props.columns}>{(col) => <>{col.render(props.file, props.tag)}</>}</For>
+        <For each={props.columns}>
+          {(col) => <>{col.render(
+            props.file,
+            props.tag,
+            undefined,
+            props.trackActionsDisabled || props.missing ? undefined : props.onInspect,
+          )}</>}
+        </For>
       )}
       {deleteCell()}
     </tr>

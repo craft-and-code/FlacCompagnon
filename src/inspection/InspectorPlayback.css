@@ -1,0 +1,7 @@
+.inspect-player input {
+  flex: 1;
+  min-width: 64px;
+}
+.inspect-player output {
+  font: 12px var(--mono);
+}

@@ -24,6 +24,7 @@ import type {
   PlaybackDevice,
   PlaybackGain,
   PlaybackOutputSettings,
+  PlaybackWaveform,
   PlaylistEntry,
   PlaylistFormat,
   Relocation,
@@ -81,6 +82,9 @@ export const generateSpectrograms = (
 
 export const syncSpectrogramSize = (size: SpectrogramSize) => emit("spectrogram://size", size);
 export const syncSpectrogramColor = (color: SpectrogramColor) => emit("spectrogram://color", color);
+// The native menu shows the inspector's choices with the same checkmarks.
+export const syncSpectrogramSpeed = (speed: string) => emit("spectrogram://speed", speed);
+export const syncSpectrogramLoad = (load: string) => emit("spectrogram://load", load);
 
 // Report export is two separate commands (not one that always writes both)
 // so the menu bar's standalone "Export CSV"/"Export JSON" can write just one
@@ -208,6 +212,8 @@ export const resumePlayback = (requestId: number) => invoke("resume_playback", {
 // dragged or clicked.
 export const seekPlayback = (requestId: number, seconds: number) =>
   invoke("seek_playback", { requestId, seconds });
+export const playbackWaveform = (requestId: number, path: string, prefetch = false) =>
+  invoke<PlaybackWaveform>("playback_waveform", prefetch ? { requestId, path, prefetch } : { requestId, path });
 
 // Playback: volume (0..1) and mute. Plain atomics on the Rust side (see
 // `playback::set_volume`'s doc comment), so neither can fail.
@@ -276,8 +282,9 @@ export const convertFiles = (
     copyOthers,
   });
 
-export const openInspection = (id: number, path: string) =>
-  invoke<InspectionOverview>("open_inspection", { id, path });
+/** With `fast`, the whole-track spectrogram streams to `preview` while decoding. */
+export const openInspection = <T>(id: number, path: string, fast: boolean, preview: Channel<T>) =>
+  invoke<InspectionOverview>("open_inspection", { id, path, fast, preview });
 export const closeInspection = (id: number) => invoke<void>("close_inspection", { id });
 export const inspectionSpectrum = (id: number, request: InspectionTransform) =>
   invoke<ArrayBuffer>("inspection_spectrum", { id, request });

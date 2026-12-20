@@ -31,7 +31,19 @@
   --transcoded: var(--error);
   --shadow: var(--overlay-shadow);
   --row-hover: var(--surface-raised);
+  /* Unfilled part of a progress, seek or volume bar. `--bg-elev2` sat at about
+     1.05:1 against the footer surface, so the bars' length was invisible
+     until they filled; this reads at about 2:1 without competing with the
+     accent fill (4.9:1). */
+  --track: #454c60;
+  /* Ground of a pressed toggle button (see shared.css). */
+  --selected: color-mix(in srgb, var(--accent) 12%, transparent);
   --drop-veil: var(--image-veil);
+  /* The raw full-screen spectrogram: pure black so the palette's darkest
+     step reads as silence, thin light-grey axes, nothing else. */
+  --raw-ground: #000;
+  --raw-ink: #d8d8d8;
+  --raw-faint: #888;
 }
 /* Keep native scrolling while matching the compact Phémios thumb and clear track. */
 * {

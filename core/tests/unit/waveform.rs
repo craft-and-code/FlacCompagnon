@@ -1,4 +1,30 @@
 use super::*;
+
+#[test]
+fn one_pass_file_envelope_keeps_the_stereo_peak_and_source_clock() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("source.wav");
+    let mut wav = hound::WavWriter::create(
+        &path,
+        hound::WavSpec {
+            channels: 2,
+            sample_rate: 8000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        },
+    )
+    .unwrap();
+    for frame in 0..800 {
+        wav.write_sample(0_i16).unwrap();
+        wav.write_sample(if frame == 520 { -16384_i16 } else { 0 })
+            .unwrap();
+    }
+    wav.finalize().unwrap();
+    let waveform = analyze_file(&path, None, &|| false).unwrap();
+    assert_eq!(waveform.sample_rate, 8000);
+    assert_eq!(waveform.duration_ms, 100);
+    assert_eq!(waveform.peaks, vec![0., 0., 0.5, 0.]);
+}
 #[test]
 fn bounded_envelope_retains_impulses_and_silent_regions_with_exact_clock() {
     let mut envelope = Envelope::new();

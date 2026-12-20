@@ -32,13 +32,6 @@
   font: 12px var(--mono);
   color: var(--muted);
 }
-.inspect-player input {
-  flex: 1;
-  min-width: 64px;
-}
-.inspect-player output {
-  font: 12px var(--mono);
-}
 @media (max-width: 980px) {
   .inspect-desk {
     grid-template-columns: minmax(0, 1fr);

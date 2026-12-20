@@ -1,0 +1,73 @@
+.raw-spectrogram {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 8px;
+  background: var(--raw-ground);
+  color: var(--raw-ink);
+  font:
+    11px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  outline: none;
+}
+.raw-spectrogram header {
+  display: flex;
+  gap: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.raw-spectrogram-hint {
+  margin-left: auto;
+  color: var(--raw-faint);
+}
+.raw-spectrogram-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) 14px max-content;
+  grid-template-rows: minmax(0, 1fr) 16px;
+  gap: 2px 6px;
+}
+.raw-spectrogram canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-left: 1px solid var(--raw-ink);
+  border-bottom: 1px solid var(--raw-ink);
+  /* drawSpectrum reads its line colours from these. */
+  --border: var(--raw-ink);
+  --muted: var(--raw-ink);
+}
+.raw-spectrogram ol {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 48px;
+}
+.raw-spectrogram li {
+  position: absolute;
+  white-space: nowrap;
+}
+/* Each label is centred on its tick. */
+.raw-spectrogram-hz li,
+.raw-spectrogram-db li {
+  transform: translateY(-50%);
+}
+.raw-spectrogram-hz li {
+  right: 0;
+}
+.raw-spectrogram .raw-spectrogram-time {
+  grid-column: 2;
+}
+.raw-spectrogram-time li {
+  transform: translateX(-50%);
+}
+.raw-spectrogram-scale {
+  min-height: 0;
+}

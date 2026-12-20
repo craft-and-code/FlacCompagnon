@@ -61,7 +61,7 @@ fn visit_decoder(
 pub(crate) fn visit_selected(
     path: &Path,
     selection: crate::dsd::SacdSelection,
-    sink: &mut dyn FnMut(&[f32]) -> Result<(), AnalysisError>,
+    sink: &mut super::pcm::PcmSink<'_>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(super::BasicInfo, u64), AnalysisError> {
     if cancelled() {
@@ -75,7 +75,13 @@ pub(crate) fn visit_selected(
     let decoder =
         aede_audio::dsd::Decoder::from_source(source, aede_audio::dsd::Profile::Measurement)
             .map_err(convert)?;
-    let frames = visit_decoder(decoder, info.channels, rate, sink, cancelled)?;
+    let frames = visit_decoder(
+        decoder,
+        info.channels,
+        rate,
+        &mut |samples| sink(samples, info.channels),
+        cancelled,
+    )?;
     Ok((
         super::BasicInfo {
             sample_rate: rate,

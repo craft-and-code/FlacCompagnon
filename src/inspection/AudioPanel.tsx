@@ -1,7 +1,7 @@
 import { Button } from "@phemios/ui";
 import { Download, Layers, ImagePlus } from "lucide-solid";
-import { createSignal, For, Show, onCleanup } from "solid-js";
-import { Inspector, type Capture } from "./Inspector";
+import { createEffect, createSignal, For, Show, on, onCleanup } from "solid-js";
+import { Inspector, type Capture, type FindingRequest } from "./Inspector";
 import { initialView, type AudioSource, type Snapshot } from "./model";
 import type { Track } from "./evidence";
 import { useLanguage } from "./translation";
@@ -18,16 +18,18 @@ export type Session = {
   store: (versions: Version[], stem: string, image: Blob, view: Snapshot) => Promise<Version>;
   versions: Version[];
   current?: Snapshot;
+  /** Transform length of the first view; set when a Fast preview is ready for it. */
+  fft?: Snapshot["options"]["fft"];
 };
 
-export function AudioPanel(props: { session: Session; track?: Track }) {
+export function AudioPanel(props: { session: Session; track?: Track; findingRequest?: FindingRequest }) {
   const t = useLanguage(),
     session = props.session,
     audio = session.source;
   const [versions, setVersions] = createSignal(session.versions);
-  const cached = session.current ? undefined : versions()[0];
+  const cached = session.current || props.findingRequest ? undefined : versions()[0];
   const [view, setView] = createSignal<Snapshot>(
-    session.current ?? cached?.view ?? initialView(audio.buffer),
+    session.current ?? cached?.view ?? initialView(audio.buffer, session.fft),
   );
   const [saving, setSaving] = createSignal(false),
     [message, status] = createSignal("");
@@ -104,6 +106,9 @@ export function AudioPanel(props: { session: Session; track?: Track }) {
     expand(false);
     status("");
   }
+  createEffect(on(() => props.findingRequest, (request) => {
+    if (request && preview()) resume();
+  }));
   return (
     <section class="reader-audio">
       <div class="inspect-line">
@@ -181,6 +186,7 @@ export function AudioPanel(props: { session: Session; track?: Track }) {
                 audio={audio}
                 driver={session.driver}
                 track={props.track}
+                findingRequest={props.findingRequest}
                 view={view()}
                 change={change}
                 saving={saving()}

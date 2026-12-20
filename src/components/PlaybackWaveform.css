@@ -1,0 +1,27 @@
+.playback-waveform {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.playback-waveform svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  fill: none;
+}
+.playback-waveform line {
+  vector-effect: non-scaling-stroke;
+}
+.playback-waveform-baseline {
+  stroke: var(--border);
+}
+.playback-waveform-envelope {
+  stroke: var(--muted);
+}
+.playback-waveform-played {
+  stroke: var(--accent);
+}
+.playback-waveform-cursor {
+  stroke: var(--text);
+}

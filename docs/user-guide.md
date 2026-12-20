@@ -2,6 +2,10 @@
 
 FlacCompagnon brings library analysis, listening, tag editing and conversion together. This guide follows a simple flow: drop some tracks, browse the results, then change only what you choose to change.
 
+## Help inside the app
+
+The **Help** menu opens a window with five topics: getting started, how to review results, what every table column measures, the inspector and spectrogram settings, and the keyboard shortcuts. Each menu item opens its own topic; the list on the left switches between them.
+
 ## Before you start
 
 You can drop one audio file or a whole folder. Subfolders are scanned, and files already in the list are not added twice. Generated spectrogram subfolders are skipped within the folder you choose.
@@ -13,14 +17,18 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) and admitted APE files can al
 ## Analyze files by drag and drop
 
 1. Open FlacCompagnon.
-2. Drop a folder or audio files on the large central area.
+2. Drop a folder or audio files on the large central area, or click it to choose a folder.
 3. The list shows the files and their findings, including the integrated LUFS for each track, when the analysis finishes. If the import fails, the reason stays visible and earlier results stay in the list.
+
+While the files are analyzed, the window shows what is happening instead of a bare bar: the folder, the time left and when the batch should finish (estimated from the data read so far, after about 10 seconds), the files done, the speed, the elapsed time and the playing time already checked. **Stages** lists the folder scan, any unchanged files reused from earlier results, and each file a worker is on with its current step: reading and fingerprinting, opening, decoding and measuring, or the transcoding search. **To review** lists the latest files with findings as they finish. **Incomplete checks** counts files by check when a result is missing. **Live log** has one line per finished file with its format, duration of analysis and findings; **Copy log** puts the whole log on the clipboard. The usual table replaces this screen when the analysis ends.
 
 The **Add titles…** button also opens a folder picker. Use it when you prefer a file dialog to drag and drop.
 
 Select **Cancel** to stop a scan, even while the app is listing files. Any tracks that finished analysis are kept. Add the same folder again to analyze remaining, new or modified tracks. FlacCompagnon reuses results when the file size and full modification timestamp match. An older report that stores only whole seconds stays readable and its tracks are analyzed again when added. To force a fresh analysis, remove the track’s row before adding it again. If a file changes while it is being scanned, its row reports the change. Add the file again after the edit has finished.
 
-Each row represents one track. Visible columns can show the format, sample rate, bit depth, a detection and level measurements. A result calls attention to a measured property; it does not replace listening.
+Each row represents one track. Visible columns can show the format, sample rate, bit depth, a detection and level measurements. A result calls attention to a measured property; it does not replace listening. **Folder** and **Path** show where each track lives, which helps when the list gathers several folders; hover either one for the full folder. To move a column, hold its header for a moment and drag it left or right; right-click the header row to show or hide columns.
+
+**To review** shows tracks with findings or an analysis error. **Checks without results** shows tracks for which a check gave no result. With both filters enabled, the table shows tracks that match either filter. Hover **Checks** for details. **MD5** shows **✓ OK** when the FLAC signature matches. Enable the optional **Signal** column to open the inspector on reported clipping, clicks or dropouts.
 
 > **On-screen cue:** use the small magnifier on a row to reveal the file in Finder or Explorer. The nearby play button starts that track.
 
@@ -32,13 +40,23 @@ To understand a column, open its article in [Analyses](index.md). Every article 
 
 ### Inspect a track
 
-After an album scan, the verdict and measurements for the first available track appear above the table. The spectrogram appears as soon as it is ready. Click another row to preview that track. A JSON report shows its results immediately and waits for you to open the inspector before decoding audio.
+After an album scan, the findings and measurements for the first available track appear above the table. The spectrogram appears as soon as it is ready. Click another row to preview that track. A JSON report shows its results immediately and waits for you to open the inspector before decoding audio.
 
 Click the spectrogram or **Full analysis**, or double-click a row. Two spaced clicks on the filename still start a rename. The arrows in the inspector follow the current sort and filter. **Back to table** or **Escape** returns to the list.
+
+The inspector lists findings and incomplete checks together. For example, a 192 kHz file can have signal measurements even though the AAC/MP3 source check only covers 32, 44.1 and 48 kHz.
+
+While a track opens, the inspector lists each step as it happens: reading and fingerprinting the file (with a bar, the amount read, the disk speed and the time left: on a slow external drive this step alone can take a minute), decoding every sample (with a bar, the time decoded, the speed as a multiple of real time and an estimate of the time left), measuring peaks and clipping, then loading saved views. The preview above the table shows the same step on one line.
 
 Both views show the file quality, alerts and key measurements. **Advanced** adds the graph and its tools. Expand **Full analysis results** to see measurements even if their columns are hidden. If an explicit quality tag is present, FlacCompagnon compares it with the file specifications and the available checks. A missing recording leaves its report readable. If the file checksum has changed, analyze the track again before comparing it with the graph.
 
 Choose **Spectrogram** or **Waveform**. Click a finding to see the relevant view. Some findings describe a whole track. Only timed events have a location. Drag on the graph to zoom, then drag the frame in **Overview** to pan. A click on the playback bar moves the native player without changing its play or pause state. The channel setting changes the graph. Playback follows the configured output.
+
+**Spectrograms › Inspector Quality** sets how new tracks are drawn. **Normal** (default) waits for the decoded track, then uses an overlapping 4096-point FFT. **Fast** computes the whole-track spectrogram in the same pass that opens the file, with one 2048-point FFT per step and no overlap: the preview fills in from the left with a percentage, and a long Hi-Res track is ready in about half the time. Zooming and other settings still compute their own view. Neither mode changes a finding or measurement. The choice applies from the next track opened and survives restarts.
+
+**Spectrograms › Preview Loading** sets whether selecting a row loads its spectrogram. **Automatically** (default) starts as soon as the selection settles. **On click** leaves the preview empty with a **Load spectrogram** button, which saves decoding while you move through a long list; opening **Full analysis** always loads the track.
+
+**Full screen (F)**, beside the zoom buttons, shows the current spectrogram view with nothing but data: a black background, thin axes in kHz and time with round values, a dB scale and one line of file facts. It keeps the zoom, palette and cutoff line of the view. Press **F** or **Escape** to return to the inspector.
 
 Use **Marker** or **Area** to add notes. **Save view** creates a numbered PNG in the adjacent `spectrograms/` folder. Choose **Versions** to open a saved view and **Resume** to restore its settings and annotations. Older plain PNGs are previews only.
 
@@ -52,7 +70,9 @@ You can select tracks and inspect their tags during the measurement. **Cancel al
 
 ## Edit tags and artwork
 
-Select one or more tracks in the list. The **Tags** panel opens on the left.
+Select one or more tracks in the list. The **Tags** panel opens on the left. Its close button hides the panel and keeps your selection; a **Tags** button then appears beside the file count above the table to bring it back, and the choice is remembered.
+
+**View** and **Edit** at the top of the panel choose how it behaves, and the choice is remembered. **View** only shows the tags, each value on one line: a value longer than the panel slides slowly to its end and back, shows in full in its tooltip and is copied by a click; after the common fields come the encoder and every other tag the files carry (ISRC, ReplayGain, MusicBrainz ids, custom tags), under their raw names, followed by the track’s folder and path. **Edit**, the default, is the editor described below. Unsaved changes keep the panel in Edit. Drag the panel’s right edge to make it wider or narrower (the arrow keys work too once the edge has focus); the width is remembered, and a double click on the edge restores the default.
 
 It contains the album artwork and the common fields: title, artist, album, album artist, year, genre, track number and comment. Edit one or more fields, then use **Save** at the bottom of the panel to write the changes to the selected files.
 
@@ -104,7 +124,7 @@ Select **Generate spectrograms** for native Rust PNGs. In **Spectrograms → Siz
 
 ## Listen to a track
 
-The bottom bar is the player. Click a row’s play button, or select tracks and use the main button in the bar.
+The bottom bar is the player. Click a row’s play button, or select tracks and use the main button in the bar. While a track plays, the left of the bar shows its cover, title, artist and format; the total duration and size of the list return when playback stops. The strip to the left of the buttons scrolls the playing track’s level over the last few seconds; it stays flat when the system asks to reduce motion.
 
 The playback queue is captured when playback starts. Of the tracks shown in the table, several selected tracks play in display order, one selected track starts there and continues down the list, and no selection starts at the top. Clicking Play on an unselected row starts there and continues through the displayed list. Changing the selection while playing does not change that queue. Previous and next follow the captured queue. Use the slider for volume and the progress bar to move through the track. The mute button preserves the slider level, including zero.
 

@@ -30,8 +30,7 @@ export function usePlaybackQueue(props: UsePlaybackQueueArgs) {
     props.activeQueue && props.nowPlaying ? props.activeQueue.indexOf(props.nowPlaying.path) : -1,
   );
   const canGoPrevious = createMemo(() => props.activeQueue != null && index() > 0);
-  const canGoNext = () =>
-    props.activeQueue != null && index() !== -1 && index() < props.activeQueue.length - 1;
+  const nextPath = () => index() >= 0 ? props.activeQueue?.[index() + 1] : undefined;
   // Doubles as "start": with nothing loaded, the button plays the sole
   // selected track, the first of the selection, or the first of the table —
   // whichever `orderedPaths`/`selectedPaths` currently call for. Once
@@ -53,7 +52,10 @@ export function usePlaybackQueue(props: UsePlaybackQueueArgs) {
       return canGoPrevious();
     },
     get canGoNext() {
-      return canGoNext();
+      return nextPath() != null;
+    },
+    get nextPath() {
+      return nextPath();
     },
     get canStart() {
       return firstPlayablePath(props.orderedPaths, props.selectedPaths) != null;

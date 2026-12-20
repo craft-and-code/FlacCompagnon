@@ -1,10 +1,13 @@
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import * as api from "../api";
-import type { FileAnalysis } from "../types";
+import type { FileAnalysis, InspectionOverview } from "../types";
 import type { Session } from "./AudioPanel";
 import type { AudioSource, Snapshot } from "./model";
 import { nativeSignalSource } from "./useNativeSignal";
 import type { SpectrumCache } from "./spectrumCache";
+import type { OpenStep } from "./openingSteps";
+import { previewStream } from "./previewStream";
+import { FAST_FFT, spectrogramLoad, spectrogramSpeed } from "./spectrogramPrefs";
 import { useNativeListen, type Playback } from "./useNativeListen";
 import { prefix, readVersion, type Version } from "./versions";
 
@@ -14,20 +17,49 @@ export function useInspection(
   playback: Playback,
   drafts: Map<string, Snapshot>,
   spectra: SpectrumCache,
-  expanded: () => boolean,
+  opening: { expanded: () => boolean; readyToPreview: () => boolean },
 ) {
   const [session, setSession] = createSignal<Session>();
   const [error, setError] = createSignal("");
   const id = crypto.getRandomValues(new Uint32Array(1))[0];
+  const [fast, setFast] = createSignal(false);
+  const stream = previewStream();
   let closed = false;
-  async function load() {
-    const info = await api.openInspection(id, track.path);
-    if (closed) return;
+  // Rust reports its own stages through the preview stream; reading the
+  // saved views back afterwards is the webview's own last step.
+  const [views, setViews] = createSignal<OpenStep>();
+  const [since, setSince] = createSignal(performance.now());
+  const step = (): OpenStep => views() ?? stream.stage() ?? { stage: "waiting" };
+  function accepted(info: InspectionOverview) {
+    if (closed) return false;
     if (track.file_crc32 && info.crc !== track.file_crc32.toLowerCase()) {
       setError(
         "The file has changed since analysis. Analyze it again to align the signal with this report.",
       );
-      return;
+      return false;
+    }
+    return true;
+  }
+  async function load(fast: boolean) {
+    const previewKey = `fast:${track.path}`;
+    const cached = fast ? spectra.get(previewKey) : undefined;
+    let info = await api.openInspection(id, track.path, fast && !cached, stream.channel);
+    if (!accepted(info)) return;
+    // The path only suggests a cache hit. The newly verified bytes decide whether to reuse it.
+    if (cached && info.digest !== cached.digest) {
+      info = await api.openInspection(id, track.path, true, stream.channel);
+      if (!accepted(info)) return;
+    }
+    const reused = cached?.digest === info.digest ? cached.spectrum : undefined;
+    if (fast && !reused) {
+      stream.opened();
+      const digest = info.digest;
+      void stream.complete.then(
+        (spectrum) => {
+          if (!closed) spectra.set(previewKey, { digest, spectrum });
+        },
+        () => {},
+      );
     }
     const audio: AudioSource = {
       name: track.file_name,
@@ -38,10 +70,12 @@ export function useInspection(
     };
     const stem = prefix(audio.name);
     const versions: Version[] = [];
+    setViews({ stage: "views", done: 0, total: 0 });
     try {
       const names = await api.inspectionVersions(id, stem);
-      for (const name of names) {
+      for (const [index, name] of names.entries()) {
         if (closed) return;
+        setViews({ stage: "views", done: index, total: names.length });
         try {
           const bytes = await api.inspectionImage(id, stem, name);
           const version = await readVersion(new File([bytes], name, { type: "image/png" }), audio);
@@ -54,8 +88,16 @@ export function useInspection(
       setError("Saved views are unavailable. Check access to spectrograms/.");
     }
     if (closed) return;
+    // The Fast preview already holds the whole-track view the first plot asks for.
+    const seed: Parameters<typeof nativeSignalSource>[3] = fast
+      ? {
+          request: { start: 0, end: info.duration, fft: FAST_FFT, window: "Hann", channel: "mix" },
+          result: reused ? Promise.resolve(reused) : stream.complete,
+        }
+      : undefined;
     setSession({
       source: audio,
+      fft: fast ? FAST_FFT : undefined,
       versions,
       persistent: true,
       native: true,
@@ -71,29 +113,33 @@ export function useInspection(
       },
       driver: {
         loudness: () => api.inspectionLoudness(id),
-        signal: nativeSignalSource(id, info, spectra),
+        signal: nativeSignalSource(id, info, spectra, seed),
         listen: (_channel, _error, initial) => useNativeListen(playback, track.path, initial),
       },
     });
   }
-  let started = false;
+  const [started, setStarted] = createSignal(false);
   function start() {
-    if (started || closed) return;
-    started = true;
-    void load().catch((e) => {
+    if (started() || closed) return;
+    // A selected preview may have been waiting for a click while the menu changed.
+    const useFast = untrack(spectrogramSpeed) === "fast";
+    setFast(useFast);
+    setSince(performance.now());
+    setStarted(true);
+    void load(useFast).catch((e) => {
       if (!closed) setError(String(e));
     });
   }
   createEffect(() => {
     // Skip transient selections while moving through a long list.
-    if (expanded()) return start();
-    if (started) return;
+    if (opening.expanded()) return start();
+    if (started() || spectrogramLoad() === "click" || !opening.readyToPreview()) return;
     const timer = setTimeout(start, 160);
     onCleanup(() => clearTimeout(timer));
   });
   onCleanup(() => {
     closed = true;
-    if (started) void api.closeInspection(id).catch(() => {});
+    if (started()) void api.closeInspection(id).catch(() => {});
   });
-  return { session, error };
+  return { session, error, start, started, growing: stream.growing, step, since, fast };
 }

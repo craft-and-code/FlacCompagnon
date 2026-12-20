@@ -16,20 +16,23 @@
   margin-left: auto;
 }
 
-/* Display-only filter for the results table (see ResultsTable's
-   `visiblePaths`) — sits at the opposite end of the bar from the actions.
-   `position: relative` anchors the icon and the clear button inside the
-   field itself, rather than as separate elements alongside it. */
-.topbar-search {
+/* Keep the search and its filters together when the toolbar wraps. */
+.topbar-search-tools {
   position: relative;
   display: flex;
   align-items: center;
-  /* Flex line packing reserves the minimum search width first, then grows
-     it into the remaining space. A 272px basis would wrap the commands
-     before the input had a chance to shrink. */
-  flex: 1 1 120px;
-  min-width: 120px;
-  max-width: var(--app-sidebar-width);
+  gap: var(--app-pane-gap);
+  --filter-button-space: calc(var(--form-control-height) + var(--app-pane-gap));
+  flex: 1 1 calc(120px + var(--filter-button-space));
+  min-inline-size: calc(120px + var(--filter-button-space));
+  max-inline-size: calc(var(--app-sidebar-width) + var(--filter-button-space));
+}
+.topbar-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
 }
 .topbar-search-icon {
   position: absolute;

@@ -10,7 +10,14 @@ import "./MarqueeText.css";
 export interface MarqueeTextProps {
   text: string;
   class?: string;
+  /// "loop" (default) scrolls a repeating line past; "bounce" slides the
+  /// one copy to its end and back, pausing at each end, so a value can be
+  /// read whole without a seam in the middle.
+  mode?: "loop" | "bounce";
 }
+
+/// Bounce speed in px per second, slow enough to read while it moves.
+const BOUNCE_SPEED = 30;
 export function MarqueeText(props: MarqueeTextProps) {
   const containerRef = { current: null } as {
     current: HTMLDivElement | null;
@@ -19,6 +26,9 @@ export function MarqueeText(props: MarqueeTextProps) {
     current: HTMLSpanElement | null;
   };
   const [overflowing, setOverflowing] = createSignal(false);
+  // How far a bouncing line has to travel to show its end (negative px).
+  const [shift, setShift] = createSignal(0);
+  const bounce = () => props.mode === "bounce";
   createEffect(
     on(
       () => [props.text],
@@ -28,7 +38,10 @@ export function MarqueeText(props: MarqueeTextProps) {
         if (!container || !item) return;
         // A ResizeObserver rather than a one-off measurement: the panel itself
         // can resize (window resize), and text that fit before might not anymore.
-        const measure = () => setOverflowing(item.scrollWidth > container.clientWidth);
+        const measure = () => {
+          setOverflowing(item.scrollWidth > container.clientWidth);
+          setShift(Math.min(0, container.clientWidth - item.scrollWidth));
+        };
         measure();
         const ro = new ResizeObserver(measure);
         ro.observe(container);
@@ -44,7 +57,24 @@ export function MarqueeText(props: MarqueeTextProps) {
       }}
       title={props.text}
     >
-      <div class={overflowing() ? "tag-marquee-track" : "tag-marquee-track tag-marquee-static"}>
+      <div
+        class={
+          !overflowing()
+            ? "tag-marquee-track tag-marquee-static"
+            : bounce()
+              ? "tag-marquee-track tag-marquee-bounce"
+              : "tag-marquee-track"
+        }
+        style={
+          overflowing() && bounce()
+            ? {
+                "--marquee-shift": `${shift()}px`,
+                // Moving takes 60% of a cycle (out and back); the rest are the pauses.
+                "animation-duration": `${Math.max(4, (-shift() * 2) / BOUNCE_SPEED / 0.6)}s`,
+              }
+            : undefined
+        }
+      >
         <span
           class="tag-marquee-item"
           ref={(element) => {
@@ -56,7 +86,7 @@ export function MarqueeText(props: MarqueeTextProps) {
         {/* An identical second copy is what makes the loop seamless: the
             track animates by exactly one item's width, so the moment it
             "resets" the two copies are pixel-for-pixel aligned. */}
-        {overflowing() && (
+        {overflowing() && !bounce() && (
           <span class="tag-marquee-item" aria-hidden="true">
             {props.text}
           </span>

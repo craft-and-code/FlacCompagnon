@@ -52,22 +52,21 @@ export function ColumnMenu(props: ColumnMenuProps) {
         }}
       >
         <div
-          class="column-menu"
+          class="checkbox-popup column-menu"
           style={{ left: `${props.x}px`, top: `${props.y}px` }}
           onClick={(ev) => ev.stopPropagation()}
         >
+          <p class="column-menu-hint">To move a column, hold its header and drag it.</p>
           <For each={props.rows.map((row) => row.col)}>
             {(col) => (
-              <div class="column-menu-row">
-                <label class="column-menu-check">
-                  <input
-                    type="checkbox"
-                    checked={props.rows.find((row) => row.col.key === col.key)?.visible ?? false}
-                    onInput={() => props.onToggle(col.key)}
-                  />
-                  {col.label}
-                </label>
-              </div>
+              <label class="checkbox-popup-row">
+                <input
+                  type="checkbox"
+                  checked={props.rows.find((row) => row.col.key === col.key)?.visible ?? false}
+                  onInput={() => props.onToggle(col.key)}
+                />
+                {col.label}
+              </label>
             )}
           </For>
         </div>

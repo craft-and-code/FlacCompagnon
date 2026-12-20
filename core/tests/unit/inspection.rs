@@ -61,6 +61,68 @@ fn inspection_preserves_peak_offsets_waveform_lanes_and_fft_calibration_after_zo
 }
 
 #[test]
+fn opening_reports_hashing_then_rising_decode_progress_then_measuring() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("tone.wav");
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: 8000,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut wav = hound::WavWriter::create(&path, spec).unwrap();
+    for n in 0..40_000 {
+        wav.write_sample(((n % 64) * 256) as i16).unwrap();
+    }
+    wav.finalize().unwrap();
+    let stages = std::sync::Mutex::new(Vec::new());
+    let record = |stage: OpenStage| stages.lock().unwrap().push(stage);
+    Source::open_with_preview(&path, None, None, &record, &|| false).unwrap();
+    let stages = stages.into_inner().unwrap();
+    let size = std::fs::metadata(&path).unwrap().len();
+    // Hashing counts the file's bytes from none to all, then decoding starts.
+    assert_eq!(
+        stages.first(),
+        Some(&OpenStage::Hashing {
+            done: 0,
+            total: size
+        })
+    );
+    let hashed = stages
+        .iter()
+        .rposition(|s| matches!(s, OpenStage::Hashing { .. }))
+        .unwrap();
+    assert_eq!(
+        stages.get(hashed),
+        Some(&OpenStage::Hashing {
+            done: size,
+            total: size
+        })
+    );
+    assert_eq!(
+        stages.get(hashed + 1),
+        Some(&OpenStage::Decoding {
+            done: 0,
+            total: 40_000
+        })
+    );
+    assert_eq!(stages.last(), Some(&OpenStage::Measuring));
+    let done: Vec<u64> = stages
+        .iter()
+        .filter_map(|s| match s {
+            OpenStage::Decoding { done, total } => {
+                assert_eq!(*total, 40_000);
+                Some(*done)
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(done.len() > 2, "decoding should report along the way");
+    assert!(done.windows(2).all(|w| w[0] < w[1]));
+    assert!(done.iter().all(|&d| d <= 40_000));
+}
+
+#[test]
 fn revisiting_an_inspected_file_reuses_its_overview_only_while_the_source_matches() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("signal.wav");

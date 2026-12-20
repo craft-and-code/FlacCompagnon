@@ -133,6 +133,7 @@ impl SpectrogramBuilder {
                 }
             }
         }
+        self.settled = self.settled.max(first);
         self.last_center = Some(center);
         Ok(())
     }
