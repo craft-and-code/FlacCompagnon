@@ -20,7 +20,6 @@ import { LatestRequest } from "./latestRequest";
 import { LookupModal } from "./LookupModal";
 import { TagFields } from "./TagFields";
 import { TagPanelActions } from "./TagPanelActions";
-import { PanelResizeHandle } from "./PanelResizeHandle";
 import { TagPanelHead } from "./TagPanelHead";
 import { TagValues } from "./TagValues";
 import { TagPictureWarnings } from "./TagPictureWarnings";
@@ -29,7 +28,6 @@ import "./TagPanel.css";
 import { applyExtraEdits, commonReleaseId, distinctCovers, encoderValue, extendedRows } from "./tagSelection";
 import type { DiscogsCredential } from "./useDiscogsCredential";
 import { useTagEditor } from "./useTagEditor";
-import { usePanelWidth } from "./usePanelWidth";
 import { useTagPanelMode } from "./useTagPanelMode";
 export interface TagPanelHandle {
   /// Stage a dropped image only if the original selection and role remain
@@ -48,6 +46,7 @@ export interface TagPanelHandle {
   discardEdits(): void;
 }
 export interface TagPanelProps {
+  width?: number | null;
   selectedPaths: string[];
   /// Tags for the selection, with unreadable/unsupported files already
   /// dropped — an empty array with a non-empty selection means "no taggable
@@ -93,7 +92,6 @@ export function TagPanel(props: TagPanelProps) {
     on(() => JSON.stringify([props.selectedPaths, pictureType()]), cancelCoverImport, { defer: true }),
   );
   const { mode, choose } = useTagPanelMode();
-  const panelWidth = usePanelWidth("tagPanelWidth");
   const editor = useTagEditor({
     get paths() {
       return props.selectedPaths;
@@ -189,8 +187,11 @@ export function TagPanel(props: TagPanelProps) {
   };
   const taggable = createMemo(() => props.tagSets.length > 0);
   return (
-    <aside class="tag-panel" style={{ width: panelWidth.width() ? `${panelWidth.width()}px` : undefined }}>
-      <PanelResizeHandle label="Resize the tag panel" onResize={panelWidth.choose} onReset={() => panelWidth.choose(null)} />
+    <aside
+      id="tag-sidebar"
+      class="tag-panel"
+      style={{ width: props.width == null ? undefined : `${props.width}px` }}
+    >
       <TagPanelHead
         mode={mode()}
         dirty={editor.dirty || coverLoading()}
@@ -225,7 +226,7 @@ export function TagPanel(props: TagPanelProps) {
             extended={effectiveExtended()}
             encoder={encoderValue(props.tagSets)}
             selectedPaths={props.selectedPaths}
-            onCopied={() => props.onToast("Copied to the clipboard.")}
+            onToast={props.onToast}
           />
         ) : taggable() ? (
           <TagFields

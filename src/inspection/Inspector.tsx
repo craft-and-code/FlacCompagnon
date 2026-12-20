@@ -1,6 +1,6 @@
 import { Button, IconButton, PlayButton } from "@phemios/ui";
 import { Repeat, Save } from "lucide-solid";
-import { createMemo, createSignal, Show } from "solid-js";
+import { createMemo, createSignal, onMount, Show } from "solid-js";
 import { type Snapshot, type Options, type Tool, type Note, type AudioSource } from "./model";
 import { findings, type Track, type Finding } from "./evidence";
 import { clamp, seconds, windowAt, type Span } from "./geometry";
@@ -19,6 +19,7 @@ export function Inspector(props: {
   audio: AudioSource;
   driver: Driver;
   track?: Track;
+  initialFinding?: Finding;
   view: Snapshot;
   change: (view: Snapshot) => void;
   save: (image: Capture) => void;
@@ -86,6 +87,9 @@ export function Inspector(props: {
     change({ band });
     update({ graph: item.graph, channel: "mix", split: true });
   }
+  onMount(() => {
+    if (props.initialFinding) choose(props.initialFinding);
+  });
   function next() {
     const i = (index() + 1) % clips().length;
     const clip = clips()[i];

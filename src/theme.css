@@ -9,6 +9,8 @@
   --border: #2c3140;
   --text: #e6e8ee;
   --muted: #aab2c5;
+  --scrollbar-thumb: color-mix(in srgb, var(--muted) 55%, var(--surface));
+  --scrollbar-track: transparent;
   --accent: #4b82f0;
   --accent-text: #fff;
   font-family: var(--font-ui);
@@ -42,6 +44,38 @@
   --raw-ground: #000;
   --raw-ink: #d8d8d8;
   --raw-faint: #888;
+}
+/* Keep native scrolling while matching the compact Phémios thumb and clear track. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--muted);
+  }
+}
+@media (forced-colors: active) {
+  * {
+    scrollbar-color: auto;
+  }
 }
 body {
   font-size: 14px;

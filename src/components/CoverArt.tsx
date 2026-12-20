@@ -8,7 +8,7 @@ import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
 //
 // A selection whose files don't share one image of the selected type shows
 // chevrons to cycle through the distinct ones, auto-advancing every 3s.
-import { ChevronLeft, ChevronRight, ImageDown, Music, Trash2, Upload } from "lucide-solid";
+import { ChevronLeft, ChevronRight, ImageDown, Music, Trash2, Upload, ZoomIn } from "lucide-solid";
 import { PICTURE_TYPE_LABELS, coverDataUrl, pictureTypeLabel } from "../format";
 import type { CoverArt as CoverArtData } from "../types";
 import "./CoverArt.css";
@@ -86,7 +86,14 @@ export function CoverArt(props: CoverArtProps) {
     setTimerEpoch((e) => e + 1);
   };
   const cover = createMemo(() => props.covers[index()] ?? null);
-  const url = createMemo(() => (cover() ? coverDataUrl(cover()) : null));
+  const url = createMemo(() => {
+    const picture = cover();
+    return picture ? coverDataUrl(picture) : null;
+  });
+  const details = createMemo(() => {
+    const picture = cover();
+    return picture ? infoLine(picture, multiple()) : "";
+  });
   // No `drag-over` modifier on the frame: the whole drag feedback is the
   // overlay below, which covers it edge to edge (see CoverArt.css).
   // Plain <button>s rather than IconButton: `.icon-btn`'s family is a flat,
@@ -131,12 +138,18 @@ export function CoverArt(props: CoverArtProps) {
               see dropZones.ts. */}
       <div class="tag-cover-frame" {...dropZone("cover")}>
         {cover() && url() ? (
-          <img
-            class="tag-cover-img"
-            src={url() ?? undefined}
-            alt=""
+          <button
+            class="tag-cover-preview"
+            type="button"
+            aria-label="Enlarge cover"
+            disabled={overlay()}
             onClick={() => props.onOpenLightbox(props.covers, index())}
-          />
+          >
+            <img class="tag-cover-img" src={url() ?? undefined} alt="" draggable={false} />
+            <span class="tag-cover-zoom" aria-hidden="true">
+              <ZoomIn size={20} strokeWidth={1.8} />
+            </span>
+          </button>
         ) : (
           !overlay() && (
             <span class="tag-cover-placeholder">
@@ -160,7 +173,7 @@ export function CoverArt(props: CoverArtProps) {
       </div>
       <div class="tag-cover-info">
         {cover() && url() ? (
-          <MarqueeText class="tag-cover-info-text" text={infoLine(cover(), multiple())} />
+          <MarqueeText class="tag-cover-info-text" text={details()} />
         ) : (
           <span class="tag-cover-info-text" />
         )}

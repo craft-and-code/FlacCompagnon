@@ -29,7 +29,7 @@ function remembered<T extends string>(key: string, values: readonly T[], fallbac
   return [value, choose] as const;
 }
 
-// One app-wide value each, shared by the top bar, the preview and the inspector.
+// Preferences shared by the native menu, the preview and the inspector.
 export const [spectrogramSpeed, setSpectrogramSpeed] = remembered<SpectrogramSpeed>(
   "spectrogramSpeed",
   ["normal", "fast"],

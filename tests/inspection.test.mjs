@@ -471,15 +471,16 @@ test("a partial analysis names the checks that gave no result", async () => {
   const t = (english) => english;
   const clean = {
     file_name: "a.flac", format: "FLAC", sample_rate: 44100,
-    detections: { summary: "Clean" }, lattice_score: 0.001, clipping: { clipped: false },
+    detections: { summary: "Clean" }, lattice_score: 0.001, clipping: { clipped: false }, flac_md5: { state: "Match" },
   };
   assert.deepEqual(missingChecks(clean, t), []);
   const hiRes = missingChecks({ ...clean, sample_rate: 96000, lattice_score: null }, t);
   assert.equal(hiRes.length, 1);
-  assert.match(hiRes[0], /96 kHz/);
-  assert.match(missingChecks({ ...clean, lattice_score: null }, t)[0], /too short/);
+  assert.match(hiRes[0].detail, /96 kHz/);
+  assert.match(missingChecks({ ...clean, lattice_score: null }, t)[0].label, /no result/);
   const selected = missingChecks({ ...clean, analyses_run: ["spectrum"], lattice_score: null, clipping: undefined }, t);
-  assert.deepEqual(selected.length, 1);
-  assert.match(selected[0], /spectrum/);
-  assert.match(missingChecks({ ...clean, clipping: undefined }, t)[0], /older version/);
+  assert.ok(selected.some(({ label }) => label === "Authenticity"));
+  assert.ok(selected.some(({ label }) => label === "Clipping / true peak"));
+  assert.ok(!selected.some(({ label }) => label === "Spectrum"));
+  assert.match(missingChecks({ ...clean, clipping: undefined }, t)[0].label, /Clipping/);
 });

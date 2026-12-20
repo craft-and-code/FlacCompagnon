@@ -19,7 +19,7 @@ function stored(key: string): number | null {
   }
 }
 
-/** A side panel's width chosen by dragging its edge, remembered across
+/** A side panel's width chosen by dragging its handle, remembered across
  * launches. `null` keeps the stylesheet's default width. */
 export function usePanelWidth(key: string) {
   const [width, setWidth] = createSignal<number | null>(stored(key));

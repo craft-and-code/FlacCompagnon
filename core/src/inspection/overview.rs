@@ -4,14 +4,14 @@ use super::envelope::Envelope;
 use serde::Serialize;
 
 /// A representative clipped plateau onset. Channels are numbered from one.
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Clip {
     pub(super) start: f64,
     pub(super) channel: usize,
 }
 
 /// Location of the reconstructed maximum, plus the first 256 clipping onsets.
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Peaks {
     pub(super) clips: Vec<Clip>,
@@ -23,7 +23,7 @@ pub struct Peaks {
 }
 
 /// Data needed to navigate before picking a transform.
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Overview {
     pub(super) sample_rate: u32,

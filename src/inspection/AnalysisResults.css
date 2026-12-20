@@ -1,4 +1,4 @@
-.inspect-verdict {
+.inspect-analysis {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -7,25 +7,25 @@
   border-radius: var(--radius-card);
   background: var(--surface);
 }
-.inspect-verdict h3 {
+.inspect-analysis h3 {
   margin: 0;
   font: 600 16px var(--sans);
 }
-.inspect-verdict svg {
+.inspect-analysis svg {
   flex: none;
   color: var(--success);
 }
-.inspect-verdict[data-incomplete="true"] svg {
+.inspect-analysis[data-incomplete="true"] svg {
   color: var(--muted);
 }
-.inspect-verdict[data-warning="true"] svg {
+.inspect-analysis[data-warning="true"] svg {
   color: var(--warning);
 }
-.inspect-verdict small {
+.inspect-analysis small {
   color: var(--muted);
 }
 
-.inspect-verdict p {
+.inspect-analysis p {
   margin: 3px 0 0;
   color: var(--muted);
   font-size: 13px;
@@ -66,16 +66,9 @@
   border-bottom: 1px solid var(--border);
   padding-bottom: 12px;
 }
-.inspect-verdict-missing {
+.inspect-analysis-missing {
   margin: 4px 0 0;
   padding-left: 18px;
   color: var(--muted);
   font-size: 12px;
-}
-/* The table's verdict word, so the inspector and the Verdict column never
-   read differently for the same file. */
-.inspect-verdict-level {
-  margin-left: 10px;
-  font-size: 13px;
-  vertical-align: middle;
 }

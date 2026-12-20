@@ -4,7 +4,7 @@ import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { fmtDuration } from "../format";
 import type { useTrackInspection } from "../components/useTrackInspection";
 import { usePlotWidth } from "./usePlotWidth";
-import { AnalysisMetrics, Verdict } from "./AnalysisResults";
+import { AnalysisMetrics, AnalysisOverview } from "./AnalysisResults";
 import type { Session } from "./AudioPanel";
 import { initialView, type Snapshot, type Spectrum } from "./model";
 import { openingLine } from "./openingSteps";
@@ -26,7 +26,7 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
           if (file.error) return "Signal unavailable";
           if (inspection.missing(file.path)) return "Audio file missing";
           const audio = inspection.audio();
-          if (!audio) return "Open the analysis to inspect the audio";
+          if (!audio) return "Spectrogram unavailable";
           return audio.error() || openingLine(audio.step());
         }
         return (
@@ -78,8 +78,8 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
                       Load spectrogram
                     </Button>
                     <span>
-                      {spectrogramSpeed() === "fast" ? "Fast" : "Normal"} · loads on click · change
-                      it in Full analysis
+                      {spectrogramSpeed() === "fast" ? "Fast" : "Normal"} · change in
+                      Spectrograms › Inspector Quality
                     </span>
                   </div>
                 )}
@@ -96,7 +96,7 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
                     Full analysis
                   </Button>
                 </div>
-                <Verdict track={file} />
+                <AnalysisOverview track={file} compact />
                 <AnalysisMetrics track={file} compact />
               </div>
             </Show>

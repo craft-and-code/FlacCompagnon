@@ -8,6 +8,7 @@ export interface MenuActions {
   exportM3uExtended: () => void;
   exportCsv: () => void;
   exportJson: () => void;
+  openReport: () => void;
   measureAlbumLoudness: () => void;
   reset: () => void;
   setSpectrogramSize: (size: SpectrogramSize) => void;
@@ -24,8 +25,7 @@ const LOADS: Record<string, SpectrogramLoad> = {
   spectrogram_load_click: "click",
 };
 export function dispatchMenuAction(action: string, actions: MenuActions, enabled: boolean): void {
-  // The inspector's quality and loading only shape the next track opened,
-  // like the same switches on its toolbar, which stay usable while busy.
+  // Set spectrogram preferences without interrupting an analysis already in progress.
   if (action in SPEEDS) return actions.setSpectrogramSpeed(SPEEDS[action]);
   if (action in LOADS) return actions.setSpectrogramLoad(LOADS[action]);
   if (!enabled) return;
@@ -46,6 +46,9 @@ export function dispatchMenuAction(action: string, actions: MenuActions, enabled
       break;
     case "export_json":
       actions.exportJson();
+      break;
+    case "open_report":
+      actions.openReport();
       break;
     case "measure_album_loudness":
       actions.measureAlbumLoudness();

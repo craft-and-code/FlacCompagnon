@@ -85,7 +85,7 @@ test("conversion blocks every routed native action until the app becomes availab
   assert.equal(calls.length, nativeActions.length);
 });
 
-test("the inspector's quality and loading can be chosen from the menu even while busy", () => {
+test("inspector quality and preview loading can be chosen from the menu even while busy", () => {
   const { calls, actions } = menuFixture();
   for (const action of [
     "spectrogram_speed_fast",

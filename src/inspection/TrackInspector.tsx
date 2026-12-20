@@ -6,6 +6,7 @@ import { Modal } from "../components/Modal";
 import { ALL_COLUMNS, type ColumnKey } from "../components/resultColumns";
 import type { FileAnalysis } from "../types";
 import { fmtDuration } from "../format";
+import type { Finding } from "./evidence";
 import { AnalysisResults } from "./AnalysisResults";
 import { ReportDetails } from "./ReportDetails";
 import { AudioPanel } from "./AudioPanel";
@@ -14,7 +15,11 @@ import type { useInspection } from "./useInspection";
 import "./inspection.css";
 import "./TrackInspector.css";
 
-type Context = { app: ReturnType<typeof createAppState>; audio?: ReturnType<typeof useInspection> };
+type Context = {
+  app: ReturnType<typeof createAppState>;
+  audio?: ReturnType<typeof useInspection>;
+  initialFinding?: Finding;
+};
 
 export default function TrackInspector(
   props: Context & {
@@ -81,7 +86,13 @@ export default function TrackInspector(
       </div>
       <Show when={track()} keyed>
         {(file) => (
-          <TrackBody app={props.app} audio={props.audio} track={file} advanced={advanced()} />
+          <TrackBody
+            app={props.app}
+            audio={props.audio}
+            initialFinding={props.initialFinding}
+            track={file}
+            advanced={advanced()}
+          />
         )}
       </Show>
     </Modal>
@@ -133,7 +144,7 @@ function TrackBody(props: Context & { track: FileAnalysis; advanced: boolean }) 
           }
         >
           <Show when={props.audio} keyed>
-            {(audio) => <NativePanel audio={audio} track={file} />}
+            {(audio) => <NativePanel audio={audio} track={file} initialFinding={props.initialFinding} />}
           </Show>
         </Show>
       </Show>
@@ -141,7 +152,7 @@ function TrackBody(props: Context & { track: FileAnalysis; advanced: boolean }) 
   );
 }
 
-function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useInspection> }) {
+function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useInspection>; initialFinding?: Finding }) {
   const { session, error } = props.audio;
   return (
     <>
@@ -157,12 +168,12 @@ function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useI
               step={props.audio.step()}
               since={props.audio.since()}
               track={props.track}
-              fast={props.audio.fast}
+              fast={props.audio.fast()}
             />
           </Show>
         }
       >
-        {(value) => <AudioPanel session={value} track={props.track} />}
+        {(value) => <AudioPanel session={value} track={props.track} initialFinding={props.initialFinding} />}
       </Show>
     </>
   );

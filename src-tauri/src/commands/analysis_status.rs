@@ -31,6 +31,7 @@ pub(crate) enum Phase {
 
 #[derive(Clone, Serialize)]
 pub(crate) struct ActiveFile {
+    index: usize,
     file: String,
     stage: &'static str,
     elapsed_ms: u64,
@@ -66,13 +67,18 @@ struct Running {
     stage: Stage,
 }
 
+struct PendingFile {
+    index: usize,
+    size_bytes: u64,
+}
+
 struct State {
     phase: Phase,
     found: usize,
     skipped: usize,
     scan_ms: u64,
     threads: usize,
-    sizes: HashMap<PathBuf, u64>,
+    files: HashMap<PathBuf, PendingFile>,
     total_bytes: u64,
     done: usize,
     done_bytes: u64,
@@ -102,7 +108,7 @@ impl Tracker {
                 skipped: 0,
                 scan_ms: 0,
                 threads: 0,
-                sizes: HashMap::new(),
+                files: HashMap::new(),
                 total_bytes: 0,
                 done: 0,
                 done_bytes: 0,
@@ -119,9 +125,13 @@ impl Tracker {
 
     /// The scan is over: `pending` will be analyzed, `skipped` were reused.
     pub(crate) fn scanned(&self, pending: &[PathBuf], skipped: usize, threads: usize) {
-        let sizes: HashMap<_, _> = pending
+        let files: HashMap<_, _> = pending
             .iter()
-            .map(|path| (path.clone(), path.metadata().map_or(0, |m| m.len())))
+            .enumerate()
+            .map(|(index, path)| {
+                let size_bytes = path.metadata().map_or(0, |m| m.len());
+                (path.clone(), PendingFile { index, size_bytes })
+            })
             .collect();
         {
             let mut state = self.state();
@@ -130,8 +140,8 @@ impl Tracker {
             state.skipped = skipped;
             state.scan_ms = millis(self.started.elapsed());
             state.threads = threads;
-            state.total_bytes = sizes.values().sum();
-            state.sizes = sizes;
+            state.total_bytes = files.values().map(|file| file.size_bytes).sum();
+            state.files = files;
         }
         self.emit();
     }
@@ -154,7 +164,7 @@ impl Tracker {
             let running = state.active.remove(path);
             if result.is_some() {
                 state.done += 1;
-                state.done_bytes += state.sizes.get(path).copied().unwrap_or(0);
+                state.done_bytes += state.files.get(path).map_or(0, |file| file.size_bytes);
             }
             running.map_or(0, |r| millis(r.started.elapsed()))
         };
@@ -168,24 +178,27 @@ impl Tracker {
     pub(crate) fn emit(&self) {
         let status = {
             let state = self.state();
-            let mut active: Vec<_> = state
+            let active = state
                 .active
                 .iter()
-                .map(|(path, running)| ActiveFile {
-                    file: file_name(path),
-                    stage: running.stage.id(),
-                    elapsed_ms: millis(running.started.elapsed()),
-                    size_bytes: state.sizes.get(path).copied().unwrap_or(0),
+                .filter_map(|(path, running)| {
+                    let pending = state.files.get(path)?;
+                    Some(ActiveFile {
+                        index: pending.index,
+                        file: file_name(path),
+                        stage: running.stage.id(),
+                        elapsed_ms: millis(running.started.elapsed()),
+                        size_bytes: pending.size_bytes,
+                    })
                 })
                 .collect();
-            active.sort_by_key(|a| std::cmp::Reverse(a.elapsed_ms));
             AnalysisStatus {
                 phase: state.phase,
                 root: self.root.clone(),
                 found: state.found,
                 skipped: state.skipped,
                 scan_ms: state.scan_ms,
-                total: state.sizes.len(),
+                total: state.files.len(),
                 total_bytes: state.total_bytes,
                 done: state.done,
                 done_bytes: state.done_bytes,

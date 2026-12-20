@@ -3,6 +3,10 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* Place overlay scrollbars at the window edge while the cards stay inset. */
+  margin-inline-end: calc(-1 * var(--app-section-gap));
+  padding-inline-end: var(--app-section-gap);
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -102,13 +106,8 @@
 }
 .analysis-columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: 12px;
-}
-/* The legend is a footer strip elsewhere; here it sits inside a card. */
-.analysis-columns .verdict-legend {
-  padding: 0 0 4px;
-  border-bottom: 0;
 }
 .analysis-problems {
   display: flex;
@@ -120,8 +119,8 @@
 }
 .analysis-problems li {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) auto minmax(0, 1.4fr);
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
   align-items: center;
   padding: 5px 0;
   border-bottom: 1px solid var(--border);
@@ -129,9 +128,28 @@
 .analysis-problems li:last-child {
   border-bottom: 0;
 }
-.analysis-problem-file,
-.analysis-problem-reason {
+.analysis-problem-file {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.analysis-problem-reason {
+  overflow-wrap: anywhere;
+}
+.analysis-incomplete {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.analysis-incomplete > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 0;
+}
+.analysis-incomplete dd {
+  margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }

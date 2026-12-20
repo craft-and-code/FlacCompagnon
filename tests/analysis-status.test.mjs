@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadSolid } from "./solid-build.mjs";
 
-const { estimate, fmtFileRate, fmtRemaining, fileLine, logText, scanLines } = await loadSolid(
-  `export * from "./src/components/analysisStatusFormat";`,
+const { estimate, fmtFileRate, fmtRemaining, fileLine, logText, scanLines, english, missingChecks, trackWarnings } = await loadSolid(
+  `export * from "./src/components/analysisStatusFormat"; export * from "./src/inspection/coverage";`,
 );
 
 const status = {
@@ -38,7 +38,7 @@ test("time left reads the way people say it", () => {
   assert.equal(fmtRemaining(80 * 60_000), "about 1 h 20 min left");
 });
 
-test("log lines name the file, its format, its time and its verdict", () => {
+test("log lines name the file, its format, its duration and its findings", () => {
   const file = {
     file_name: "02 Song.flac",
     format: "FLAC",
@@ -46,11 +46,14 @@ test("log lines name the file, its format, its time and its verdict", () => {
     sample_rate: 44_100,
     detections: { upscaling: false, upsampling: false, transcoding: true, summary: "Flagged", detail: "" },
     lattice_score: 0.2,
+    flac_md5: { state: "Match" },
     clipping: { clipped: false },
   };
-  const line = fileLine({ file, elapsed_ms: 1_900 });
+  const line = fileLine({ file, elapsed_ms: 1_900 }, {
+    reasons: trackWarnings(file, english), missing: missingChecks(file, english),
+  });
   assert.equal(line.kind, "warn");
-  assert.match(line.text, /^FLAC 16\/44\.1 · 1\.9 s · Fake — Likely transcoded/);
+  assert.match(line.text, /^FLAC 16\/44\.1 · 1\.9 s · Possible AAC or MP3 source/);
   const copied = logText([...scanLines(status), line]);
   assert.match(copied, /scan +found 10 audio files in 1\.0 s/);
   assert.match(copied, /warn +02 Song\.flac {2}FLAC/);

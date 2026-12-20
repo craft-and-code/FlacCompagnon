@@ -1,9 +1,7 @@
 // The Help window's topics and their text. One long static list (AGENTS.md's
-// exception to the size rule). Verdicts and columns are not written here:
-// HelpModal builds them from verdict.ts and columnHelp.ts, so the help can
-// never describe a level or a column differently from the app itself.
+// exception to the size rule). HelpModal adds the column descriptions from columnHelp.ts.
 
-export type HelpTopicId = "overview" | "verdicts" | "columns" | "inspector" | "shortcuts";
+export type HelpTopicId = "overview" | "results" | "columns" | "inspector" | "shortcuts";
 
 export type HelpEntry = { term: string; text: string };
 export type HelpTopic = { id: HelpTopicId; title: string; intro: string; entries: HelpEntry[] };
@@ -23,15 +21,15 @@ export const HELP_TOPICS: HelpTopic[] = [
     entries: [
       {
         term: "Analyze",
-        text: "Drop a folder or audio files on the window, or click the empty area to pick a folder. The analysis screen shows progress, stages and verdicts as files finish; the table replaces it at the end.",
+        text: "Drop a folder or audio files on the window, or click the empty area to pick a folder. The analysis screen shows progress, stages and findings as files finish; the table replaces it at the end.",
       },
       {
         term: "Read the results",
-        text: "Start with the Verdict column, then hover any cell for its reason. Right-click the header to show or hide columns; hold a header and drag it to move it.",
+        text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. Right-click the header to show or hide columns; hold a header and drag it to move it.",
       },
       {
         term: "Inspect a track",
-        text: "Select a row to preview its verdict and spectrogram above the table; double-click it or choose Full analysis for the inspector with the graph, findings and playback.",
+        text: "Select a row to preview its analysis and spectrogram above the table; double-click it or choose Full analysis for the inspector with the graph, findings and playback.",
       },
       {
         term: "Tags",
@@ -48,11 +46,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
-    id: "verdicts",
-    title: "Verdicts",
+    id: "results",
+    title: "Reviewing results",
     intro:
-      "The Verdict column folds the detections and the FLAC MD5 check into one word per file. It adds no measurement of its own, so it never disagrees with the columns beside it. Sorting by Verdict brings the files that need attention first.",
-    entries: [],
+      "Open the funnel next to the search field. The table shows files that match any selected filter.",
+    entries: [
+      { term: "To review", text: "Show files with a finding or an analysis error." },
+      { term: "Checks without results", text: "Show files with a check that was skipped or gave no result." },
+      { term: "Missing files", text: "Show files the app could not find at the listed path." },
+      { term: "Clear filters", text: "Turn off the filters in this menu and keep the search text." },
+      { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file." },
+      { term: "Signal", text: "Enable this optional column to open the inspector on a reported signal event." },
+    ],
   },
   {
     id: "columns",
@@ -65,27 +70,31 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "inspector",
     title: "Inspector and spectrograms",
     intro:
-      "The inspector shows one track in depth. Neither spectrogram setting changes a verdict or a measurement: they only change how the picture is drawn and when.",
+      "The inspector shows one track in depth. Neither spectrogram setting changes a finding or a measurement: they only change how the picture is drawn and when.",
     entries: [
       {
-        term: "Quality: Normal",
+        term: "Inspector Quality: Normal",
         text: "The default. Waits for the decoded track, then draws an overlapping 4096-point FFT: slower, finer detail.",
       },
       {
-        term: "Quality: Fast",
+        term: "Inspector Quality: Fast",
         text: "Draws the whole track while it is decoded, one 2048-point FFT per step without overlap. The preview fills in from the left; a long Hi-Res track is ready in about half the time.",
       },
       {
-        term: "Loading: Automatically",
+        term: "Preview Loading: Automatically",
         text: "The default. Selecting a row loads its spectrogram once the selection settles.",
       },
       {
-        term: "Loading: On click",
+        term: "Preview Loading: On click",
         text: "Selecting a row waits for Load spectrogram, which saves decoding while you move through a long list. Full analysis always loads the track.",
       },
       {
+        term: "Imported reports",
+        text: "Preview Loading also applies to reopened reports. Automatic previews wait for the file presence check.",
+      },
+      {
         term: "Where to change them",
-        text: "On the inspector’s toolbar, or in Spectrograms › Inspector Quality and Inspector Loading in the menu bar. Both apply from the next track opened and are remembered.",
+        text: "Choose Inspector Quality or Preview Loading in the Spectrograms menu. Both choices are remembered. Quality applies when a spectrogram starts loading.",
       },
       {
         term: "Opening a track",
@@ -118,7 +127,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { term: "Enter / Escape", text: "Apply or cancel a rename in the File column." },
       { term: "F", text: "Spectrogram full screen in the inspector; F or Escape returns." },
       { term: "Escape", text: "Close a pop-in or go back from the inspector to the table." },
-      { term: "← / → on the panel edge", text: "Resize the tag panel; Shift moves further." },
+      { term: "← / → on a panel handle", text: "Resize the adjacent panel. Shift moves further, and Home resets the width." },
     ],
   },
 ];

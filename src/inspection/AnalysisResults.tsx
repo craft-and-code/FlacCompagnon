@@ -1,9 +1,7 @@
-import { For, Show, type JSX } from "solid-js";
+import { createMemo, For, Show, type JSX } from "solid-js";
 import { ChevronRight, CircleCheck, TriangleAlert, CircleHelp } from "lucide-solid";
 import { analysisWasRun } from "../format";
 import type { TagSet } from "../types";
-import { VerdictIcon } from "../components/VerdictCell";
-import { VERDICT_LABELS, verdictOf } from "../verdict";
 import { missingChecks, trackNotes, trackWarnings } from "./coverage";
 import type { Track } from "./evidence";
 import { SourceQuality } from "./SourceQuality";
@@ -74,7 +72,7 @@ export function AnalysisResults(props: {
   const t = useLanguage();
   return (
     <section class="inspect-results">
-      <Verdict track={props.track} />
+      <AnalysisOverview track={props.track} />
       <Show when={!props.track.error}>
         <SourceQuality track={props.track} tags={props.tags} />
       </Show>
@@ -95,75 +93,64 @@ export function AnalysisResults(props: {
   );
 }
 
-export function Verdict(props: { track: Track }) {
-  const t = useLanguage(),
-    f = props.track;
-  const warnings = trackWarnings(f, t);
-  const missing = missingChecks(f, t);
-  const notes = trackNotes(f, t);
-  const incomplete = f.error || f.detections?.summary !== "Clean" || missing.length > 0;
-  const title = f.error
-    ? t("Analysis failed", "Échec de l’analyse")
-    : warnings.length
-      ? t("Check this track", "Piste à vérifier")
-      : incomplete
-        ? t("Partial analysis", "Analyse partielle")
-        : notes.length
-          ? t("No alerts, with notes", "Aucune alerte, avec remarques")
-          : t("No alerts detected", "Aucune alerte détectée");
+export function AnalysisOverview(props: { track: Track; compact?: boolean }) {
+  const t = useLanguage();
+  const warnings = createMemo(() => trackWarnings(props.track, t));
+  const missing = createMemo(() => missingChecks(props.track, t));
+  const notes = createMemo(() => trackNotes(props.track, t));
+  const empty = t("No findings to review.", "Aucun élément à examiner.");
+  const visibleChecks = () => (props.track.error ? [] : missing());
+  const compactSummary = () => {
+    const checks = visibleChecks();
+    const coverage = checks[0]
+      ? checks[0].label + (checks.length > 1 ? ` +${checks.length - 1}` : "")
+      : undefined;
+    return [warnings()[0], coverage, notes()[0]].filter(Boolean).join(" · ") || empty;
+  };
+  const detail = () =>
+    [...warnings(), ...visibleChecks().map((check) => check.detail), ...notes()].join("\n");
   return (
-    <div class="inspect-verdict" data-warning={warnings.length > 0} data-incomplete={!!incomplete}>
-      {warnings.length ? (
+    <div
+      class="inspect-analysis"
+      data-warning={warnings().length > 0}
+      data-incomplete={missing().length > 0}
+    >
+      {warnings().length ? (
         <TriangleAlert size={32} />
-      ) : incomplete ? (
+      ) : missing().length ? (
         <CircleHelp size={32} />
       ) : (
         <CircleCheck size={32} />
       )}
       <div>
-        <h3
-          title={
-            !f.error && !warnings.length && incomplete
-              ? t(
-                  "Nothing suspicious was found, but some checks gave no result, so this is not a full all-clear.",
-                  "Rien de suspect n’a été trouvé, mais certains contrôles n’ont pas donné de résultat : ce n’est donc pas un feu vert complet.",
-                )
-              : undefined
-          }
+        <h3>{t("Analysis", "Analyse")}</h3>
+        <Show
+          when={!props.compact}
+          fallback={<p title={detail() || undefined}>{compactSummary()}</p>}
         >
-          {t("Analysis", "Analyse")} · {title}
-          <span class={`verdict verdict-${verdictOf(f).level} inspect-verdict-level`}>
-            <VerdictIcon level={verdictOf(f).level} />
-            {VERDICT_LABELS[verdictOf(f).level]}
-          </span>
-        </h3>
-        <p>
-          {f.error ||
-            warnings.join(" · ") ||
-            (incomplete
-              ? t(
-                  "No problem found, but not every check gave a result:",
-                  "Aucun problème trouvé, mais tous les contrôles n’ont pas donné de résultat :",
-                )
-              : notes.length
-                ? t(
-                    `Worth a look, but no sign of a fake or damaged file: ${notes.join(" · ")}.`,
-                    `À regarder, mais rien n’indique un faux ou un fichier abîmé : ${notes.join(" · ")}.`,
-                  )
-                : t(
-                    "No suspicious conversion or clipping reported.",
-                    "Aucune conversion suspecte ni saturation signalée.",
-                  ))}
-        </p>
-        <Show when={!f.error && !warnings.length && missing.length}>
-          <ul class="inspect-verdict-missing">
-            <For each={missing}>{(reason) => <li>{reason}</li>}</For>
-          </ul>
-        </Show>
-        <Show when={f.flac_md5?.state === "Match"}>
-          <small>
-            {t("FLAC checksum matched in the report.", "Signature FLAC conforme dans le rapport.")}
-          </small>
+          <Show when={warnings().length}>
+            <p>{warnings().join(" · ")}</p>
+          </Show>
+          <Show when={visibleChecks().length}>
+            <p>{t("Incomplete checks", "Contrôles incomplets")}</p>
+            <ul class="inspect-analysis-missing">
+              <For each={visibleChecks()}>{(check) => <li>{check.detail}</li>}</For>
+            </ul>
+          </Show>
+          <Show when={notes().length}>
+            <p>{notes().join(" · ")}</p>
+          </Show>
+          <Show when={!warnings().length && !missing().length && !notes().length}>
+            <p>{empty}</p>
+          </Show>
+          <Show when={props.track.flac_md5?.state === "Match"}>
+            <small>
+              {t(
+                "FLAC checksum matched in the report.",
+                "Signature FLAC conforme dans le rapport.",
+              )}
+            </small>
+          </Show>
         </Show>
       </div>
     </div>

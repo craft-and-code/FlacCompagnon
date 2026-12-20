@@ -38,7 +38,8 @@ import { DiscontinuityCell } from "./DiscontinuityCell";
 import { HighFrequencyStereoCell } from "./HighFrequencyStereoCell";
 import { LocalPhaseCell } from "./LocalPhaseCell";
 import { LoudnessPeakCell } from "./LoudnessPeakCell";
-import { VerdictCell } from "./VerdictCell";
+import { ChecksCell, SignalCell } from "./AnalysisCells";
+import type { Finding } from "../inspection/evidence";
 import {
   ClippingCell,
   DetectionsCell,
@@ -54,7 +55,6 @@ import {
 } from "./ResultCells";
 import type { SortColumn } from "./tableSort";
 export type ColumnKey =
-  | "verdict"
   | "format"
   | "quality"
   | "codec"
@@ -66,6 +66,8 @@ export type ColumnKey =
   | "modified"
   | "size"
   | "detections"
+  | "checks"
+  | "signal"
   | "cutoff"
   | "channels"
   | "stereo"
@@ -107,9 +109,6 @@ export interface ColumnDef {
   defaultVisible: boolean;
   /// Position a newly introduced column after this neighbour; later user moves persist.
   initialAfter?: ColumnKey;
-  /// Position a newly introduced column first instead, for one that answers
-  /// the question the table exists for.
-  initialFirst?: boolean;
   /// Quality/MD5 only: an extra, data-driven condition ResultsTable applies
   /// on top of the user's own visibility choice — see the module doc
   /// comment. `undefined` for every other column, which is shown/hidden by
@@ -118,7 +117,12 @@ export interface ColumnDef {
   /// Renders this column's `<td>` for one row. `tag` is `null` until that
   /// file's tags have loaded (or it has none/failed to read) — same
   /// "placeholder first, fill in later" contract as the thumbnail column.
-  render: (f: FileAnalysis, tag: TagSet | null, album?: AlbumLoudness) => JSX.Element;
+  render: (
+    f: FileAnalysis,
+    tag: TagSet | null,
+    album?: AlbumLoudness,
+    inspect?: (finding: Finding) => void,
+  ) => JSX.Element;
 }
 /// A plain text tag field, muted when absent — the shape every tag-derived
 /// column below shares.
@@ -126,14 +130,6 @@ function tagCell(value: string | null | undefined): JSX.Element {
   return <td class={value ? undefined : "c-muted"}>{value || "—"}</td>;
 }
 const columns: ColumnDef[] = [
-  {
-    key: "verdict",
-    label: "Verdict",
-    sort: "verdict",
-    defaultVisible: true,
-    initialFirst: true,
-    render: (f) => <VerdictCell file={f} />,
-  },
   {
     key: "format",
     label: "Format",
@@ -229,6 +225,20 @@ const columns: ColumnDef[] = [
     sort: "detections",
     defaultVisible: true,
     render: (f) => <DetectionsCell file={f} />,
+  },
+  {
+    key: "checks",
+    label: "Checks",
+    defaultVisible: false,
+    initialAfter: "detections",
+    render: (file) => <ChecksCell file={file} />,
+  },
+  {
+    key: "signal",
+    label: "Signal",
+    defaultVisible: false,
+    initialAfter: "checks",
+    render: (file, _tag, _album, inspect) => <SignalCell file={file} inspect={inspect} />,
   },
   {
     key: "cutoff",
@@ -411,7 +421,7 @@ const columns: ColumnDef[] = [
     key: "folder",
     label: "Folder",
     sort: "folder",
-    defaultVisible: true,
+    defaultVisible: false,
     initialAfter: "encoder",
     render: (f) => (
       <td class="c-path" title={parentDir(f.path)}>
@@ -423,7 +433,7 @@ const columns: ColumnDef[] = [
     key: "path",
     label: "Path",
     sort: "path",
-    defaultVisible: true,
+    defaultVisible: false,
     initialAfter: "folder",
     render: (f) => (
       <td class="c-path c-path-full" title={parentDir(f.path)}>
@@ -487,7 +497,7 @@ export const ALL_COLUMNS: ColumnDef[] = columns.map((column) => {
   const analysis = measurementNames[column.key];
   return {
     ...column,
-    render: (file, tag, album) =>
+    render: (file, tag, album, inspect) =>
       analysis && !analysisWasRun(file, analysis) ? (
         <td
           class="c-muted"
@@ -500,7 +510,7 @@ export const ALL_COLUMNS: ColumnDef[] = columns.map((column) => {
           —
         </td>
       ) : (
-        column.render(file, tag, album)
+        column.render(file, tag, album, inspect)
       ),
   };
 });

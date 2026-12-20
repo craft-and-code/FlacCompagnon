@@ -3,6 +3,7 @@ import * as api from "../api";
 import type { InspectionOverview, InspectionEnvelope } from "../types";
 import type { AnalysisRequest, Options, Spectrum, Summary } from "./model";
 import type { Span } from "./geometry";
+import type { SpectrumCache } from "./spectrumCache";
 
 function lane(data: InspectionEnvelope): Summary {
   return {
@@ -24,30 +25,37 @@ function unpack(buffer: ArrayBuffer, fft: number): Spectrum {
   return { powers, bins, columns, mean };
 }
 
-/** Share the last transform (including in-flight work) across the table and detail view.
- * Its lifetime is that of the verified native source, never the entire album. */
+/** Share verified transforms across sessions and in-flight work within one decode. */
 export function nativeSignalSource(
   id: number,
   info: InspectionOverview,
+  cache: SpectrumCache,
   seed?: { request: AnalysisRequest; result: Promise<Spectrum> },
 ) {
-  const key = (r: AnalysisRequest) => JSON.stringify([r.start, r.end, r.fft, r.window, r.channel]);
-  const compute = (request: AnalysisRequest) =>
-    api.inspectionSpectrum(id, request).then((data) => unpack(data, request.fft));
-  // A Fast preview that stopped short is computed the usual way instead.
-  let last: { key: string; result: Promise<Spectrum> } | undefined = seed && {
-    key: key(seed.request),
-    result: seed.result.catch(() => compute(seed.request)),
-  };
-  function transform(request: AnalysisRequest) {
-    if (last?.key === key(request)) return last.result;
-    const result = compute(request);
-    last = { key: key(request), result };
-    void result.catch(() => {
-      if (last?.result === result) last = undefined;
-    });
+  const key = (request: AnalysisRequest) =>
+    JSON.stringify([info.digest, request.start, request.end, request.fft, request.window, request.channel]);
+  const pending = new Map<string, Promise<Spectrum>>();
+  function compute(request: AnalysisRequest) {
+    const idKey = key(request);
+    const cached = cache.get(idKey);
+    if (cached) return Promise.resolve(cached.spectrum);
+    const existing = pending.get(idKey);
+    if (existing) return existing;
+    const result = api.inspectionSpectrum(id, request)
+      .then((data) => {
+        const spectrum = unpack(data, request.fft);
+        cache.set(idKey, { digest: info.digest, spectrum });
+        return spectrum;
+      })
+      .finally(() => pending.delete(idKey));
+    pending.set(idKey, result);
     return result;
   }
+
+  const seedKey = seed && key(seed.request);
+  // A Fast preview that stopped short is computed with the regular transform.
+  const transform = (request: AnalysisRequest) =>
+    seed && key(request) === seedKey ? seed.result.catch(() => compute(request)) : compute(request);
   return (options: () => Options, span: () => Span) =>
     useNativeSignal(id, info, options, span, transform);
 }

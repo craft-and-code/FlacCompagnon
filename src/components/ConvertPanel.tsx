@@ -13,6 +13,7 @@ import "./ConvertPanel.css";
 import { ConvertSettingsFields } from "./ConvertSettingsFields";
 import { IconButton } from "./IconButton";
 export interface ConvertPanelProps {
+  width?: number | null;
   /// Imported files. Only `path` is used here — `base` exists so the batch
   /// can reproduce each file's folder at the destination (see types.ts).
   targets: ConvertSource[];
@@ -63,7 +64,11 @@ export function ConvertPanel(props: ConvertPanelProps) {
         : `${props.targets.length} track${props.targets.length === 1 ? "" : "s"} imported`,
   );
   return (
-    <aside class="convert-panel">
+    <aside
+      id="convert-sidebar"
+      class="convert-panel"
+      style={{ width: props.width == null ? undefined : `${props.width}px` }}
+    >
       <div class="convert-panel-head">
         <h2>Convert</h2>
         <IconButton

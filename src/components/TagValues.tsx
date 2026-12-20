@@ -1,6 +1,6 @@
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { commonDir, folderName, parentDir } from "../format";
-import { MarqueeText } from "./MarqueeText";
+import { copyText } from "../clipboard";
 import type { TagFieldValue } from "./TagField";
 import { TAG_LAYOUT, type TagTextField } from "./tagLayout";
 import type { ExtendedRow } from "./tagSelection";
@@ -15,21 +15,44 @@ export interface TagValuesProps {
   /// The encoding tool the files name, `null` when they disagree.
   encoder: { value: string; mixed: boolean };
   selectedPaths: string[];
-  onCopied: (text: string) => void;
+  onToast: (message: string, kind?: "info" | "error") => void;
 }
 
-type Row = { label: string; text: string | null; mixed?: boolean; mono?: boolean };
+type Row = { label: string; key?: string; text: string | null; mixed?: boolean; mono?: boolean };
+
+const TAG_WORDS = new Map([
+  ["ALBUMARTISTID", "Album Artist ID"],
+  ["ALBUMARTISTSORT", "Album Artist Sort"],
+  ["ARTISTID", "Artist ID"],
+  ["ARTISTSORT", "Artist Sort"],
+  ["BPM", "BPM"],
+  ["CATALOGNUMBER", "Catalog Number"],
+  ["ID", "ID"],
+  ["ISRC", "ISRC"],
+  ["MUSICBRAINZ", "MusicBrainz"],
+  ["ORIGINALDATE", "Original Date"],
+  ["REPLAYGAIN", "ReplayGain"],
+  ["TRACKID", "Track ID"],
+  ["URL", "URL"],
+]);
+
+function extendedTagLabel(key: string): string {
+  return key.split(/[_\s]+/).filter(Boolean).map((word) => {
+    const known = TAG_WORDS.get(word.toUpperCase());
+    if (known) return known;
+    const spaced = word.replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+    return spaced.replace(/\p{L}+/gu, (part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase());
+  }).join(" ") || key;
+}
 
 function shown(value: TagFieldValue): Pick<Row, "text" | "mixed"> {
   return value.mixed ? { text: null, mixed: true } : { text: value.value || null };
 }
 
-/// The read-only view of the tag panel: each value on one line, whole. A value
-/// longer than the panel slides to its end and back rather than wrapping or being cut,
-/// shows in full in its tooltip, and is copied by a click. Below the common
-/// fields come every other tag in the files, so nothing they carry is hidden.
+/// The read-only tag panel keeps the full value in the tooltip and clipboard,
+/// even when the visible line is clipped to the panel width.
 export function TagValues(props: TagValuesProps) {
-  const rows = (): Row[] => {
+  const standard = createMemo((): Row[] => {
     const list: Row[] = [];
     for (const entry of TAG_LAYOUT) {
       if (entry.kind === "text")
@@ -55,26 +78,51 @@ export function TagValues(props: TagValuesProps) {
       mixed: props.compilation === null,
     });
     list.push({ label: "Encoder", ...shown(props.encoder) });
-    for (const row of props.extended)
-      list.push({ label: row.key, ...shown(row) });
+    return list;
+  });
+  const extended = createMemo(() =>
+    props.extended.map((row) => ({ label: extendedTagLabel(row.key), key: row.key, ...shown(row) })),
+  );
+  const location = createMemo((): Row[] => {
+    const list: Row[] = [];
     const one = props.selectedPaths.length === 1 ? props.selectedPaths[0] : null;
     const dir = one ? parentDir(one) : commonDir(props.selectedPaths);
     if (one) list.push({ label: "Folder", text: folderName(one) || null });
     list.push({ label: one ? "Path" : "Common folder", text: dir || null, mono: true });
     return list;
-  };
-  const copy = (text: string) => {
-    void navigator.clipboard?.writeText(text).then(
-      () => props.onCopied(text),
-      () => undefined,
+  });
+  return (
+    <div class="tag-values-groups">
+      <TagValueList rows={standard()} onToast={props.onToast} />
+      <Show when={extended().length}>
+        <section class="tag-values-section" aria-label="Extended tags">
+          <h3>Extended tags</h3>
+          <TagValueList rows={extended()} onToast={props.onToast} />
+        </section>
+      </Show>
+      <section class="tag-values-section" aria-label="File location">
+        <TagValueList rows={location()} onToast={props.onToast} />
+      </section>
+    </div>
+  );
+}
+
+function TagValueList(props: { rows: Row[]; onToast: TagValuesProps["onToast"] }) {
+  async function copy(value: string) {
+    const copied = await copyText(value);
+    props.onToast(
+      copied ? "Copied to the clipboard." : "Could not reach the clipboard.",
+      copied ? "info" : "error",
     );
-  };
+  }
   return (
     <dl class="tag-values">
-      <For each={rows()}>
+      <For each={props.rows}>
         {(row) => (
           <div class="tag-values-row">
-            <dt title={row.label}>{row.label}</dt>
+            <dt title={row.key && row.key !== row.label ? `${row.label} (${row.key})` : row.label}>
+              {row.label}
+            </dt>
             <dd>
               <Show
                 when={row.text}
@@ -85,9 +133,10 @@ export function TagValues(props: TagValuesProps) {
                     type="button"
                     class={row.mono ? "tag-values-copy tag-values-mono" : "tag-values-copy"}
                     aria-label={`Copy ${row.label}: ${text()}`}
-                    onClick={() => copy(text())}
+                    title={text()}
+                    onClick={() => void copy(text())}
                   >
-                    <MarqueeText text={text()} mode="bounce" />
+                    {text()}
                   </button>
                 )}
               </Show>

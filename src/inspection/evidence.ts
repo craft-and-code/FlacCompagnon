@@ -13,10 +13,9 @@ export type Finding = {
   channel?: number;
   clip?: boolean;
   warning?: boolean;
-  /// A mastering or production remark (a hot peak, a possible click, a narrow
-  /// image) rather than a sign the file is not what it claims: the
-  /// verdict notes it without calling the file Doubtful.
+  /// A mastering or production remark.
   minor?: boolean;
+  click?: boolean;
   level?: boolean;
 };
 export type Track = Partial<FileAnalysis> & Pick<FileAnalysis, "file_name" | "format">;
@@ -91,6 +90,7 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
         detail: String(events.count),
         warning: true,
         minor: click,
+        click,
       });
     for (const e of entries) {
       if (
@@ -109,6 +109,7 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
         length: e.duration_secs,
         warning: true,
         minor: click,
+        click,
         detail:
           seconds(e.start_secs) +
           " · " +

@@ -223,6 +223,8 @@ export interface Progress {
 /// Mirrors `analysis_status.rs`: a snapshot of a running analysis batch.
 export type AnalysisStage = "fingerprinting" | "probing" | "decoding" | "transcoding_search";
 export interface AnalysisActiveFile {
+  /** Position in the batch's scan order, unique even for identical basenames. */
+  index: number;
   file: string;
   stage: AnalysisStage;
   elapsed_ms: number;

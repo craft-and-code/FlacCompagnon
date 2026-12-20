@@ -20,10 +20,8 @@ import {
   stereoLabel,
 } from "../format";
 import type { FileAnalysis } from "../types";
-import { verdictRank } from "../verdict";
 export type SortColumn =
   | "file"
-  | "verdict"
   | "folder"
   | "path"
   | "format"
@@ -97,8 +95,6 @@ function sortValue(
   switch (col) {
     case "file":
       return f.file_name.toLowerCase();
-    case "verdict":
-      return verdictRank(f);
     case "folder":
       return folderName(f.path).toLowerCase();
     case "path":

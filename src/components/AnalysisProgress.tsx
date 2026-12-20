@@ -19,7 +19,8 @@ export function AnalysisProgress(props: AnalysisProgressProps) {
       {(status) => (
         <AnalysisDashboard
           status={status()}
-          counts={monitor.counts()}
+          reviewCount={monitor.reviewCount()}
+          checks={monitor.checks()}
           problems={monitor.problems()}
           audioSeconds={monitor.audioSeconds()}
           log={monitor.log()}

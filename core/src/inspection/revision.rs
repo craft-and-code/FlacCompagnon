@@ -18,6 +18,19 @@ impl Revision {
         }
     }
 
+    #[cfg(not(unix))]
+    pub(super) fn verify_digest(
+        &self,
+        path: &Path,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<(), AnalysisError> {
+        if file_digest_cancellable(path, cancelled)?.sha256 == self.sha256 {
+            Ok(())
+        } else {
+            Err(invalid())
+        }
+    }
+
     pub(super) fn admit(
         &self,
         path: &Path,

@@ -1,7 +1,9 @@
-import { createMemo, createSignal, onCleanup } from "solid-js";
+import { batch, createMemo, createSignal, onCleanup } from "solid-js";
 import type { createAppState } from "./createAppState";
 import { useInspection } from "../inspection/useInspection";
+import type { Finding } from "../inspection/evidence";
 import type { Snapshot } from "../inspection/model";
+import { SpectrumCache } from "../inspection/spectrumCache";
 
 export const RENAME_CLICK_GAP_MS = 500;
 const TAGS_HIDDEN_KEY = "tagPanelHidden";
@@ -19,7 +21,14 @@ function readHidden(): boolean {
  * table. Delay that layout shift until a second pointer click can land on
  * the same cell. Selection itself and keyboard navigation stay immediate. */
 export function useTrackInspection(app: ReturnType<typeof createAppState>) {
-  const [path, choose] = createSignal<string>();
+  const [path, setPath] = createSignal<string>();
+  const [initialFinding, setInitialFinding] = createSignal<Finding>();
+  function choose(target: string | undefined, finding?: Finding) {
+    batch(() => {
+      setInitialFinding(finding);
+      setPath(target);
+    });
+  }
   const [hold, delay] = createSignal(false);
   // Closing the tag panel only hides it; the selection stays, and the
   // summary strip offers a Tags button to bring it back. Remembered.
@@ -33,6 +42,7 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
     }
   };
   const drafts = new Map<string, Snapshot>();
+  const spectra = new SpectrumCache();
   let timer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(timer));
   function select(path: string, event: MouseEvent) {
@@ -50,8 +60,8 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
     app.guardedSelectRow(path, event);
   }
   const disabled = () => app.appBusy() || !!app.pendingAction() || !!app.editingPath();
-  function open(target: string) {
-    if (!disabled()) choose(target);
+  function open(target: string, finding?: Finding) {
+    if (!disabled()) choose(target, finding);
   }
   const preview = createMemo(() => {
     const files = app.displayedFiles();
@@ -62,28 +72,27 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
       return files.find((file) => file.path === focus);
     }
     return (
-      files.find(
-        (file) =>
-          !file.error &&
-          !app.presence.missing.has(file.path) &&
-          !app.analysis.isImported(file.path),
-      ) ?? files[0]
+      files.find((file) => !file.error && !app.presence.missing.has(file.path)) ?? files[0]
     );
   });
 
-  // A report may refer to a file chosen by its author. Wait for explicit inspection
-  // before decoding it. Local album drops already identify the user's audio.
   const source = createMemo(() => {
     const current = path();
     if (app.appBusy()) return;
     const file = current ? app.displayedFiles().find((f) => f.path === current) : preview();
     if (!file || file.error || app.presence.missing.has(file.path)) return;
-    if (current || !app.analysis.isImported(file.path)) return file;
+    return file;
   });
   // Keep the decode alive while expanding the preview into the full inspector.
   const audio = createMemo(() => {
     const file = source();
-    if (file) return useInspection(file, app.playback, drafts, () => !!path());
+    if (!file) return;
+    return useInspection(file, app.playback, drafts, spectra, {
+      expanded: () => !!path(),
+      // On report import, let the presence check identify a playable row
+      // before starting a decode for the first listed path.
+      readyToPreview: () => !app.presence.checking,
+    });
   });
   return {
     preview,
@@ -91,6 +100,7 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
     disabled,
     missing: (path: string) => app.presence.missing.has(path),
     path,
+    initialFinding,
     choose,
     select,
     open,

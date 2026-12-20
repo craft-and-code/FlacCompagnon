@@ -5,6 +5,7 @@ import { createEffect, createMemo, createSignal, on } from "solid-js";
 // description of the app's shape.
 import { albumLoudnessByPath } from "../albumEvidence";
 import { fileSearchFields, matchesSearch } from "../format";
+import { english, missingChecks, trackWarnings } from "../inspection/coverage";
 import type { LossyFilter } from "../types";
 import { nextSort, sortFiles, type SortColumn, type SortState } from "./tableSort";
 import { useAnalysis } from "./useAnalysis";
@@ -13,9 +14,20 @@ import { useSelection } from "./useSelection";
 import { useTagCache } from "./useTagCache";
 import { useToast } from "./useToast";
 /** Own the complete list, its display projection and its path-qualified caches. */
+const resultFilterLabels = {
+  review: "To review",
+  incomplete: "Checks without results",
+  missing: "Missing files",
+};
+const resultFilterKeys = ["review", "incomplete", "missing"] as const;
+type ResultFilter = (typeof resultFilterKeys)[number];
+const clearedResultFilters = { review: false, incomplete: false, missing: false };
+
 export function createWorkspace(toastState: ReturnType<typeof useToast>) {
   const [searchQuery, setSearchQuery] = createSignal("");
   const [lossyFilter, setLossyFilter] = createSignal<LossyFilter>("all");
+  const [filters, setFilters] = createSignal(clearedResultFilters);
+  const clearResultFilters = () => setFilters(clearedResultFilters);
   const [renderedPaths, setRenderedPaths] = createSignal<string[]>([]);
   const cache = useTagCache();
   // Selection and caches follow the file list: a row that no longer exists
@@ -26,6 +38,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     if (present.size === 0) {
       cache.clear();
       setLossyFilter("all");
+      clearResultFilters();
     }
   };
   const analysis = useAnalysis({
@@ -64,11 +77,28 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
   // must occur together within one value; words from unrelated tags must not
   // combine into a false match.
   const hasSearchQuery = createMemo(() => searchQuery().trim().length > 0);
+  const filterPaths = createMemo(() => {
+    const paths = { review: new Set<string>(), incomplete: new Set<string>() };
+    for (const f of analysis.report?.files ?? []) {
+      if (trackWarnings(f, english).length) paths.review.add(f.path);
+      if (missingChecks(f, english).length) paths.incomplete.add(f.path);
+    }
+    return paths;
+  });
+  const pathsForFilter = (key: ResultFilter) =>
+    key === "missing" ? presence.missing : filterPaths()[key];
+  const resultFilters = resultFilterKeys.map((key) => ({
+    label: resultFilterLabels[key],
+    active: () => filters()[key],
+    count: () => pathsForFilter(key).size,
+    toggle: () => setFilters((state) => ({ ...state, [key]: !state[key] })),
+  }));
   const visiblePaths = createMemo(() => {
     const filter = lossyFilter();
     const query = searchQuery();
     const searching = hasSearchQuery();
-    if (!searching && filter === "all") return null;
+    const active = resultFilterKeys.filter((key) => filters()[key]).map(pathsForFilter);
+    if (!searching && filter === "all" && !active.length) return null;
     const term = query.trim().toLowerCase();
     const lossyQuery = term === "lossy";
     const hintQuery = term === "bandwidth hint" || term === "bandwidth hints";
@@ -76,6 +106,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     const hintOnly = filter === "bandwidth" || hintQuery;
     const matches = new Set<string>();
     for (const f of analysis.orderedFiles) {
+      if (active.length && !active.some((paths) => paths.has(f.path))) continue;
       if (lossyOnly && (f.error || !f.detections.lossy)) continue;
       if (hintOnly && (f.error || !f.lossy_bandwidth_hint)) continue;
       if (
@@ -148,6 +179,8 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     searchQuery,
     setSearchQuery,
     detectionFilter: { value: lossyFilter, set: setLossyFilter },
+    resultFilters,
+    clearResultFilters,
     cache,
     setRenderedPaths,
     analysis,

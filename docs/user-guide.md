@@ -4,7 +4,7 @@ FlacCompagnon brings library analysis, listening, tag editing and conversion tog
 
 ## Help inside the app
 
-The **Help** menu opens a window with five topics: getting started, what each verdict means, what every table column measures, the inspector and spectrogram settings, and the keyboard shortcuts. Each menu item opens its own topic; the list on the left switches between them.
+The **Help** menu opens a window with five topics: getting started, how to review results, what every table column measures, the inspector and spectrogram settings, and the keyboard shortcuts. Each menu item opens its own topic; the list on the left switches between them.
 
 ## Before you start
 
@@ -17,10 +17,10 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) and admitted APE files can al
 ## Analyze files by drag and drop
 
 1. Open FlacCompagnon.
-2. Drop a folder or audio files on the large central area.
+2. Drop a folder or audio files on the large central area, or click it to choose a folder.
 3. The list shows the files and their findings, including the integrated LUFS for each track, when the analysis finishes. If the import fails, the reason stays visible and earlier results stay in the list.
 
-While the files are analyzed, the window shows what is happening instead of a bare bar: the folder, the time left and when the batch should finish (estimated from the data read so far, after about 10 seconds), the files done, the speed, the elapsed time and the playing time already checked. **Stages** lists the folder scan, any unchanged files reused from earlier results, and each file a worker is on with its current step: reading and fingerprinting, opening, decoding and measuring, or the transcoding search. **Verdicts so far** counts the verdicts as files finish and names the latest files that need a look. **Live log** has one line per finished file with its format, the time it took and its verdict; **Copy log** puts the whole log on the clipboard. The usual table replaces this screen when the analysis ends.
+While the files are analyzed, the window shows what is happening instead of a bare bar: the folder, the time left and when the batch should finish (estimated from the data read so far, after about 10 seconds), the files done, the speed, the elapsed time and the playing time already checked. **Stages** lists the folder scan, any unchanged files reused from earlier results, and each file a worker is on with its current step: reading and fingerprinting, opening, decoding and measuring, or the transcoding search. **To review** lists the latest files with findings as they finish. **Incomplete checks** counts files by check when a result is missing. **Live log** has one line per finished file with its format, duration of analysis and findings; **Copy log** puts the whole log on the clipboard. The usual table replaces this screen when the analysis ends.
 
 The **Add titles…** button also opens a folder picker. Use it when you prefer a file dialog to drag and drop.
 
@@ -28,7 +28,7 @@ Select **Cancel** to stop a scan, even while the app is listing files. Any track
 
 Each row represents one track. Visible columns can show the format, sample rate, bit depth, a detection and level measurements. A result calls attention to a measured property; it does not replace listening. **Folder** and **Path** show where each track lives, which helps when the list gathers several folders; hover either one for the full folder. To move a column, hold its header for a moment and drag it left or right; right-click the header row to show or hide columns.
 
-**Verdict** gives one answer per file: **OK** (no authenticity or integrity problem found), **OK in a double ring** (also fine, with a mastering note worth a glance: a peak above 0 dBTP, a possible click, a narrow or phase-shifted stereo image — common on commercial releases and no sign of a fake — or a Hi-Res rate the transcoding search has no tables for), **Doubtful** (nothing proven wrong, but the inspector asks you to check the track — for example identical stereo channels, a wrong extension, clipping or a possible dropout — or a check gave no result), **Fake** (upscaled, upsampled or transcoded), **Damaged** (the audio does not match the FLAC MD5 signature) or **Unreadable** (the file could not be analyzed). Each level has its own colour, icon and word. Hover a verdict for the reason; an unreadable file keeps its verdict beside the error message; the strip at the top of the footer explains each level and counts the files that have it. Sorting by Verdict lists the files that need attention first. The verdict adds no measurement of its own: it summarizes the detections in the other columns.
+**To review** shows tracks with findings or an analysis error. **Checks without results** shows tracks for which a check gave no result. With both filters enabled, the table shows tracks that match either filter. Hover **Checks** for details. **MD5** shows **✓ OK** when the FLAC signature matches. Enable the optional **Signal** column to open the inspector on reported clipping, clicks or dropouts.
 
 > **On-screen cue:** use the small magnifier on a row to reveal the file in Finder or Explorer. The nearby play button starts that track.
 
@@ -40,11 +40,11 @@ To understand a column, open its article in [Analyses](index.md). Every article 
 
 ### Inspect a track
 
-After an album scan, the verdict and measurements for the first available track appear above the table. The spectrogram appears as soon as it is ready. Click another row to preview that track. A JSON report shows its results immediately and waits for you to open the inspector before decoding audio.
+After an album scan, the findings and measurements for the first available track appear above the table. The spectrogram appears as soon as it is ready. Click another row to preview that track. A JSON report shows its results immediately and waits for you to open the inspector before decoding audio.
 
 Click the spectrogram or **Full analysis**, or double-click a row. Two spaced clicks on the filename still start a rename. The arrows in the inspector follow the current sort and filter. **Back to table** or **Escape** returns to the list.
 
-**Partial analysis** means nothing suspicious was found, but some checks gave no result, so it is not a full all-clear. The verdict lists what is missing. The most common case is a Hi-Res or DSD file: the transcoding search only covers 32, 44.1 and 48 kHz, so it cannot say whether such a file came from an AAC or MP3 source. A report made with only some checks selected, or saved by an older version, is also partial.
+The inspector lists findings and incomplete checks together. For example, a 192 kHz file can have signal measurements even though the AAC/MP3 source check only covers 32, 44.1 and 48 kHz.
 
 While a track opens, the inspector lists each step as it happens: reading and fingerprinting the file (with a bar, the amount read, the disk speed and the time left: on a slow external drive this step alone can take a minute), decoding every sample (with a bar, the time decoded, the speed as a multiple of real time and an estimate of the time left), measuring peaks and clipping, then loading saved views. The preview above the table shows the same step on one line.
 
@@ -52,11 +52,9 @@ Both views show the file quality, alerts and key measurements. **Advanced** adds
 
 Choose **Spectrogram** or **Waveform**. Click a finding to see the relevant view. Some findings describe a whole track. Only timed events have a location. Drag on the graph to zoom, then drag the frame in **Overview** to pan. A click on the playback bar moves the native player without changing its play or pause state. The channel setting changes the graph. Playback follows the configured output.
 
-**Quality** sets how new tracks are drawn. **Normal** (default) waits for the decoded track, then uses an overlapping 4096-point FFT. **Fast** computes the whole-track spectrogram in the same pass that opens the file, with one 2048-point FFT per step and no overlap: the preview fills in from the left with a percentage, and a long Hi-Res track is ready in about half the time. Zooming and other settings still compute their own view. Neither mode changes a verdict or measurement. The choice applies from the next track opened and survives restarts.
+**Spectrograms › Inspector Quality** sets how new tracks are drawn. **Normal** (default) waits for the decoded track, then uses an overlapping 4096-point FFT. **Fast** computes the whole-track spectrogram in the same pass that opens the file, with one 2048-point FFT per step and no overlap: the preview fills in from the left with a percentage, and a long Hi-Res track is ready in about half the time. Zooming and other settings still compute their own view. Neither mode changes a finding or measurement. The choice applies from the next track opened and survives restarts.
 
-**Load** sets whether selecting a row loads its spectrogram. **Automatically** (default) starts as soon as the selection settles. **On click** leaves the preview empty with a **Load spectrogram** button, which saves decoding while you move through a long list; opening **Full analysis** always loads the track.
-
-Both choices are also in the menu bar, under **Spectrograms › Inspector Quality** and **Spectrograms › Inspector Loading**; the menu and the inspector’s switches always show the same choice.
+**Spectrograms › Preview Loading** sets whether selecting a row loads its spectrogram. **Automatically** (default) starts as soon as the selection settles. **On click** leaves the preview empty with a **Load spectrogram** button, which saves decoding while you move through a long list; opening **Full analysis** always loads the track.
 
 **Full screen (F)**, beside the zoom buttons, shows the current spectrogram view with nothing but data: a black background, thin axes in kHz and time with round values, a dB scale and one line of file facts. It keeps the zoom, palette and cutoff line of the view. Press **F** or **Escape** to return to the inspector.
 

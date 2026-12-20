@@ -4,7 +4,7 @@ use crate::AnalysisError;
 use serde::Serialize;
 
 /// Minima, maxima and root mean square on a common time grid.
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Envelope {
     min: Vec<f32>,
     max: Vec<f32>,

@@ -77,12 +77,12 @@ export function TagFields(props: TagFieldsProps) {
       )}
 
       <Button
-        class="btn btn-secondary tag-lookup-btn"
+        class="tag-lookup-btn"
+        icon={<Search aria-hidden="true" strokeWidth={1.7} />}
         type="button"
         onClick={props.onOpenLookup}
         tone="secondary"
       >
-        <Search class="tag-lookup-icon" size={15} strokeWidth={1.7} />
         Search online…
       </Button>
     </div>

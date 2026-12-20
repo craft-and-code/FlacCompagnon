@@ -50,7 +50,7 @@ export function reconcile(stored: StoredPrefs): State {
   for (const col of ALL_COLUMNS) {
     if (!seen.has(col.key)) {
       const anchor = col.initialAfter ? order.indexOf(col.initialAfter) : -1;
-      order.splice(col.initialFirst ? 0 : anchor < 0 ? order.length : anchor + 1, 0, col.key);
+      order.splice(anchor < 0 ? order.length : anchor + 1, 0, col.key);
       if (!col.defaultVisible) hidden.add(col.key);
     }
   }

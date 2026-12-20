@@ -58,13 +58,12 @@ pub(super) fn is_action(id: &str) -> bool {
         .any(|choice| choice.0 == id)
 }
 
-/// PNG export choices (size, colour), then the inspector's own two choices
-/// under a separator, mirroring the switches on its toolbar.
+/// PNG export choices, then the quality and preview loading preferences.
 pub(super) fn build(app: &tauri::App) -> tauri::Result<Submenu<Wry>> {
     let size = choices(app, "Size", "spectrogram://size", SIZES)?;
     let color = choices(app, "Color", "spectrogram://color", COLORS)?;
     let speed = choices(app, "Inspector Quality", "spectrogram://speed", SPEEDS)?;
-    let load = choices(app, "Inspector Loading", "spectrogram://load", LOADS)?;
+    let load = choices(app, "Preview Loading", "spectrogram://load", LOADS)?;
     SubmenuBuilder::new(app.handle(), "Spectrograms")
         .items(&[&size, &color])
         .separator()

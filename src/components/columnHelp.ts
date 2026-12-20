@@ -5,8 +5,8 @@
 import type { ColumnKey } from "./resultColumns";
 
 export const COLUMN_HELP: Record<ColumnKey, string> = {
-  verdict:
-    "One answer per file to “can I trust it?”, folded from the other columns: see Verdicts.",
+  checks: "Checks that were not performed or did not return a result. Hover for details.",
+  signal: "Reported clipping, possible clicks or possible dropouts. Open a finding on the waveform.",
   format: "The real container, read from the file itself. Red when it does not match the extension.",
   quality:
     "A quality badge (Hi-Res, CD, lossy…) from the file’s specifications and any explicit quality tag, compared with the checks that ran.",

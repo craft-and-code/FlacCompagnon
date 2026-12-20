@@ -34,18 +34,19 @@ export function createTableActions({
   guardTagDraft,
   resetSearch,
 }: ShortcutOptions) {
-  const deleteSelected = () => {
-    const paths = selection.selectedPaths;
+  const removeTracks = (paths: string[], clearSelection: boolean) => {
     if (busy() || paths.length === 0) return;
     guardTagDraft(() => {
       if (busy()) return;
-      paths.forEach((path) => playback.stopIfPlaying(path));
+      for (const path of paths) playback.stopIfPlaying(path);
       batch(() => {
+        if (clearSelection) selection.clearSelection();
         analysis.removeFiles(paths);
-        selection.clearSelection();
+        if (!analysis.report) resetSearch();
       });
-    });
+    }, clearSelection);
   };
+  const deleteSelected = () => removeTracks(selection.selectedPaths, true);
   const reset = () => {
     if (busy()) return;
     if (selection.selectedPaths.length > 0) {
@@ -53,22 +54,16 @@ export function createTableActions({
       return;
     }
     playback.stop();
-    analysis.reset();
-    resetSearch();
+    batch(() => {
+      analysis.reset();
+      resetSearch();
+    });
   };
   const deleteRow = (path: string, isSelected: boolean) => {
-    if (busy()) return;
     // If the row is part of a multi-selection, delete all selected rows.
     // Otherwise, delete only this row.
-    if (isSelected && selection.selectedPaths.length > 1) {
-      deleteSelected();
-    } else {
-      guardTagDraft(() => {
-        if (busy()) return;
-        playback.stopIfPlaying(path);
-        analysis.removeFile(path);
-      }, isSelected);
-    }
+    const paths = isSelected && selection.selectedPaths.length > 1 ? selection.selectedPaths : [path];
+    removeTracks(paths, isSelected);
   };
   // DEL (or Backspace on Mac) removes all selected rows.
   useGlobalShortcut(

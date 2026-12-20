@@ -6,6 +6,7 @@
   --app-section-gap: 16px;
   --app-pane-gap: 12px;
   --app-sidebar-width: 272px;
+  --app-main-min-width: 340px;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -13,16 +14,20 @@
   gap: var(--app-section-gap);
 }
 
-/* --- Main row: tag panel (left) + dropzone/results/progress column --- */
+/* --- Main row: table and its two optional side panels --- */
 .main-row {
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: var(--app-pane-gap);
+}
+.main-row > :is(.tag-panel, .convert-panel) {
+  flex: 0 1 auto;
+  width: var(--app-sidebar-width);
+  min-width: 240px;
 }
 .main-col {
   flex: 1;
-  min-width: 0;
+  min-width: var(--app-main-min-width);
   display: flex;
   flex-direction: column;
   gap: 16px;

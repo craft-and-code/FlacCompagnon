@@ -1,5 +1,5 @@
-import { ChevronDown, ChevronUp } from "lucide-solid";
-import { createMemo, createSignal, Show } from "solid-js";
+import type { Finding } from "../inspection/evidence";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type { AlbumLoudness } from "../albumEvidence";
 import type { MutableRef } from "../handles";
 import type { CoverArt, FileAnalysis, TagSet } from "../types";
@@ -63,7 +63,7 @@ export interface ResultsTableProps {
   /// Opens the rename field for `path` — only ever called for the sole
   /// selected row, well after the click that selected it (see
   /// `RENAME_CLICK_GAP_MS`).
-  onInspect: (path: string) => void;
+  onInspect: (path: string, finding?: Finding) => void;
   onStartRename: (path: string) => void;
   onCancelRename: () => void;
   onSubmitRename: (path: string, newStem: string) => void;
@@ -163,14 +163,6 @@ export function ResultsTable(props: ResultsTableProps) {
       ? `${Math.ceil(columnWidths().reduce((total, width) => total + width, 0))}px`
       : undefined,
   );
-  const sortIndicator = (col?: SortColumn) =>
-    col &&
-    props.sort?.column === col &&
-    (props.sort.direction === "asc" ? (
-      <ChevronDown size={12} strokeWidth={2.4} />
-    ) : (
-      <ChevronUp size={12} strokeWidth={2.4} />
-    ));
   const table = (
     // Dropping audio anywhere on this list adds it, the same way the
     // empty-state dropzone this replaces does — see dropZones.ts.
@@ -202,30 +194,16 @@ export function ResultsTable(props: ResultsTableProps) {
           }}
         >
           <tr>
-            {LEAD_HEADERS.map((h) =>
-              h.sort ? (
-                <th>
-                  <button
-                    type="button"
-                    class="th-sort"
-                    onClick={() => props.onSortChange(h.sort as SortColumn)}
-                  >
-                    {h.label}
-                    {sortIndicator(h.sort)}
-                  </button>
-                </th>
-              ) : (
-                <th>{h.label}</th>
-              ),
-            )}
-            {middleColumns().map((col) => (
-              <ColumnHeader
-                col={col}
-                drag={columnDragState}
-                sortIndicator={sortIndicator}
-                onSort={props.onSortChange}
-              />
-            ))}
+            <For each={[...LEAD_HEADERS, ...middleColumns()]}>
+              {(col) => (
+                <ColumnHeader
+                  col={col}
+                  drag={columnDragState}
+                  sort={props.sort}
+                  onSort={props.onSortChange}
+                />
+              )}
+            </For>
             <th />
           </tr>
         </thead>

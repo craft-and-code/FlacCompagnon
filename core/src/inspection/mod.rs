@@ -6,6 +6,7 @@ mod overview;
 mod preview;
 mod progress;
 mod range;
+mod reopen;
 mod revision;
 use crate::analysis::{analyzer::CLIP_THRESHOLD, clipping::ClipState, truepeak::TruePeak};
 use crate::spectrogram::{AnalysisOptions, SignalInfo, Spectrogram};
@@ -18,12 +19,13 @@ pub use progress::{OpenProgress, OpenStage};
 use revision::{unchanged, Revision};
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Exact source identity, dimensions and optional decoded sample cache.
 pub struct Source {
     path: PathBuf,
     decoder: Option<String>,
-    revision: Revision,
+    revision: Arc<Revision>,
     info: SignalInfo,
     pcm: Option<Vec<f32>>,
 }
@@ -134,7 +136,7 @@ impl Source {
                 let source = Self {
                     path: path.into(),
                     decoder: decoder.clone(),
-                    revision: Revision::new(stamp.clone(), digest.sha256.clone()),
+                    revision: Arc::new(Revision::new(stamp.clone(), digest.sha256.clone())),
                     info: signal,
                     pcm,
                 };

@@ -2,7 +2,7 @@
 // log lines, kept apart from Solid so they can be tested directly.
 import { fmtSize } from "../format";
 import type { AnalysisFileDone, AnalysisStage, AnalysisStatus } from "../types";
-import { VERDICT_LABELS, verdictOf } from "../verdict";
+import type { MissingCheck } from "../inspection/coverage";
 
 export const STAGE_LABELS: Record<AnalysisStage, string> = {
   fingerprinting: "Reading and fingerprinting",
@@ -119,27 +119,27 @@ export function scanLines(status: AnalysisStatus, now = new Date()): LogLine[] {
   return lines;
 }
 
-/// One line per finished file: what it is, how long it took, and its verdict.
-export function fileLine(event: AnalysisFileDone, now = new Date()): LogLine {
+/// One line per finished file, including its findings and any incomplete checks.
+export function fileLine(
+  event: AnalysisFileDone,
+  observations: { reasons: string[]; missing: MissingCheck[] },
+  now = new Date(),
+): LogLine {
   const f = event.file;
-  const verdict = verdictOf(f);
-  const kind: LogKind =
-    verdict.level === "unreadable"
-      ? "fail"
-      : verdict.level === "ok" || verdict.level === "notice"
-        ? "done"
-        : verdict.level === "doubtful"
-          ? "note"
-          : "warn";
+  const { reasons, missing } = observations;
+  const kind = f.error ? "fail" : reasons.length ? "warn" : missing.length ? "note" : "done";
   const spec = f.error
     ? ""
     : `${f.format} ${f.declared_bits ? `${f.declared_bits}/` : ""}${(f.sample_rate / 1000).toFixed(1)} · `;
-  const detail = verdict.level === "ok" ? "" : ` — ${verdict.reason}`;
+  const detail = [
+    ...reasons,
+    ...(!f.error && missing.length ? [`Incomplete: ${missing.map(({ label }) => label).join(", ")}`] : []),
+  ];
   return {
     at: clock(now),
     kind,
     file: f.file_name,
-    text: `${spec}${(event.elapsed_ms / 1000).toFixed(1)} s · ${VERDICT_LABELS[verdict.level]}${detail}`,
+    text: `${spec}${(event.elapsed_ms / 1000).toFixed(1)} s · ${detail.join(" · ") || "Analysis complete"}`,
   };
 }
 

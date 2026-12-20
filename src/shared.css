@@ -88,9 +88,34 @@
   background: var(--bg-elev);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  padding: 20px 22px 16px;
+  --modal-inline-padding: 22px;
+  padding: 20px var(--modal-inline-padding) 16px;
   box-shadow: 0 20px 50px var(--shadow);
   align-items: stretch;
+}
+
+.checkbox-popup {
+  max-height: 70vh;
+  overflow-y: auto;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 30px var(--shadow);
+  padding: 6px;
+}
+.checkbox-popup-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.checkbox-popup-row:hover,
+.checkbox-popup-row:focus-within {
+  background: var(--bg-elev2);
 }
 
 .hidden {
