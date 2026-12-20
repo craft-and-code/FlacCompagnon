@@ -132,7 +132,10 @@ impl Source {
                 if let Some(worker) = worker {
                     worker.start(signal);
                 }
-                progress(OpenStage::Decoding { done: 0, total: frames });
+                progress(OpenStage::Decoding {
+                    done: 0,
+                    total: frames,
+                });
                 let source = Self {
                     path: path.into(),
                     decoder: decoder.clone(),

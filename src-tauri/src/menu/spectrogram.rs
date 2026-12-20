@@ -41,7 +41,11 @@ const COLORS: &[(&str, &str, &str)] = &[
 /// How the inspector draws a newly opened track; Normal first, the default.
 const SPEEDS: &[(&str, &str, &str)] = &[
     ("spectrogram_speed_normal", "normal", "Normal (precise)"),
-    ("spectrogram_speed_fast", "fast", "Fast (drawn while decoding)"),
+    (
+        "spectrogram_speed_fast",
+        "fast",
+        "Fast (drawn while decoding)",
+    ),
 ];
 /// Whether selecting a row loads its spectrogram; Automatically first, the default.
 const LOADS: &[(&str, &str, &str)] = &[
