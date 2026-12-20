@@ -3,7 +3,7 @@ import { findings, type Finding, type Track } from "./evidence";
 import { seconds } from "./geometry";
 import type { Translator } from "./model";
 
-export type MissingCheck = { label: string; detail: string };
+export type MissingCheck = { label: string; detail: string; unsupportedRate?: true };
 export const english: Translator = (label) => label;
 
 // The supported codec tables are listed in core/src/transcode/mod.rs.
@@ -32,6 +32,7 @@ export function missingChecks(f: Track, t: Translator): MissingCheck[] {
         rate && !LATTICE_RATES.includes(rate)
           ? {
               label: t("AAC/MP3 · unsupported rate", "AAC/MP3 · fréquence non prise en charge"),
+              unsupportedRate: true,
               detail: t(
                 `The AAC/MP3 source check only covers 32, 44.1 and 48 kHz. This file is ${rate / 1000} kHz.`,
                 `La recherche de source AAC/MP3 couvre 32, 44,1 et 48 kHz. Ce fichier est à ${rate / 1000} kHz.`,

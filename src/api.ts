@@ -17,10 +17,10 @@ import type {
   FolderReport,
   InspectionEnvelope,
   InspectionLoudnessPoint,
-  InspectionOverview,
   InspectionTransform,
   LookupCandidate,
   LookupRelease,
+  OpenedInspection,
   PlaybackDevice,
   PlaybackGain,
   PlaybackOutputSettings,
@@ -282,9 +282,14 @@ export const convertFiles = (
     copyOthers,
   });
 
-/** With `fast`, the whole-track spectrogram streams to `preview` while decoding. */
-export const openInspection = <T>(id: number, path: string, fast: boolean, preview: Channel<T>) =>
-  invoke<InspectionOverview>("open_inspection", { id, path, fast, preview });
+/** With `fast`, stream a spectrogram during decoding if there are no saved views. */
+export const openInspection = <T>(
+  id: number,
+  path: string,
+  prefix: string,
+  fast: boolean,
+  preview: Channel<T>,
+) => invoke<OpenedInspection>("open_inspection", { id, path, prefix, fast, preview });
 export const closeInspection = (id: number) => invoke<void>("close_inspection", { id });
 export const inspectionSpectrum = (id: number, request: InspectionTransform) =>
   invoke<ArrayBuffer>("inspection_spectrum", { id, request });
@@ -292,8 +297,8 @@ export const inspectionWaveform = (id: number, start: number, end: number, chann
   invoke<InspectionEnvelope[]>("inspection_waveform", { id, start, end, channel, split });
 export const inspectionLoudness = (id: number) =>
   invoke<InspectionLoudnessPoint[]>("inspection_loudness", { id });
-export const inspectionVersions = (id: number, prefix: string) =>
-  invoke<string[]>("inspection_versions", { id, prefix });
+export const inspectionThumbnail = (path: string) =>
+  invoke<ArrayBuffer>("inspection_thumbnail", { path });
 export const inspectionImage = (id: number, prefix: string, name: string) =>
   invoke<ArrayBuffer>("inspection_image", { id, prefix, name });
 export const saveInspection = (id: number, stem: string, bytes: ArrayBuffer) =>

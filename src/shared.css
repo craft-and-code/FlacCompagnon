@@ -122,6 +122,13 @@
   display: none !important;
 }
 
+/* Artwork and conversion use the same full-width slot in the sidebars. */
+.sidebar-media-frame {
+  width: 100%;
+  aspect-ratio: 1;
+  max-block-size: 320px;
+}
+
 /* A pressed toggle in a group of Phémios buttons (the inspector's graph and
    tool pickers, the tag panel's View/Edit switch): accent outline and tint,
    so the active choice reads without relying on a fill colour alone.

@@ -9,6 +9,7 @@ export interface IconButtonProps {
   onMouseDown?: JSX.EventHandler<HTMLButtonElement, MouseEvent>;
   variant?: "neutral" | "close" | "danger" | "danger-persistent";
   disabled?: boolean;
+  pressed?: boolean;
   class?: string;
 }
 
@@ -21,6 +22,7 @@ export function IconButton(props: IconButtonProps) {
       size="compact"
       tone={props.variant}
       disabled={props.disabled}
+      aria-pressed={props.pressed}
       class={`icon-btn ${props.class ?? ""}`}
       onMouseDown={(event) => props.onMouseDown?.(event)}
       onClick={(event) => props.onClick(event)}

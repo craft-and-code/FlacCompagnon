@@ -76,7 +76,7 @@ pub fn run() {
             commands::inspection::inspection_spectrum,
             commands::inspection::inspection_waveform,
             commands::inspection::inspection_loudness,
-            commands::inspection::images::inspection_versions,
+            commands::inspection::images::inspection_thumbnail,
             commands::inspection::images::inspection_image,
             commands::inspection::images::save_inspection,
             commands::report::save_report_csv,

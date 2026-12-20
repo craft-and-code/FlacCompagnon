@@ -23,6 +23,10 @@ export interface InspectionOverview {
   overview: InspectionEnvelope;
   peaks: InspectionPeaks;
 }
+export interface OpenedInspection extends InspectionOverview {
+  savedViews: string[] | null;
+  fastPreview: boolean;
+}
 export type InspectionTransform = import("./inspection/model").AnalysisRequest;
 
 export interface Detections {

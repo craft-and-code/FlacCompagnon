@@ -136,7 +136,7 @@ export function CoverArt(props: CoverArtProps) {
     <div class="tag-cover">
       {/* The drop target is this square alone, not the info band below it —
               see dropZones.ts. */}
-      <div class="tag-cover-frame" {...dropZone("cover")}>
+      <div class="tag-cover-frame sidebar-media-frame" {...dropZone("cover")}>
         {cover() && url() ? (
           <button
             class="tag-cover-preview"

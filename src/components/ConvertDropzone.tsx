@@ -27,7 +27,7 @@ export interface ConvertDropzoneProps {
 }
 export function ConvertDropzone(props: ConvertDropzoneProps) {
   const frameClass = createMemo(() =>
-    props.dragOver ? "convert-drop-frame drag-over" : "convert-drop-frame",
+    props.dragOver ? "convert-drop-frame sidebar-media-frame drag-over" : "convert-drop-frame sidebar-media-frame",
   );
   return (
     <div class={frameClass()} {...dropZone("convert")}>

@@ -1,6 +1,6 @@
 import { Button } from "@phemios/ui";
 import { Maximize2 } from "lucide-solid";
-import { createEffect, createSignal, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, Show } from "solid-js";
 import { fmtDuration } from "../format";
 import type { useTrackInspection } from "../components/useTrackInspection";
 import { usePlotWidth } from "./usePlotWidth";
@@ -12,6 +12,8 @@ import type { GrowingPreview } from "./previewStream";
 import { FAST_FFT, spectrogramSpeed } from "./spectrogramPrefs";
 import { hz } from "./geometry";
 import { canvasFrame, drawSpectrum } from "./plot";
+import { SavedImage } from "./SavedView";
+import type { Version } from "./versions";
 
 import "./TrackPreview.css";
 
@@ -48,24 +50,37 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
                     aria-label={"Inspect spectrogram for " + file.file_name}
                   >
                     <Show
-                      when={inspection.audio()?.session()}
+                      when={inspection.audio()?.savedPreview()}
                       keyed
                       fallback={
                         <Show
-                          when={!inspection.audio()?.error() && inspection.audio()?.growing()}
-                          fallback={<span role="status">{status()}</span>}
+                          when={inspection.audio()?.session()}
+                          keyed
+                          fallback={
+                            <Show
+                              when={!inspection.audio()?.error() && inspection.audio()?.growing()}
+                              fallback={<span role="status">{status()}</span>}
+                            >
+                              {(growing) => (
+                                <GrowingSpectrum preview={growing()} cutoff={file.cutoff_hz} />
+                              )}
+                            </Show>
+                          }
                         >
-                          {(growing) => (
-                            <GrowingSpectrum preview={growing()} cutoff={file.cutoff_hz} />
+                          {(session) => (
+                            <SpectrumThumbnail
+                              session={session}
+                              cutoff={file.cutoff_hz}
+                              preview={inspection.audio()?.growing}
+                            />
                           )}
                         </Show>
                       }
                     >
-                      {(session) => (
-                        <SpectrumThumbnail
-                          session={session}
-                          cutoff={file.cutoff_hz}
-                          preview={inspection.audio()?.growing}
+                      {(saved) => (
+                        <SavedSpectrum
+                          version={saved}
+                          onError={() => inspection.audio()?.inspectSignal()}
                         />
                       )}
                     </Show>
@@ -109,16 +124,22 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
 
 type Preview = () => GrowingPreview | undefined;
 
+function SavedSpectrum(props: { version: Version; onError: () => void }) {
+  return (
+    <>
+      <SavedImage version={props.version} onError={props.onError} />
+      <span class="track-preview-caption">Saved spectrogram</span>
+    </>
+  );
+}
+
 function SpectrumThumbnail(props: { session: Session; cutoff: number | null; preview?: Preview }) {
   const stored = props.session.versions.find((v) => !v.view || v.view.options.graph === "spectrum");
   const [broken, setBroken] = createSignal(false);
   if (stored) {
-    const url = URL.createObjectURL(stored.image);
-    onCleanup(() => URL.revokeObjectURL(url));
     return (
       <Show when={!broken()} fallback={<LiveSpectrum {...props} />}>
-        <img src={url} alt={stored.name} onError={() => setBroken(true)} />
-        <span class="track-preview-caption">Saved spectrogram</span>
+        <SavedSpectrum version={stored} onError={() => setBroken(true)} />
       </Show>
     );
   }

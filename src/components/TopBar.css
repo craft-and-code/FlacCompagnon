@@ -147,6 +147,10 @@
   border-radius: var(--radius-md);
 }
 
+.topbar-toolbtn[aria-pressed="true"]:disabled {
+  color: var(--accent);
+}
+
 /* Presence checks and clearing the list each form their own action group. */
 .topbar-gap {
   width: 10px;

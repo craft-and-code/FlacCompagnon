@@ -39,6 +39,7 @@ function volumeIcon(pct: number, muted: boolean) {
 }
 
 export function PlaybackSeekBar(props: PlaybackSeekBarProps) {
+  const displayedVolume = () => props.volumeDisabled ? 1 : props.muted ? 0 : props.volume;
   const [showRemaining, setShowRemaining] = createSignal(storedShowRemaining());
   createEffect(() => {
     const value = showRemaining();
@@ -202,14 +203,15 @@ export function PlaybackSeekBar(props: PlaybackSeekBarProps) {
           min="0"
           max="1"
           step="0.01"
-          value={props.volumeDisabled ? 1 : props.volume}
+          value={displayedVolume()}
           disabled={props.volumeDisabled}
           title={props.volumeDisabled ? "Volume is controlled by the audio device" : undefined}
           aria-label="Volume"
-          aria-valuetext={`${Math.round((props.volumeDisabled ? 1 : props.volume) * 100)}%`}
+          aria-valuetext={`${Math.round(displayedVolume() * 100)}%`}
           onInput={(event) => {
+            const value = Number(event.currentTarget.value);
             if (props.muted) props.onToggleMute();
-            props.onVolumeChange(Number(event.currentTarget.value));
+            props.onVolumeChange(value);
           }}
         />
       </div>

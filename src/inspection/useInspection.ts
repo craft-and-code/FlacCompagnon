@@ -9,7 +9,7 @@ import type { OpenStep } from "./openingSteps";
 import { previewStream } from "./previewStream";
 import { FAST_FFT, spectrogramLoad, spectrogramSpeed } from "./spectrogramPrefs";
 import { useNativeListen, type Playback } from "./useNativeListen";
-import { prefix, readVersion, type Version } from "./versions";
+import { base, prefix, readVersion, type Version } from "./versions";
 
 /** The report remains available even if a moved track can no longer be decoded. */
 export function useInspection(
@@ -20,6 +20,7 @@ export function useInspection(
   opening: { expanded: () => boolean; readyToPreview: () => boolean },
 ) {
   const [session, setSession] = createSignal<Session>();
+  const [savedPreview, setSavedPreview] = createSignal<Version>();
   const [error, setError] = createSignal("");
   const id = crypto.getRandomValues(new Uint32Array(1))[0];
   const [fast, setFast] = createSignal(false);
@@ -40,18 +41,19 @@ export function useInspection(
     }
     return true;
   }
-  async function load(fast: boolean) {
+  async function load(fast: boolean, startLive: boolean) {
     const previewKey = `fast:${track.path}`;
     const cached = fast ? spectra.get(previewKey) : undefined;
-    let info = await api.openInspection(id, track.path, fast && !cached, stream.channel);
+    const stem = prefix(track.file_name);
+    let info = await api.openInspection(id, track.path, stem, fast && !cached, stream.channel);
     if (!accepted(info)) return;
     // The path only suggests a cache hit. The newly verified bytes decide whether to reuse it.
-    if (cached && info.digest !== cached.digest) {
-      info = await api.openInspection(id, track.path, true, stream.channel);
+    if (cached && info.digest !== cached.digest && !info.savedViews?.length) {
+      info = await api.openInspection(id, track.path, stem, true, stream.channel);
       if (!accepted(info)) return;
     }
     const reused = cached?.digest === info.digest ? cached.spectrum : undefined;
-    if (fast && !reused) {
+    if (info.fastPreview) {
       stream.opened();
       const digest = info.digest;
       void stream.complete.then(
@@ -68,28 +70,25 @@ export function useInspection(
       crc: info.crc,
       bits: track.declared_bits,
     };
-    const stem = prefix(audio.name);
     const versions: Version[] = [];
-    setViews({ stage: "views", done: 0, total: 0 });
-    try {
-      const names = await api.inspectionVersions(id, stem);
-      for (const [index, name] of names.entries()) {
-        if (closed) return;
-        setViews({ stage: "views", done: index, total: names.length });
-        try {
-          const bytes = await api.inspectionImage(id, stem, name);
-          const version = await readVersion(new File([bytes], name, { type: "image/png" }), audio);
-          if (version) versions.push(version);
-        } catch {
-          if (!closed) setError("A saved image could not be opened.");
-        }
-      }
-    } catch {
+    if (info.savedViews === null) {
       setError("Saved views are unavailable. Check access to spectrograms/.");
+    }
+    const names = info.savedViews ?? [];
+    for (const [index, name] of names.entries()) {
+      if (closed) return;
+      setViews({ stage: "views", done: index, total: names.length });
+      try {
+        const bytes = await api.inspectionImage(id, stem, name);
+        const version = await readVersion(new File([bytes], name, { type: "image/png" }), audio);
+        if (version) versions.push(version);
+      } catch {
+        if (!closed) setError("A saved image could not be opened.");
+      }
     }
     if (closed) return;
     // The Fast preview already holds the whole-track view the first plot asks for.
-    const seed: Parameters<typeof nativeSignalSource>[3] = fast
+    const seed: Parameters<typeof nativeSignalSource>[3] = reused || info.fastPreview
       ? {
           request: { start: 0, end: info.duration, fft: FAST_FFT, window: "Hann", channel: "mix" },
           result: reused ? Promise.resolve(reused) : stream.complete,
@@ -101,6 +100,7 @@ export function useInspection(
       versions,
       persistent: true,
       native: true,
+      startLive,
       get current() {
         return drafts.get(audio.digest);
       },
@@ -119,15 +119,34 @@ export function useInspection(
     });
   }
   const [started, setStarted] = createSignal(false);
-  function start() {
-    if (started() || closed) return;
+  let decoding = false;
+  function openSignal(startLive: boolean) {
+    if (decoding || closed) return;
+    decoding = true;
+    setSavedPreview(undefined);
     // A selected preview may have been waiting for a click while the menu changed.
     const useFast = untrack(spectrogramSpeed) === "fast";
     setFast(useFast);
     setSince(performance.now());
     setStarted(true);
-    void load(useFast).catch((e) => {
+    void load(useFast, startLive).catch((e) => {
       if (!closed) setError(String(e));
+    });
+  }
+  const inspectSignal = () => openSignal(true);
+
+  function start() {
+    if (started() || closed) return;
+    setStarted(true);
+    // Batch PNGs have no editable state. They can be displayed by filename
+    // without hashing or decoding the audio behind the report.
+    void api.inspectionThumbnail(track.path).catch(() => undefined).then((bytes) => {
+      if (closed || decoding) return;
+      if (!bytes?.byteLength) return openSignal(false);
+      setSavedPreview({
+        name: base(track.file_name) + ".png",
+        image: new Blob([bytes], { type: "image/png" }),
+      });
     });
   }
   createEffect(() => {
@@ -139,7 +158,7 @@ export function useInspection(
   });
   onCleanup(() => {
     closed = true;
-    if (started()) void api.closeInspection(id).catch(() => {});
+    if (decoding) void api.closeInspection(id).catch(() => {});
   });
-  return { session, error, start, started, growing: stream.growing, step, since, fast };
+  return { session, error, start, started, savedPreview, inspectSignal, growing: stream.growing, step, since, fast };
 }

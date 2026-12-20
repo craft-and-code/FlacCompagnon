@@ -8,6 +8,7 @@ import { useLanguage } from "./translation";
 import { capture } from "./capture";
 import { embed, readVersion, versionName, type Version } from "./versions";
 import type { Driver } from "./driver";
+import { SavedView } from "./SavedView";
 import "./AudioPanel.css";
 
 export type Session = {
@@ -18,6 +19,7 @@ export type Session = {
   store: (versions: Version[], stem: string, image: Blob, view: Snapshot) => Promise<Version>;
   versions: Version[];
   current?: Snapshot;
+  startLive?: boolean;
   /** Transform length of the first view; set when a Fast preview is ready for it. */
   fft?: Snapshot["options"]["fft"];
 };
@@ -27,7 +29,7 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
     session = props.session,
     audio = session.source;
   const [versions, setVersions] = createSignal(session.versions);
-  const cached = session.current || props.findingRequest ? undefined : versions()[0];
+  const cached = session.startLive || session.current || props.findingRequest ? undefined : versions()[0];
   const [view, setView] = createSignal<Snapshot>(
     session.current ?? cached?.view ?? initialView(audio.buffer, session.fft),
   );
@@ -197,20 +199,14 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
         }
       >
         {(version) => (
-          <div class="reader-preview">
-            <p>
-              {version.view
-                ? t("Saved view · verified audio", "Vue enregistrée · fichier audio vérifié")
-                : t(
-                    "Existing PNG without a verifiable fingerprint.",
-                    "PNG existant sans empreinte vérifiable.",
-                  )}
-            </p>
-            <img src={url(version.image)} alt={version.name} />
-            <Button onClick={() => resume(version)}>
-              {t("Inspect the signal", "Examiner le signal")}
-            </Button>
-          </div>
+          <SavedView
+            version={version}
+            inspect={() => resume(version)}
+            onError={() => {
+              resume();
+              status(t("Cannot display this image.", "Impossible d’afficher cette image."));
+            }}
+          />
         )}
       </Show>
     </section>

@@ -57,6 +57,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
           )
         }
         onReset={props.app.menuActions().reset}
+        convertOpen={props.app.convert.open}
         onOpenConvert={props.app.convert.togglePanel}
         onRefreshPresence={() => void props.app.presence.refresh()}
         checkingPresence={props.app.presence.checking}

@@ -13,6 +13,7 @@ import { AudioPanel } from "./AudioPanel";
 import type { FindingRequest } from "./Inspector";
 import { OpeningStatus } from "./OpeningStatus";
 import type { useInspection } from "./useInspection";
+import { SavedView } from "./SavedView";
 import "./inspection.css";
 import "./TrackInspector.css";
 
@@ -179,7 +180,10 @@ function TrackBody(props: Context & {
 }
 
 function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useInspection>; findingRequest?: FindingRequest }) {
-  const { session, error } = props.audio;
+  const { session, error, savedPreview, inspectSignal } = props.audio;
+  createEffect(() => {
+    if (props.findingRequest) inspectSignal();
+  });
   return (
     <>
       <Show when={error()}>
@@ -189,13 +193,21 @@ function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useI
         when={session()}
         keyed
         fallback={
-          <Show when={!error()}>
-            <OpeningStatus
-              step={props.audio.step()}
-              since={props.audio.since()}
-              track={props.track}
-              fast={props.audio.fast()}
-            />
+          <Show
+            when={savedPreview()}
+            keyed
+            fallback={
+              <Show when={!error()}>
+                <OpeningStatus
+                  step={props.audio.step()}
+                  since={props.audio.since()}
+                  track={props.track}
+                  fast={props.audio.fast()}
+                />
+              </Show>
+            }
+          >
+            {(version) => <SavedView version={version} inspect={inspectSignal} onError={inspectSignal} />}
           </Show>
         }
       >

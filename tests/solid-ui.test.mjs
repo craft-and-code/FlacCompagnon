@@ -4,6 +4,10 @@ import { JSDOM } from "jsdom";
 import { loadSolid } from "./solid-build.mjs";
 
 const pcmTransport = { mode: "pcm", source_rate: 44100, output_rate: 44100 };
+const savedSpectrogramPng = Uint8Array.from(Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf5sAAAAASUVORK5CYII=",
+  "base64",
+)).buffer;
 
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
   url: "http://localhost",
@@ -59,7 +63,7 @@ let conversionResult, jsonExportError, jsonExportGate, convertImportGates;
 let trackTags, tagReadGate, lookupCandidates, lookupRelease, coverExtraction, tagWriteResult;
 let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, spectrogramResult;
 let albumGate, albumResult;
-let inspectionRevisions, streamFastPreview;
+let inspectionRevisions, streamFastPreview, savedInspectionImages, thumbnailRequests;
 let cancelGate, reportGate, renameGate, missingFixtures, missingCheckGate, relocationFixtures;
 let lastSaveOptions;
 let folderDialogs;
@@ -184,8 +188,15 @@ const native = {
         return 42;
       case "playback_waveform":
         return { duration_ms: 180000, peaks: [0.2, 0.6, 0.4], bucket_frames: 2646000, sample_rate: 44100 };
-      case "open_inspection":
-        if (args.fast && streamFastPreview) {
+      case "inspection_thumbnail": {
+        if (thumbnailRequests.has(args.path)) return thumbnailRequests.get(args.path);
+        const name = args.path.split("/").at(-1).replace(/\.[^.]+$/, ".png");
+        return savedInspectionImages.get(name) ?? new ArrayBuffer(0);
+      }
+      case "open_inspection": {
+        const savedViews = [...savedInspectionImages.keys()];
+        const fastPreview = args.fast && savedViews.length === 0;
+        if (fastPreview && streamFastPreview) {
           const height = 2048 / 2 + 1;
           args.preview.onmessage({ sampleRate: 44100, frames: 180 * 44100, width: 1, height });
           args.preview.onmessage(new ArrayBuffer(4 + height * 4));
@@ -193,12 +204,14 @@ const native = {
         }
         return {
           duration: 180, sampleRate: 44100, numberOfChannels: 2,
+          fastPreview, savedViews,
           digest: inspectionRevisions.get(args.path) ?? args.path, crc: "12345678",
           overview: { min: [-1], max: [1], rms: [0.5] },
           peaks: { peak: 0.9, truePeak: 0.95, time: 12, channel: 1, count: 0, clips: [] },
         };
-      case "inspection_versions":
-        return [];
+      }
+      case "inspection_image":
+        return savedInspectionImages.get(args.name);
       case "inspection_spectrum":
         return new Float32Array(args.request.fft / 2 + 1).buffer;
       case "inspection_waveform":
@@ -298,6 +311,8 @@ async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   albumGate = undefined;
   albumResult = undefined;
   inspectionRevisions = new Map();
+  savedInspectionImages = new Map();
+  thumbnailRequests = new Map();
   streamFastPreview = false;
   spectrogramResult = undefined;
   files = actual.fixtureFiles(fileCount);
@@ -365,10 +380,12 @@ test("dropping an album shows findings and a spectrum before any selection", asy
     assert.ok(root.querySelector(".track-inspector"));
     const report = root.querySelector(".track-inspector .inspect-report");
     assert.equal(report.open, false);
-    click(button("AAC/MP3 · unsupported rate"));
-    await tick();
-    assert.equal(report.open, true);
-    assert.equal(document.activeElement.textContent, "Checks without results");
+    const coverage = root.querySelector(".inspect-analysis-status");
+    assert.equal(button("AAC/MP3 · unsupported rate"), undefined);
+    assert.match(coverage.textContent, /AAC\/MP3 · unsupported rate/);
+    assert.match(coverage.title, /This file is 96 kHz/);
+    click(coverage);
+    assert.equal(report.open, false);
     assert.match(report.textContent, /This file is 96 kHz/);
     const clipping = [...root.querySelectorAll(".inspect-analysis-line button")]
       .find((element) => element.textContent.trim() === "Clipping");
@@ -488,6 +505,112 @@ test("revisiting a Fast preview skips streaming unless the verified file changed
       "complete Fast previews do not request the regular transform");
   } finally {
     menu("spectrogram_speed_normal");
+    dispose();
+    await tick();
+  }
+});
+
+test("a saved PNG shows in the table and full analysis without opening the audio", async () => {
+  const dispose = await inspectionFixture();
+  const menu = (payload) => {
+    for (const listener of listeners.get("menu://action") ?? []) listener({ payload });
+  };
+  const transforms = () => calls.filter(([name]) => name === "inspection_spectrum").length;
+  const opened = () => calls.filter(([name]) => name === "open_inspection").length;
+  try {
+    streamFastPreview = true;
+    files[0].path = "/fixture/Track 0.flac";
+    savedInspectionImages.set("Track 0.png", savedSpectrogramPng);
+    menu("spectrogram_speed_fast");
+    await drop(["/fixture"]);
+    await new Promise((resolve) => setTimeout(resolve, 210));
+    assert.ok(root.querySelector('.track-preview img[alt="Track 0.png"]'));
+    assert.equal(opened(), 0);
+
+    click(button("Full analysis"));
+    await tick();
+    assert.ok(root.querySelector('.reader-preview img[alt="Track 0.png"]'));
+    assert.equal(opened(), 0);
+    assert.equal(transforms(), 0);
+
+    click(button("Inspect the signal"));
+    await tick();
+    assert.equal(opened(), 1);
+    assert.equal(transforms(), 1);
+    assert.equal(root.querySelector(".reader-preview"), null);
+  } finally {
+    menu("spectrogram_speed_normal");
+    dispose();
+    await tick();
+  }
+});
+
+test("a saved view whose PNG fails to render falls back to the live spectrum", async () => {
+  const dispose = await inspectionFixture();
+  try {
+    files[0].path = "/fixture/Track 0.flac";
+    thumbnailRequests.set(files[0].path, new ArrayBuffer(0));
+    savedInspectionImages.set("Track 0.png", savedSpectrogramPng);
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    const preview = root.querySelector(".reader-preview img");
+    assert.ok(preview);
+    preview.dispatchEvent(new Event("error"));
+    await tick();
+    assert.equal(root.querySelector(".reader-preview"), null);
+    assert.match(root.querySelector(".reader-audio [role='status']").textContent, /Cannot display this image/);
+    assert.equal(calls.filter(([name]) => name === "inspection_spectrum").length, 1);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("switching tracks ignores late thumbnail reads and errors", async () => {
+  const dispose = await inspectionFixture();
+  const loading = (mode) => {
+    for (const listener of listeners.get("menu://action") ?? []) {
+      listener({ payload: `spectrogram_load_${mode}` });
+    }
+  };
+  const selectTrack = (path) => {
+    const row = [...root.querySelectorAll("tr[data-path]")].find((item) => item.dataset.path === path);
+    click(row?.querySelector(".fname"));
+  };
+  let finishThumbnail;
+  try {
+    thumbnailRequests.set(files[0].path, new Promise((resolve) => { finishThumbnail = resolve; }));
+    files[1].path = "/fixture/Track 1.flac";
+    files[2].path = "/fixture/Track 2.flac";
+    savedInspectionImages.set("Track 1.png", savedSpectrogramPng);
+    savedInspectionImages.set("Track 2.png", savedSpectrogramPng);
+    loading("click");
+    await drop(["/fixture"]);
+    selectTrack(files[0].path);
+    await tick();
+    click(button("Load spectrogram"));
+    assert.ok(calls.some(([name, args]) => name === "inspection_thumbnail" && args.path === files[0].path));
+    selectTrack(files[1].path);
+    await tick();
+    click(button("Load spectrogram"));
+    await tick();
+    const previous = root.querySelector('.track-preview img[alt="Track 1.png"]');
+    assert.ok(previous);
+    finishThumbnail(new ArrayBuffer(0));
+    await tick();
+    assert.equal(root.querySelector('.track-preview img[alt="Track 1.png"]'), previous);
+    selectTrack(files[2].path);
+    await tick();
+    click(button("Load spectrogram"));
+    await tick();
+    previous.dispatchEvent(new Event("error"));
+    await tick();
+    assert.ok(root.querySelector('.track-preview img[alt="Track 2.png"]'));
+    assert.ok(!calls.some(([name]) => name === "open_inspection"));
+  } finally {
+    finishThumbnail?.(new ArrayBuffer(0));
+    loading("auto");
     dispose();
     await tick();
   }
@@ -728,8 +851,15 @@ test("the default playback waveform reuses the seek control and retains its enve
       { requestId: 42, path: files[0].path },
     ]);
 
+    const volume = root.querySelector('input[aria-label="Volume"]');
+    input(volume, "0.6");
     click(button("Mute"));
-    input(root.querySelector('input[aria-label="Volume"]'), "0.35");
+    assert.equal(volume.value, "0");
+    assert.equal(volume.getAttribute("aria-valuetext"), "0%");
+    click(button("Unmute"));
+    assert.equal(volume.value, "0.6");
+    click(button("Mute"));
+    input(volume, "0.35");
     assert.equal(calls.filter(([name]) => name === "set_muted").at(-1)?.[1].muted, false);
     assert.equal(calls.filter(([name]) => name === "set_volume").at(-1)?.[1].volume, 0.35);
   } finally {
@@ -2481,12 +2611,17 @@ test("the side handles resize their own panes and reset to the default width", a
     await drop(["/fixture"]);
     click(root.querySelector("tr[data-path] .fname"));
     await tick();
-    click(button("Convert files…"));
+    const conversion = button("Convert files…");
+    assert.equal(conversion.getAttribute("aria-pressed"), "false");
+    click(conversion);
     await tick();
+    assert.equal(conversion.getAttribute("aria-pressed"), "true");
     const left = root.querySelector('[aria-controls="tag-sidebar"]');
     const right = root.querySelector('[aria-controls="convert-sidebar"]');
     const tags = root.querySelector("#tag-sidebar");
     const convert = root.querySelector("#convert-sidebar");
+    assert.ok(tags.querySelector(".tag-cover-frame.sidebar-media-frame"));
+    assert.ok(convert.querySelector(".convert-drop-frame.sidebar-media-frame"));
     const center = root.querySelector(".main-col");
     assert.equal(tags.nextElementSibling, left);
     assert.equal(left.nextElementSibling, center);
@@ -2513,6 +2648,8 @@ test("the side handles resize their own panes and reset to the default width", a
     assert.equal(convert.style.width, "");
     assert.equal(localStorage.getItem("tagPanelWidth"), null);
     assert.equal(localStorage.getItem("convertPanelWidth"), null);
+    click(root.querySelector(".convert-panel-close"));
+    assert.equal(conversion.getAttribute("aria-pressed"), "false");
   } finally {
     dispose();
     await tick();

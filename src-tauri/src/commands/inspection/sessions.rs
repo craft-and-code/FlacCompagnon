@@ -65,7 +65,6 @@ impl Inspection {
         &self,
         id: u64,
         path: PathBuf,
-        reuse: bool,
     ) -> Result<(Session, Option<Opened>), String> {
         let session = Session {
             id,
@@ -77,15 +76,11 @@ impl Inspection {
         if let Some(old) = state.active.replace(session.clone()) {
             old.cancelled.store(true, Ordering::Relaxed);
         }
-        let cached = if reuse {
-            state
-                .recent
-                .iter()
-                .find(|(path, _)| path == &session.path)
-                .map(|(_, opened)| opened.clone())
-        } else {
-            None
-        };
+        let cached = state
+            .recent
+            .iter()
+            .find(|(path, _)| path == &session.path)
+            .map(|(_, opened)| opened.clone());
         Ok((session, cached))
     }
 

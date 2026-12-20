@@ -34,8 +34,19 @@ const PREVIEW_FFT: usize = 2048;
 /// The least time between two decoding progress messages.
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
+/// Audio overview and existing PNGs in display order. A missing list means discovery failed.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedInspection {
+    #[serde(flatten)]
+    overview: Overview,
+    saved_views: Option<Vec<String>>,
+    fast_preview: bool,
+}
+
 /// Decode and verify a track once. With `fast`, the same pass also computes
-/// the whole-track spectrogram and streams its finished columns to `preview`:
+/// the whole-track spectrogram when there are no saved views, streaming
+/// its finished columns to `preview`:
 /// first `{sampleRate, frames, width, height}` as JSON, then binary messages
 /// of a little-endian `u32` first column followed by `f32` powers. Only
 /// `{ready: true}` confirms the latest attempt, which may have been retried.
@@ -46,17 +57,24 @@ pub async fn open_inspection(
     state: State<'_, Inspection>,
     id: u64,
     path: PathBuf,
+    prefix: String,
     fast: bool,
     preview: Channel,
-) -> Result<Overview, String> {
+) -> Result<OpenedInspection, String> {
     if !is_supported_audio(&path) || !path.is_absolute() {
         return Err("Expected an audio file".into());
     }
-    let (session, cached) = state.begin(id, path, !fast)?;
+    let (session, cached) = state.begin(id, path)?;
     let completion = preview.clone();
-    let opened = spawn_blocking(move || {
-        if let Some(opened) = session.reuse(cached) {
-            return Ok(opened);
+    let (opened, saved_views, fast_preview) = spawn_blocking(move || {
+        let (saved_views, fast_preview) = images::opening_views(&session.path, &prefix, fast);
+        let reused = if fast_preview {
+            None
+        } else {
+            session.reuse(cached)
+        };
+        if let Some(opened) = reused {
+            return Ok((opened, saved_views, false));
         }
         let decoder = spectrogram::requires_dsd_decoder(&session.path)
             .then(crate::ffmpeg::resolve_ffmpeg)
@@ -120,20 +138,24 @@ pub async fn open_inspection(
             let json = serde_json::json!({ "stage": name, "done": done, "total": total });
             let _ = preview.send(InvokeResponseBody::Json(json.to_string()));
         };
-        let preview = fast.then_some((&options, &sink as PreviewSink<'_>));
+        let preview = fast_preview.then_some((&options, &sink as PreviewSink<'_>));
         Source::open_with_preview(&session.path, decoder, preview, &progress, &|| {
             session.stale()
         })
-        .map(|(source, overview, _)| (Arc::new(source), overview))
+        .map(|(source, overview, _)| ((Arc::new(source), overview), saved_views, fast_preview))
     })
     .await
     .map_err(|e| e.to_string())?
     .map_err(|e| e.to_string())?;
     let overview = state.publish(id, opened)?;
-    if fast {
+    if fast_preview {
         let _ = completion.send(InvokeResponseBody::Json(r#"{"ready":true}"#.into()));
     }
-    Ok(overview)
+    Ok(OpenedInspection {
+        overview,
+        saved_views,
+        fast_preview,
+    })
 }
 
 fn selected(channel: &str) -> Result<Option<usize>, String> {

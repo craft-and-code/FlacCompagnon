@@ -78,6 +78,8 @@ export function AnalysisResults(props: {
   const notes = createMemo(() => [...warnings(), ...trackNotes(props.track, t)]);
   const signals = createMemo(() => signalFindings(props.track, t));
   const checks = createMemo(() => (props.track.error ? [] : missingChecks(props.track, t)));
+  const rateCheck = createMemo(() => checks().find((check) => check.unsupportedRate));
+  const otherChecks = createMemo(() => checks().filter((check) => !check.unsupportedRate));
   const canReveal = (finding: Finding) => !!props.onFinding && finding.time != null;
   const reportFindings = () => [
     ...signals().filter((finding) => !canReveal(finding)).map(signalLabel),
@@ -129,10 +131,18 @@ export function AnalysisResults(props: {
                 />
               )}
             </Show>
-            <Show when={checks()[0]}>
+            <Show when={rateCheck()}>
+              {(check) => (
+                <span class="inspect-analysis-status" title={check().detail}>
+                  <CircleHelp aria-hidden="true" />
+                  <span>{check().label}</span>
+                </span>
+              )}
+            </Show>
+            <Show when={otherChecks()[0]}>
               {(first) => (
                 <AnalysisAction
-                  label={withExtraCount(first().label, checks().length)}
+                  label={withExtraCount(first().label, otherChecks().length)}
                   kind="check"
                   reportId={reportId}
                   onClick={() => showDetail(checksHeading)}

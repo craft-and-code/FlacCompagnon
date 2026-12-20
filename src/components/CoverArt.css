@@ -11,24 +11,9 @@
   display: flex;
   flex-direction: column;
 }
-/* Full-bleed artwork: no border/radius/shadow, since it now sits flush
-   against the panel's own edges rather than being an inset "well".
-   `.tag-cover-info` immediately below it forms one continuous block.
-
-   Fixed at `aspect-ratio: 1/1` — a deliberate change from following the
-   cover's own ratio: this frame sits in the exact slot ConvertPanel's own
-   drop target does (`.convert-drop-frame`, ConvertDropzone.css), and the two
-   are meant to always read as the same height, whether or not either panel
-   currently has content. A cover that varies the frame's height with its own
-   ratio would make that height drift file to file too, not just between the
-   two panels — fixed-and-square avoids both at once. See `.tag-cover-img`
-   below for the `object-fit: cover` this trades for it. */
-/* Square up to 320px tall (`100cqi` is the panel's width); a panel dragged
-   wider keeps the frame full width but 320px tall, so the artwork no longer
-   eats the fields below it and sits centred on the frame's background. */
+/* Full-bleed artwork and the info bar below form one continuous block. */
 .tag-cover-frame {
   position: relative;
-  height: min(100cqi, 320px);
   overflow: hidden;
   background: var(--bg-elev2);
   border-bottom: 1px solid var(--border);

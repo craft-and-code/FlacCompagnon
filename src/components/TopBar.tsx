@@ -52,6 +52,7 @@ export interface TopBarProps {
   onGenerateSpectrograms: () => void;
   onReset: () => void;
   /// Opens the conversion panel (right-hand side, mirroring the tag panel).
+  convertOpen: boolean;
   onOpenConvert: () => void;
   /// Re-checks that every listed file is still on disk. Separated from the
   /// buttons around it by a gap: it acts on the *listing* rather than on the
@@ -166,6 +167,7 @@ export function TopBar(props: TopBarProps) {
         icon={<Repeat size={17} strokeWidth={1.7} />}
         title="Convert files…"
         class="topbar-toolbtn"
+        pressed={props.convertOpen}
         disabled={props.busy}
         onClick={props.onOpenConvert}
       />
