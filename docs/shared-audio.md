@@ -78,6 +78,28 @@ outside admission; FC keeps explicit native failures. Ordinary ADTS LC remains
 native with coded duration because its original edit length is absent. Neither
 metadata recognition nor implicit signalling establishes HE-AAC compatibility.
 
+This profile refuses the M4A files that current encoders write by default
+(measured 2026-12-20 with FFmpeg 9.1 and macOS `afconvert`; the files and
+their boxes are described below):
+
+| Encoder | MP4 timing | Error |
+| --- | --- | --- |
+| FFmpeg 9.1 `-c:a aac` | edit of the exact source length from media time 1024; every STTS delta is a full 1024 frames | `AAC requires one explicit full-track edit…` |
+| FFmpeg 9.1 `-c:a aac_at` | edit from 2112; a short STTS delta before the final full one | same |
+| `afconvert -f m4af -d aac` | no `edts`; priming and length only in the `iTunSMPB` tag | `missing AAC MP4 timing header` |
+
+The FFmpeg 9.1 case also reaches this repository's own fixtures: stream-copying
+`native-aac/stereo48.m4a` with FFmpeg 9.1 keeps its packets and its
+48013-frame edit but rewrites STTS as 48 full deltas, and the copy is refused.
+The edit then ends inside the final coded packet, so it is a sample-accurate
+crop in this profile's terms. The profile refuses it on purpose (see the
+`sample_accurate_aac_crop_cannot_be_reported_as_the_original_duration` test)
+instead of reporting the uncropped STTS length. Admitting these files belongs
+in Aède's single-edit reader. It would trim the final packet to the edit's end
+when the movie clock is the PCM clock and that end falls inside the last coded
+packet. `iTunSMPB`-only files would need a separate metadata timing source.
+FlacCompagnon does not loosen the rule locally.
+
 Independent generated AAC references cover mono/44.1 kHz, stereo/48 and 96 kHz,
 short and rounded-clock tracks. Tests check exact frame counts, full analysis,
 native spectral input, truncated tails and cancellation after packet reads.
