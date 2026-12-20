@@ -20,6 +20,17 @@ The same pass feeds the normal analysis, so MD5 verification does not require a 
 
 A mismatch concerns audio integrity. A file can have `MD5 OK` while its file-byte MD5 or CRC changes after retagging, and a file-byte checksum can match while its embedded FLAC signature is absent. FlacCompagnon exposes file fingerprints separately because the questions differ.
 
+## Adding a missing signature
+
+**Tools → Add Missing MD5 Signatures…** writes the signature into FLAC files whose STREAMINFO holds sixteen zero bytes. It is implemented in `flaccompagnon_services::flac_signature::add_missing_md5`, in this order:
+
+1. The file must start with `fLaC` followed by a 34-byte STREAMINFO block (RFC 9639 §8.2); Ogg FLAC and files with a prefix are refused. A file with a non-zero signature is left untouched, even when that signature is wrong: a mismatch is evidence of damage and must stay visible.
+2. The whole file goes through the same validating decoder as the check above, and the digest is computed over the same byte layout (`flaccompagnon_core::decode::compute_flac_md5`). Missing, repeated or truncated frames refuse the file instead of signing it.
+3. If the file's size and modification time are unchanged, the 16 bytes at offset 26 are written in place and flushed to disk. Nothing else in the file moves, so tags, padding and the file size stay as they were.
+4. The file is verified again against the new signature. If that fails, the zeros are written back and the file is reported as not signed.
+
+The tests compare the written signature with an MD5 computed independently from the encoded integer samples, read it back with a second FLAC decoder (claxon), and check that signed, damaged, foreign and cancelled files keep every other byte.
+
 ## Limits and tests
 
 The check applies only to FLAC. It authenticates neither the recording history nor losslessness: a perfectly intact FLAC can still contain a lossy transcode, an upsampled source or deliberately clipped material.
@@ -27,6 +38,7 @@ The check applies only to FLAC. It authenticates neither the recording history n
 ```sh
 cargo test -p flaccompagnon-core decode::flac
 cargo test -p flaccompagnon-core flac_md5
+cargo test -p flaccompagnon-services flac_signature
 ```
 
 For a manual independent comparison, run the reference FLAC verifier against a test file and compare its result with the app:

@@ -265,6 +265,15 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         onCancel={props.app.renumberTracks.cancel}
       />
 
+      <ConfirmDialog
+        open={props.app.analysis.md5Signing.count > 0}
+        title="Add MD5 signatures?"
+        message={`Writes the missing MD5 signature into ${props.app.analysis.md5Signing.count} FLAC ${props.app.analysis.md5Signing.count === 1 ? "file" : "files"}, after decoding each one completely. Only those 16 bytes change: the audio and tags stay as they are. Damaged files are skipped.`}
+        confirmLabel="Add Signatures"
+        onConfirm={() => void props.app.analysis.md5Signing.confirm()}
+        onCancel={props.app.analysis.md5Signing.cancel}
+      />
+
       <Show when={inspection.path()}>
         <DeferredPanel>
           <TrackInspector

@@ -28,3 +28,5 @@ libc = "0.2"
 
 [dev-dependencies]
 claxon = "0.4"
+# Independent ground truth for the MD5 the FLAC signature tests expect.
+md-5 = "0.10"

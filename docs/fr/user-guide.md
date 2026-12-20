@@ -62,6 +62,18 @@ La colonne **Album LUFS** affiche la mesure sur chacune des pistes qu’elle cou
 
 Vous pouvez sélectionner des pistes et consulter leurs tags pendant la mesure. **Cancel album measurement** conserve les albums déjà mesurés pendant cette opération. Utilisez **Save…** ou **File → Export → JSON** pour garder les mesures dans le rapport.
 
+### Ajouter une signature MD5 FLAC manquante
+
+Certains encodeurs laissent la signature MD5 FLAC vide : la colonne **MD5** indique alors **No signature** et le fichier ne pourra pas être vérifié plus tard. Choisissez **Tools → Add Missing MD5 Signatures…** pour l’écrire. Une sélection limite la commande aux pistes choisies ; sans sélection, elle traite tous les FLAC de la liste sans signature. Une confirmation indique d’abord le nombre de fichiers.
+
+Chaque fichier est entièrement décodé avant toute écriture. Un fichier endommagé ou incomplet est ignoré et cité dans le bilan, et un fichier qui possède déjà une signature la conserve, même fausse, car une discordance est un indice. Seuls les 16 octets de la signature changent : l’audio, les tags et la taille du fichier restent identiques. FlacCompagnon vérifie ensuite le fichier avec sa nouvelle signature et l’analyse de nouveau ; la colonne **MD5** affiche alors **OK**. Si cette vérification échoue, la signature vide est rétablie. L’annulation est possible entre deux fichiers et pendant un fichier ; un fichier annulé reste inchangé.
+
+### Rechercher les mises à jour
+
+Choisissez **Tools → Check for Updates…** pour demander à GitHub la dernière version publiée. La fenêtre indique votre version, la dernière et ses notes de version. **Download** enregistre l’installateur adapté à votre ordinateur dans le dossier Téléchargements et le contrôle avec la somme SHA-256 publiée par GitHub ; un fichier dont la somme ne correspond pas est supprimé. **Open Installer** ouvre ensuite l’image disque sous macOS ou lance le programme d’installation sous Windows ; sous Linux, il affiche le fichier téléchargé. Quittez FlacCompagnon avant d’installer. Rien n’est installé sans votre action. Si aucun installateur ne correspond à votre ordinateur (un Mac Intel, par exemple), **Release Page** ouvre la publication dans le navigateur.
+
+Cochez **Check when FlacCompagnon starts** dans la même fenêtre pour vérifier une fois par lancement ; la fenêtre ne s’ouvre alors que si une version plus récente existe. La case reste décochée tant que vous ne la cochez pas. La vérification envoie à GitHub une requête web ordinaire avec le nom et la version de l’application, et rien sur vos fichiers.
+
 ## Modifier les tags et les images
 
 Sélectionnez une ou plusieurs pistes dans la liste. Le volet **Tags** apparaît à gauche. **Renumber** met à jour le numéro et le nombre total de pistes pour les lignes sélectionnées et visibles, dans l’ordre du tri affiché. Si les résultats, la sélection ou l’ordre changent avant la confirmation, vérifiez la liste et ouvrez de nouveau **Renumber**. Si la mise à jour d’un fichier échoue, l’opération se poursuit et le bilan indique la première erreur.

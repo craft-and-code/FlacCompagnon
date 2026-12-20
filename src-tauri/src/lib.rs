@@ -45,6 +45,7 @@ mod media_controls;
 mod menu;
 mod playback;
 mod spectrogram;
+mod updates;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -84,12 +85,17 @@ pub fn run() {
             commands::files::relocate_paths,
             commands::files::reveal_in_folder,
             commands::files::open_folder,
+            commands::signature::add_flac_md5,
             commands::rename::rename_file,
             commands::tags::read_tags_batch,
             commands::tags::write_tags_batch,
             commands::tags::read_cover_image,
             commands::tags::extract_cover_art,
             commands::tags::list_addable_tags,
+            commands::lookup::check_for_updates,
+            commands::lookup::download_update,
+            commands::lookup::open_update_installer,
+            commands::lookup::open_release_page,
             commands::lookup::lookup_musicbrainz,
             commands::lookup::lookup_musicbrainz_detail,
             commands::lookup::lookup_discogs,

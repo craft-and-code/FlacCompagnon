@@ -20,7 +20,7 @@ const MAX_JSON_BYTES: usize = 4 * 1024 * 1024;
 
 /// MusicBrainz's usage policy requires a descriptive User-Agent with a way to
 /// reach the developer; Discogs asks for the same courtesy.
-pub(super) fn user_agent() -> String {
+pub(crate) fn user_agent() -> String {
     format!(
         "FlacCompagnon/{} (+https://github.com/craft-and-code/FlacCompagnon)",
         env!("CARGO_PKG_VERSION")
@@ -42,7 +42,7 @@ pub(super) fn http_client() -> Result<reqwest::Client, String> {
 /// Turn a provider's response into parsed JSON, or an error message naming
 /// the provider — the "make sure it actually succeeded, then parse it" step
 /// every search/detail call repeats, whichever provider it talks to.
-pub(super) async fn parse_json_response(
+pub(crate) async fn parse_json_response(
     resp: reqwest::Response,
     provider: &str,
 ) -> Result<serde_json::Value, String> {

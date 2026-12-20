@@ -3,23 +3,18 @@ import { batch, createMemo, createSignal } from "solid-js";
 import { removeRowsKeepingAlbumEvidence, repointAlbumEvidencePaths } from "../albumEvidence";
 import * as api from "../api";
 import { baseName } from "../format";
-import type {
-  FolderReport,
-  Progress,
-  ProgressTask,
-  Relocation,
-  SpectrogramColor,
-  SpectrogramSize,
-} from "../types";
+import type { FolderReport, Progress, ProgressTask, Relocation } from "../types";
 import { filesInDisplayOrder, mergeAnalysisReport } from "./analysisReport";
 import { useAlbumMeasurement } from "./useAlbumMeasurement";
+import { useMd5Signing } from "./useMd5Signing";
+import { useSpectrogramGeneration } from "./useSpectrogramGeneration";
 import { useBatchCancellation } from "./useBatchCancellation";
 export interface UseAnalysisArgs {
   onToast: (msg: string, kind?: "info" | "error") => void;
   onFilesChanged: (present: Set<string>) => void;
   onFilesRefreshed: (paths: string[]) => void;
 }
-type Task = ProgressTask | "album" | "report";
+type Task = ProgressTask | "album" | "report" | "signature";
 
 export function useAnalysis(props: UseAnalysisArgs) {
   const [report, setReport] = createSignal<FolderReport | null>(null);
@@ -33,11 +28,6 @@ export function useAnalysis(props: UseAnalysisArgs) {
   );
   const [progressLabel, setProgressLabel] = createSignal("Working…");
   const [progressPercent, setProgressPercent] = createSignal<number | null>(0);
-  const [spectrogramReport, setSpectrogramReport] = createSignal<{
-    message: string;
-    errors: string[];
-    directories: string[];
-  } | null>(null);
   const [reportLoadVersion, setReportLoadVersion] = createSignal(0);
   const [reportPath, setReportPath] = createSignal<string | null>(null);
   // Appending audio clears reportPath, but previously imported paths still
@@ -67,7 +57,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
   const startTask = (kind: Task, label: string) =>
     batch(() => {
       setProgressLabel(label);
-      setProgressPercent(kind === "report" || kind === "album" ? null : 0);
+      setProgressPercent(kind === "analysis" || kind === "spectrogram" ? 0 : null);
       setTask(kind);
     });
   const finishTask = () => settle(() => setTask(null));
@@ -89,7 +79,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     setTargets([]);
     setDisplayOrder([]);
     setReportPath(null);
-    setSpectrogramReport(null);
+    spectrograms.dismiss();
     setImportError(null);
     props.onFilesChanged(new Set());
   };
@@ -129,14 +119,21 @@ export function useAnalysis(props: UseAnalysisArgs) {
       await finishTask();
     }
   };
-  const measureAlbumLoudness = useAlbumMeasurement({
+  const taskOptions = (kind: Task, label: string) => ({
     busy,
     report,
     setReport,
-    start: () => startTask("album", "Preparing album loudness…"),
+    start: () => startTask(kind, label),
     finish: finishTask,
     onProgressLabel: setProgressLabel,
     onToast: props.onToast,
+  });
+  const measureAlbumLoudness = useAlbumMeasurement(
+    taskOptions("album", "Preparing album loudness…"),
+  );
+  const md5Signing = useMd5Signing({
+    ...taskOptions("signature", "Preparing MD5 signatures…"),
+    reanalyze: (paths) => analyze(paths),
   });
   const loadReport = async (path: string) => {
     if (busy()) return;
@@ -176,38 +173,13 @@ export function useAnalysis(props: UseAnalysisArgs) {
     });
     applyReport({ ...current, files }, [...new Set(targets().map(move))], displayOrder().map(move));
   };
-  const generateSpectrograms = async (
-    size: SpectrogramSize = "half",
-    color: SpectrogramColor = "green",
-  ) => {
-    const paths = orderedFiles().map((file) => file.path);
-    if (busy() || paths.length === 0) return;
-    setSpectrogramReport(null);
-    startTask(
-      "spectrogram",
-      size === "full" ? "Rendering full-size spectrograms…" : "Rendering spectrograms…",
-    );
-    try {
-      const s = await api.generateSpectrograms(paths, size, color);
-      const failures = s.failed ? ` (${s.failed} failed)` : "";
-      const message = s.cancelled
-        ? `Spectrograms cancelled — ${s.rendered}/${s.total} rendered${failures}.`
-        : `Rendered ${s.rendered}/${s.total} spectrograms${failures}.`;
-      if (s.errors.length > 0) {
-        setSpectrogramReport({ message, errors: s.errors, directories: s.spectrogram_dirs });
-      } else {
-        props.onToast(message);
-      }
-    } catch (e) {
-      setSpectrogramReport({
-        message: "Spectrogram generation could not finish.",
-        errors: [String(e)],
-        directories: [],
-      });
-    } finally {
-      await finishTask();
-    }
-  };
+  const spectrograms = useSpectrogramGeneration({
+    busy,
+    paths: () => orderedFiles().map((file) => file.path),
+    start: (label) => startTask("spectrogram", label),
+    finish: finishTask,
+    onToast: props.onToast,
+  });
   /// Remove rows in one update so display order and selection follow the same list.
   const removeFiles = (paths: string[]) => {
     const current = report();
@@ -256,7 +228,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
       return cancelling();
     },
     get keepResultsWhileBusy() {
-      return task() === "album" || task() === "spectrogram";
+      return task() === "album" || task() === "spectrogram" || task() === "signature";
     },
     get importError() {
       return importError();
@@ -274,6 +246,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     updateProgress,
     analyze,
     measureAlbumLoudness,
+    md5Signing,
     loadReport,
     get reportLoadVersion() {
       return reportLoadVersion();
@@ -283,11 +256,11 @@ export function useAnalysis(props: UseAnalysisArgs) {
     },
     isImported: (path: string) => imported.has(path),
     relocateFiles,
-    generateSpectrograms,
+    generateSpectrograms: spectrograms.generate,
     get spectrogramReport() {
-      return spectrogramReport();
+      return spectrograms.report;
     },
-    dismissSpectrogramReport: () => setSpectrogramReport(null),
+    dismissSpectrogramReport: spectrograms.dismiss,
     cancelTask,
     removeFile,
     renameFile,

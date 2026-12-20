@@ -31,6 +31,8 @@ const APP_ACTIONS: &[&str] = &[
     "export_json",
     "measure_album_loudness",
     "reset",
+    "add_flac_md5",
+    "check_for_updates",
     "help_overview",
     "help_verdicts",
     "help_columns",
@@ -54,6 +56,14 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
         .text("measure_album_loudness", "Measure Album Loudness")
         .build()?;
     let spectrograms_menu = spectrogram::build(app)?;
+
+    // Actions that change files or reach the network, kept apart from the
+    // read-only analysis so neither is ever one stray click away.
+    let tools_menu = SubmenuBuilder::new(handle, "Tools")
+        .text("add_flac_md5", "Add Missing MD5 Signatures…")
+        .separator()
+        .text("check_for_updates", "Check for Updates…")
+        .build()?;
 
     // Quit lives in the macOS app menu below on that platform (the standard
     // place for it); everywhere else, without that menu, File is where it
@@ -124,6 +134,7 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
         .item(&file_menu)
         .item(&analysis_menu)
         .item(&spectrograms_menu)
+        .item(&tools_menu)
         .item(&edit_menu)
         .item(&help_menu)
         .build()?;

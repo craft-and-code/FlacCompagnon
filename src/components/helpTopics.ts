@@ -42,6 +42,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Save… writes a CSV and a JSON report you can reload later. File › Export writes M3U playlists, CSV or JSON in the table’s order.",
       },
       {
+        term: "Tools",
+        text: "Add Missing MD5 Signatures… writes the FLAC MD5 an encoder left out, after decoding each file completely; existing signatures are never replaced. Check for Updates… asks GitHub for the latest release and can download its installer, checked against GitHub’s checksum.",
+      },
+      {
         term: "More",
         text: "The docs folder of the project has one article per measurement with its method and limits.",
       },

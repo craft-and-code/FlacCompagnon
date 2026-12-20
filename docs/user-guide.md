@@ -4,6 +4,8 @@ FlacCompagnon brings library analysis, listening, tag editing and conversion tog
 
 ## Help inside the app
 
+The **Tools** menu holds the two commands that change something outside the list: **Add Missing MD5 Signatures…** and **Check for Updates…** (see below).
+
 The **Help** menu opens a window with five topics: getting started, what each verdict means, what every table column measures, the inspector and spectrogram settings, and the keyboard shortcuts. Each menu item opens its own topic; the list on the left switches between them.
 
 ## Before you start
@@ -69,6 +71,18 @@ Choose **Analysis → Measure Album Loudness**. Selecting tracks chooses their a
 The **Album LUFS** column shows the measurement on each track it covers. It shows a dash when a track has no album reading. You can sort or filter by the album value. Removing a track from the list keeps the measurement on its remaining tracks.
 
 You can select tracks and inspect their tags during the measurement. **Cancel album measurement** keeps the albums already measured in this run. Use **Save…** or **File → Export → JSON** to keep the measurement with the report.
+
+### Add a missing FLAC MD5 signature
+
+Some encoders leave the FLAC MD5 signature empty, so the **MD5** column says **No signature** and the file cannot be checked later. Choose **Tools → Add Missing MD5 Signatures…** to write one. Selecting tracks limits the command to them; with no selection it covers every listed FLAC without a signature. A confirmation names the number of files first.
+
+Each file is decoded completely before anything is written. A damaged or incomplete file is skipped and named in the result, and a file that already has a signature keeps it, even a wrong one, because a mismatch is evidence. Only the 16 signature bytes change: the audio, the tags and the file size stay the same. FlacCompagnon then checks the file against its new signature and analyzes it again, so the **MD5** column shows **OK**. If that check fails, the empty signature is restored. You can cancel between files and during one; a cancelled file is left unchanged.
+
+### Check for updates
+
+Choose **Tools → Check for Updates…** to ask GitHub for the latest release. The window shows your version, the latest one and its release notes. **Download** saves the installer for your computer in the Downloads folder and checks it against the SHA-256 checksum GitHub publishes for it; a file with a wrong checksum is deleted. **Open Installer** then opens the disk image on macOS or starts the setup program on Windows; on Linux it shows the downloaded file. Quit FlacCompagnon before installing. Nothing is installed without your action. When no installer fits your computer (an Intel Mac, for example), **Release Page** opens the release in your browser.
+
+Tick **Check when FlacCompagnon starts** in the same window to check once per launch; the window then opens only when a newer version exists. The box is off until you tick it. The check sends GitHub an ordinary web request with the app's name and version, and nothing about your files.
 
 ## Edit tags and artwork
 

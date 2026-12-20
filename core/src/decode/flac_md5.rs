@@ -38,3 +38,31 @@ impl FlacMd5Status {
         }
     }
 }
+
+/// Compute the MD5 a FLAC encoder would store for this file's audio, over the
+/// same exact integer samples and byte layout the verifier hashes (see the
+/// module docs). Goes through the shared validating FLAC decoder, so a file
+/// with missing, repeated or truncated frames is refused instead of signed.
+///
+/// Used to *add* a signature to a file whose encoder left it out; the caller
+/// still verifies the written result with [`super::verify_flac_md5`].
+pub fn compute_flac_md5(
+    path: &std::path::Path,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<[u8; 16], crate::AnalysisError> {
+    use md5::{Digest, Md5};
+    let mut hasher = Md5::new();
+    let mut bytes = Vec::new();
+    let mut sink = |samples: &[i32], info: &super::BasicInfo| {
+        let width = info.bits.unwrap_or(16).div_ceil(8) as usize;
+        bytes.clear();
+        bytes.reserve(samples.len() * width);
+        for sample in samples {
+            bytes.extend_from_slice(&sample.to_le_bytes()[..width]);
+        }
+        hasher.update(&bytes);
+        Ok(())
+    };
+    super::flac::visit_flac_integer(path, &mut sink, cancelled)?;
+    Ok(hasher.finalize().into())
+}
