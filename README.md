@@ -364,6 +364,10 @@ Build the standalone command separately with `npm run build:cli`. The binary is 
 
 ---
 
+## Contributing
+
+See the [contribution guide](CONTRIBUTING.md) for project conventions and when to reuse Phémios components in the desktop app.
+
 ## Continuous integration & releases
 
 Four GitHub Actions workflows are included:

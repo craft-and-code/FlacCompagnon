@@ -48,6 +48,8 @@ What this rule is _not_: an instruction to unify things that merely look alike t
 
 ## Frontend rules
 
+**Reuse the Phémios shared UI wherever it fits the interaction.** Follow the [desktop interface guidelines](CONTRIBUTING.md#desktop-interface) for local styling and shared component changes.
+
 ### One module, one responsibility
 
 - **A component file does one thing.** If you cannot describe a file's job in a single sentence without "and", split it.
