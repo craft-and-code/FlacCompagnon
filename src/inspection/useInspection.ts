@@ -4,6 +4,7 @@ import type { FileAnalysis } from "../types";
 import type { Session } from "./AudioPanel";
 import type { AudioSource, Snapshot } from "./model";
 import { nativeSignalSource } from "./useNativeSignal";
+import type { SpectrumCache } from "./spectrumCache";
 import { useNativeListen, type Playback } from "./useNativeListen";
 import { prefix, readVersion, type Version } from "./versions";
 
@@ -12,6 +13,7 @@ export function useInspection(
   track: FileAnalysis,
   playback: Playback,
   drafts: Map<string, Snapshot>,
+  spectra: SpectrumCache,
   expanded: () => boolean,
 ) {
   const [session, setSession] = createSignal<Session>();
@@ -69,7 +71,7 @@ export function useInspection(
       },
       driver: {
         loudness: () => api.inspectionLoudness(id),
-        signal: nativeSignalSource(id, info),
+        signal: nativeSignalSource(id, info, spectra),
         listen: (_channel, _error, initial) => useNativeListen(playback, track.path, initial),
       },
     });

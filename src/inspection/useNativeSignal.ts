@@ -3,6 +3,7 @@ import * as api from "../api";
 import type { InspectionOverview, InspectionEnvelope } from "../types";
 import type { AnalysisRequest, Options, Spectrum, Summary } from "./model";
 import type { Span } from "./geometry";
+import type { SpectrumCache } from "./spectrumCache";
 
 function lane(data: InspectionEnvelope): Summary {
   return {
@@ -24,22 +25,33 @@ function unpack(buffer: ArrayBuffer, fft: number): Spectrum {
   return { powers, bins, columns, mean };
 }
 
-/** Share the last transform (including in-flight work) across the table and detail view.
- * Its lifetime is that of the verified native source, never the entire album. */
-export function nativeSignalSource(id: number, info: InspectionOverview) {
-  let last: { key: string; result: Promise<Spectrum> } | undefined;
-  function transform(request: AnalysisRequest) {
-    const key = JSON.stringify(request);
-    if (last?.key === key) return last.result;
-    const result = api.inspectionSpectrum(id, request).then((data) => unpack(data, request.fft));
-    last = { key, result };
-    void result.catch(() => {
-      if (last?.result === result) last = undefined;
-    });
+/** Share verified transforms across sessions and in-flight work within one decode. */
+export function nativeSignalSource(
+  id: number,
+  info: InspectionOverview,
+  cache: SpectrumCache,
+) {
+  const key = (request: AnalysisRequest) =>
+    JSON.stringify([info.digest, request.start, request.end, request.fft, request.window, request.channel]);
+  const pending = new Map<string, Promise<Spectrum>>();
+  function compute(request: AnalysisRequest) {
+    const idKey = key(request);
+    const cached = cache.get(idKey);
+    if (cached) return Promise.resolve(cached.spectrum);
+    const existing = pending.get(idKey);
+    if (existing) return existing;
+    const result = api.inspectionSpectrum(id, request)
+      .then((data) => {
+        const spectrum = unpack(data, request.fft);
+        cache.set(idKey, { digest: info.digest, spectrum });
+        return spectrum;
+      })
+      .finally(() => pending.delete(idKey));
+    pending.set(idKey, result);
     return result;
   }
   return (options: () => Options, span: () => Span) =>
-    useNativeSignal(id, info, options, span, transform);
+    useNativeSignal(id, info, options, span, compute);
 }
 
 /** Drag events may outpace a transform. Only run one, then request the last viewport. */

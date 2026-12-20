@@ -59,3 +59,36 @@ fn inspection_preserves_peak_offsets_waveform_lanes_and_fft_calibration_after_zo
     assert!(source.waveform(0.0, 0.01, None, false, &|| false).is_err());
     assert!(Source::open(&path, None, &|| false).is_err());
 }
+
+#[test]
+fn revisiting_an_inspected_file_reuses_its_overview_only_while_the_source_matches() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("signal.wav");
+    let mut wav = hound::WavWriter::create(
+        &path,
+        hound::WavSpec {
+            channels: 1,
+            sample_rate: 48000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        },
+    )
+    .unwrap();
+    for _ in 0..1024 {
+        wav.write_sample(2048_i16).unwrap();
+    }
+    wav.finalize().unwrap();
+
+    let (source, overview) = Source::open(&path, None, &|| false).unwrap();
+    let recent = source.without_samples();
+    assert!(recent.pcm.is_none());
+    recent.verify_current(&|| false).unwrap();
+    assert!(recent.verify_current(&|| true).is_err());
+    let lanes = recent
+        .waveform(0.0, overview.duration, None, false, &|| false)
+        .unwrap();
+    assert_eq!(serde_json::to_value(lanes).unwrap()[0]["max"][0], 0.0625);
+
+    std::fs::write(&path, b"replacement").unwrap();
+    assert!(recent.verify_current(&|| false).is_err());
+}

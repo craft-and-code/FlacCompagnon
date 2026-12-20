@@ -2,6 +2,7 @@ import { createMemo, createSignal, onCleanup } from "solid-js";
 import type { createAppState } from "./createAppState";
 import { useInspection } from "../inspection/useInspection";
 import type { Snapshot } from "../inspection/model";
+import { SpectrumCache } from "../inspection/spectrumCache";
 
 export const RENAME_CLICK_GAP_MS = 500;
 
@@ -12,6 +13,7 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
   const [path, choose] = createSignal<string>();
   const [hold, delay] = createSignal(false);
   const drafts = new Map<string, Snapshot>();
+  const spectra = new SpectrumCache();
   let timer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(timer));
   function select(path: string, event: MouseEvent) {
@@ -62,7 +64,7 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
   // Keep the decode alive while expanding the preview into the full inspector.
   const audio = createMemo(() => {
     const file = source();
-    if (file) return useInspection(file, app.playback, drafts, () => !!path());
+    if (file) return useInspection(file, app.playback, drafts, spectra, () => !!path());
   });
   return {
     preview,

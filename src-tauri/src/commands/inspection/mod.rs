@@ -1,62 +1,21 @@
 //! One cancellable track at a time. A stale decode can never replace a newer track.
 pub mod images;
+mod sessions;
+
+pub use sessions::Inspection;
 
 use flaccompagnon_core::{
     inspection::{Envelope, LoudnessPoint, Overview, Source},
     is_supported_audio,
     spectrogram::{self, Aggregation, AnalysisOptions, Channels, Window},
 };
-use std::{
-    path::PathBuf,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc, Mutex,
-    },
-};
+use std::{path::PathBuf, sync::Arc};
 use tauri::{async_runtime::spawn_blocking, ipc::Response, State};
-
-#[derive(Clone)]
-struct Session {
-    id: u64,
-    path: PathBuf,
-    cancelled: Arc<AtomicBool>,
-    source: Option<Arc<Source>>,
-}
-impl Session {
-    fn stale(&self) -> bool {
-        self.cancelled.load(Ordering::Relaxed)
-    }
-    fn source(&self) -> Result<&Source, String> {
-        self.source
-            .as_deref()
-            .ok_or_else(|| "Track not ready".into())
-    }
-}
-
-/// Desktop inspection state belongs to this application instance.
-#[derive(Default)]
-pub struct Inspection(Mutex<Option<Session>>);
-impl Inspection {
-    fn lock(&self) -> Result<std::sync::MutexGuard<'_, Option<Session>>, String> {
-        self.0.lock().map_err(|_| "Inspector unavailable".into())
-    }
-    fn session(&self, id: u64) -> Result<Session, String> {
-        self.lock()?
-            .as_ref()
-            .filter(|s| s.id == id)
-            .cloned()
-            .ok_or_else(|| "Inspection closed".into())
-    }
-}
 
 /// Release the decoded samples without affecting native playback.
 #[tauri::command]
 pub fn close_inspection(state: State<'_, Inspection>, id: u64) -> Result<(), String> {
-    let mut slot = state.lock()?;
-    if let Some(old) = slot.take_if(|s| s.id == id) {
-        old.cancelled.store(true, Ordering::Relaxed)
-    }
-    Ok(())
+    state.close(id)
 }
 
 /// Open a signal independently from its report, which may remain useful offline.
@@ -69,31 +28,21 @@ pub async fn open_inspection(
     if !is_supported_audio(&path) || !path.is_absolute() {
         return Err("Expected an audio file".into());
     }
-    let session = Session {
-        id,
-        path,
-        cancelled: Arc::default(),
-        source: None,
-    };
-    if let Some(old) = state.lock()?.replace(session.clone()) {
-        old.cancelled.store(true, Ordering::Relaxed)
-    }
-    let (source, overview) = spawn_blocking(move || {
+    let (session, cached) = state.begin(id, path, true)?;
+    let opened = spawn_blocking(move || {
+        if let Some(opened) = session.reuse(cached) {
+            return Ok(opened);
+        }
         let decoder = spectrogram::requires_dsd_decoder(&session.path)
             .then(crate::ffmpeg::resolve_ffmpeg)
             .flatten();
         Source::open(&session.path, decoder, &|| session.stale())
+            .map(|(source, overview)| (Arc::new(source), overview))
     })
     .await
     .map_err(|e| e.to_string())?
     .map_err(|e| e.to_string())?;
-    let mut slot = state.lock()?;
-    let current = slot
-        .as_mut()
-        .filter(|s| s.id == id)
-        .ok_or("Inspection closed")?;
-    current.source = Some(Arc::new(source));
-    Ok(overview)
+    state.publish(id, opened)
 }
 
 fn selected(channel: &str) -> Result<Option<usize>, String> {

@@ -59,6 +59,7 @@ let conversionResult, jsonExportError, jsonExportGate, convertImportGates;
 let trackTags, tagReadGate, lookupCandidates, lookupRelease, coverExtraction, tagWriteResult;
 let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, spectrogramResult;
 let albumGate, albumResult;
+let inspectionRevisions;
 let cancelGate, reportGate, renameGate, missingFixtures, relocationFixtures;
 let lastSaveOptions;
 const tag = {
@@ -181,7 +182,8 @@ const native = {
         return 42;
       case "open_inspection":
         return {
-          duration: 180, sampleRate: 44100, numberOfChannels: 2, digest: args.path, crc: "12345678",
+          duration: 180, sampleRate: 44100, numberOfChannels: 2,
+          digest: inspectionRevisions.get(args.path) ?? args.path, crc: "12345678",
           overview: { min: [-1], max: [1], rms: [0.5] },
           peaks: { peak: 0.9, truePeak: 0.95, time: 12, channel: 1, count: 0, clips: [] },
         };
@@ -282,6 +284,7 @@ async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   analysisResult = undefined;
   albumGate = undefined;
   albumResult = undefined;
+  inspectionRevisions = new Map();
   spectrogramResult = undefined;
   files = actual.fixtureFiles(fileCount);
   trackTags = new Map();
@@ -354,6 +357,35 @@ test("dropping an album shows a verdict and spectrum before any selection", asyn
     assert.equal(preview(), null);
   } finally {
     dispose();
+  }
+});
+
+test("revisiting a track reuses its spectrum until the audio changes", async () => {
+  const dispose = await inspectionFixture();
+  const count = () => calls.filter(([name]) => name === "inspection_spectrum").length;
+  try {
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    assert.equal(count(), 1);
+    click(button("Inspect next track"));
+    await tick();
+    assert.equal(count(), 2);
+
+    click(button("Inspect previous track"));
+    await tick();
+    assert.equal(button("Save view").disabled, false, "the spectrum is ready to use");
+    assert.equal(count(), 2, "returning to the first track reuses its transform");
+
+    click(button("Inspect next track"));
+    await tick();
+    inspectionRevisions.set(files[0].path, "replaced-audio");
+    click(button("Inspect previous track"));
+    await tick();
+    assert.equal(count(), 3, "the same path with changed bytes needs a new transform");
+  } finally {
+    dispose();
+    await tick();
   }
 });
 

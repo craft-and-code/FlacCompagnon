@@ -2,6 +2,7 @@
 //! bounded PCM copy. Large programmes trade extra decode passes for bounded RAM.
 mod envelope;
 mod loudness;
+mod reopen;
 mod revision;
 use crate::analysis::{analyzer::CLIP_THRESHOLD, clipping::ClipState, truepeak::TruePeak};
 use crate::spectrogram::{AnalysisOptions, SignalInfo, Spectrogram, SpectrogramBuilder};
@@ -12,16 +13,17 @@ use revision::{unchanged, Revision};
 use serde::Serialize;
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// A representative clipped plateau onset. Channels are numbered from one.
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Clip {
     start: f64,
     channel: usize,
 }
 
 /// Location of the reconstructed maximum, plus the first 256 clipping onsets.
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Peaks {
     clips: Vec<Clip>,
@@ -33,7 +35,7 @@ pub struct Peaks {
 }
 
 /// Data needed to navigate before picking a transform.
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Overview {
     sample_rate: u32,
@@ -49,7 +51,7 @@ pub struct Overview {
 pub struct Source {
     path: PathBuf,
     decoder: Option<String>,
-    revision: Revision,
+    revision: Arc<Revision>,
     info: SignalInfo,
     pcm: Option<Vec<f32>>,
 }
@@ -115,7 +117,7 @@ impl Source {
                 let source = Self {
                     path: path.into(),
                     decoder: decoder.clone(),
-                    revision: Revision::new(stamp.clone(), digest.sha256.clone()),
+                    revision: Arc::new(Revision::new(stamp.clone(), digest.sha256.clone())),
                     info: SignalInfo {
                         channels,
                         sample_rate: info.sample_rate,
