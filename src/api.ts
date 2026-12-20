@@ -24,6 +24,7 @@ import type {
   PlaybackDevice,
   PlaybackGain,
   PlaybackOutputSettings,
+  PlaybackWaveform,
   PlaylistEntry,
   PlaylistFormat,
   Relocation,
@@ -211,6 +212,8 @@ export const resumePlayback = (requestId: number) => invoke("resume_playback", {
 // dragged or clicked.
 export const seekPlayback = (requestId: number, seconds: number) =>
   invoke("seek_playback", { requestId, seconds });
+export const playbackWaveform = (requestId: number, path: string, prefetch = false) =>
+  invoke<PlaybackWaveform>("playback_waveform", prefetch ? { requestId, path, prefetch } : { requestId, path });
 
 // Playback: volume (0..1) and mute. Plain atomics on the Rust side (see
 // `playback::set_volume`'s doc comment), so neither can fail.

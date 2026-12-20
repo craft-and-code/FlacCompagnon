@@ -386,6 +386,13 @@ export interface TagWriteSummary {
   errors: string[];
 }
 
+export interface PlaybackWaveform {
+  duration_ms: number;
+  peaks: number[];
+  bucket_frames: number;
+  sample_rate: number;
+}
+
 export interface PlaybackFinished {
   request_id: number;
 }

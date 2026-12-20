@@ -182,6 +182,8 @@ const native = {
         return coverExtraction(args);
       case "play_track":
         return 42;
+      case "playback_waveform":
+        return { duration_ms: 180000, peaks: [0.2, 0.6, 0.4], bucket_frames: 2646000, sample_rate: 44100 };
       case "open_inspection":
         if (args.fast && streamFastPreview) {
           const height = 2048 / 2 + 1;
@@ -667,6 +669,89 @@ test("the last visible result has no trailing spacer at the end of the list", as
     await tick();
     assert.equal(body.lastElementChild.dataset.path, files.at(-1).path);
     assert.ok(body.firstElementChild.classList.contains("table-spacer"));
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the default playback waveform reuses the seek control and retains its envelope", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    assert.ok(root.querySelector(".results > .table-wrap + .footer"));
+    assert.equal(root.querySelector(".playback-scope"), null);
+    const timeline = root.querySelector('input[aria-label="Playback position"]');
+    assert.equal(timeline.disabled, true);
+    assert.ok(!calls.some(([name]) => name === "playback_waveform"));
+    click(root.querySelector(".phemios-play-button"));
+    await tick();
+    for (const listener of listeners.get("playback://started") ?? []) {
+      listener({ payload: { request_id: 42, transport: pcmTransport } });
+    }
+    await tick();
+    assert.equal(timeline.disabled, false);
+
+    const waveformToggle = button("Playback waveform");
+    assert.equal(waveformToggle.getAttribute("aria-pressed"), "true");
+    assert.match(root.querySelector(".playback-waveform-envelope").getAttribute("d"), /^M0\.00/);
+    assert.equal(root.querySelector('input[aria-label="Playback position"]'), timeline);
+
+    input(timeline, "60");
+    assert.equal(root.querySelector(".playback-time").textContent, "1:00");
+    assert.ok(!calls.some(([name]) => name === "seek_playback"));
+    timeline.dispatchEvent(new Event("change", { bubbles: true }));
+    assert.deepEqual(calls.filter(([name]) => name === "seek_playback").map(([, args]) => args), [
+      { requestId: 42, seconds: 60 },
+    ]);
+    assert.equal(root.querySelector(".playback-waveform-cursor").getAttribute("x1"), String(1000 / 3));
+
+    click(waveformToggle);
+    assert.equal(root.querySelector(".playback-waveform"), null);
+    click(waveformToggle);
+    await tick();
+    assert.ok(root.querySelector(".playback-waveform-envelope"));
+    assert.equal(timeline.value, "60");
+    assert.deepEqual(calls.filter(([name]) => name === "playback_waveform").map(([, args]) => args), [
+      { requestId: 42, path: files[0].path },
+    ]);
+
+    click(button("Mute"));
+    input(root.querySelector('input[aria-label="Volume"]'), "0.35");
+    assert.equal(calls.filter(([name]) => name === "set_muted").at(-1)?.[1].muted, false);
+    assert.equal(calls.filter(([name]) => name === "set_volume").at(-1)?.[1].volume, 0.35);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("waveform prefetch follows the playback queue and waits while paused", async () => {
+  const dispose = await appFixture();
+  const requests = () => calls
+    .filter(([name]) => name === "playback_waveform").map(([, args]) => args);
+  try {
+    await drop(["/fixture"]);
+    const rows = root.querySelectorAll("tr[data-path]");
+    click(rows[0]);
+    click(rows[2], { ctrlKey: true });
+    await tick();
+    click(root.querySelector(".footer .phemios-play-button"));
+    await tick();
+    for (const listener of listeners.get("playback://started") ?? []) {
+      listener({ payload: { request_id: 42, transport: pcmTransport } });
+    }
+    await tick();
+    click(root.querySelector(".footer .phemios-play-button"));
+    await new Promise((resolve) => setTimeout(resolve, 1050));
+    assert.deepEqual(requests(), [{ requestId: 42, path: files[0].path }]);
+
+    click(root.querySelector(".footer .phemios-play-button"));
+    await new Promise((resolve) => setTimeout(resolve, 1050));
+    assert.deepEqual(requests(), [
+      { requestId: 42, path: files[0].path },
+      { requestId: 42, path: files[2].path, prefetch: true },
+    ]);
   } finally {
     dispose();
     await tick();

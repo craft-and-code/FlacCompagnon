@@ -143,6 +143,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   muted={props.app.playback.muted}
                   canGoPrevious={props.app.playbackQueue.canGoPrevious}
                   canGoNext={props.app.playbackQueue.canGoNext}
+                  nextPlaybackPath={props.app.appBusy() ? undefined : props.app.playbackQueue.nextPath}
                   canStart={props.app.playbackQueue.canStart}
                   output={props.app.playbackOutput}
                   onPrevious={props.app.playbackQueue.onPrevious}

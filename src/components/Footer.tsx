@@ -19,6 +19,7 @@ export interface FooterProps {
   muted: boolean;
   canGoPrevious: boolean;
   canGoNext: boolean;
+  nextPlaybackPath?: string;
   canStart: boolean;
   output: ReturnType<typeof usePlaybackOutput>;
   onPrevious: () => void;
@@ -54,12 +55,13 @@ export function Footer(props: FooterProps) {
           playing={props.nowPlaying != null && !props.paused && !opening()}
           opening={opening()}
           disabled={props.nowPlaying == null && !props.canStart}
-          requestId={props.nowPlaying?.requestId ?? null}
           onPrevious={props.onPrevious}
           onTogglePause={props.onTogglePause}
           onNext={props.onNext}
         />
         <PlaybackSeekBar
+          track={transport() ? props.nowPlaying : null}
+          nextWaveformPath={props.paused ? undefined : props.nextPlaybackPath}
           position={props.position}
           duration={duration()}
           volume={props.volume}
