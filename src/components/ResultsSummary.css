@@ -79,23 +79,3 @@
   border-color: var(--accent);
   color: var(--text);
 }
-
-/* Brings back a closed tag panel; sized like the chips beside it. */
-.results-tags-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-right: 8px;
-  padding: 2px 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elev);
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.results-tags-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}

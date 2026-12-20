@@ -48,7 +48,7 @@ export function TagPanelHead(props: TagPanelHeadProps) {
           repeating it here was a duplicate. */}
       <IconButton
         icon={<X size={14} strokeWidth={1.8} />}
-        title="Hide the tag panel"
+        title="Close (deselect)"
         variant="close"
         class="tag-panel-close"
         onClick={props.onClose}

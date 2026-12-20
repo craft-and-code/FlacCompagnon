@@ -2226,6 +2226,13 @@ test("selection, mixed checkbox, tag drafts and discard confirmation remain reac
     await tick();
     assert.equal(currentTitle.value, "Unsaved");
     assert.equal(root.querySelector("tr.selected").dataset.path, files[0].path);
+    click(button("Close (deselect)"));
+    await tick();
+    assert.match(root.querySelector(".cover-modal").textContent, /Discard/);
+    click(button("Discard"));
+    await tick();
+    assert.equal(root.querySelector("tr.selected"), null);
+    assert.equal(root.querySelector(".tag-panel"), null);
   } finally {
     dispose();
     await tick();
@@ -3360,15 +3367,14 @@ test("an artwork read failure stays silent after the tag panel closes", async ()
     });
     await drop(["/fixture/cover.png"], 150);
     assert.ok(calls.some(([command]) => command === "read_cover_image"));
-    click(button("Hide the tag panel"));
+    click(button("Close (deselect)"));
     await tick();
     assert.equal(root.querySelector(".tag-panel"), null);
     failRead(Error("retired cover read"));
     await tick();
     assert.doesNotMatch(root.textContent, /retired cover read/);
-    // Hiding keeps the selection, and the summary strip brings the panel back.
-    assert.ok(root.querySelector("tr.selected"));
-    click(button("Tags"));
+    assert.equal(root.querySelector("tr.selected"), null);
+    click(root.querySelector("tr[data-path] .fname"));
     await tick();
     assert.ok(root.querySelector(".tag-panel"));
   } finally {
