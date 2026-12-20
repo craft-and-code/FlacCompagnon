@@ -7,6 +7,7 @@ export interface MenuActions {
   exportM3uExtended: () => void;
   exportCsv: () => void;
   exportJson: () => void;
+  openReport: () => void;
   measureAlbumLoudness: () => void;
   reset: () => void;
   setSpectrogramSize: (size: SpectrogramSize) => void;
@@ -31,6 +32,9 @@ export function dispatchMenuAction(action: string, actions: MenuActions, enabled
       break;
     case "export_json":
       actions.exportJson();
+      break;
+    case "open_report":
+      actions.openReport();
       break;
     case "measure_album_loudness":
       actions.measureAlbumLoudness();

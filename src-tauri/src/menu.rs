@@ -29,6 +29,7 @@ const APP_ACTIONS: &[&str] = &[
     "export_m3u_extended",
     "export_csv",
     "export_json",
+    "open_report",
     "measure_album_loudness",
     "reset",
 ];
@@ -57,6 +58,8 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
     // platform-dependent "does not need to be mutable" warning on macOS.
     #[allow(unused_mut)]
     let mut file_menu = SubmenuBuilder::new(handle, "File")
+        .text("open_report", "Open Report…")
+        .separator()
         .item(&export_menu)
         .separator()
         .text("reset", "Reset")

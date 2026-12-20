@@ -115,7 +115,7 @@ export function createAppState() {
   const convert = createConversionSession(playback, toastState, listBusy);
   // Pointer overlays do not intercept native menu events or keyboard input.
   const appBusy = createMemo(() => listBusy() || convert.busy);
-  const { relocateMissing, pickFolder } = createReportActions({
+  const { relocateMissing, loadReport, pickFolder, pickReport } = createReportActions({
     analysis,
     busy: appBusy,
     presence,
@@ -194,10 +194,7 @@ export function createAppState() {
     get onAnalyze() {
       return analysis.analyze;
     },
-    onLoadReport: (path) =>
-      guardTagDraft(() => {
-        if (!appBusy()) void analysis.loadReport(path);
-      }),
+    onLoadReport: loadReport,
     get onImportForConvert() {
       return convert.addTargets;
     },
@@ -227,6 +224,7 @@ export function createAppState() {
     exportM3uExtended: () => void exports.exportPlaylist("Extended"),
     exportCsv: () => void exports.exportReport("csv"),
     exportJson: () => void exports.exportReport("json"),
+    openReport: () => void pickReport(),
     measureAlbumLoudness: () => void analysis.measureAlbumLoudness(selection.selectedPaths),
     reset,
     setSpectrogramSize: spectrogram.setSize,

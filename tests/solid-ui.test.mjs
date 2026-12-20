@@ -458,6 +458,48 @@ test("track inspection keeps the table, exposes the report and seeks without pau
   }
 });
 
+test("Open Report uses the report import and waits for explicit audio inspection", async () => {
+  const dispose = await appFixture();
+  try {
+    openResult = "/fixture/report.json";
+    for (const listener of listeners.get("menu://action") ?? []) listener({ payload: "open_report" });
+    await tick();
+    assert.deepEqual(calls.find(([name]) => name === "load_report")?.[1], { path: openResult });
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 3);
+    assert.equal(calls.some(([name]) => name === "open_inspection"), false);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the cover zoom control opens the lightbox", async () => {
+  const dispose = await appFixture();
+  try {
+    trackTags.set(files[0].path, {
+      pictures: [{
+        data_base64: "AA==",
+        mime: "image/png",
+        picture_type: "CoverFront",
+        width: 16,
+        height: 16,
+        size_bytes: 1,
+      }],
+    });
+    await drop(["/fixture"]);
+    assert.equal(button("Enlarge cover"), undefined);
+    click(root.querySelector("tr[data-path] .fname"));
+    await tick();
+    const zoom = button("Enlarge cover");
+    assert.ok(zoom.querySelector('.tag-cover-zoom[aria-hidden="true"]'));
+    click(zoom);
+    assert.ok(root.querySelector(".cover-modal-img"));
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("Solid startup preserves native drop, report loading and the single palette", async () => {
   const dispose = await appFixture();
   try {
@@ -1235,6 +1277,49 @@ test("the toolbar trash action stays visible and clears only the loaded listing"
     dispose();
   }
 });
+
+for (const single of [true, false]) {
+  const operation = single ? "the final row" : "all selected rows";
+  test(`removing ${operation} with artwork restores the drop zone`, async () => {
+    const dispose = await appFixture({ fileCount: single ? 1 : 3 });
+    try {
+      trackTags.set(files[0].path, {
+        pictures: [{
+          data_base64: "AA==",
+          mime: "image/png",
+          picture_type: "CoverFront",
+          width: 16,
+          height: 16,
+          size_bytes: 1,
+        }],
+      });
+      await drop(["/fixture/report.json"]);
+      click(single ? root.querySelector("tr[data-path] .fname") : button("Select all tracks"));
+      await tick();
+      assert.ok(button("Enlarge cover"));
+      const filter = root.querySelector('input[placeholder="Filter…"]');
+      input(filter, "Track");
+      click(button(single ? "Remove this row" : "Remove 3 selected tracks from the list"));
+      await tick();
+      assert.equal(root.querySelector("tr[data-path]"), null);
+      assert.equal(root.querySelector(".tag-panel"), null);
+      assert.equal(root.querySelector(".cover-modal"), null);
+      assert.ok(root.querySelector('.dropzone[data-drop-zone="list"]'));
+      assert.equal(button("Write the current listing back over the report it was loaded from"), undefined);
+      assert.equal(filter.value, "");
+      await drop(["/fixture"]);
+      assert.equal(root.querySelectorAll("tr[data-path]").length, files.length);
+      assert.equal(root.querySelector(".tag-panel"), null);
+      click(root.querySelector("tr[data-path] .fname"));
+      await tick();
+      click(button("Enlarge cover"));
+      assert.ok(root.querySelector(".cover-modal-img"));
+    } finally {
+      dispose();
+      await tick();
+    }
+  });
+}
 
 test("clearing the list also clears the filter shown in the toolbar", async () => {
   const dispose = await appFixture();

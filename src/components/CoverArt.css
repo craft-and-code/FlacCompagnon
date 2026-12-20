@@ -84,6 +84,40 @@
 .tag-cover-next {
   right: 6px;
 }
+.tag-cover-preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.tag-cover-preview:focus-visible {
+  outline-offset: -2px;
+}
+.tag-cover-zoom {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--image-veil-hover);
+  color: var(--on-image);
+  opacity: 0;
+  pointer-events: none;
+}
+.tag-cover-preview:enabled:is(:hover, :focus-visible) .tag-cover-zoom {
+  opacity: 1;
+}
+@media (hover: none) {
+  .tag-cover-preview:enabled .tag-cover-zoom {
+    opacity: 1;
+  }
+}
 /* Fills the fixed square `.tag-cover-frame` now defines. `object-fit: cover`
    is the trade that square requires: a non-square cover is cropped to fit
    rather than shown at its native ratio (what this rule did before the frame
