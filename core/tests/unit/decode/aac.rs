@@ -177,3 +177,49 @@ fn multi_packet_aac_priming_keeps_exact_analysis_duration_and_cancellation() {
     assert_eq!(published, 960, "no second valid packet after cancellation");
     assert_eq!(std::fs::read(path).unwrap(), bytes);
 }
+
+/// Analysis and spectral visits both fail, publishing no PCM, with the
+/// profile's own explanation rather than a decode of the wrong length.
+fn assert_refused(bytes: &[u8], reason: &str) {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("encoder.m4a");
+    std::fs::write(&path, bytes).unwrap();
+    let error = crate::decode::decode_and_analyze(&path).err().unwrap();
+    assert!(error.to_string().contains(reason), "{error}");
+    let mut published = 0;
+    assert!(crate::decode::visit_pcm(
+        &path,
+        &mut |pcm| {
+            published += pcm.len();
+            Ok(())
+        },
+        &|| false
+    )
+    .is_err());
+    assert_eq!(published, 0);
+}
+
+// FFmpeg 9.1 stream-copies stereo48.m4a with the same 48013-frame edit from
+// media time 1024, but writes 48 full STTS deltas (49152 media frames)
+// instead of 47 full deltas and a final 909. Documented in shared-audio.md.
+#[test]
+fn ffmpeg_9_1_aac_m4a_with_full_final_packet_is_refused_explicitly() {
+    let mut bytes = include_bytes!("../../fixtures/native-aac/stereo48.m4a").to_vec();
+    let at = |bytes: &[u8], kind: &[u8]| bytes.windows(4).position(|b| b == kind).unwrap() + 4;
+    let timing = at(&bytes, b"stts");
+    assert_eq!(bytes[timing + 16..timing + 24], [0, 0, 0, 1, 0, 0, 3, 141]);
+    bytes[timing + 20..timing + 24].copy_from_slice(&1024u32.to_be_bytes());
+    let media = at(&bytes, b"mdhd");
+    assert_eq!(bytes[media + 16..media + 20], 49037u32.to_be_bytes());
+    bytes[media + 16..media + 20].copy_from_slice(&49152u32.to_be_bytes());
+    assert_refused(&bytes, "one explicit full-track edit");
+}
+
+// afconvert writes no edit list; its priming and length live only in iTunSMPB.
+#[test]
+fn afconvert_aac_m4a_without_edit_list_is_refused_explicitly() {
+    let mut bytes = include_bytes!("../../fixtures/native-aac/stereo48.m4a").to_vec();
+    let edits = bytes.windows(4).position(|b| b == b"edts").unwrap();
+    bytes[edits..edits + 4].copy_from_slice(b"free");
+    assert_refused(&bytes, "missing AAC MP4 timing header");
+}
