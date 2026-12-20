@@ -1,0 +1,58 @@
+.result-filter-trigger {
+  position: relative;
+}
+
+.phemios-icon-button.result-filter-trigger:is(.result-filter-active, [aria-expanded="true"]) {
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
+.result-filter-badge {
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: -2px;
+  display: grid;
+  place-items: center;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.checkbox-popup.result-filter-panel {
+  position: absolute;
+  z-index: 45;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: 0;
+  inline-size: max-content;
+  padding-block-end: 0;
+  max-inline-size: 100%;
+}
+
+.result-filter-count {
+  margin-inline-start: auto;
+  padding-inline-start: 8px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.link-btn.result-filter-clear {
+  display: block;
+  inline-size: 100%;
+  margin-block-start: 6px;
+  padding: 10px 6px;
+  line-height: 1.2;
+  border-block-start: 1px solid var(--border);
+  text-align: center;
+}
+.link-btn.result-filter-clear:disabled {
+  color: var(--muted);
+  cursor: default;
+  opacity: 0.6;
+  text-decoration: none;
+}

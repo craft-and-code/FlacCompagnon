@@ -30,6 +30,7 @@ export function nativeSignalSource(
   id: number,
   info: InspectionOverview,
   cache: SpectrumCache,
+  seed?: { request: AnalysisRequest; result: Promise<Spectrum> },
 ) {
   const key = (request: AnalysisRequest) =>
     JSON.stringify([info.digest, request.start, request.end, request.fft, request.window, request.channel]);
@@ -50,8 +51,13 @@ export function nativeSignalSource(
     pending.set(idKey, result);
     return result;
   }
+
+  const seedKey = seed && key(seed.request);
+  // A Fast preview that stopped short is computed with the regular transform.
+  const transform = (request: AnalysisRequest) =>
+    seed && key(request) === seedKey ? seed.result.catch(() => compute(request)) : compute(request);
   return (options: () => Options, span: () => Span) =>
-    useNativeSignal(id, info, options, span, compute);
+    useNativeSignal(id, info, options, span, transform);
 }
 
 /** Drag events may outpace a transform. Only run one, then request the last viewport. */

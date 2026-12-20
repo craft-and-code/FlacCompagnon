@@ -1,165 +1,102 @@
-/* `min-width` matches this row's own true floor (volume block 20+16+48+8=92,
-   the two time labels 30 each, the seek track's own 56px floor, plus the
-   three 8px gaps between them = 232px) rather than the usual `0` — without
-   it, the footer's outer flex row (this + .footer-stats + .playback-
-   transport, all `flex: 1`) was free to squeeze this box narrower than its
-   children actually need. Because this row is right-aligned
-   (`justify-content: flex-end`), that squeeze didn't clip evenly: the
-   leftmost child (the volume icon/slider) got pushed out past this box's own
-   left edge and rendered on top of `.playback-transport`'s Next button at
-   the window's minimum width with the tag panel open — a real overlap, not
-   just a layout that ran out of room. A non-zero floor here means the outer
-   row runs out of space for `.footer-stats` (which still has its own
-   `min-width: 0` and an ellipsis) before this one is ever asked to shrink
-   past what it can actually render. */
 .playback-seekbar {
-  flex: 1;
+  min-inline-size: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  min-width: 232px;
-}
-
-.playback-volume {
-  display: flex;
-  align-items: center;
-  flex: none;
-  /* Clearance from the current-time text right after it: the slider's own
-     head can sit right at the track's edge (volume near max) and, with its
-     focus/hover ring, reads as overlapping "0:00" without this gap — the
-     row's general `gap` alone isn't enough since it's shared by every pair
-     in the row, not sized for this one. */
-  margin-right: 16px;
-}
-/* Always visible now. It used to sit at `opacity: 0` and reveal on hover,
-   which made sense when the volume icon lived elsewhere in the footer and the
-   slider was an incidental extra. Once the icon moved next to it, that became
-   a control with no affordance: nothing on screen said a volume slider was
-   there to be found. A permanently visible control is discoverable; a hidden
-   one is only usable by someone who already knows.
-   (It has always taken up its full width — an even earlier version animated
-   width from 0, which shrank the seek track by the same amount while hovering
-   and snapped it back on leave, since the two share this flex row.) */
-.playback-volume-slider {
-  /* Narrowed from 72px — this and `.volume-track` below being this wide was
-     most of what pushed `.playback-seekbar`'s own floor (see its comment)
-     high enough to be the actual trigger for the overlap bug; a slider this
-     short is still perfectly usable for a coarse volume drag. */
-  width: 48px;
-  /* Same reasoning as `.playback-volume`'s own `margin-right`: at minimum
-     volume the icon is Mute (see `volumeIcon`), a wider glyph than the
-     others, and without this gap its own edge reads as overlapping the
-     track that starts right after it. */
-  margin-left: 8px;
-}
-/* Sizing override for the volume track — same `.playback-track` visuals
-   (line, fill, head) as the seek bar below, see that rule for why this isn't
-   a native `<input type="range">`: the seek bar's own `flex: 1` sizing
-   doesn't apply here, this one is a fixed short length instead. */
-.volume-track {
-  flex: none;
-  width: 46px;
-  max-width: none;
-  min-width: 0;
-}
-/* Neutral rather than accent, now that both bars are on screen at once. This
-   is not only about visual noise: the two mean different things. The seek bar
-   reports something that is *happening* — it moves on its own, and it is what
-   the eye should be drawn to. The volume is a *setting*: it only ever moves
-   because the user moved it. Painting both in the accent made them read as
-   equally important. Accent stays reserved for playback position; the volume
-   speaks in the neutral family.
-   `--muted` is borrowed from the text scale, which is a reuse of the token's
-   intent (de-emphasis) rather than of its meaning — unlike, say, repurposing
-   a status colour, it doesn't break a mapping the user has learned. */
-.volume-track .playback-track-fill,
-.volume-track .playback-track-head {
-  background: var(--muted);
-  transition: background 0.15s ease;
-}
-/* Brightening within the same neutral family on hover/focus, rather than
-   flipping to the accent: it says "this responds" without borrowing the
-   colour that means "playback position" for the duration of the hover. */
-.volume-track:hover .playback-track-fill,
-.volume-track:hover .playback-track-head,
-.volume-track:focus-visible .playback-track-fill,
-.volume-track:focus-visible .playback-track-head {
-  background: var(--text);
 }
 
 .playback-time {
+  min-inline-size: 4.5ch;
   flex: none;
-  font-size: 11px;
   color: var(--muted);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-  min-width: 30px;
+  text-align: center;
+  white-space: nowrap;
 }
-/* Clicking toggles total duration/remaining time (see PlaybackSeekBar.tsx) —
-   cursor and focus ring signal that, unlike `.playback-time` (elapsed, on the
-   left), this one responds. */
 .playback-time-total {
-  text-align: right;
+  min-inline-size: 5.5ch;
+  border: 0;
+  background: none;
+  padding: 2px 0;
   cursor: pointer;
 }
 .playback-time-total:hover {
   color: var(--text);
 }
-.playback-time-total:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-xs);
-}
 
-.playback-track {
-  position: relative;
-  flex: 1;
-  max-width: 260px;
-  /* Narrowed from 80px — see `.playback-seekbar`'s comment: this floor is
-     one of the terms that sets the row's own `min-width`, so shrinking it
-     directly buys back room at the window's minimum width. */
-  min-width: 56px;
-  height: 14px;
+.playback-volume {
   display: flex;
+  flex: none;
   align-items: center;
+  gap: 6px;
+}
+.playback-volume input[type="range"] {
+  inline-size: 64px;
+  margin: 0;
+  accent-color: var(--accent);
   cursor: pointer;
 }
-.playback-track::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 4px;
-  border-radius: var(--radius-xs);
-  background: var(--bg-elev2);
-}
-.playback-track-fill {
-  position: absolute;
-  left: 0;
-  height: 4px;
-  border-radius: var(--radius-xs);
-  background: var(--accent);
-  pointer-events: none;
-}
-.playback-track-head {
-  position: absolute;
-  top: 50%;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--accent);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  box-shadow: 0 0 0 2px var(--bg-elev);
-}
-.playback-track.disabled {
+.playback-volume input[type="range"]:disabled {
   cursor: default;
   opacity: 0.5;
 }
-/* Only the volume track actually gets `tabIndex` (the seek track isn't
-   keyboard-operable), but this is harmless to state generically. */
-.playback-track:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-xs);
+
+.playback-timeline {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-inline-size: 56px;
+  max-inline-size: 260px;
+}
+/* Preserve the same pointer area in both modes. */
+.playback-position {
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: 4px;
+  padding-block: 8px;
+  margin: 0;
+  box-sizing: content-box;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.playback-position:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.playback-timeline-waveform .playback-position {
+  appearance: none;
+  background: transparent;
+}
+/* The transparent thumb only limits the native range's travel at the very
+   ends, so the SVG cursor and the input use effectively the same width. */
+.playback-timeline-waveform .playback-position::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: 1px;
+  block-size: 4px;
+}
+.playback-timeline-waveform .playback-position::-moz-range-thumb {
+  inline-size: 1px;
+  border: 0;
+  background: transparent;
+}
+.playback-timeline-waveform .playback-position::-moz-range-track {
+  background: transparent;
+}
+.playback-waveform-toggle[aria-pressed="true"] {
+  color: var(--accent);
+}
+.spinner.playback-waveform-spinner {
+  inline-size: 14px;
+  block-size: 14px;
+  border-width: 2px;
+}
+.playback-waveform-status {
+  position: absolute;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  white-space: nowrap;
 }

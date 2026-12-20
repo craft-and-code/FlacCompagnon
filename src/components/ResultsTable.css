@@ -4,12 +4,7 @@
   overflow-anchor: none; /* the window owns scroll geometry when rows change */
   overscroll-behavior: contain; /* don't propagate scroll / bounce to the window */
   border: 1px solid var(--border);
-  /* No bottom border/radius: the footer (Footer.css) is grafted directly
-     onto this box as its next sibling in `.results`, flush with zero gap —
-     its own top border supplies the one line at the seam, and its own
-     bottom corners pick up the rounding this box gives up here. Two
-     touching 1px borders would otherwise double up into a visibly thicker
-     line. */
+  /* The attached playback footer supplies the border between the two areas. */
   border-bottom: none;
   /* Same tier as .tag-panel/.dropzone/.progress — this, the Dropzone and
      Progress take turns filling the same spot in the layout, so a mismatched
@@ -55,16 +50,15 @@ thead th {
 /* A sortable header's own padding moves onto `.th-sort` below, so that
    button — not just its text — fills the whole cell and the entire header
    area is clickable, not only the label. */
-thead th:has(.th-sort) {
+thead th:has(> .th-sort) {
   padding: 0;
 }
 
 /* A sortable column header (see tableSort.ts) — a plain button so it's
    keyboard-reachable, filling its `<th>` completely (see the `:has` rule
    above) so clicking anywhere in the header cell sorts, not just the text
-   itself. The chevron only renders for whichever column is currently the
-   active sort; every other sortable header stays plain text until hovered,
-   so the row of headers doesn't read as fifteen buttons at rest. */
+   itself. Reserve space for the chevron while measuring natural column
+   widths so the fixed layout can show it at full size after sorting. */
 .th-sort {
   display: flex;
   width: 100%;
@@ -87,11 +81,23 @@ thead th:has(.th-sort) {
   color: var(--text);
 }
 
+.th-sort-chevron {
+  flex: none;
+  visibility: hidden;
+}
+th[aria-sort] .th-sort-chevron {
+  visibility: visible;
+}
+th[aria-sort="descending"] .th-sort-chevron {
+  transform: rotate(180deg);
+}
+
 tbody td {
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
+/* The footer's top border also closes the last row at the end of the list. */
 tbody tr:last-child td {
   border-bottom: none;
 }
@@ -362,7 +368,12 @@ td.detections {
    header just dims in place, cursor included, since it's still visible
    under the cursor the whole time (unlike a row, which can scroll out from
    under a tall ghost stack). */
-thead th.col-dragging {
+thead th[data-col-key],
+thead th[data-col-key] > .th-sort {
+  cursor: grab;
+}
+thead th.col-dragging,
+thead th.col-dragging > .th-sort {
   cursor: grabbing;
   opacity: 0.35;
 }
@@ -375,4 +386,16 @@ thead th.col-drop-before {
 }
 thead th.col-drop-after {
   box-shadow: inset -3px 0 0 var(--text);
+}
+
+/* Folder and Path cells: a deep folder must not stretch the table or wrap
+   into a second line; the full folder is in the cell's tooltip. */
+tbody td.c-path {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+tbody td.c-path-full {
+  max-width: 360px;
+  color: var(--muted);
 }

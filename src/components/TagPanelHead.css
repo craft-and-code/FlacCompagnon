@@ -1,0 +1,64 @@
+.tag-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 36px 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.tag-panel-head h2 {
+  margin: 0;
+  font-size: 14px;
+}
+.tag-panel-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tag-panel-mode-current {
+  color: var(--text);
+  font-weight: 600;
+}
+.tag-panel-mode input {
+  flex: none;
+  margin: 0;
+  cursor: pointer;
+}
+.tag-panel-mode input:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.tag-panel-mode-fallback {
+  appearance: none;
+  display: grid;
+  align-items: center;
+  width: 30px;
+  height: 18px;
+  padding: 2px;
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+  background: var(--track);
+}
+.tag-panel-mode-fallback::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.tag-panel-mode-fallback:checked {
+  justify-items: end;
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.tag-panel-mode-fallback:checked::before {
+  background: var(--accent-text);
+}
+/* Align the corner action with the title strip independently of label width. */
+.tag-panel-close {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+}

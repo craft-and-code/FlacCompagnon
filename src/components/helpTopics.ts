@@ -1,0 +1,133 @@
+// The Help window's topics and their text. One long static list (AGENTS.md's
+// exception to the size rule). HelpModal adds the column descriptions from columnHelp.ts.
+
+export type HelpTopicId = "overview" | "results" | "columns" | "inspector" | "shortcuts";
+
+export type HelpEntry = { term: string; text: string };
+export type HelpTopic = { id: HelpTopicId; title: string; intro: string; entries: HelpEntry[] };
+
+/** The native Help menu's items (src-tauri/src/menu.rs), by topic. */
+export function helpTopicOf(action: string): HelpTopicId | null {
+  const id = action.startsWith("help_") ? action.slice("help_".length) : "";
+  return HELP_TOPICS.some((t) => t.id === id) ? (id as HelpTopicId) : null;
+}
+
+export const HELP_TOPICS: HelpTopic[] = [
+  {
+    id: "overview",
+    title: "Getting started",
+    intro:
+      "FlacCompagnon checks whether “lossless” files really are: it looks for upscaled, upsampled and transcoded audio and damaged FLAC files, measures levels and channels, and lets you inspect, play, tag and convert the tracks. Analysis never changes your files.",
+    entries: [
+      {
+        term: "Analyze",
+        text: "Drop a folder or audio files on the window, or click the empty area to pick a folder. The analysis screen shows progress, stages and findings as files finish; the table replaces it at the end.",
+      },
+      {
+        term: "Read the results",
+        text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. Right-click the header to show or hide columns; hold a header and drag it to move it.",
+      },
+      {
+        term: "Inspect a track",
+        text: "Select a row to preview its analysis and spectrogram above the table; double-click it or choose Full analysis for the inspector with the graph, findings and playback.",
+      },
+      {
+        term: "Tags",
+        text: "Selecting rows opens the tag panel. View shows every tag the files carry; Edit changes them and writes on Save. Drag the panel’s right edge to resize it.",
+      },
+      {
+        term: "Save and export",
+        text: "Save… writes a CSV and a JSON report you can reload later. File › Export writes M3U playlists, CSV or JSON in the table’s order.",
+      },
+      {
+        term: "More",
+        text: "The docs folder of the project has one article per measurement with its method and limits.",
+      },
+    ],
+  },
+  {
+    id: "results",
+    title: "Reviewing results",
+    intro:
+      "Open the funnel next to the search field. The table shows files that match any selected filter.",
+    entries: [
+      { term: "To review", text: "Show files with a finding or an analysis error." },
+      { term: "Checks without results", text: "Show files with a check that was skipped or gave no result." },
+      { term: "Missing files", text: "Show files the app could not find at the listed path." },
+      { term: "Clear filters", text: "Turn off the filters in this menu and keep the search text." },
+      { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file." },
+      { term: "Signal", text: "Enable this optional column to open the inspector on a reported signal event." },
+    ],
+  },
+  {
+    id: "columns",
+    title: "Columns and measurements",
+    intro:
+      "Every column the table can show. Hidden ones can be turned on by right-clicking the header row; the CSV report always contains all of them in a fixed order.",
+    entries: [],
+  },
+  {
+    id: "inspector",
+    title: "Inspector and spectrograms",
+    intro:
+      "The inspector shows one track in depth. Neither spectrogram setting changes a finding or a measurement: they only change how the picture is drawn and when.",
+    entries: [
+      {
+        term: "Inspector Quality: Normal",
+        text: "The default. Waits for the decoded track, then draws an overlapping 4096-point FFT: slower, finer detail.",
+      },
+      {
+        term: "Inspector Quality: Fast",
+        text: "Draws the whole track while it is decoded, one 2048-point FFT per step without overlap. The preview fills in from the left; a long Hi-Res track is ready in about half the time.",
+      },
+      {
+        term: "Preview Loading: Automatically",
+        text: "The default. Selecting a row loads its spectrogram once the selection settles.",
+      },
+      {
+        term: "Preview Loading: On click",
+        text: "Selecting a row waits for Load spectrogram, which saves decoding while you move through a long list. Full analysis always loads the track.",
+      },
+      {
+        term: "Imported reports",
+        text: "Preview Loading also applies to reopened reports. Automatic previews wait for the file presence check.",
+      },
+      {
+        term: "Where to change them",
+        text: "Choose Inspector Quality or Preview Loading in the Spectrograms menu. Both choices are remembered. Quality applies when a spectrogram starts loading.",
+      },
+      {
+        term: "Opening a track",
+        text: "The inspector lists each step while it works: fingerprinting the file, decoding (with speed and time left), measuring peaks, loading saved views.",
+      },
+      {
+        term: "Graph tools",
+        text: "Choose Spectrogram or Waveform, click a finding to jump to it, drag to zoom and drag the Overview frame to pan. Markers and areas add notes; Save view stores a numbered PNG in spectrograms/ beside the audio.",
+      },
+      {
+        term: "Full screen",
+        text: "Full screen (F) shows the current spectrogram with only the data: black background, kHz and time axes, a dB scale and the file’s facts.",
+      },
+      {
+        term: "PNG spectrograms",
+        text: "Generate spectrograms writes one PNG per track. Spectrograms › Size and Color choose the image size and palette.",
+      },
+    ],
+  },
+  {
+    id: "shortcuts",
+    title: "Keyboard shortcuts",
+    intro: "Text fields, buttons and sliders keep their own keys; these apply elsewhere in the window.",
+    entries: [
+      { term: "Space", text: "Play or pause." },
+      { term: "Cmd/Ctrl + → / ←", text: "Next or previous track." },
+      { term: "↑ / ↓", text: "Move the selection in the table." },
+      { term: "Cmd/Ctrl + A", text: "Select every track shown." },
+      { term: "Delete / Backspace", text: "Remove the selected rows from the list (never from disk)." },
+      { term: "Enter / Escape", text: "Apply or cancel a rename in the File column." },
+      { term: "F", text: "Spectrogram full screen in the inspector; F or Escape returns." },
+      { term: "Escape", text: "Close a pop-in or go back from the inspector to the table." },
+      { term: "← / → on a panel handle", text: "Resize the adjacent panel. Shift moves further, and Home resets the width." },
+    ],
+  },
+];

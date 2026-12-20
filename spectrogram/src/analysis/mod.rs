@@ -80,6 +80,7 @@ pub struct SpectrogramBuilder {
     bin_rows: Vec<Option<usize>>,
     valid_bins: (usize, usize),
     column_counts: Vec<u32>,
+    settled: usize,
 }
 
 impl SpectrogramBuilder {
@@ -141,6 +142,7 @@ impl SpectrogramBuilder {
             received: 0,
             next_center: 0,
             last_center: None,
+            settled: 0,
         })
     }
 
@@ -190,6 +192,28 @@ impl SpectrogramBuilder {
             }
         }
         Ok(())
+    }
+
+    /// Columns `0..n` that no later window can change: windows arrive in time
+    /// order, so everything left of the latest window's first column is final.
+    pub fn settled_columns(&self) -> u32 {
+        self.settled as u32
+    }
+
+    /// Final powers of settled columns `from..to`, one column after another,
+    /// each from the lowest row to the highest. Empty if the range is not settled.
+    pub fn columns(&self, from: u32, to: u32) -> Vec<f32> {
+        let (from, to) = (from as usize, (to as usize).min(self.settled));
+        let width = self.result.options.width as usize;
+        let height = self.result.options.height as usize;
+        let mut out = Vec::with_capacity(to.saturating_sub(from) * height);
+        for column in from..to {
+            let count = self.column_counts.get(column).copied().unwrap_or(1).max(1);
+            for row in 0..height {
+                out.push(self.result.power[row * width + column] / count as f32);
+            }
+        }
+        out
     }
 
     /// Complete right-boundary windows and reject a missing audio tail.

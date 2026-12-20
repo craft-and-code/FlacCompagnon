@@ -1,6 +1,7 @@
 // Native menu events use the same availability gate as the toolbar. The OS
 // menu can still emit an action while the corresponding webview control is disabled.
 import type { SpectrogramColor, SpectrogramSize } from "../types";
+import type { SpectrogramLoad, SpectrogramSpeed } from "../inspection/spectrogramPrefs";
 import { isSpectrogramColor } from "../spectrogramColors";
 export interface MenuActions {
   exportM3u: () => void;
@@ -12,8 +13,21 @@ export interface MenuActions {
   reset: () => void;
   setSpectrogramSize: (size: SpectrogramSize) => void;
   setSpectrogramColor: (color: SpectrogramColor) => void;
+  setSpectrogramSpeed: (speed: SpectrogramSpeed) => void;
+  setSpectrogramLoad: (load: SpectrogramLoad) => void;
 }
+const SPEEDS: Record<string, SpectrogramSpeed> = {
+  spectrogram_speed_normal: "normal",
+  spectrogram_speed_fast: "fast",
+};
+const LOADS: Record<string, SpectrogramLoad> = {
+  spectrogram_load_auto: "auto",
+  spectrogram_load_click: "click",
+};
 export function dispatchMenuAction(action: string, actions: MenuActions, enabled: boolean): void {
+  // Set spectrogram preferences without interrupting an analysis already in progress.
+  if (action in SPEEDS) return actions.setSpectrogramSpeed(SPEEDS[action]);
+  if (action in LOADS) return actions.setSpectrogramLoad(LOADS[action]);
   if (!enabled) return;
   if (action.startsWith("spectrogram_color_")) {
     const color = action.slice("spectrogram_color_".length);

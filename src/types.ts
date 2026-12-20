@@ -220,6 +220,36 @@ export interface Progress {
   file: string;
 }
 
+/// Mirrors `analysis_status.rs`: a snapshot of a running analysis batch.
+export type AnalysisStage = "fingerprinting" | "probing" | "decoding" | "transcoding_search";
+export interface AnalysisActiveFile {
+  /** Position in the batch's scan order, unique even for identical basenames. */
+  index: number;
+  file: string;
+  stage: AnalysisStage;
+  elapsed_ms: number;
+  size_bytes: number;
+}
+export interface AnalysisStatus {
+  phase: "scanning" | "analyzing";
+  root: string;
+  found: number;
+  skipped: number;
+  scan_ms: number;
+  total: number;
+  total_bytes: number;
+  done: number;
+  done_bytes: number;
+  elapsed_ms: number;
+  threads: number;
+  active: AnalysisActiveFile[];
+}
+/// One finished file of a running batch (`analyze://file`).
+export interface AnalysisFileDone {
+  file: FileAnalysis;
+  elapsed_ms: number;
+}
+
 export type AlbumUpdates = Record<string, unknown>;
 
 export interface AnalysisBatch {
@@ -354,6 +384,13 @@ export interface TagWriteSummary {
   written: number;
   failed: number;
   errors: string[];
+}
+
+export interface PlaybackWaveform {
+  duration_ms: number;
+  peaks: number[];
+  bucket_frames: number;
+  sample_rate: number;
 }
 
 export interface PlaybackFinished {

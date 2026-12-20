@@ -13,14 +13,18 @@ WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) et les profils APE admis peuv
 ## Analyser des fichiers par glisser-déposer
 
 1. Ouvrez FlacCompagnon.
-2. Glissez un dossier ou des fichiers audio sur la grande zone centrale.
+2. Glissez un dossier ou des fichiers audio sur la grande zone centrale, ou cliquez dessus pour choisir un dossier.
 3. Les pistes et leurs résultats, dont les LUFS intégrés par piste, apparaissent à la fin de l’analyse. En cas d’échec de l’import, le motif s’affiche et les résultats précédents restent dans la liste.
+
+Pendant l’analyse, la fenêtre montre ce qui se passe au lieu d’une simple barre : le dossier, le temps restant et l’heure de fin prévue (estimés à partir des données déjà lues, après une dizaine de secondes), les fichiers terminés, la vitesse, le temps écoulé et la durée audio déjà vérifiée. **Stages** indique le parcours des dossiers, les fichiers inchangés repris des résultats précédents, puis chaque fichier en cours avec son étape : lecture et empreintes, ouverture, décodage et mesures, ou recherche de transcodage. **To review** affiche les observations des derniers fichiers terminés. **Incomplete checks** compte les fichiers par contrôle resté sans résultat. **Live log** contient une ligne par fichier terminé avec son format, sa durée de traitement et ses observations ; **Copy log** copie tout le journal. Le tableau habituel remplace cet écran à la fin de l’analyse.
 
 Le bouton **Add titles…** permet aussi de choisir un dossier dans le sélecteur de fichiers. C’est pratique si vous préférez ne pas utiliser le glisser-déposer.
 
 Cliquez sur **Cancel** pour interrompre une analyse, y compris pendant le parcours des dossiers. Les résultats déjà terminés sont conservés. Ajoutez de nouveau le même dossier pour analyser les pistes restantes, nouvelles ou modifiées. FlacCompagnon réutilise un résultat si la taille du fichier et son horodatage complet correspondent. Un ancien rapport qui ne conserve que les secondes reste lisible et ses pistes sont réanalysées à leur ajout. Pour forcer une nouvelle analyse, retirez d’abord la ligne de la piste. Si un fichier change pendant son analyse, la ligne signale la modification. Ajoutez de nouveau le fichier une fois la modification terminée.
 
-Chaque ligne représente une piste. Les colonnes visibles décrivent par exemple le format, la fréquence d’échantillonnage, le nombre de bits, une éventuelle détection et les mesures de niveau. Un résultat attire votre attention sur une caractéristique mesurée ; il ne remplace pas l’écoute.
+Chaque ligne représente une piste. Les colonnes visibles décrivent par exemple le format, la fréquence d’échantillonnage, le nombre de bits, une éventuelle détection et les mesures de niveau. Un résultat attire votre attention sur une caractéristique mesurée ; il ne remplace pas l’écoute. **Folder** et **Path** indiquent où se trouve chaque piste, ce qui aide quand la liste réunit plusieurs dossiers ; survolez-les pour voir le dossier complet. Pour déplacer une colonne, maintenez son en-tête un instant puis faites-la glisser ; un clic droit sur les en-têtes affiche ou masque les colonnes.
+
+**To review** affiche les pistes avec une observation ou une erreur d’analyse. **Checks without results** affiche celles pour lesquelles un contrôle n’a donné aucun résultat. Avec les deux filtres actifs, le tableau affiche les pistes qui répondent à au moins un des deux critères. Survolez **Checks** pour lire le détail. **MD5** affiche **✓ OK** quand la signature FLAC concorde. Activez la colonne facultative **Signal** pour ouvrir l’inspecteur sur un écrêtage, un clic ou une coupure signalée.
 
 > **Repère à l’écran :** utilisez la petite loupe d’une ligne pour retrouver le fichier dans le Finder ou l’Explorateur. Le bouton de lecture voisin lance directement cette piste.
 
@@ -32,13 +36,21 @@ Pour comprendre une colonne, ouvrez l’article correspondant dans la section [A
 
 ### Examiner une piste
 
-Après l’analyse d’un album, le verdict et les mesures de la première piste disponible apparaissent au-dessus du tableau. Le spectrogramme s’affiche dès qu’il est prêt. Cliquez sur une autre ligne pour changer de piste. Si vous chargez un rapport JSON, les résultats apparaissent immédiatement et le décodage du son attend l’ouverture de la vue détaillée.
+Après l’analyse d’un album, les observations et les mesures de la première piste disponible apparaissent au-dessus du tableau. Le spectrogramme s’affiche dès qu’il est prêt. Cliquez sur une autre ligne pour changer de piste. Si vous chargez un rapport JSON, les résultats apparaissent immédiatement et le décodage du son attend l’ouverture de la vue détaillée.
 
 Cliquez sur le spectrogramme ou sur **Full analysis**, ou double-cliquez sur une ligne. Deux clics espacés sur le nom permettent toujours de renommer le fichier. Les flèches suivent le tri et le filtre du tableau. **Back to table** ou **Échap** ramène à la liste.
+
+L’inspecteur affiche ensemble les observations et les contrôles incomplets. Par exemple, un fichier à 192 kHz peut avoir des mesures du signal même si la recherche de source AAC/MP3 couvre seulement 32, 44,1 et 48 kHz.
 
 Les deux vues affichent la qualité du fichier, les alertes et les mesures clés. **Advanced** ajoute le graphique et ses outils. Dépliez **Full analysis results** pour consulter les résultats, y compris ceux des colonnes masquées. Si un tag indique explicitement une qualité, FlacCompagnon la compare aux caractéristiques du fichier et aux mesures disponibles. Le rapport reste lisible si le fichier manque. Si son empreinte a changé, relancez l’analyse avant de comparer le son au rapport.
 
 Choisissez **Spectrogram** ou **Waveform**. Cliquez sur une alerte pour examiner la vue correspondante. Certaines observations concernent toute la piste. Seuls les événements datés sont localisés. Tracez une sélection pour zoomer, puis déplacez le cadre dans **Overview**. Un clic sur la barre de lecture déplace le curseur du lecteur natif en conservant la lecture ou la pause. Le canal choisi modifie le graphique. L’écoute suit la sortie audio configurée.
+
+**Spectrograms › Inspector Quality** règle le dessin des nouvelles pistes. **Normal** (par défaut) attend la piste décodée puis utilise une FFT de 4096 points avec chevauchement. **Fast** calcule le spectrogramme de toute la piste pendant le passage qui ouvre le fichier, avec une FFT de 2048 points par pas, sans chevauchement : l’aperçu se remplit depuis la gauche avec un pourcentage, et une longue piste Hi-Res est prête environ deux fois plus vite. Le zoom et les autres réglages calculent toujours leur propre vue. Aucun mode ne modifie une observation ou une mesure. Le choix s’applique à la piste ouverte suivante et reste mémorisé.
+
+**Spectrograms › Preview Loading** indique si la sélection d’une ligne charge son spectrogramme. **Automatically** (par défaut) le lance dès que la sélection se stabilise. **On click** laisse l’aperçu vide avec un bouton **Load spectrogram**, ce qui évite des décodages quand vous parcourez une longue liste ; ouvrir **Full analysis** charge toujours la piste.
+
+**Full screen (F)**, à côté des boutons de zoom, affiche la vue actuelle du spectrogramme sans rien d’autre que les données : fond noir, axes fins en kHz et en temps avec des valeurs rondes, échelle en dB et une ligne d’informations sur le fichier. Le zoom, la palette et la ligne de coupure de la vue sont conservés. **F** ou **Échap** ramène à l’inspecteur.
 
 Utilisez **Marker** ou **Area** pour annoter le signal. **Save view** crée un PNG numéroté dans le dossier `spectrograms/` voisin. Ouvrez **Versions** puis **Resume** pour retrouver les réglages et les annotations. Les anciens PNG sans ces données restent consultables comme images.
 
@@ -53,6 +65,8 @@ Vous pouvez sélectionner des pistes et consulter leurs tags pendant la mesure. 
 ## Modifier les tags et les images
 
 Sélectionnez une ou plusieurs pistes dans la liste. Le volet **Tags** apparaît à gauche. **Renumber** met à jour le numéro et le nombre total de pistes pour les lignes sélectionnées et visibles, dans l’ordre du tri affiché. Si les résultats, la sélection ou l’ordre changent avant la confirmation, vérifiez la liste et ouvrez de nouveau **Renumber**. Si la mise à jour d’un fichier échoue, l’opération se poursuit et le bilan indique la première erreur.
+
+**View** et **Edit**, en haut du volet, choisissent son comportement, et ce choix est mémorisé. **View** affiche seulement les tags, chaque valeur sur une ligne : une valeur plus longue que le volet défile au survol, apparaît en entier dans son infobulle et se copie d’un clic ; le dossier et le chemin de la piste sont aussi indiqués. **Edit**, par défaut, est l’éditeur décrit ci-dessous. Des modifications non enregistrées maintiennent le volet en Edit.
 
 Vous y retrouvez l’image de l’album et les champs courants : titre, artiste, album, artiste de l’album, année, genre, numéro de piste et commentaire. Modifiez un ou plusieurs champs, puis utilisez **Save** au bas du volet pour écrire les changements dans les fichiers sélectionnés.
 
@@ -96,7 +110,7 @@ Une écoute mise en pause par la conversion reprend à la fin du lot.
 
 ## Écouter une piste
 
-La barre inférieure est le lecteur. Cliquez sur le bouton lecture d’une ligne, ou sélectionnez des pistes puis utilisez le bouton principal de la barre.
+La barre inférieure est le lecteur. Cliquez sur le bouton lecture d’une ligne, ou sélectionnez des pistes puis utilisez le bouton principal de la barre. Pendant la lecture, la gauche de la barre affiche la pochette, le titre, l’artiste et le format de la piste ; la durée et la taille totales de la liste reviennent à l’arrêt. La bande à gauche des boutons fait défiler le niveau de la piste sur les dernières secondes ; elle reste plate si le système demande de réduire les animations.
 
 La file de lecture est fixée au lancement. Parmi les pistes affichées, plusieurs pistes sélectionnées jouent dans l’ordre du tableau. Une seule piste sélectionnée lance la lecture à cet endroit, puis elle se poursuit dans la liste. Sans sélection visible, la lecture démarre en haut. Le bouton de lecture d’une ligne non sélectionnée lance la lecture à cet endroit et la poursuit dans la liste affichée. Modifier la sélection pendant la lecture ne change pas la file en cours. Les boutons précédent et suivant suivent cette file. Le curseur permet de régler le volume ; la barre de progression permet de se déplacer dans le morceau. Couper ou rétablir le son conserve le niveau du curseur, y compris à zéro.
 

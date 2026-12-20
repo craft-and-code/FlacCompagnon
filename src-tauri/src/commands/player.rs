@@ -2,6 +2,8 @@
 //! an async Play task before its native intent has even been captured.
 use crate::playback;
 use std::path::PathBuf;
+use std::sync::Arc;
+use tauri::Manager;
 
 /// Queue one preview. Started/error events identify its native open result.
 #[tauri::command]
@@ -36,6 +38,31 @@ pub fn resume_playback(request_id: u64) -> Result<(), String> {
 pub fn seek_playback(request_id: u64, seconds: f64) -> Result<(), String> {
     playback::request_seek(request_id, seconds)
 }
+/// Read the source envelope outside the transport thread for its current request.
+#[tauri::command]
+pub async fn playback_waveform(
+    app: tauri::AppHandle,
+    cache: tauri::State<'_, Arc<crate::waveform_cache::WaveformCache>>,
+    request_id: u64,
+    path: PathBuf,
+    prefetch: Option<bool>,
+) -> Result<flaccompagnon_core::waveform::Waveform, String> {
+    if !path.is_absolute() || !flaccompagnon_core::scan::is_supported_audio(&path) {
+        return Err("Expected an audio file.".into());
+    }
+    let dir = app
+        .path()
+        .app_cache_dir()
+        .ok()
+        .map(|dir| dir.join("playback-waveforms"));
+    let cache = Arc::clone(cache.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        cache.load(dir.as_deref(), &path, request_id, prefetch.unwrap_or(false))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// Retain the independent PCM volume; it is never applied to DoP.
 #[tauri::command]
 pub fn set_volume(volume: f32) {

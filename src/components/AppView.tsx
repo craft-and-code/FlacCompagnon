@@ -12,7 +12,8 @@ import { ConvertSidebar, TagSidebar } from "./AppSidebars";
 import { DeferredPanel } from "./DeferredPanel";
 import { Dropzone } from "./Dropzone";
 import { Footer } from "./Footer";
-import { DropGuard, Progress } from "./Progress";
+import { AnalysisProgress } from "./AnalysisProgress";
+import { DropGuard } from "./Progress";
 import { ResultsSummary } from "./ResultsSummary";
 import { ResultsTable } from "./ResultsTable";
 import { SpectrogramReport } from "./SpectrogramReport";
@@ -36,6 +37,8 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         hasReport={props.app.hasResults()}
         selectionEnabled={props.app.canSelectResults()}
         searchQuery={props.app.searchQuery()}
+        resultFilters={props.app.resultFilters}
+        onClearResultFilters={props.app.clearResultFilters}
         onSearchChange={props.app.setSearchQuery}
         selectedCount={props.app.selection.selectedPaths.length}
         onSelectAll={props.app.guardedSelectAll}
@@ -65,7 +68,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
 
       <div class="main-row">
         {inspection.showTags() && (
-          <TagSidebar app={props.app} onClose={props.app.guardedDeselectAll} />
+          <TagSidebar app={props.app} onClose={inspection.closeTags} />
         )}
 
         <div class="main-col">
@@ -75,7 +78,10 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
             </p>
           )}
           {!props.app.hasResults() && !props.app.analysis.busy && (
-            <Dropzone dragOver={props.app.drop.overList} />
+            <Dropzone
+              dragOver={props.app.drop.overList}
+              onPick={() => void props.app.pickFolder()}
+            />
           )}
 
           {props.app.hasResults() &&
@@ -91,13 +97,14 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   setLossyFilter={props.app.detectionFilter.set}
                   missing={props.app.presence.missing}
                   onToast={props.app.toastState.showToast}
+                  onShowTags={inspection.tagsHidden() ? inspection.openTags : undefined}
                 />
                 <TrackPreview inspection={inspection} />
                 <ResultsTable
                   scrollRef={props.app.resultsTableRef}
                   onRenderedPaths={props.app.setRenderedPaths}
                   indexingTags={props.app.cache.indexing() && !!props.app.searchQuery().trim()}
-                  filterKey={`${props.app.detectionFilter.value()}: ${props.app.searchQuery()}`}
+                  filterKey={`${props.app.detectionFilter.value()}:${props.app.resultFilters.map((filter) => filter.active()).join(",")}:${props.app.searchQuery()}`}
                   files={props.app.analysis.orderedFiles}
                   covers={props.app.cache.covers}
                   tags={props.app.cache.tags}
@@ -128,6 +135,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                 <Footer
                   files={props.app.analysis.orderedFiles}
                   selectedPaths={props.app.selection.selectedPaths}
+                  tags={props.app.cache.tags}
                   nowPlaying={props.app.playback.nowPlaying}
                   paused={props.app.playback.paused}
                   position={props.app.playback.position}
@@ -135,6 +143,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   muted={props.app.playback.muted}
                   canGoPrevious={props.app.playbackQueue.canGoPrevious}
                   canGoNext={props.app.playbackQueue.canGoNext}
+                  nextPlaybackPath={props.app.appBusy() ? undefined : props.app.playbackQueue.nextPath}
                   canStart={props.app.playbackQueue.canStart}
                   output={props.app.playbackOutput}
                   onPrevious={props.app.playbackQueue.onPrevious}
@@ -148,12 +157,14 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
             )}
 
           {props.app.analysis.busy && (
-            <Progress
+            <AnalysisProgress
+              analyzing={!props.app.analysis.keepResultsWhileBusy}
               label={props.app.analysis.progressLabel}
               percent={props.app.analysis.progressPercent}
               measuringAlbum={props.app.analysis.measuringAlbum}
               cancelDisabled={props.app.analysis.cancelling}
               onCancel={props.app.analysis.canCancel ? props.app.analysis.cancelTask : undefined}
+              onToast={props.app.toastState.showToast}
             />
           )}
         </div>
@@ -161,12 +172,9 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         {props.app.convert.open && <ConvertSidebar app={props.app} />}
       </div>
 
-      {/* Blocks every control app-wide while a conversion runs — "the whole
-            app should freeze" was explicit in the request, so this is a plain
-            click-blocking overlay rather than threading a `disabled` prop
-            through the toolbar, the table and the footer individually. Sits
-            below the conversion panel itself (see z-index in App.css), which
-            stays interactive for its own Cancel button. */}
+      {/* Freezes the whole app while a conversion runs (an explicit request): one
+          click-blocking overlay instead of a `disabled` prop everywhere. It sits
+          below the conversion panel (z-index in App.css), whose Cancel still works. */}
       {props.app.convert.busy && <div class="app-freeze-overlay" />}
 
       {props.app.drop.blocked && (
@@ -216,6 +224,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
             app={props.app}
             audio={inspection.audio()}
             path={inspection.path()!}
+            initialFinding={inspection.initialFinding()}
             choose={inspection.choose}
             close={() => inspection.choose(undefined)}
           />

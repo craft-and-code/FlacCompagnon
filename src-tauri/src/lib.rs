@@ -22,10 +22,11 @@
 //! * **Two things write to audio files**, both only on an explicit Save from
 //!   the tag panel: `commands::tags::write_tags_batch`, and indirectly an
 //!   online lookup result the user chose to apply.
-//! * **Everything else is written beside the tracks, never into them**: the
+//! * **Exports are written beside the tracks**: the
 //!   CSV/JSON reports, the M3U playlist, the spectrogram PNGs, an extracted
 //!   cover. The JSON report is re-importable by dropping it back onto the
 //!   window.
+//! * **Playback envelopes are cached in the app's local cache directory.**
 //! * **`commands::convert::convert_files` writes new audio files** — the
 //!   conversion panel's whole purpose — under a folder the user picks
 //!   explicitly; the sources it reads from are never touched.
@@ -45,12 +46,14 @@ mod media_controls;
 mod menu;
 mod playback;
 mod spectrogram;
+mod waveform_cache;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(commands::inspection::Inspection::default())
         .manage(credentials::CredentialStore::default())
+        .manage(std::sync::Arc::new(waveform_cache::WaveformCache::default()))
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // Playback owns a dedicated audio thread for the app's lifetime;
@@ -107,6 +110,7 @@ pub fn run() {
             commands::player::pause_playback,
             commands::player::resume_playback,
             commands::player::seek_playback,
+            commands::player::playback_waveform,
             commands::player::set_volume,
             commands::player::set_muted,
         ])

@@ -1,4 +1,4 @@
-import { For, createMemo } from "solid-js";
+import { For, Show, createMemo } from "solid-js";
 import { RENAME_CLICK_GAP_MS } from "./useTrackInspection";
 import { ResultRow } from "./ResultRow";
 import type { ResultsTableProps } from "./ResultsTable";
@@ -34,6 +34,16 @@ type Props = Pick<
   drag: ReturnType<typeof useRowDrag>;
 };
 
+function TableRowSpacer(props: { height: number; columns: number }) {
+  return (
+    <Show when={props.height > 0}>
+      <tr class="table-spacer" aria-hidden="true">
+        <td colSpan={props.columns} style={{ height: `${props.height}px` }} />
+      </tr>
+    </Show>
+  );
+}
+
 /** Path-keyed rows preserve an active editor when selection, tags or the viewport change. */
 export function TableRows(props: Props) {
   const selected = createMemo(() => new Set(props.selectedPaths));
@@ -65,11 +75,7 @@ export function TableRows(props: Props) {
         };
         return (
           <>
-            {gap() > 0 && (
-              <tr class="table-spacer" aria-hidden="true">
-                <td colSpan={props.totalColumns} style={{ height: `${gap()}px` }} />
-              </tr>
-            )}
+            <TableRowSpacer height={gap()} columns={props.totalColumns} />
             <ResultRow
               file={file()}
               rowIndex={props.pageOffset + index() + 2}
@@ -104,9 +110,9 @@ export function TableRows(props: Props) {
               onMouseDown={(event) => {
                 if (!props.sort) props.drag.onRowMouseDown(path, event);
               }}
-              onInspect={() => {
+              onInspect={(finding) => {
                 lastNameClick = null;
-                if (!props.trackActionsDisabled && !props.editingPath) props.onInspect(path);
+                if (!props.trackActionsDisabled && !props.editingPath) props.onInspect(path, finding);
               }}
               onRowClick={(event) => {
                 if (props.drag.consumeClickSuppression()) return;
@@ -138,9 +144,7 @@ export function TableRows(props: Props) {
   return (
     <>
       {rows}
-      <tr class="table-spacer" aria-hidden="true">
-        <td colSpan={props.totalColumns} style={{ height: `${trailingGap()}px` }} />
-      </tr>
+      <TableRowSpacer height={trailingGap()} columns={props.totalColumns} />
     </>
   );
 }

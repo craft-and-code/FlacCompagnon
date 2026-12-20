@@ -77,21 +77,22 @@ test("a folder picker failure leaves the list intact and tells the user", async 
   }
 });
 
-test("an older folder picker result cannot add files after a newer picker or report", async () => {
-  const older = deferred();
-  const newer = deferred();
+test("the open folder picker owns its choice until dismissal and a replacement report retires it", async () => {
+  const chosen = deferred();
   const retired = deferred();
-  const dialogs = [older, newer, retired];
+  const dialogs = [chosen, retired];
+  let opened = 0;
   const f = fixture();
-  globalThis.__reportNative = { open: () => dialogs.shift().promise };
+  globalThis.__reportNative = { open: () => dialogs[opened++].promise };
   try {
     const first = f.actions.pickFolder();
     const second = f.actions.pickFolder();
-    older.resolve("/older");
-    newer.resolve("/chosen");
+    assert.equal(opened, 1);
+    chosen.resolve("/chosen");
     await Promise.all([first, second]);
 
     const pending = f.actions.pickFolder();
+    assert.equal(opened, 2);
     f.replace();
     retired.resolve("/different-report");
     await pending;

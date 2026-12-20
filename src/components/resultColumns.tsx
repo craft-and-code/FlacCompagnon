@@ -29,6 +29,8 @@ import {
   fmtDuration,
   fmtModified,
   fmtSize,
+  folderName,
+  parentDir,
 } from "../format";
 import type { FileAnalysis, TagSet } from "../types";
 import { DcOffsetCell } from "./DcOffsetCell";
@@ -36,6 +38,8 @@ import { DiscontinuityCell } from "./DiscontinuityCell";
 import { HighFrequencyStereoCell } from "./HighFrequencyStereoCell";
 import { LocalPhaseCell } from "./LocalPhaseCell";
 import { LoudnessPeakCell } from "./LoudnessPeakCell";
+import { ChecksCell, SignalCell } from "./AnalysisCells";
+import type { Finding } from "../inspection/evidence";
 import {
   ClippingCell,
   DetectionsCell,
@@ -62,6 +66,8 @@ export type ColumnKey =
   | "modified"
   | "size"
   | "detections"
+  | "checks"
+  | "signal"
   | "cutoff"
   | "channels"
   | "stereo"
@@ -89,7 +95,9 @@ export type ColumnKey =
   | "year"
   | "genre"
   | "encoder"
-  | "md5";
+  | "md5"
+  | "folder"
+  | "path";
 export interface ColumnDef {
   key: ColumnKey;
   label: string;
@@ -109,7 +117,12 @@ export interface ColumnDef {
   /// Renders this column's `<td>` for one row. `tag` is `null` until that
   /// file's tags have loaded (or it has none/failed to read) — same
   /// "placeholder first, fill in later" contract as the thumbnail column.
-  render: (f: FileAnalysis, tag: TagSet | null, album?: AlbumLoudness) => JSX.Element;
+  render: (
+    f: FileAnalysis,
+    tag: TagSet | null,
+    album?: AlbumLoudness,
+    inspect?: (finding: Finding) => void,
+  ) => JSX.Element;
 }
 /// A plain text tag field, muted when absent — the shape every tag-derived
 /// column below shares.
@@ -212,6 +225,20 @@ const columns: ColumnDef[] = [
     sort: "detections",
     defaultVisible: true,
     render: (f) => <DetectionsCell file={f} />,
+  },
+  {
+    key: "checks",
+    label: "Checks",
+    defaultVisible: false,
+    initialAfter: "detections",
+    render: (file) => <ChecksCell file={file} />,
+  },
+  {
+    key: "signal",
+    label: "Signal",
+    defaultVisible: false,
+    initialAfter: "checks",
+    render: (file, _tag, _album, inspect) => <SignalCell file={file} inspect={inspect} />,
   },
   {
     key: "cutoff",
@@ -388,6 +415,32 @@ const columns: ColumnDef[] = [
     defaultVisible: false,
     render: (_f, t) => tagCell(t?.encoder),
   },
+  // Where each file lives, for lists gathered from several folders. The full
+  // folder is the tooltip of both, since a long one is cut to the column.
+  {
+    key: "folder",
+    label: "Folder",
+    sort: "folder",
+    defaultVisible: false,
+    initialAfter: "encoder",
+    render: (f) => (
+      <td class="c-path" title={parentDir(f.path)}>
+        {folderName(f.path) || "—"}
+      </td>
+    ),
+  },
+  {
+    key: "path",
+    label: "Path",
+    sort: "path",
+    defaultVisible: false,
+    initialAfter: "folder",
+    render: (f) => (
+      <td class="c-path c-path-full" title={parentDir(f.path)}>
+        {parentDir(f.path) || "—"}
+      </td>
+    ),
+  },
   {
     key: "md5",
     label: "MD5",
@@ -444,7 +497,7 @@ export const ALL_COLUMNS: ColumnDef[] = columns.map((column) => {
   const analysis = measurementNames[column.key];
   return {
     ...column,
-    render: (file, tag, album) =>
+    render: (file, tag, album, inspect) =>
       analysis && !analysisWasRun(file, analysis) ? (
         <td
           class="c-muted"
@@ -457,7 +510,7 @@ export const ALL_COLUMNS: ColumnDef[] = columns.map((column) => {
           —
         </td>
       ) : (
-        column.render(file, tag, album)
+        column.render(file, tag, album, inspect)
       ),
   };
 });

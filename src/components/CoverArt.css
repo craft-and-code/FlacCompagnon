@@ -5,6 +5,7 @@
    place while the fields below it scroll — the layout density of Meta's
    sidebar artwork, rather than a card floating inside the panel's padding. */
 .tag-cover {
+  container: tag-cover / inline-size;
   width: 100%;
   flex: none;
   display: flex;
@@ -22,9 +23,12 @@
    ratio would make that height drift file to file too, not just between the
    two panels — fixed-and-square avoids both at once. See `.tag-cover-img`
    below for the `object-fit: cover` this trades for it. */
+/* Square up to 320px tall (`100cqi` is the panel's width); a panel dragged
+   wider keeps the frame full width but 320px tall, so the artwork no longer
+   eats the fields below it and sits centred on the frame's background. */
 .tag-cover-frame {
   position: relative;
-  aspect-ratio: 1 / 1;
+  height: min(100cqi, 320px);
   overflow: hidden;
   background: var(--bg-elev2);
   border-bottom: 1px solid var(--border);
@@ -128,6 +132,13 @@
   height: 100%;
   object-fit: cover;
   display: block;
+}
+/* Past the 320px cap the frame is wider than tall: show the whole image
+   in the middle rather than cropping its top and bottom. */
+@container tag-cover (min-width: 321px) {
+  .tag-cover-img {
+    object-fit: contain;
+  }
 }
 /* Bandeau below the artwork — a distinct shaded strip (not just muted
    caption text) for the image's dimensions/format/size plus a role picker,

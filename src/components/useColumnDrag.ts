@@ -117,6 +117,8 @@ export function useColumnDrag(props: UseColumnDragArgs) {
   );
   const onColumnMouseDown = (key: ColumnKey, ev: MouseEvent) => {
     if (ev.button !== 0) return;
+    // A drag ending over another header may never produce a sortable click.
+    suppressClick.current = false;
     // Belt-and-braces against text selection on top of the CSS
     // `user-select: none` — WKWebView doesn't always honor it once a mouse
     // drag is under way (same reasoning as useRowDrag.ts's own mousedown).
@@ -142,10 +144,10 @@ export function useColumnDrag(props: UseColumnDragArgs) {
   /// True when the click that just fired was the tail end of an armed
   /// press-and-hold and so shouldn't also sort the column. Clears the flag
   /// either way.
-  const consumeClickSuppression = () => {
-    const v = suppressClick.current;
+  const consumeClickSuppression = (event: MouseEvent) => {
+    const suppress = event.detail > 0 && suppressClick.current;
     suppressClick.current = false;
-    return v;
+    return suppress;
   };
   return {
     get dragState() {

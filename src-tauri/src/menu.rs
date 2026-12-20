@@ -15,7 +15,7 @@
 
 mod spectrogram;
 
-use tauri::menu::{MenuBuilder, SubmenuBuilder};
+use tauri::menu::{MenuBuilder, SubmenuBuilder, HELP_SUBMENU_ID};
 use tauri::Emitter;
 
 #[cfg(target_os = "macos")]
@@ -32,6 +32,11 @@ const APP_ACTIONS: &[&str] = &[
     "open_report",
     "measure_album_loudness",
     "reset",
+    "help_overview",
+    "help_results",
+    "help_columns",
+    "help_inspector",
+    "help_shortcuts",
 ];
 
 /// Build and install the menu bar, and wire its events.
@@ -81,6 +86,17 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
         .select_all()
         .build()?;
 
+    // The id makes macOS treat it as the app's Help menu, with the system's
+    // menu search field at its top.
+    let help_menu = SubmenuBuilder::with_id(handle, HELP_SUBMENU_ID, "Help")
+        .text("help_overview", "FlacCompagnon Help")
+        .separator()
+        .text("help_results", "Reviewing results")
+        .text("help_columns", "Columns and Measurements")
+        .text("help_inspector", "Inspector and Spectrograms")
+        .text("help_shortcuts", "Keyboard Shortcuts")
+        .build()?;
+
     // Same as above, mirrored: this `mut` is only exercised on macOS.
     #[allow(unused_mut)]
     let mut menu = MenuBuilder::new(handle);
@@ -112,6 +128,7 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
         .item(&analysis_menu)
         .item(&spectrograms_menu)
         .item(&edit_menu)
+        .item(&help_menu)
         .build()?;
     app.set_menu(menu)?;
 

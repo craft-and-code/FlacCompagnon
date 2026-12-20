@@ -13,13 +13,17 @@ import type { AlbumLoudness } from "../albumEvidence";
 import {
   dcOffsetMagnitude,
   detectionLabels,
+  folderName,
   localPhaseMinimum,
   loudnessPeakValue,
+  parentDir,
   stereoLabel,
 } from "../format";
 import type { FileAnalysis } from "../types";
 export type SortColumn =
   | "file"
+  | "folder"
+  | "path"
   | "format"
   | "codec"
   | "badge"
@@ -91,6 +95,10 @@ function sortValue(
   switch (col) {
     case "file":
       return f.file_name.toLowerCase();
+    case "folder":
+      return folderName(f.path).toLowerCase();
+    case "path":
+      return parentDir(f.path).toLowerCase();
     case "format":
       return f.format.toLowerCase();
     case "codec":

@@ -10,6 +10,8 @@
      exact same layout slot as those two, one at a time. */
   border-radius: var(--radius-lg);
   background: var(--bg-elev);
+  color: inherit;
+  padding: 0;
   text-align: center;
   transition:
     border-color 0.15s,
@@ -19,6 +21,11 @@
    "drop target" at rest, and swapping them for a solid line reads as the box
    turning into something else), and the background stays put — the icon swap
    in Dropzone.tsx carries the "release now" signal instead. */
+.dropzone {
+  cursor: pointer;
+}
+.dropzone:hover,
+.dropzone:focus-visible,
 .dropzone.drag-over {
   border-color: var(--accent);
 }
@@ -27,13 +34,15 @@
   padding: 26px;
 }
 .drop-icon {
+  display: block;
   color: var(--accent);
 }
 .drop-icon svg {
   width: 44px;
   height: 44px;
 }
-.dropzone p {
+.dropzone-copy {
+  display: block;
   margin: 8px 0;
   font-size: 15px;
 }

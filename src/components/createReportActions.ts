@@ -28,6 +28,7 @@ export function createReportActions({
 }: Options) {
   let active = true;
   let relocation = 0;
+  let picking = false;
   const reportPicker = new LatestRequest();
   onCleanup(() => {
     active = false;
@@ -99,9 +100,10 @@ export function createReportActions({
     });
 
   const pick = async (kind: "folder" | "report") => {
-    if (busy()) return;
+    if (busy() || picking) return;
     const report = analysis.report;
     const directory = kind === "folder";
+    picking = true;
     const result = await reportPicker.run(() =>
       open({
         directory,
@@ -109,6 +111,7 @@ export function createReportActions({
         filters: directory ? undefined : [{ name: "Analysis report", extensions: ["json"] }],
       }),
     );
+    picking = false;
     if (!result.isCurrent() || busy() || analysis.report !== report) return;
     if (result.status === "error") {
       toastState.showToast(`Unable to open the ${kind} picker. ${String(result.error)}`, "error");

@@ -1,6 +1,6 @@
-import { Button, IconButton, PlayButton } from "@phemios/ui";
-import { Repeat, Save } from "lucide-solid";
-import { createMemo, createSignal, Show } from "solid-js";
+import { Button } from "@phemios/ui";
+import { Save } from "lucide-solid";
+import { createEffect, createMemo, createSignal, on, Show } from "solid-js";
 import { type Snapshot, type Options, type Tool, type Note, type AudioSource } from "./model";
 import { findings, type Track, type Finding } from "./evidence";
 import { clamp, seconds, windowAt, type Span } from "./geometry";
@@ -9,15 +9,18 @@ import { PlotToolbar } from "./PlotToolbar";
 import { Overview } from "./Overview";
 import { Notes, type Draft } from "./Notes";
 import { Findings } from "./Findings";
+import { InspectorPlayback } from "./InspectorPlayback";
 import { SignalPlot } from "./SignalPlot";
+import { RawSpectrogram, useRawShortcut } from "./RawSpectrogram";
 import type { Driver } from "./driver";
 import "./Inspector.css";
-
 export type Capture = { plot: HTMLCanvasElement; average: HTMLCanvasElement; finding?: string };
+export type FindingRequest = { finding: Finding; reveal?: (element: HTMLElement) => void };
 export function Inspector(props: {
   audio: AudioSource;
   driver: Driver;
   track?: Track;
+  findingRequest?: FindingRequest;
   view: Snapshot;
   change: (view: Snapshot) => void;
   save: (image: Capture) => void;
@@ -28,7 +31,7 @@ export function Inspector(props: {
   const { duration, sampleRate: rate } = buffer;
   const full = { start: 0, end: duration },
     band = { low: 0, high: rate / 2 };
-  let plot!: HTMLCanvasElement, average!: HTMLCanvasElement;
+  let plot!: HTMLCanvasElement, average!: HTMLCanvasElement, desk!: HTMLDivElement;
   const [tool, setTool] = createSignal<Tool>("zoom");
   const [draft, setDraft] = createSignal<Draft>(),
     [playError, setPlayError] = createSignal(false);
@@ -85,6 +88,11 @@ export function Inspector(props: {
     change({ band });
     update({ graph: item.graph, channel: "mix", split: true });
   }
+  createEffect(on(() => props.findingRequest, (request) => {
+    if (!request) return;
+    choose(request.finding);
+    request.reveal?.(desk);
+  }));
   function next() {
     const i = (index() + 1) % clips().length;
     const clip = clips()[i];
@@ -131,6 +139,9 @@ export function Inspector(props: {
     }
   }
   const spec = () => options().graph === "spectrum";
+  const [raw, setRaw] = createSignal(false);
+  const fullscreen = () => (spec() && signal.image() ? () => setRaw(true) : undefined);
+  useRawShortcut(() => fullscreen()?.());
   const events = () =>
     (selected() ? [selected()!] : items().filter((item) => item.warning)).filter(
       (item) => item.time != null,
@@ -156,7 +167,7 @@ export function Inspector(props: {
     void player.play(span(), playableTime(time, span()));
   }
   return (
-    <div class="inspect-desk">
+    <div class="inspect-desk" role="region" aria-label={t("Signal inspector", "Inspecteur du signal")} tabIndex={-1} ref={desk}>
       <section class="inspect-work">
         <PlotToolbar
           options={options()}
@@ -169,7 +180,17 @@ export function Inspector(props: {
           buffer={buffer}
           width={width()}
           names={channelNames}
+          fullscreen={fullscreen()}
         />
+        <Show when={raw()}>
+          <RawSpectrogram
+            image={signal.image()}
+            view={props.view}
+            audio={props.audio}
+            track={props.track}
+            close={() => setRaw(false)}
+          />
+        </Show>
         <Show when={signal.failed()}>
           <p role="alert">
             {t(
@@ -199,37 +220,13 @@ export function Inspector(props: {
             average = b;
           }}
         />
-        <div class="inspect-actions inspect-player">
-          <PlayButton
-            state={player.playing() ? "pause" : "play"}
-            label={player.playing() ? "Pause" : t("Play selection", "Lire la sélection")}
-            onClick={() => (player.playing() ? player.stop() : void player.play(span()))}
-          />
-          <IconButton
-            icon={<Repeat size={18} />}
-            label={t("Loop", "Lecture en boucle")}
-            aria-pressed={player.loop()}
-            onClick={player.toggleLoop}
-          />
-          <output>{seconds(player.cursor())}</output>
-          <input
-            aria-label={t("Playback position", "Position de lecture")}
-            type="range"
-            min={span().start}
-            max={span().end}
-            step="any"
-            value={player.cursor()}
-            onInput={(e) => seekInView(e.currentTarget.valueAsNumber)}
-          />
-          <Show when={player.mono && buffer.numberOfChannels === 2 && options().channel === "mix"}>
-            <Button aria-pressed={player.mono?.()} onClick={player.toggleMono}>
-              Mono
-            </Button>
-          </Show>
-        </div>
-        <Show when={playError()}>
-          <p role="alert">{t("Playback unavailable.", "Lecture indisponible.")}</p>
-        </Show>
+        <InspectorPlayback
+          player={player}
+          span={span()}
+          seek={seekInView}
+          allowMono={buffer.numberOfChannels === 2 && options().channel === "mix"}
+          error={playError()}
+        />
         <Show when={signal.overview()} keyed>
           {(summary) => (
             <Overview

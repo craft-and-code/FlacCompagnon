@@ -87,28 +87,25 @@
   flex: none;
   font-size: 13px;
 }
-.track-preview .inspect-verdict {
+.track-preview .inspect-analysis {
   border: none;
   padding: 0;
   gap: 10px;
 }
-.track-preview .inspect-verdict h3 {
+.track-preview .inspect-analysis h3 {
   font-size: 14px;
 }
-.track-preview .inspect-verdict svg {
+.track-preview .inspect-analysis > svg {
   height: 24px;
   width: 24px;
 }
-.track-preview .inspect-verdict small {
-  display: none;
-}
-.track-preview .inspect-verdict p {
+.track-preview .inspect-analysis p {
   margin: 2px 0 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.track-preview .inspect-verdict > div {
+.track-preview .inspect-analysis > div {
   min-width: 0;
 }
 .track-preview .inspect-metrics {
@@ -131,7 +128,7 @@
   .track-preview .inspect-metrics dt {
     font-size: 11px;
   }
-  .track-preview .inspect-verdict p {
+  .track-preview .inspect-analysis p {
     font-size: 12px;
   }
 }
@@ -148,7 +145,7 @@
 }
 @container (max-width: 500px) {
   .track-preview-heading h2,
-  .track-preview .inspect-verdict h3 {
+  .track-preview .inspect-analysis h3 {
     font-size: 13px;
   }
   .track-preview .inspect-metrics {
@@ -161,4 +158,11 @@
     left: 4px;
     font-size: 11px;
   }
+}
+.track-preview-wait {
+  cursor: default;
+  align-content: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 12px;
 }

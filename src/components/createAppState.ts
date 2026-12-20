@@ -27,6 +27,8 @@ export function createAppState() {
   const {
     searchQuery,
     detectionFilter,
+    resultFilters,
+    clearResultFilters,
     setSearchQuery,
     cache,
     setRenderedPaths,
@@ -229,6 +231,8 @@ export function createAppState() {
     reset,
     setSpectrogramSize: spectrogram.setSize,
     setSpectrogramColor: spectrogram.setColor,
+    setSpectrogramSpeed: spectrogram.setSpeed,
+    setSpectrogramLoad: spectrogram.setLoad,
   }));
   useMenuActions(
     () => menuActions(),
@@ -273,6 +277,7 @@ export function createAppState() {
     guardedSelectAll,
     guardedDeselectAll,
     guardedInvertSelection,
+    guardTagDraft,
     renumberTracks,
     pickFolder,
     exports,
@@ -294,6 +299,8 @@ export function createAppState() {
     resultsTableRef,
     searchQuery,
     detectionFilter,
+    resultFilters,
+    clearResultFilters,
     playback,
     displayedFiles,
     albumLevels,
