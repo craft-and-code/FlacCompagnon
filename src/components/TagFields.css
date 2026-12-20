@@ -1,14 +1,8 @@
-.tag-lookup-btn {
+.tag-lookup-btn.phemios-button {
   width: 100%;
   flex: none;
   margin-top: 2px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-.tag-lookup-icon {
-  flex: none;
+  padding-inline: 14px;
 }
 
 .tag-fields {

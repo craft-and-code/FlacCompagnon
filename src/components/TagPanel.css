@@ -1,7 +1,5 @@
 .tag-panel {
   position: relative;
-  flex: none;
-  width: var(--app-sidebar-width);
   display: flex;
   flex-direction: column;
   min-height: 0;

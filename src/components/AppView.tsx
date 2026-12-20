@@ -8,13 +8,13 @@ import "../App.css";
 import { commonDir } from "../format";
 import { ConfirmDialog } from "./ConfirmDialog";
 import type { createAppState } from "./createAppState";
+import { ConvertSidebar, TagSidebar } from "./AppSidebars";
 import { DeferredPanel } from "./DeferredPanel";
 import { Dropzone } from "./Dropzone";
 import { Footer } from "./Footer";
 import { DropGuard, Progress } from "./Progress";
 import { ResultsSummary } from "./ResultsSummary";
 import { ResultsTable } from "./ResultsTable";
-import { MAX_SELECTED_ARTWORK } from "./useTagCache";
 import { SpectrogramReport } from "./SpectrogramReport";
 import { useTrackInspection } from "./useTrackInspection";
 import { TrackPreview } from "../inspection/TrackPreview";
@@ -22,10 +22,6 @@ import { TopBar } from "./TopBar";
 // These panels are absent from the initial screen; load their code and CSS
 // only when needed, without delaying window reveal or native event listeners.
 const TrackInspector = lazy(() => import("../inspection/TrackInspector"));
-const TagPanel = lazy(() => import("./TagPanel").then((m) => ({ default: m.TagPanel })));
-const ConvertPanel = lazy(() =>
-  import("./ConvertPanel").then((m) => ({ default: m.ConvertPanel })),
-);
 const PlaylistFormatModal = lazy(() =>
   import("./PlaylistFormatModal").then((m) => ({ default: m.PlaylistFormatModal })),
 );
@@ -69,22 +65,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
 
       <div class="main-row">
         {inspection.showTags() && (
-          <DeferredPanel>
-            <TagPanel
-              handleRef={props.app.tagPanelRef}
-              selectedPaths={props.app.selection.selectedPaths}
-              tagSets={props.app.selectedTagSets()}
-              formats={props.app.selectedFormats()}
-              coverDragOver={props.app.drop.overCover}
-              discogsCredential={props.app.discogsCredential}
-              savingBlocked={props.app.appBusy()}
-              readingTags={props.app.cache.indexing() && props.app.selection.selectedPaths.length > 1}
-              limitedArtwork={props.app.cache.large() && props.app.selection.selectedPaths.length > MAX_SELECTED_ARTWORK}
-              onClose={props.app.guardedDeselectAll}
-              onSaved={props.app.cache.invalidate}
-              onToast={props.app.toastState.showToast}
-            />
-          </DeferredPanel>
+          <TagSidebar app={props.app} onClose={props.app.guardedDeselectAll} />
         )}
 
         <div class="main-col">
@@ -177,41 +158,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
           )}
         </div>
 
-        {props.app.convert.open && (
-          <DeferredPanel>
-            <ConvertPanel
-              targets={props.app.convert.targets}
-              selected={props.app.convert.selected}
-              format={props.app.convert.format}
-              bitrateKbps={props.app.convert.bitrateKbps}
-              flacEffort={props.app.convert.flacEffort}
-              preserveModtime={props.app.convert.preserveModtime}
-              copyOthers={props.app.convert.copyOthers}
-              importing={props.app.convert.importing}
-              busy={props.app.convert.busy}
-              canConvert={props.app.convert.canConvert}
-              cancelling={props.app.convert.cancelling}
-              progressLabel={props.app.convert.progressLabel}
-              issues={props.app.convert.issues}
-              dragOver={props.app.drop.overConvert}
-              mainSelectionCount={props.app.selection.selectedPaths.length}
-              onClose={props.app.convert.closePanel}
-              onSetFormat={props.app.convert.setFormat}
-              onSetBitrateKbps={props.app.convert.setBitrateKbps}
-              onSetFlacEffort={props.app.convert.setFlacEffort}
-              onSetPreserveModtime={props.app.convert.setPreserveModtime}
-              onSetCopyOthers={props.app.convert.setCopyOthers}
-              onRemoveTarget={props.app.convert.removeTarget}
-              onClearTargets={props.app.convert.clearTargets}
-              onToggleSelected={props.app.convert.toggleSelected}
-              onAddSelected={() =>
-                void props.app.convert.addTargets(props.app.selection.selectedPaths)
-              }
-              onConvert={() => void props.app.convert.convert()}
-              onCancel={() => void props.app.convert.cancel()}
-            />
-          </DeferredPanel>
-        )}
+        {props.app.convert.open && <ConvertSidebar app={props.app} />}
       </div>
 
       {/* Blocks every control app-wide while a conversion runs — "the whole

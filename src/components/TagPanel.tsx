@@ -45,6 +45,7 @@ export interface TagPanelHandle {
   discardEdits(): void;
 }
 export interface TagPanelProps {
+  width?: number | null;
   selectedPaths: string[];
   /// Tags for the selection, with unreadable/unsupported files already
   /// dropped — an empty array with a non-empty selection means "no taggable
@@ -183,7 +184,11 @@ export function TagPanel(props: TagPanelProps) {
   };
   const taggable = createMemo(() => props.tagSets.length > 0);
   return (
-    <aside class="tag-panel">
+    <aside
+      id="tag-sidebar"
+      class="tag-panel"
+      style={{ width: props.width == null ? undefined : `${props.width}px` }}
+    >
       <div class="tag-panel-head">
         <h2>Tags</h2>
         {/* The selected-track count used to live here as text ("N tracks"),

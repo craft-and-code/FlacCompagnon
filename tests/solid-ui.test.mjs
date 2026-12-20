@@ -1824,15 +1824,63 @@ test("going back from a saved MusicBrainz release uses the current selection's q
     await tick();
     click(root.querySelectorAll("tr[data-path] .fname")[1]);
     await tick();
-    click(button("Search online…"));
+    const search = button("Search online…");
+    assert.ok(search.querySelector(":scope > svg[aria-hidden=true] + span"));
+    click(search);
     await tick();
-    click(button("Back to results"));
+    const back = button("Back to results");
+    assert.ok(back.querySelector(":scope > svg[aria-hidden=true] + span"));
+    click(back);
     await tick();
     assert.equal(lookupInput().value, "Release Artist Second release");
     assert.equal(
       calls.filter(([command]) => command === "lookup_musicbrainz").at(-1)[1].query,
       "Release Artist Second release",
     );
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the side handles resize their own panes and reset to the default width", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector("tr[data-path] .fname"));
+    await tick();
+    click(button("Convert files…"));
+    await tick();
+    const left = root.querySelector('[aria-controls="tag-sidebar"]');
+    const right = root.querySelector('[aria-controls="convert-sidebar"]');
+    const tags = root.querySelector("#tag-sidebar");
+    const convert = root.querySelector("#convert-sidebar");
+    const center = root.querySelector(".main-col");
+    assert.equal(tags.nextElementSibling, left);
+    assert.equal(left.nextElementSibling, center);
+    assert.equal(center.nextElementSibling, right);
+    assert.equal(right.nextElementSibling, convert);
+    for (const handle of [left, right])
+      assert.equal(handle.querySelectorAll('svg[aria-hidden="true"]').length, 3);
+    for (const pane of [tags, convert])
+      pane.getBoundingClientRect = () => ({ width: Number.parseFloat(pane.style.width) || 272 });
+    center.getBoundingClientRect = () => ({ width: 650 });
+    const key = (handle, key) =>
+      handle.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    key(left, "ArrowRight");
+    assert.equal(tags.style.width, "288px");
+    assert.equal(convert.style.width, "");
+    key(right, "ArrowLeft");
+    assert.equal(convert.style.width, "288px");
+    assert.equal(tags.style.width, "288px");
+    assert.equal(localStorage.getItem("tagPanelWidth"), "288");
+    assert.equal(localStorage.getItem("convertPanelWidth"), "288");
+    left.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    key(right, "Home");
+    assert.equal(tags.style.width, "");
+    assert.equal(convert.style.width, "");
+    assert.equal(localStorage.getItem("tagPanelWidth"), null);
+    assert.equal(localStorage.getItem("convertPanelWidth"), null);
   } finally {
     dispose();
     await tick();

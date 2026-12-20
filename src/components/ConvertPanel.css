@@ -7,8 +7,6 @@
      its own Cancel button — stays clickable through the freeze it itself
      causes while a batch is running. */
   z-index: 45;
-  flex: none;
-  width: 272px;
   display: flex;
   flex-direction: column;
   min-height: 0;
