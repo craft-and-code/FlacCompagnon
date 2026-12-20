@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Stage"],"fn":["with_stage_hook"]};

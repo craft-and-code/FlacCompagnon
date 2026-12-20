@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `core/src/decode/additional.rs`."><title>additional.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="flaccompagnon_core" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.1 (20ddd0171 2026-11-25)" data-channel="1.100.1" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../static.files/src-script-813739b1.js"></script><script defer src="../../../src-files.js"></script><script defer src="../../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flaccompagnon_core/decode/</div>additional.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-2"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! PCM visits and applicable signal analysis over the shared native readers.
-<a href=#2 id=2 data-nosnippet>2</a></span><span class="kw">use </span><span class="kw">super</span>::BasicInfo;
+<a href=#2 id=2 data-nosnippet>2</a></span><span class="kw">use super</span>::{pcm::PcmSink, BasicInfo};
 <a href=#3 id=3 data-nosnippet>3</a><span class="kw">use </span><span class="kw">crate</span>::AnalysisError;
 <a href=#4 id=4 data-nosnippet>4</a><span class="kw">use </span>std::path::Path;
 <a href=#5 id=5 data-nosnippet>5</a><span class="kw">fn </span>basic(info: aede_audio::native::Info) -&gt; BasicInfo {
@@ -17,7 +17,7 @@
 <a href=#17 id=17 data-nosnippet>17</a>}
 <a href=#18 id=18 data-nosnippet>18</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>visit_pcm(
 <a href=#19 id=19 data-nosnippet>19</a>    path: <span class="kw-2">&amp;</span>Path,
-<a href=#20 id=20 data-nosnippet>20</a>    sink: <span class="kw-2">&amp;mut </span><span class="kw">dyn </span>FnMut(<span class="kw-2">&amp;</span>[f32]) -&gt; <span class="prelude-ty">Result</span>&lt;(), AnalysisError&gt;,
+<a href=#20 id=20 data-nosnippet>20</a>    sink: <span class="kw-2">&amp;mut </span>PcmSink&lt;<span class="lifetime">'_</span>&gt;,
 <a href=#21 id=21 data-nosnippet>21</a>    cancelled: <span class="kw-2">&amp;</span><span class="kw">dyn </span>Fn() -&gt; bool,
 <a href=#22 id=22 data-nosnippet>22</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;(BasicInfo, u64)&gt;, AnalysisError&gt; {
 <a href=#23 id=23 data-nosnippet>23</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(source) = aede_audio::native::Decoder::open(path)
@@ -30,7 +30,7 @@
 <a href=#30 id=30 data-nosnippet>30</a>
 <a href=#31 id=31 data-nosnippet>31</a><span class="kw">fn </span>visit_source(
 <a href=#32 id=32 data-nosnippet>32</a>    <span class="kw-2">mut </span>source: aede_audio::native::Decoder,
-<a href=#33 id=33 data-nosnippet>33</a>    sink: <span class="kw-2">&amp;mut </span><span class="kw">dyn </span>FnMut(<span class="kw-2">&amp;</span>[f32]) -&gt; <span class="prelude-ty">Result</span>&lt;(), AnalysisError&gt;,
+<a href=#33 id=33 data-nosnippet>33</a>    sink: <span class="kw-2">&amp;mut </span>PcmSink&lt;<span class="lifetime">'_</span>&gt;,
 <a href=#34 id=34 data-nosnippet>34</a>    cancelled: <span class="kw-2">&amp;</span><span class="kw">dyn </span>Fn() -&gt; bool,
 <a href=#35 id=35 data-nosnippet>35</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(BasicInfo, u64), AnalysisError&gt; {
 <a href=#36 id=36 data-nosnippet>36</a>    <span class="kw">let </span>info = basic(source.info());
@@ -51,7 +51,7 @@
 <a href=#51 id=51 data-nosnippet>51</a>        frames = frames
 <a href=#52 id=52 data-nosnippet>52</a>            .checked_add((samples.len() / info.channels) <span class="kw">as </span>u64)
 <a href=#53 id=53 data-nosnippet>53</a>            .ok_or_else(|| AnalysisError::Decode(<span class="string">"PCM frame count overflow"</span>.into()))<span class="question-mark">?</span>;
-<a href=#54 id=54 data-nosnippet>54</a>        sink(<span class="kw-2">&amp;</span>samples)<span class="question-mark">?</span>;
+<a href=#54 id=54 data-nosnippet>54</a>        sink(<span class="kw-2">&amp;</span>samples, info.channels)<span class="question-mark">?</span>;
 <a href=#55 id=55 data-nosnippet>55</a>    }
 <a href=#56 id=56 data-nosnippet>56</a>    <span class="kw">if </span>cancelled() {
 <a href=#57 id=57 data-nosnippet>57</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(AnalysisError::Decode(<span class="string">"cancelled"</span>.into()));
@@ -74,7 +74,7 @@
 <a href=#74 id=74 data-nosnippet>74</a>    );
 <a href=#75 id=75 data-nosnippet>75</a>    <span class="kw">let </span>(info, frames) = visit_source(
 <a href=#76 id=76 data-nosnippet>76</a>        source,
-<a href=#77 id=77 data-nosnippet>77</a>        <span class="kw-2">&amp;mut </span>|samples| {
+<a href=#77 id=77 data-nosnippet>77</a>        <span class="kw-2">&amp;mut </span>|samples, <span class="kw">_</span>| {
 <a href=#78 id=78 data-nosnippet>78</a>            <span class="kw">for </span>frame <span class="kw">in </span>samples.chunks_exact(native.channels) {
 <a href=#79 id=79 data-nosnippet>79</a>                analyzer.push_frame(frame, <span class="prelude-val">None</span>);
 <a href=#80 id=80 data-nosnippet>80</a>            }

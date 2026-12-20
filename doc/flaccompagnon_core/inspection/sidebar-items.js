@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["Clip","Envelope","LoudnessPoint","Overview","Peaks","Source"]};
+window.SIDEBAR_ITEMS = {"enum":["OpenStage","PreviewEvent"],"struct":["Clip","Envelope","LoudnessPoint","Overview","Peaks","Source"],"type":["OpenProgress","PreviewSink"]};

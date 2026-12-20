@@ -2,7 +2,7 @@
 <a href=#2 id=2 data-nosnippet>2</a></span><span class="kw">use </span><span class="kw">crate</span>::AnalysisError;
 <a href=#3 id=3 data-nosnippet>3</a><span class="kw">use </span>std::path::Path;
 <a href=#4 id=4 data-nosnippet>4</a><span class="doccomment">/// Complete source duration and bounded equal-width peak buckets.
-<a href=#5 id=5 data-nosnippet>5</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+<a href=#5 id=5 data-nosnippet>5</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 <a href=#6 id=6 data-nosnippet>6</a></span><span class="kw">pub struct </span>Waveform {
 <a href=#7 id=7 data-nosnippet>7</a>    <span class="doccomment">/// Complete duration from counted source frames.
 <a href=#8 id=8 data-nosnippet>8</a>    </span><span class="kw">pub </span>duration_ms: u64,
@@ -124,17 +124,16 @@
 <a href=#124 id=124 data-nosnippet>124</a>    ffmpeg: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;,
 <a href=#125 id=125 data-nosnippet>125</a>    cancelled: <span class="kw-2">&amp;</span><span class="kw">dyn </span>Fn() -&gt; bool,
 <a href=#126 id=126 data-nosnippet>126</a>) -&gt; <span class="prelude-ty">Result</span>&lt;Waveform, AnalysisError&gt; {
-<a href=#127 id=127 data-nosnippet>127</a>    <span class="kw">let </span>((envelope, <span class="kw">_</span>), info) = <span class="kw">crate</span>::decode::measure::selected(
+<a href=#127 id=127 data-nosnippet>127</a>    <span class="kw">let </span>(envelope, info) = <span class="kw">crate</span>::decode::measure::once(
 <a href=#128 id=128 data-nosnippet>128</a>        path,
 <a href=#129 id=129 data-nosnippet>129</a>        selection,
 <a href=#130 id=130 data-nosnippet>130</a>        ffmpeg,
 <a href=#131 id=131 data-nosnippet>131</a>        cancelled,
-<a href=#132 id=132 data-nosnippet>132</a>        |info, <span class="kw">_</span>| <span class="prelude-val">Ok</span>((Envelope::new(), info.channels)),
-<a href=#133 id=133 data-nosnippet>133</a>        |(state, channels), samples| state.push_interleaved(samples, <span class="kw-2">*</span>channels),
-<a href=#134 id=134 data-nosnippet>134</a>    )<span class="question-mark">?</span>;
-<a href=#135 id=135 data-nosnippet>135</a>    envelope.finish(info.sample_rate)
-<a href=#136 id=136 data-nosnippet>136</a>}
-<a href=#137 id=137 data-nosnippet>137</a><span class="attr">#[cfg(test)]
-<a href=#138 id=138 data-nosnippet>138</a>#[path = <span class="string">"../tests/unit/waveform.rs"</span>]
-<a href=#139 id=139 data-nosnippet>139</a></span><span class="kw">mod </span>tests;
+<a href=#132 id=132 data-nosnippet>132</a>        Envelope::push_interleaved,
+<a href=#133 id=133 data-nosnippet>133</a>    )<span class="question-mark">?</span>;
+<a href=#134 id=134 data-nosnippet>134</a>    envelope.finish(info.sample_rate)
+<a href=#135 id=135 data-nosnippet>135</a>}
+<a href=#136 id=136 data-nosnippet>136</a><span class="attr">#[cfg(test)]
+<a href=#137 id=137 data-nosnippet>137</a>#[path = <span class="string">"../tests/unit/waveform.rs"</span>]
+<a href=#138 id=138 data-nosnippet>138</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>
