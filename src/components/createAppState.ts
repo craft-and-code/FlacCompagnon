@@ -277,6 +277,7 @@ export function createAppState() {
     guardedSelectAll,
     guardedDeselectAll,
     guardedInvertSelection,
+    guardTagDraft,
     renumberTracks,
     pickFolder,
     exports,

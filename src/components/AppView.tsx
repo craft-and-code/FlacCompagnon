@@ -68,7 +68,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
 
       <div class="main-row">
         {inspection.showTags() && (
-          <TagSidebar app={props.app} onClose={props.app.guardedDeselectAll} />
+          <TagSidebar app={props.app} onClose={inspection.closeTags} />
         )}
 
         <div class="main-col">
@@ -97,6 +97,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   setLossyFilter={props.app.detectionFilter.set}
                   missing={props.app.presence.missing}
                   onToast={props.app.toastState.showToast}
+                  onShowTags={inspection.tagsHidden() ? inspection.openTags : undefined}
                 />
                 <TrackPreview inspection={inspection} />
                 <ResultsTable
