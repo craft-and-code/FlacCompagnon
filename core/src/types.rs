@@ -130,6 +130,10 @@ pub struct FileAnalysis {
     /// Optional bandwidth hint based on encoded audio packets, separate from authenticity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lossy_bandwidth_hint: Option<crate::analysis::lossy::BandwidthHint>,
+    /// Source bitrate the bandwidth is typical of, for MP3/AAC streams and
+    /// lossless files traced to one. A hint, never a measurement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_estimate: Option<crate::analysis::source_estimate::SourceEstimate>,
     /// Filesystem modification time, as a Unix timestamp (seconds since the
     /// epoch) — read alongside `size_bytes`, from the same `fs::metadata`
     /// call. `None` if the file's metadata couldn't be read, or the platform

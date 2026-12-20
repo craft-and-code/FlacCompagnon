@@ -10,6 +10,7 @@
 // `nextSort`: the third click on a column (or never clicking one at all)
 // means the natural/drag order, which is what the table opens in.
 import type { AlbumLoudness } from "../albumEvidence";
+import { sourceEstimateView } from "../sourceEstimate";
 import {
   dcOffsetMagnitude,
   detectionLabels,
@@ -33,6 +34,7 @@ export type SortColumn =
   | "bits"
   | "realBits"
   | "bitrate"
+  | "estSource"
   | "length"
   | "modified"
   | "size"
@@ -123,6 +125,8 @@ function sortValue(
       return f.file_crc32;
     case "bitrate":
       return f.bitrate_kbps;
+    case "estSource":
+      return sourceEstimateView(f).sortKbps;
     case "length":
       return f.duration_secs;
     case "modified":

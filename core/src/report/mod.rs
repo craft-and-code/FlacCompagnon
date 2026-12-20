@@ -185,6 +185,7 @@ pub fn parse_json(text: &str) -> Result<FolderReport, String> {
     reconcile_repeated_paths(&mut wrapped.report.files)?;
     for file in &mut wrapped.report.files {
         file.mark_lossy_codec();
+        file.refresh_source_estimate(None);
     }
     Ok(wrapped.report)
 }

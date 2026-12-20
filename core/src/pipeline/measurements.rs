@@ -71,6 +71,9 @@ pub(super) fn apply_outcome(
     // means "no answer" (unsupported rate, too short, undecodable), never
     // "clean": an un-run test must leave the flag down and say why, which is
     // what carrying the reason all the way here buys.
+    // Only the decode knows the audio-packet bitrate; the lossless estimate
+    // is completed once the verdict exists (`restrict_to`).
+    result.refresh_source_estimate(audio_bitrate);
     let transcoded = transcoded?;
     result.detections = detections::classify(
         &summary,

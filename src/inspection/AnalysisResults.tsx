@@ -3,6 +3,7 @@ import { ChevronRight, CircleCheck, TriangleAlert, CircleHelp } from "lucide-sol
 import { analysisWasRun } from "../format";
 import type { TagSet } from "../types";
 import { VerdictIcon } from "../components/VerdictCell";
+import { sourceEstimateView } from "../sourceEstimate";
 import { VERDICT_LABELS, verdictOf } from "../verdict";
 import { missingChecks, trackNotes, trackWarnings } from "./coverage";
 import type { Track } from "./evidence";
@@ -51,6 +52,8 @@ export function AnalysisMetrics(props: { track: Track; compact?: boolean }) {
       t("Clip events", "Écrêtages"),
       measurement(checked("clipping") && f.clipping?.clip_events, "", 0),
     ],
+    // Last, so the compact view's slice of four stays the same.
+    [t("Est. source", "Source estimée"), checked("spectrum") ? sourceEstimateView(f).text : "—"],
   ];
   return (
     <dl class="inspect-metrics">

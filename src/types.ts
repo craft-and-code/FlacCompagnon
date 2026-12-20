@@ -46,6 +46,24 @@ export interface LossyBandwidthHint {
   cutoff_hz: number;
 }
 
+/// Mirrors `core::analysis::source_estimate::SourceBound`.
+export type SourceBound =
+  | { kind: "at_most"; kbps: number }
+  | { kind: "at_least"; kbps: number }
+  | { kind: "full_band" };
+
+/// Mirrors `core::analysis::source_estimate::SourceEstimate`: the bitrate a
+/// file's bandwidth is typical of. A hint, never a measurement.
+export interface SourceEstimate {
+  /// "MP3"/"AAC" for a lossy file's own codec, "MP3 or AAC" for a lossless
+  /// file the transcoding search flagged.
+  codec: string;
+  cutoff_hz: number;
+  bound: SourceBound;
+  declared_kbps?: number | null;
+  inflated: boolean;
+}
+
 export type LossyFilter = "all" | "lossy" | "bandwidth";
 
 export interface ClippingInfo {
@@ -161,6 +179,7 @@ export interface FileAnalysis {
   bitrate_kbps: number | null;
   lossy_bandwidth_checked?: boolean;
   lossy_bandwidth_hint?: LossyBandwidthHint | null;
+  source_estimate?: SourceEstimate | null;
   // Filesystem modification time, Unix seconds — `null` if unreadable.
   modified_unix: number | null;
   modified_subsec_nanos?: number | null;

@@ -1,4 +1,5 @@
 import { detectionLabels } from "./format";
+import { boundText } from "./sourceEstimate";
 import {
   latticeRateUncovered,
   missingChecks,
@@ -68,10 +69,12 @@ export function verdictOf(f: Track): Verdict {
   const warnings = trackWarnings(f, english);
   if (warnings.length)
     return { level: "doubtful", reason: `Check this track: ${warnings.join(", ")}.` };
-  if (f.lossy_bandwidth_hint)
+  if (f.lossy_bandwidth_hint || f.source_estimate?.inflated)
     return {
       level: "doubtful",
-      reason: "Lossy file with a low cutoff for its bitrate; it may come from a lower bitrate.",
+      reason: f.source_estimate?.inflated
+        ? `Lossy file whose bandwidth is typical of ${boundText(f.source_estimate.bound)}, well below the ${f.source_estimate.declared_kbps} kbps it declares; it may come from a lower bitrate.`
+        : "Lossy file with a low cutoff for its bitrate; it may come from a lower bitrate.",
     };
   const notes = trackNotes(f, english);
   const ok = (reason: string, gap?: string): Verdict =>

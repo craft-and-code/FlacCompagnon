@@ -88,5 +88,6 @@ impl FileAnalysis {
             self.file_crc32 = None;
         }
         self.mark_lossy_codec();
+        self.refresh_source_estimate(None);
     }
 }

@@ -47,6 +47,7 @@ pub mod loudness;
 pub mod loudness_peaks;
 pub mod mdct;
 pub mod requant;
+pub mod source_estimate;
 pub mod spectrum;
 pub mod stereo;
 pub mod truepeak;

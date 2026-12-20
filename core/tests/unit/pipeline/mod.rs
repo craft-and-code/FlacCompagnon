@@ -22,6 +22,7 @@ fn hires_pcm(codec: Option<&str>) -> FileAnalysis {
         bitrate_kbps: None,
         lossy_bandwidth_checked: false,
         lossy_bandwidth_hint: None,
+        source_estimate: None,
         modified_unix: None,
         modified_subsec_nanos: None,
         detections: Detections {
@@ -145,6 +146,35 @@ fn bandwidth_hint_uses_both_codec_bitrate_and_the_measured_cutoff() {
                 hint.audio_bitrate_kbps
             );
             assert!((15_000.0..=17_000.0).contains(&hint.cutoff_hz), "{name}");
+        }
+    }
+}
+
+#[test]
+fn a_320_kbps_mp3_with_a_16_khz_bandwidth_is_reported_as_inflated() {
+    use crate::analysis::source_estimate::SourceBound;
+    // The fixtures' README records the encoder lowpass: 16 kHz for both
+    // limited files, 20.5 kHz for the full one.
+    for (name, inflated) in [
+        ("limited-320.mp3", true),
+        ("limited-128.mp3", false),
+        ("full-320.mp3", false),
+    ] {
+        let file = analyze_file(
+            &lossy_fixture(&format!("lossy-bandwidth/{name}")),
+            &ScanOptions::default(),
+        );
+        let estimate = file.source_estimate.expect(name);
+        assert_eq!(estimate.codec, "MP3", "{name}");
+        assert_eq!(estimate.inflated, inflated, "{name}: {estimate:?}");
+        if name == "full-320.mp3" {
+            // 20.5 kHz is wider than LAME's own 320 kbps lowpass (20.3 kHz).
+            assert_eq!(estimate.bound, SourceBound::AtLeast(320), "{name}");
+        } else {
+            assert!(
+                matches!(estimate.bound, SourceBound::AtMost(kbps) if kbps <= 128),
+                "{name}: {estimate:?}"
+            );
         }
     }
 }

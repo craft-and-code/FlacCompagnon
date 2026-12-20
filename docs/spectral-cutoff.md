@@ -22,6 +22,22 @@ The result reports the averaged response of the decoded material. It can help di
 
 A cutoff near Nyquist says only that the measured spectrum has bins above the content floor. A cutoff well below Nyquist says only that the averaged spectrum did not. Neither statement proves how a file was recorded, converted or encoded.
 
+## Estimated source bitrate
+
+The **Est. source** column reads the cutoff against reference encodes and gives an upper bound: `~192 kbps` means the bandwidth is typical of about 192 kbps **or less**. It is computed only where the references apply: stereo MP3 and AAC streams at 44.1 or 48 kHz, and lossless files at those rates in which the transcoding search found a lossy lattice. The search does not reliably tell MP3 from AAC, so such a file is shown as `MP3/AAC` and its bound must hold for both families. Everything else says **Not tested** (Opus, Vorbis, other rates) or a dash (no lossy source found). A file with no lowpass says **full band**: LAME V0 and AAC at 256 kbps keep the whole band, so the bandwidth says nothing about their bitrate.
+
+A lossy file is marked **⚠** when it declares at least 1.2 times the bound, for example a 320 kbps MP3 whose bandwidth is typical of 192 kbps. Its verdict becomes **Doubtful**. The declared figure is the average of the audio packets, not the file size, so cover art and tags cannot cause the mark.
+
+The references were measured by FlacCompagnon itself on the synthetic corpus built by `tools/test-corpus/make.sh` (pink noise, tones and a sweep, 44.1 kHz stereo), not taken from another tool:
+
+| Encoder                             | Bitrate → cutoff                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| LAME 3.100 and 4.1, CBR (identical) | 96 → 15.2 kHz, 112 → 15.5, 128 → 16.8, 160 → 17.5, 192 → 18.9, 224/256 → 19.6, 320 → 20.3 |
+| FFmpeg AAC                          | 96 → 16.5 kHz, 128 → 16.6, 160 → 19.2, 192 and 256 → full band                            |
+| Apple AAC (`afconvert`)             | 96 → 15.8 kHz, 128 → 18.7, 160 → 19.2, 192 → 19.8, 256 → full band                        |
+
+A cutoff counts as a reference's when it is at most 300 Hz above it, which merges LAME 96/112 and 224/256 into one class each. The two AAC encoders disagree by 2 kHz at 128 kbps, which is why the result is a bound and not a guess at the exact bitrate. Other encoders (Fraunhofer, older LAME presets, streaming services) choose their own lowpass: treat the estimate as a reason to listen, never as proof.
+
 ## Limits
 
 The threshold is relative to the strongest spectral bin, so a small amount of high-frequency noise can extend the reported cutoff. Conversely, a genuine recording with natural roll-off, filtering or no ultrasonic instruments can read low. Mono downmixing can cancel some stereo-only content, and fixed windowing cannot resolve frequency changes that happen inside the average.

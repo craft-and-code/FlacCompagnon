@@ -17,6 +17,8 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   realBits:
     "Effective bit depth measured from the samples. Lower than the declared depth means padded low bits (upscaling); grid-based estimates are marked as such.",
   bitrate: "Average bitrate of the whole file: size × 8 ÷ duration.",
+  estSource:
+    "The lossy bitrate the bandwidth is typical of, read from Cutoff against reference MP3 and AAC encodes: ~192 kbps means about 192 or less. ⚠ marks a lossy file that declares far more than its bandwidth suggests (for example a 320 kbps MP3 made from a 192). Not tested where the references do not apply. A hint, never proof.",
   length: "Playing time.",
   modified: "The file’s modification date on disk.",
   size: "File size on disk in decimal units (1 kB = 1000 bytes); hover for the exact byte count.",

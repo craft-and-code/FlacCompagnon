@@ -39,6 +39,9 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
                 hint.cutoff_hz / 1000.0
             );
         }
+        if let Some(estimate) = file.source_estimate.as_ref() {
+            println!("  Est. source: {}", source_estimate_text(estimate));
+        }
     }
     if args.selected("stereo") {
         println!(
@@ -100,3 +103,25 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
 #[cfg(test)]
 #[path = "../tests/unit/display.rs"]
 mod tests;
+
+/// "MP3, at most about 192 kbps (cutoff 18.9 kHz; declared 320 kbps, inflated)".
+fn source_estimate_text(
+    estimate: &flaccompagnon_core::analysis::source_estimate::SourceEstimate,
+) -> String {
+    use flaccompagnon_core::analysis::source_estimate::SourceBound;
+    let bound = match estimate.bound {
+        SourceBound::AtMost(kbps) => format!("at most about {kbps} kbps"),
+        SourceBound::AtLeast(kbps) => format!("about {kbps} kbps or more"),
+        SourceBound::FullBand => "full band, bitrate not readable from the bandwidth".to_string(),
+    };
+    let declared = match (estimate.declared_kbps, estimate.inflated) {
+        (Some(kbps), true) => format!("; declared {kbps} kbps, likely inflated"),
+        (Some(kbps), false) => format!("; declared {kbps} kbps"),
+        (None, _) => String::new(),
+    };
+    format!(
+        "{}, {bound} (cutoff {:.1} kHz{declared})",
+        estimate.codec,
+        estimate.cutoff_hz / 1000.0
+    )
+}
