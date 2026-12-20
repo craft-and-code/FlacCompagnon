@@ -96,7 +96,7 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
                     Full analysis
                   </Button>
                 </div>
-                <AnalysisOverview track={file} compact />
+                <AnalysisOverview track={file} />
                 <AnalysisMetrics track={file} compact />
               </div>
             </Show>

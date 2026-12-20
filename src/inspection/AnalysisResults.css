@@ -21,14 +21,43 @@
 .inspect-analysis[data-warning="true"] svg {
   color: var(--warning);
 }
-.inspect-analysis small {
-  color: var(--muted);
+.inspect-analysis[data-error="true"] svg,
+.inspect-analysis[data-error="true"] h3 {
+  color: var(--error);
 }
 
 .inspect-analysis p {
   margin: 3px 0 0;
   color: var(--muted);
   font-size: 13px;
+}
+.inspect-analysis[data-error="true"] p {
+  overflow-wrap: anywhere;
+}
+.inspect-analysis-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-bottom: 8px;
+}
+.phemios-button.inspect-analysis-action {
+  min-width: 0;
+  min-height: 26px;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+.inspect-analysis-action > svg {
+  flex-basis: 16px;
+  width: 16px;
+  height: 16px;
+}
+.inspect-analysis-action > span {
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.inspect-analysis-action[data-warning="true"] svg {
+  color: var(--warning);
 }
 .inspect-metrics {
   display: grid;
@@ -66,7 +95,13 @@
   border-bottom: 1px solid var(--border);
   padding-bottom: 12px;
 }
-.inspect-analysis-missing {
+.inspect-report-heading {
+  width: fit-content;
+  margin: 12px 0 0;
+  font-size: 13px;
+  scroll-margin-block: 8px;
+}
+.inspect-report-list {
   margin: 4px 0 0;
   padding-left: 18px;
   color: var(--muted);

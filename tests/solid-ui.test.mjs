@@ -363,7 +363,19 @@ test("dropping an album shows findings and a spectrum before any selection", asy
     click(button("Full analysis"));
     await new Promise(resolve => setTimeout(resolve, 120));
     assert.ok(root.querySelector(".track-inspector"));
-    assert.match(root.querySelector(".inspect-results .inspect-analysis-missing").textContent, /96 kHz/);
+    const report = root.querySelector(".track-inspector .inspect-report");
+    assert.equal(report.open, false);
+    click(button("AAC/MP3 · unsupported rate"));
+    await tick();
+    assert.equal(report.open, true);
+    assert.equal(document.activeElement.textContent, "Checks without results");
+    assert.match(report.textContent, /This file is 96 kHz/);
+    const clipping = [...root.querySelectorAll(".inspect-analysis-line button")]
+      .find((element) => element.textContent.trim() === "Clipping");
+    click(clipping);
+    await tick();
+    assert.equal(document.activeElement.textContent, "Findings");
+    assert.match(report.textContent, /Clipping/);
     assert.equal(sent("open_inspection").length, 1, "expanding reuses the decoded audio");
     assert.equal(sent("inspection_spectrum").length, 1, "expanding reuses the spectrum");
     click(button("Back to table"));
@@ -1482,6 +1494,50 @@ test("a Signal timestamp opens the waveform around the reported event", async ()
     const waveform = calls.filter(([name]) => name === "inspection_waveform");
     assert.ok(waveform.some(([, args]) => args.start < 102 && args.start > 101 && args.end > 102 && args.end < 103));
     assert.equal(calls.some(([name]) => name === "play_track"), false);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the compact analysis line opens a signal marker, leaves clean tracks clear and preserves blocking errors", async () => {
+  const dispose = await inspectionFixture();
+  const inspector = () => root.querySelector(".track-inspector");
+  const waves = () => calls
+    .filter(([name]) => name === "inspection_waveform").map(([, args]) => args);
+  try {
+    files[0].discontinuities = {
+      clicks: { count: 0, events: [] },
+      dropouts: { count: 1, events: [{ start_secs: 102, duration_secs: 0.1, channel: 1 }] },
+    };
+    files[1].lattice_score = 0.001;
+    files[2].error = "Incomplete final frame";
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+
+    click(button("Simple"));
+    assert.equal(inspector().querySelector(".inspect-desk"), null);
+    const finding = inspector().querySelector(".inspect-analysis-line button");
+    assert.match(finding.textContent, /Possible dropout · 1:42.000/);
+    click(finding);
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const desk = inspector().querySelector(".inspect-desk");
+    assert.equal(document.activeElement, desk);
+    assert.ok(waves().some(({ start, end }) => start > 101 && start < 102 && end > 102 && end < 103));
+    assert.equal(calls.some(([name]) => name === "play_track"), false);
+
+    click(button("Full track"));
+    assert.ok(Number(inspector().querySelector('.inspect-player input[type="range"]').min) < 1);
+    click(finding);
+    assert.ok(Number(inspector().querySelector('.inspect-player input[type="range"]').min) > 101);
+
+    click(button("Inspect next track"));
+    assert.equal(inspector().querySelector(".inspect-analysis-line, .inspect-analysis"), null);
+    click(button("Inspect next track"));
+    const blockingError = inspector().querySelector('.inspect-analysis[role="alert"]');
+    assert.match(blockingError.textContent, /Analysis failed.*Incomplete final frame/);
+    assert.equal(inspector().querySelector(".inspect-analysis-line"), null);
   } finally {
     dispose();
     await tick();

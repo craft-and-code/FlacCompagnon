@@ -128,13 +128,11 @@ export function signalLabel(item: Finding) {
   return item.time == null ? item.title : `${item.title} · ${seconds(item.time)}`;
 }
 
-export function trackWarnings(f: Track, t: Translator): string[] {
-  if (f.error) return [f.error];
+export function fileWarnings(f: Track, t: Translator): string[] {
+  if (f.error) return [];
   const reasons: string[] = [];
   const md5 = f.flac_md5;
   if (md5?.state === "Mismatch") reasons.push(t("FLAC MD5 mismatch", "MD5 FLAC non concordant"));
-  if (md5?.state === "Error")
-    reasons.push(t("FLAC MD5 could not be verified", "Impossible de vérifier le MD5 FLAC"));
   if (f.ext_mismatch) reasons.push(t("File extension mismatch", "Extension incohérente"));
   const d = f.detections;
   if (d?.upscaling) reasons.push(t("Lower effective bit depth", "Précision réelle inférieure"));
@@ -148,6 +146,14 @@ export function trackWarnings(f: Track, t: Translator): string[] {
       ),
     );
   if (f.fake_stereo) reasons.push(t("Identical stereo channels", "Canaux stéréo identiques"));
+  return reasons;
+}
+
+export function trackWarnings(f: Track, t: Translator): string[] {
+  if (f.error) return [f.error];
+  const reasons = fileWarnings(f, t);
+  if (f.flac_md5?.state === "Error")
+    reasons.unshift(t("FLAC MD5 could not be verified", "Impossible de vérifier le MD5 FLAC"));
   return [...reasons, ...signalFindings(f, t).map(signalLabel)];
 }
 

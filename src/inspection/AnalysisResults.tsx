@@ -1,9 +1,10 @@
-import { createMemo, For, Show, type JSX } from "solid-js";
+import { Button } from "@phemios/ui";
+import { createMemo, createSignal, createUniqueId, For, Show, type JSX } from "solid-js";
 import { ChevronRight, CircleCheck, TriangleAlert, CircleHelp } from "lucide-solid";
 import { analysisWasRun } from "../format";
 import type { TagSet } from "../types";
-import { missingChecks, trackNotes, trackWarnings } from "./coverage";
-import type { Track } from "./evidence";
+import { fileWarnings, missingChecks, signalFindings, signalLabel, trackNotes, trackWarnings } from "./coverage";
+import type { Finding, Track } from "./evidence";
 import { SourceQuality } from "./SourceQuality";
 import { useLanguage } from "./translation";
 import "./AnalysisResults.css";
@@ -67,17 +68,88 @@ export function AnalysisMetrics(props: { track: Track; compact?: boolean }) {
 export function AnalysisResults(props: {
   track: Track;
   tags?: TagSet | null;
+  onFinding?: (finding: Finding) => void;
   children?: JSX.Element;
 }) {
   const t = useLanguage();
+  const [reportOpen, setReportOpen] = createSignal(false);
+  const reportId = createUniqueId();
+  const warnings = createMemo(() => fileWarnings(props.track, t));
+  const notes = createMemo(() => [...warnings(), ...trackNotes(props.track, t)]);
+  const signals = createMemo(() => signalFindings(props.track, t));
+  const checks = createMemo(() => (props.track.error ? [] : missingChecks(props.track, t)));
+  const canReveal = (finding: Finding) => !!props.onFinding && finding.time != null;
+  const reportFindings = () => [
+    ...signals().filter((finding) => !canReveal(finding)).map(signalLabel),
+    ...notes(),
+  ];
+  let findingsHeading!: HTMLHeadingElement;
+  let checksHeading!: HTMLHeadingElement;
+
+  function showDetail(heading: HTMLHeadingElement) {
+    setReportOpen(true);
+    queueMicrotask(() => {
+      if (heading.isConnected) heading.focus();
+    });
+  }
+
   return (
     <section class="inspect-results">
-      <AnalysisOverview track={props.track} />
-      <Show when={!props.track.error}>
+      <Show when={!props.track.error} fallback={
+        <div class="inspect-analysis" data-error="true" role="alert">
+          <TriangleAlert size={32} aria-hidden="true" />
+          <div>
+            <h3>{t("Analysis failed", "Échec de l’analyse")}</h3>
+            <p>{props.track.error}</p>
+          </div>
+        </div>
+      }>
+        <Show when={signals().length || notes().length || checks().length}>
+          <div class="inspect-analysis-line">
+            <For each={signals()}>
+              {(finding) => (
+                <AnalysisAction
+                  label={signalLabel(finding)}
+                  kind="warning"
+                  reportId={canReveal(finding) ? undefined : reportId}
+                  onClick={() => {
+                    if (canReveal(finding)) props.onFinding?.(finding);
+                    else showDetail(findingsHeading);
+                  }}
+                />
+              )}
+            </For>
+            <Show when={notes()[0]}>
+              {(first) => (
+                <AnalysisAction
+                  label={withExtraCount(first(), notes().length)}
+                  kind={warnings().length ? "warning" : "note"}
+                  reportId={reportId}
+                  onClick={() => showDetail(findingsHeading)}
+                />
+              )}
+            </Show>
+            <Show when={checks()[0]}>
+              {(first) => (
+                <AnalysisAction
+                  label={withExtraCount(first().label, checks().length)}
+                  kind="check"
+                  reportId={reportId}
+                  onClick={() => showDetail(checksHeading)}
+                />
+              )}
+            </Show>
+          </div>
+        </Show>
         <SourceQuality track={props.track} tags={props.tags} />
       </Show>
       <AnalysisMetrics track={props.track} />
-      <details class="inspect-report">
+      <details
+        id={reportId}
+        class="inspect-report"
+        open={reportOpen()}
+        onToggle={(event) => setReportOpen(event.currentTarget.open)}
+      >
         <summary>
           <ChevronRight
             class="inspect-report-chevron"
@@ -87,13 +159,53 @@ export function AnalysisResults(props: {
           />
           {t("Full analysis results", "Résultats d’analyse complets")}
         </summary>
+        <Show when={reportFindings().length}>
+          <h3 class="inspect-report-heading" tabIndex={-1} ref={findingsHeading}>
+            {t("Findings", "Observations")}
+          </h3>
+          <ul class="inspect-report-list">
+            <For each={reportFindings()}>{(finding) => <li>{finding}</li>}</For>
+          </ul>
+        </Show>
+        <Show when={checks().length}>
+          <h3 class="inspect-report-heading" tabIndex={-1} ref={checksHeading}>
+            {t("Checks without results", "Contrôles sans résultat")}
+          </h3>
+          <ul class="inspect-report-list">
+            <For each={checks()}>{(check) => <li>{check.detail}</li>}</For>
+          </ul>
+        </Show>
         {props.children}
       </details>
     </section>
   );
 }
 
-export function AnalysisOverview(props: { track: Track; compact?: boolean }) {
+function AnalysisAction(props: {
+  label: string;
+  kind: "warning" | "note" | "check";
+  reportId?: string;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      tone="ghost"
+      class="inspect-analysis-action"
+      data-warning={props.kind === "warning"}
+      icon={props.kind === "check" ? <CircleHelp aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}
+      aria-controls={props.reportId}
+      onClick={props.onClick}
+    >
+      {props.label}
+    </Button>
+  );
+}
+
+function withExtraCount(label: string, count: number) {
+  return count > 1 ? `${label} +${count - 1}` : label;
+}
+
+export function AnalysisOverview(props: { track: Track }) {
   const t = useLanguage();
   const warnings = createMemo(() => trackWarnings(props.track, t));
   const missing = createMemo(() => missingChecks(props.track, t));
@@ -102,9 +214,7 @@ export function AnalysisOverview(props: { track: Track; compact?: boolean }) {
   const visibleChecks = () => (props.track.error ? [] : missing());
   const compactSummary = () => {
     const checks = visibleChecks();
-    const coverage = checks[0]
-      ? checks[0].label + (checks.length > 1 ? ` +${checks.length - 1}` : "")
-      : undefined;
+    const coverage = checks[0] ? withExtraCount(checks[0].label, checks.length) : undefined;
     return [warnings()[0], coverage, notes()[0]].filter(Boolean).join(" · ") || empty;
   };
   const detail = () =>
@@ -124,34 +234,7 @@ export function AnalysisOverview(props: { track: Track; compact?: boolean }) {
       )}
       <div>
         <h3>{t("Analysis", "Analyse")}</h3>
-        <Show
-          when={!props.compact}
-          fallback={<p title={detail() || undefined}>{compactSummary()}</p>}
-        >
-          <Show when={warnings().length}>
-            <p>{warnings().join(" · ")}</p>
-          </Show>
-          <Show when={visibleChecks().length}>
-            <p>{t("Incomplete checks", "Contrôles incomplets")}</p>
-            <ul class="inspect-analysis-missing">
-              <For each={visibleChecks()}>{(check) => <li>{check.detail}</li>}</For>
-            </ul>
-          </Show>
-          <Show when={notes().length}>
-            <p>{notes().join(" · ")}</p>
-          </Show>
-          <Show when={!warnings().length && !missing().length && !notes().length}>
-            <p>{empty}</p>
-          </Show>
-          <Show when={props.track.flac_md5?.state === "Match"}>
-            <small>
-              {t(
-                "FLAC checksum matched in the report.",
-                "Signature FLAC conforme dans le rapport.",
-              )}
-            </small>
-          </Show>
-        </Show>
+        <p title={detail() || undefined}>{compactSummary()}</p>
       </div>
     </div>
   );

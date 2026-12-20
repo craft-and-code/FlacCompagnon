@@ -1,9 +1,9 @@
 import { Button } from "@phemios/ui";
 import { Download, Layers, ImagePlus } from "lucide-solid";
-import { createSignal, For, Show, onCleanup } from "solid-js";
-import { Inspector, type Capture } from "./Inspector";
+import { createEffect, createSignal, For, Show, on, onCleanup } from "solid-js";
+import { Inspector, type Capture, type FindingRequest } from "./Inspector";
 import { initialView, type AudioSource, type Snapshot } from "./model";
-import type { Finding, Track } from "./evidence";
+import type { Track } from "./evidence";
 import { useLanguage } from "./translation";
 import { capture } from "./capture";
 import { embed, readVersion, versionName, type Version } from "./versions";
@@ -22,12 +22,12 @@ export type Session = {
   fft?: Snapshot["options"]["fft"];
 };
 
-export function AudioPanel(props: { session: Session; track?: Track; initialFinding?: Finding }) {
+export function AudioPanel(props: { session: Session; track?: Track; findingRequest?: FindingRequest }) {
   const t = useLanguage(),
     session = props.session,
     audio = session.source;
   const [versions, setVersions] = createSignal(session.versions);
-  const cached = session.current || props.initialFinding ? undefined : versions()[0];
+  const cached = session.current || props.findingRequest ? undefined : versions()[0];
   const [view, setView] = createSignal<Snapshot>(
     session.current ?? cached?.view ?? initialView(audio.buffer, session.fft),
   );
@@ -106,6 +106,9 @@ export function AudioPanel(props: { session: Session; track?: Track; initialFind
     expand(false);
     status("");
   }
+  createEffect(on(() => props.findingRequest, (request) => {
+    if (request && preview()) resume();
+  }));
   return (
     <section class="reader-audio">
       <div class="inspect-line">
@@ -183,7 +186,7 @@ export function AudioPanel(props: { session: Session; track?: Track; initialFind
                 audio={audio}
                 driver={session.driver}
                 track={props.track}
-                initialFinding={props.initialFinding}
+                findingRequest={props.findingRequest}
                 view={view()}
                 change={change}
                 saving={saving()}

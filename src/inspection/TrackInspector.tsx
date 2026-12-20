@@ -10,6 +10,7 @@ import type { Finding } from "./evidence";
 import { AnalysisResults } from "./AnalysisResults";
 import { ReportDetails } from "./ReportDetails";
 import { AudioPanel } from "./AudioPanel";
+import type { FindingRequest } from "./Inspector";
 import { OpeningStatus } from "./OpeningStatus";
 import type { useInspection } from "./useInspection";
 import "./inspection.css";
@@ -92,6 +93,7 @@ export default function TrackInspector(
             initialFinding={props.initialFinding}
             track={file}
             advanced={advanced()}
+            showAdvanced={() => setAdvanced(true)}
           />
         )}
       </Show>
@@ -99,8 +101,28 @@ export default function TrackInspector(
   );
 }
 
-function TrackBody(props: Context & { track: FileAnalysis; advanced: boolean }) {
+function TrackBody(props: Context & {
+  track: FileAnalysis;
+  advanced: boolean;
+  showAdvanced: () => void;
+}) {
   const file = props.track;
+  const [findingRequest, setFindingRequest] = createSignal<FindingRequest | undefined>(
+    props.initialFinding ? { finding: props.initialFinding } : undefined,
+  );
+
+  function showFinding(finding: Finding) {
+    setFindingRequest({
+      finding,
+      reveal: (element) => {
+        element.focus({ preventScroll: true });
+        element.scrollIntoView?.({ block: "start" });
+        setFindingRequest(undefined);
+      },
+    });
+    props.showAdvanced();
+  }
+
   return (
     <div class="track-body">
       <div class="inspect-line">
@@ -109,7 +131,11 @@ function TrackBody(props: Context & { track: FileAnalysis; advanced: boolean }) 
           {file.format} · {fmtDuration(file.duration_secs)}
         </small>
       </div>
-      <AnalysisResults track={file} tags={props.app.cache.tags.get(file.path)}>
+      <AnalysisResults
+        track={file}
+        tags={props.app.cache.tags.get(file.path)}
+        onFinding={props.audio && !props.audio.error() ? showFinding : undefined}
+      >
         <Show when={!file.error}>
           <p>{file.detections?.detail}</p>
           <div class="track-groups">
@@ -144,7 +170,7 @@ function TrackBody(props: Context & { track: FileAnalysis; advanced: boolean }) 
           }
         >
           <Show when={props.audio} keyed>
-            {(audio) => <NativePanel audio={audio} track={file} initialFinding={props.initialFinding} />}
+            {(audio) => <NativePanel audio={audio} track={file} findingRequest={findingRequest()} />}
           </Show>
         </Show>
       </Show>
@@ -152,7 +178,7 @@ function TrackBody(props: Context & { track: FileAnalysis; advanced: boolean }) 
   );
 }
 
-function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useInspection>; initialFinding?: Finding }) {
+function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useInspection>; findingRequest?: FindingRequest }) {
   const { session, error } = props.audio;
   return (
     <>
@@ -173,7 +199,7 @@ function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useI
           </Show>
         }
       >
-        {(value) => <AudioPanel session={value} track={props.track} initialFinding={props.initialFinding} />}
+        {(value) => <AudioPanel session={value} track={props.track} findingRequest={props.findingRequest} />}
       </Show>
     </>
   );

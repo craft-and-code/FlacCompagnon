@@ -1,6 +1,6 @@
 import { Button, IconButton, PlayButton } from "@phemios/ui";
 import { Repeat, Save } from "lucide-solid";
-import { createMemo, createSignal, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, on, Show } from "solid-js";
 import { type Snapshot, type Options, type Tool, type Note, type AudioSource } from "./model";
 import { findings, type Track, type Finding } from "./evidence";
 import { clamp, seconds, windowAt, type Span } from "./geometry";
@@ -13,13 +13,13 @@ import { SignalPlot } from "./SignalPlot";
 import { RawSpectrogram, useRawShortcut } from "./RawSpectrogram";
 import type { Driver } from "./driver";
 import "./Inspector.css";
-
 export type Capture = { plot: HTMLCanvasElement; average: HTMLCanvasElement; finding?: string };
+export type FindingRequest = { finding: Finding; reveal?: (element: HTMLElement) => void };
 export function Inspector(props: {
   audio: AudioSource;
   driver: Driver;
   track?: Track;
-  initialFinding?: Finding;
+  findingRequest?: FindingRequest;
   view: Snapshot;
   change: (view: Snapshot) => void;
   save: (image: Capture) => void;
@@ -30,7 +30,7 @@ export function Inspector(props: {
   const { duration, sampleRate: rate } = buffer;
   const full = { start: 0, end: duration },
     band = { low: 0, high: rate / 2 };
-  let plot!: HTMLCanvasElement, average!: HTMLCanvasElement;
+  let plot!: HTMLCanvasElement, average!: HTMLCanvasElement, desk!: HTMLDivElement;
   const [tool, setTool] = createSignal<Tool>("zoom");
   const [draft, setDraft] = createSignal<Draft>(),
     [playError, setPlayError] = createSignal(false);
@@ -87,9 +87,11 @@ export function Inspector(props: {
     change({ band });
     update({ graph: item.graph, channel: "mix", split: true });
   }
-  onMount(() => {
-    if (props.initialFinding) choose(props.initialFinding);
-  });
+  createEffect(on(() => props.findingRequest, (request) => {
+    if (!request) return;
+    choose(request.finding);
+    request.reveal?.(desk);
+  }));
   function next() {
     const i = (index() + 1) % clips().length;
     const clip = clips()[i];
@@ -154,7 +156,7 @@ export function Inspector(props: {
     void player.play(range, clamp(time, range.start, latest));
   }
   return (
-    <div class="inspect-desk">
+    <div class="inspect-desk" role="region" aria-label={t("Signal inspector", "Inspecteur du signal")} tabIndex={-1} ref={desk}>
       <section class="inspect-work">
         <PlotToolbar
           options={options()}
