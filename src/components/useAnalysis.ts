@@ -14,6 +14,8 @@ export interface UseAnalysisArgs {
   onToast: (msg: string, kind?: "info" | "error") => void;
   onFilesChanged: (present: Set<string>) => void;
   onFilesRefreshed: (paths: string[]) => void;
+  /// An analysis started from the list or the drop zone has ended.
+  onScanFinished?: (outcome: "done" | "cancelled" | "failed") => void;
 }
 type Task = ProgressTask | "album" | "report" | "signature" | "signature-refresh";
 const progressVerbs = {
@@ -109,6 +111,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
       });
       const completed = result.report.files.length;
       const count = `${completed} ${completed === 1 ? "file" : "files"}`;
+      props.onScanFinished?.(result.cancelled ? "cancelled" : "done");
       if (result.cancelled) {
         props.onToast(completed ? `Analysis cancelled — kept ${count} from this scan.` : "Analysis cancelled.");
       } else if (refreshed.length) {
@@ -122,6 +125,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
       }
     } catch (e) {
       showImportError(e);
+      props.onScanFinished?.("failed");
     } finally {
       await finishTask();
     }

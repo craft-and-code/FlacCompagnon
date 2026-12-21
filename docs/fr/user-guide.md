@@ -68,7 +68,9 @@ Vous pouvez sélectionner des pistes et consulter leurs tags pendant la mesure. 
 
 **Tools → Settings…** (⌘, sous macOS, Ctrl+, ailleurs) réunit les réglages de l’application. Les changements s’appliquent aussitôt et sont mémorisés. **Analysis** choisit les contrôles de la prochaine analyse. Utilisez **Authenticity and integrity only** pour une première passe rapide. La colonne **Checks** et le rapport d’analyse avancée indiquent les contrôles ignorés et ceux qui n’ont pas donné de résultat. Pour compléter le rapport, activez les contrôles supplémentaires et ajoutez de nouveau les mêmes fichiers. Pour les fichiers inchangés, l’application combine les deux sélections de contrôles et met à jour les lignes existantes.
 
-**Spectrograms** regroupe la palette de couleurs, la taille des PNG, la qualité de l’inspecteur et le chargement de l’aperçu. **Tags and updates** permet de choisir le mode Edit ou View du volet des tags et d’activer la recherche de mises à jour au démarrage.
+**Spectrograms** regroupe la palette de couleurs, la taille des PNG, la qualité de l’inspecteur et le chargement de l’aperçu. **General** permet de choisir le mode Edit ou View du volet des tags, ce que fait l’icône du Dock à la fin d’une analyse en arrière-plan, et d’activer la recherche de mises à jour au démarrage.
+
+Pendant l’analyse, l’icône du Dock affiche une barre de progression. Si l’analyse se termine alors que FlacCompagnon est en arrière-plan, l’icône rebondit une fois et affiche le nombre de fichiers à examiner, les mêmes que le filtre **To review**. Les deux disparaissent quand vous revenez à la fenêtre, et chacun peut être désactivé dans **General**. Une analyse en échec laisse une barre rouge jusqu’à votre retour. Une analyse annulée, ou terminée pendant que la fenêtre est au premier plan, n’affiche rien.
 
 ### Ajouter une signature MD5 FLAC manquante
 

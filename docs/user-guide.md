@@ -10,7 +10,9 @@ The **Tools** menu holds **Settings…** (⌘, on macOS, Ctrl+, elsewhere) and t
 
 Changes in **Settings** apply immediately and are remembered. **Analysis** chooses the checks for the next scan. Use **Authenticity and integrity only** for a quick first pass. The **Checks** column and the advanced analysis report identify skipped checks and checks that gave no result. To complete a report, select the extra checks and add the same files again. Unchanged files are analyzed with the combined selection and the app refreshes the existing rows.
 
-**Spectrograms** controls the color palette, PNG size, inspector quality and when the preview loads. **Tags and updates** controls whether the tag panel opens in Edit or View and whether the app checks for updates at startup.
+**Spectrograms** controls the color palette, PNG size, inspector quality and when the preview loads. **General** controls whether the tag panel opens in Edit or View, what the Dock icon does when a scan finishes in the background, and whether the app checks for updates at startup.
+
+While files are analyzed, the Dock icon shows a progress bar. When a scan finishes while FlacCompagnon is in the background, the icon bounces once and shows the number of files to review, the same files as the **To review** filter. Both are cleared when you return to the window, and either can be turned off in **General**. A failed scan leaves a red bar until you come back. A cancelled scan or one that ends while the window is in front shows nothing.
 
 The **Help** menu opens a window with five topics: getting started, what each verdict means, what every table column measures, the inspector and spectrogram settings, and the keyboard shortcuts. Each menu item opens its own topic; the list on the left switches between them.
 

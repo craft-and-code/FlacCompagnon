@@ -1,4 +1,4 @@
-import { AudioWaveform, ListChecks, Tags } from "lucide-solid";
+import { AudioWaveform, ListChecks, SlidersHorizontal } from "lucide-solid";
 import { listen } from "@tauri-apps/api/event";
 import { Match, Show, Switch, createSignal, onCleanup } from "solid-js";
 import { Modal } from "../components/Modal";
@@ -13,7 +13,7 @@ import "./Preferences.css";
 const SECTIONS = [
   { id: "analysis", title: "Analysis", icon: ListChecks },
   { id: "spectrograms", title: "Spectrograms", icon: AudioWaveform },
-  { id: "general", title: "Tags and updates", icon: Tags },
+  { id: "general", title: "General", icon: SlidersHorizontal },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
 const PANEL_ID = "preferences-panel";

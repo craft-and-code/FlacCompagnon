@@ -18,6 +18,8 @@ const apiPermissions = new Map([
   ["@tauri-apps/api/event:emit", ["core:event:allow-emit"]],
   ["@tauri-apps/api/event:listen", ["core:event:allow-listen", "core:event:allow-unlisten"]],
   ["@tauri-apps/api/window:getCurrentWindow", []],
+  ["@tauri-apps/api/window:ProgressBarStatus", []],
+  ["@tauri-apps/api/window:UserAttentionType", []],
   ["@tauri-apps/api/webview:getCurrentWebview", []],
   ["@tauri-apps/plugin-dialog:open", ["dialog:allow-open"]],
   ["@tauri-apps/plugin-dialog:save", ["dialog:allow-save"]],
@@ -30,6 +32,9 @@ const methodPermissions = new Map([
   ["window:show", ["core:window:allow-show"]],
   ["window:setFocus", ["core:window:allow-set-focus"]],
   ["window:startDragging", ["core:window:allow-start-dragging"]],
+  ["window:setProgressBar", ["core:window:allow-set-progress-bar"]],
+  ["window:setBadgeCount", ["core:window:allow-set-badge-count"]],
+  ["window:requestUserAttention", ["core:window:allow-request-user-attention"]],
   ["webview:onDragDropEvent", ["core:event:allow-listen", "core:event:allow-unlisten"]],
 ]);
 
