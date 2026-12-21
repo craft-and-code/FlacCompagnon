@@ -389,12 +389,14 @@ test("dropping an album shows findings and a spectrum before any selection", asy
     files[0].clipping.clip_events = 3;
     files[0].clipping.clipped = true;
     files[0].sample_rate = 96_000;
+    files[0].ext_mismatch = true;
+    files[0].discontinuities = { clicks: { count: 1, events: [] }, dropouts: { count: 0, events: [] } };
     files[1].lattice_score = 0.001;
     await drop(["/fixture"]);
     const preview = () => root.querySelector(".track-preview");
     assert.ok(preview(), "the table needs a visible track preview on drop");
     assert.match(preview().textContent, /Track 0.flac/);
-    assert.match(preview().textContent, /Clipping/);
+    assert.match(preview().textContent, /File extension mismatch/);
     const summary = preview().querySelector(".inspect-analysis > div");
     assert.deepEqual([...summary.children].map((element) => element.tagName), ["H3", "P"]);
     assert.match(summary.querySelector("p").title, /Clipping[\s\S]*96 kHz/);
@@ -413,18 +415,19 @@ test("dropping an album shows findings and a spectrum before any selection", asy
     assert.ok(root.querySelector(".track-inspector"));
     const report = root.querySelector(".track-inspector .inspect-report");
     assert.equal(report.open, false);
-    const coverage = root.querySelector(".inspect-analysis-status");
-    assert.equal(button("AAC/MP3 · unsupported rate"), undefined);
-    assert.match(coverage.textContent, /AAC\/MP3 · unsupported rate/);
+    const line = root.querySelector(".inspect-analysis-line");
+    const statuses = [...line.querySelectorAll(".inspect-analysis-status")];
+    const coverage = statuses.find((status) => status.textContent.includes("unsupported rate"));
     assert.match(coverage.title, /This file is 96 kHz/);
-    click(coverage);
-    assert.equal(report.open, false);
+    assert.equal(line.querySelector("button"), null);
+    for (const label of ["Clipping", "Possible click", "File extension mismatch", "unsupported rate"]) {
+      const status = statuses.find((element) => element.textContent.includes(label));
+      click(status);
+      assert.equal(report.open, false, `${label} is informational`);
+    }
     assert.match(report.textContent, /This file is 96 kHz/);
-    const clipping = [...root.querySelectorAll(".inspect-analysis-line button")]
-      .find((element) => element.textContent.trim() === "Clipping");
-    click(clipping);
-    await tick();
-    assert.equal(document.activeElement.textContent, "Findings");
+    report.querySelector("summary").click();
+    assert.equal(report.open, true);
     assert.match(report.textContent, /Clipping/);
     assert.equal(sent("open_inspection").length, 1, "expanding reuses the decoded audio");
     assert.equal(sent("inspection_spectrum").length, 1, "expanding reuses the spectrum");
@@ -2000,14 +2003,14 @@ test("a Signal timestamp opens the waveform around the reported event", async ()
   }
 });
 
-test("the compact analysis line opens a signal marker, leaves clean tracks clear and preserves blocking errors", async () => {
+test("timed analysis labels are static and the Inspect panel can still open their markers", async () => {
   const dispose = await inspectionFixture();
   const inspector = () => root.querySelector(".track-inspector");
   const waves = () => calls
     .filter(([name]) => name === "inspection_waveform").map(([, args]) => args);
   try {
     files[0].discontinuities = {
-      clicks: { count: 0, events: [] },
+      clicks: { count: 1, events: [{ start_secs: 45, duration_secs: 0.001, channel: 1 }] },
       dropouts: { count: 1, events: [{ start_secs: 102, duration_secs: 0.1, channel: 1 }] },
     };
     files[1].lattice_score = 0.001;
@@ -2018,19 +2021,24 @@ test("the compact analysis line opens a signal marker, leaves clean tracks clear
 
     click(button("Simple"));
     assert.equal(inspector().querySelector(".inspect-desk"), null);
-    const finding = inspector().querySelector(".inspect-analysis-line button");
-    assert.match(finding.textContent, /Possible dropout · 1:42.000/);
-    click(finding);
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    const desk = inspector().querySelector(".inspect-desk");
-    assert.equal(document.activeElement, desk);
-    assert.ok(waves().some(({ start, end }) => start > 101 && start < 102 && end > 102 && end < 103));
-    assert.equal(calls.some(([name]) => name === "play_track"), false);
+    const line = inspector().querySelector(".inspect-analysis-line");
+    const possibleClick = [...line.querySelectorAll(".inspect-analysis-status")]
+      .find((status) => status.textContent.includes("Possible click · 0:45.000"));
+    assert.ok(possibleClick);
+    assert.equal(line.querySelector("button"), null);
+    click(possibleClick);
+    assert.equal(inspector().querySelector(".inspect-desk"), null);
+    assert.equal(inspector().querySelector(".inspect-report").open, false);
 
-    click(button("Full track"));
-    assert.ok(Number(inspector().querySelector('.inspect-player input[type="range"]').min) < 1);
+    click(button("Advanced"));
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const finding = [...inspector().querySelectorAll(".inspect-side button")]
+      .find((item) => item.textContent.includes("Possible dropout"));
     click(finding);
     assert.ok(Number(inspector().querySelector('.inspect-player input[type="range"]').min) > 101);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    assert.ok(waves().some(({ start, end }) => start > 101 && start < 102 && end > 102 && end < 103));
+    assert.equal(calls.some(([name]) => name === "play_track"), false);
 
     click(button("Inspect next track"));
     assert.equal(inspector().querySelector(".inspect-analysis-line, .inspect-analysis"), null);
@@ -2038,6 +2046,75 @@ test("the compact analysis line opens a signal marker, leaves clean tracks clear
     const blockingError = inspector().querySelector('.inspect-analysis[role="alert"]');
     assert.match(blockingError.textContent, /Analysis failed.*Incomplete final frame/);
     assert.equal(inspector().querySelector(".inspect-analysis-line"), null);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the advanced waveform clears its draft selection and Loop follows the playback slider", async (t) => {
+  t.mock.method(ResizeObserver.prototype, "observe", function (element) {
+    if (!element.matches(".inspect-plot canvas")) return;
+    Object.defineProperties(element, {
+      clientWidth: { value: 400 },
+      clientHeight: { value: 100 },
+    });
+    this.resize();
+  });
+  const dispose = await inspectionFixture();
+  try {
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    click(button("Waveform"));
+    await tick();
+    const player = root.querySelector(".inspect-player");
+    const slider = player.querySelector('input[type="range"]');
+    const clear = button("Clear selection");
+    assert.equal(clear.disabled, true);
+    const loop = button("Loop");
+    assert.equal(slider.nextElementSibling, loop);
+    assert.ok(loop.classList.contains("phemios-icon-row"));
+    click(loop);
+    assert.equal(loop.getAttribute("aria-pressed"), "true");
+    const start = slider.min;
+    const end = slider.max;
+
+    const plot = root.querySelector('canvas[aria-label="Waveform"]');
+    plot.setPointerCapture = () => {};
+    plot.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 100 });
+    const pointer = (type, x) => plot.dispatchEvent(new dom.window.PointerEvent(type, {
+      bubbles: true, isPrimary: true, pointerId: 1, clientX: x, clientY: 40,
+    }));
+    click(button("Area"));
+    pointer("pointerdown", 50);
+    pointer("pointermove", 175);
+    pointer("pointerup", 175);
+    assert.ok(root.querySelector(".inspect-draft"));
+    assert.equal(clear.disabled, false);
+    click(clear);
+    assert.equal(root.querySelector(".inspect-draft"), null);
+    assert.equal(root.querySelector(".inspect-editor"), null);
+    assert.equal(document.activeElement, button("Area"));
+    assert.deepEqual([slider.min, slider.max], [start, end]);
+    assert.equal(loop.getAttribute("aria-pressed"), "true");
+    assert.equal(clear.disabled, true);
+
+    pointer("pointerdown", 50);
+    pointer("pointermove", 175);
+    pointer("pointerup", 175);
+    assert.ok(Number(slider.min) > Number(start));
+    const zoomStart = slider.min;
+    root.querySelector(".inspect-overview button").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+    );
+    assert.ok(Number(slider.min) > Number(zoomStart));
+    assert.equal(clear.disabled, false);
+    click(clear);
+    assert.deepEqual([slider.min, slider.max], [start, end]);
+    assert.equal(document.activeElement, button("Zoom"));
+    assert.equal(button("Clear selection"), clear);
+    assert.equal(clear.disabled, true);
   } finally {
     dispose();
     await tick();
@@ -4435,10 +4512,13 @@ test("desktop settings switch from a partial report to full checks without dupli
 
     click(button("Full analysis"));
     await tick();
-    click(root.querySelector(".track-inspector .inspect-analysis-line button"));
-    await tick();
-    assert.equal(root.querySelector(".track-inspector .inspect-report").open, true);
-    assert.equal(document.activeElement, checksHeading());
+    const report = root.querySelector(".track-inspector .inspect-report");
+    const coverage = root.querySelector(".track-inspector .inspect-analysis-status");
+    assert.match(coverage.title, /Loudness: Not selected/);
+    click(coverage);
+    assert.equal(report.open, false);
+    report.querySelector("summary").click();
+    assert.equal(report.open, true);
     assert.match(checksHeading().nextElementSibling.textContent, /Loudness · Not selected/);
     click(button("Back to table"));
 

@@ -16,7 +16,7 @@ import { useSpectrogramGuides } from "./spectrogramPrefs";
 import type { Driver } from "./driver";
 import "./Inspector.css";
 export type Capture = { plot: HTMLCanvasElement; average: HTMLCanvasElement; finding?: string };
-export type FindingRequest = { finding: Finding; reveal?: (element: HTMLElement) => void };
+export type FindingRequest = { finding: Finding };
 export function Inspector(props: {
   audio: AudioSource;
   driver: Driver;
@@ -32,10 +32,11 @@ export function Inspector(props: {
   const { duration, sampleRate: rate } = buffer;
   const full = { start: 0, end: duration },
     band = { low: 0, high: rate / 2 };
-  let plot!: HTMLCanvasElement, average!: HTMLCanvasElement, desk!: HTMLDivElement;
+  let plot!: HTMLCanvasElement, average!: HTMLCanvasElement;
   const [tool, setTool] = createSignal<Tool>("zoom");
   const [draft, setDraft] = createSignal<Draft>(),
     [playError, setPlayError] = createSignal(false);
+  const [zoomBeforeSelection, setZoomBeforeSelection] = createSignal<Pick<Snapshot, "span" | "band">>();
   const [selected, setSelected] = createSignal<Finding>(),
     [index, setIndex] = createSignal(0);
   const options = () => props.view.options,
@@ -48,6 +49,10 @@ export function Inspector(props: {
   );
   const items = createMemo(() => findings(props.track, signal.peaks(), t));
   const active = () => selected() ?? items().find((item) => item.graph === options().graph);
+  const clearableArea = () => {
+    const current = draft();
+    return current != null && current.index < 0 && current.note.end > current.note.start;
+  };
   const clips = () => signal.peaks()?.clips ?? [];
   const channelNames = {
     mix: t("Mix", "Mix"),
@@ -64,6 +69,7 @@ export function Inspector(props: {
     if (restart) void player.play(span());
   }
   function move(next: Span) {
+    setZoomBeforeSelection(undefined);
     player.stop();
     player.seek(next.start);
     change({ span: next });
@@ -92,7 +98,6 @@ export function Inspector(props: {
   createEffect(on(() => props.findingRequest, (request) => {
     if (!request) return;
     choose(request.finding);
-    request.reveal?.(desk);
   }));
   function next() {
     const i = (index() + 1) % clips().length;
@@ -131,13 +136,25 @@ export function Inspector(props: {
   }
   function select(note: Note) {
     if (tool() === "zoom") {
+      const previous = { span: span(), band: props.view.band };
       move(windowAt((note.start + note.end) / 2, note.end - note.start, duration));
       if (note.low != null && note.high != null && note.high > note.low)
         change({ band: { low: note.low, high: note.high } });
+      setZoomBeforeSelection(previous);
     } else if (!draft()) {
       setDraft({ index: -1, note });
       setTool("zoom");
     }
+  }
+  function clearSelection() {
+    if (clearableArea()) {
+      setDraft(undefined);
+      return;
+    }
+    const previous = zoomBeforeSelection();
+    if (!previous) return;
+    move(previous.span);
+    change({ band: previous.band });
   }
   const spec = () => options().graph === "spectrum";
   const [showGuides, toggleGuides] = useSpectrogramGuides("inspector");
@@ -169,7 +186,7 @@ export function Inspector(props: {
     void player.play(span(), playableTime(time, span()));
   }
   return (
-    <div class="inspect-desk" role="region" aria-label={t("Signal inspector", "Inspecteur du signal")} tabIndex={-1} ref={desk}>
+    <div class="inspect-desk" role="region" aria-label={t("Signal inspector", "Inspecteur du signal")}>
       <section class="inspect-work">
         <PlotToolbar
           options={options()}
@@ -185,6 +202,8 @@ export function Inspector(props: {
           fullscreen={fullscreen()}
           showGuides={showGuides()}
           toggleGuides={toggleGuides}
+          selection={clearableArea() ? "area" : zoomBeforeSelection() ? "zoom" : undefined}
+          clearSelection={clearSelection}
         />
         <Show when={raw()}>
           <RawSpectrogram

@@ -1,4 +1,5 @@
 .inspect-desk {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(272px, 26%);
   align-items: start;
@@ -16,6 +17,17 @@
   display: grid;
   gap: 14px;
   grid-template-columns: minmax(0, 1fr);
+}
+/* The signal column sets the grid row height, so findings and notes can
+   grow up to that edge without stretching the signal or clipping the list. */
+.inspect-side {
+  position: absolute;
+  grid-column: 2 / 3;
+  grid-row: 1 / 2;
+  inset-inline: 0;
+  inset-block-start: 0;
+  max-block-size: 100%;
+  overflow: auto;
 }
 .inspect-desk h3 {
   margin: 0;
@@ -37,6 +49,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .inspect-side {
+    position: static;
+    grid-area: auto;
+    max-block-size: none;
+    overflow: visible;
     display: grid;
     gap: 20px;
     grid-template-columns: repeat(2, minmax(0, 1fr));

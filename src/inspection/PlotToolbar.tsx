@@ -7,6 +7,7 @@ import {
   Maximize2,
   SlidersHorizontal,
   SquareDashed,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-solid";
@@ -31,9 +32,12 @@ export function PlotToolbar(props: {
   fullscreen?: () => void;
   showGuides: boolean;
   toggleGuides: () => void;
+  selection?: "area" | "zoom";
+  clearSelection: () => void;
 }) {
   const t = useLanguage(),
     [settings, setSettings] = createSignal(false);
+  let areaButton!: HTMLButtonElement, zoomButton!: HTMLButtonElement;
   const spec = () => props.options.graph === "spectrum";
   return (
     <>
@@ -82,6 +86,7 @@ export function PlotToolbar(props: {
       <div class="inspect-line">
         <div class="inspect-actions">
           <Button
+            ref={zoomButton}
             icon={<ZoomIn />}
             aria-pressed={props.tool === "zoom"}
             onClick={() => props.select("zoom")}
@@ -97,12 +102,24 @@ export function PlotToolbar(props: {
             {t("Marker", "Repère")}
           </Button>
           <Button
+            ref={areaButton}
             icon={<SquareDashed />}
             aria-pressed={props.tool === "area"}
             disabled={props.editing}
             onClick={() => props.select("area")}
           >
             {t("Area", "Zone")}
+          </Button>
+          <Button
+            icon={<X />}
+            disabled={!props.selection}
+            onClick={() => {
+              const toolButton = props.selection === "area" ? areaButton : zoomButton;
+              props.clearSelection();
+              toolButton.focus();
+            }}
+          >
+            {t("Clear selection", "Effacer la sélection")}
           </Button>
         </div>
         <Show when={props.buffer.numberOfChannels > 1}>

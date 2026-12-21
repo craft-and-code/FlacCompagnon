@@ -77,6 +77,8 @@ On macOS, the bar inside the Dock icon follows the progress shown in the analysi
 
 In **Full analysis → Advanced**, use **Lines** to show or hide the 16, 20 and 22 kHz reference lines on the live spectrogram.
 
+Open **Full analysis results** to expand the report. Use the **Inspect** panel beside the graph to jump to a finding. **Loop** sits to the right of the playback slider. Use **Clear selection** beside **Area** to discard an unsaved area or undo a zoom made by dragging on the graph.
+
 Click **Generate spectrograms** to render a lossless PNG per track entirely in Rust. **Spectrograms → Size** offers a **1200 × 627** standard plot (default) or **1800 × 940**; margins hold the time/frequency axes, level color bar, title/artist, audio properties and FlacCompagnon signature. **Spectrograms → Color** sets the palette for previews, the inspector and PNG exports. **Blue** is the default. The app remembers your choice across restarts. Images are written atomically in `spectrograms/` beside the audio. The reusable `flaccompagnon-spectrogram` crate owns computation and rendering; there is no Python, system-font or FFmpeg renderer. Admitted DSF/DFF, DST and SACD ISO programmes use the shared native wideband decoder. Optional FFmpeg remains only for existing out-of-profile uncompressed DSD. See the [spectrogram guide](docs/spectrograms.md) and [reusable crate API](spectrogram/README.md).
 
 To look at one file without analyzing it, drop an audio file on **Preview one file**, click the block to choose a file, or use **Spectrograms → Open File Spectrogram…**. This opens that file's Fast spectrogram alone, like a standalone spectrum viewer: no checks, no verdict, and the file is not added to the list.

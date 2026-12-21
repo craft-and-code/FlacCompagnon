@@ -94,7 +94,6 @@ export default function TrackInspector(
             initialFinding={props.initialFinding}
             track={file}
             advanced={advanced()}
-            showAdvanced={() => setAdvanced(true)}
           />
         )}
       </Show>
@@ -105,24 +104,9 @@ export default function TrackInspector(
 function TrackBody(props: Context & {
   track: FileAnalysis;
   advanced: boolean;
-  showAdvanced: () => void;
 }) {
   const file = props.track;
-  const [findingRequest, setFindingRequest] = createSignal<FindingRequest | undefined>(
-    props.initialFinding ? { finding: props.initialFinding } : undefined,
-  );
-
-  function showFinding(finding: Finding) {
-    setFindingRequest({
-      finding,
-      reveal: (element) => {
-        element.focus({ preventScroll: true });
-        element.scrollIntoView?.({ block: "start" });
-        setFindingRequest(undefined);
-      },
-    });
-    props.showAdvanced();
-  }
+  const findingRequest = props.initialFinding ? { finding: props.initialFinding } : undefined;
 
   return (
     <div class="track-body">
@@ -135,7 +119,6 @@ function TrackBody(props: Context & {
       <AnalysisResults
         track={file}
         tags={props.app.cache.tags.get(file.path)}
-        onFinding={props.audio && !props.audio.error() ? showFinding : undefined}
       >
         <Show when={!file.error}>
           <p>{file.detections?.detail}</p>
@@ -171,7 +154,7 @@ function TrackBody(props: Context & {
           }
         >
           <Show when={props.audio} keyed>
-            {(audio) => <NativePanel audio={audio} track={file} findingRequest={findingRequest()} />}
+            {(audio) => <NativePanel audio={audio} track={file} findingRequest={findingRequest} />}
           </Show>
         </Show>
       </Show>

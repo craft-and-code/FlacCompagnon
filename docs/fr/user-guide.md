@@ -46,7 +46,7 @@ L’inspecteur affiche ensemble les observations et les contrôles incomplets. P
 
 Les deux vues affichent la qualité du fichier, les alertes et les mesures clés. **Advanced** ajoute le graphique et ses outils. Dépliez **Full analysis results** pour consulter les résultats, y compris ceux des colonnes masquées. Si un tag indique explicitement une qualité, FlacCompagnon la compare aux caractéristiques du fichier et aux mesures disponibles. Le rapport reste lisible si le fichier manque. Si son empreinte a changé, relancez l’analyse avant de comparer le son au rapport.
 
-Choisissez **Spectrogram** ou **Waveform**. Cliquez sur une alerte pour examiner la vue correspondante. Certaines observations concernent toute la piste. Seuls les événements datés sont localisés. Tracez une sélection pour zoomer, puis déplacez le cadre dans **Overview**. Un clic sur la barre de lecture déplace le curseur du lecteur natif en conservant la lecture ou la pause. Le canal choisi modifie le graphique. L’écoute suit la sortie audio configurée.
+Choisissez **Spectrogram** ou **Waveform**. Cliquez sur une alerte dans le panneau **Inspect** pour examiner la vue correspondante. Certaines observations concernent toute la piste. Seuls les événements datés sont localisés. Tracez une sélection pour zoomer, puis déplacez le cadre dans **Overview**. Un clic sur la barre de lecture déplace le curseur du lecteur natif en conservant la lecture ou la pause. Le canal choisi modifie le graphique. L’écoute suit la sortie audio configurée.
 
 Dans **Advanced → Spectrogram**, **Lines** affiche ou masque les repères de 16, 20 et 22 kHz compris dans la plage visible. L’application mémorise ce choix. Les repères apparaissent uniquement sur le graphique interactif.
 
@@ -58,7 +58,7 @@ Dans **Advanced → Spectrogram**, **Lines** affiche ou masque les repères de 1
 
 **Full screen (F)**, à côté des boutons de zoom, affiche la vue actuelle du spectrogramme sans rien d’autre que les données : fond noir, axes fins en kHz et en temps avec des valeurs rondes, échelle en dB et une ligne d’informations sur le fichier. Le zoom, la palette et la ligne de coupure de la vue sont conservés. **F** ou **Échap** ramène à l’inspecteur.
 
-Utilisez **Marker** ou **Area** pour annoter le signal. **Save view** crée un PNG numéroté dans le dossier `spectrograms/` voisin. Ouvrez **Versions** puis **Resume** pour retrouver les réglages et les annotations. Les anciens PNG sans ces données restent consultables comme images.
+Utilisez **Marker** ou **Area** pour annoter le signal. **Clear selection**, à côté de **Area**, s’active après le tracé d’une zone ou un glisser avec **Zoom**. Le bouton efface la zone en cours d’annotation ou rétablit la vue d’avant le zoom, même après un déplacement dans **Overview**. **Loop**, à droite du curseur de lecture, répète le passage et reste bleu quand il est actif. **Save view** crée un PNG numéroté dans le dossier `spectrograms/` voisin. Ouvrez **Versions** puis **Resume** pour retrouver les réglages et les annotations. Les anciens PNG sans ces données restent consultables comme images.
 
 ### Mesurer le niveau sonore d’un album
 

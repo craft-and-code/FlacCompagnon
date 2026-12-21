@@ -33,7 +33,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Inspect a track",
-        text: "Select a row to preview its analysis and spectrogram above the table; double-click it or choose Full analysis for the inspector with the graph, findings and playback.",
+        text: "Select a row to preview its analysis and spectrogram above the table. Double-click it or choose Full analysis to open the inspector. Expand Full analysis results for the report. Use the Inspect panel beside the graph to jump to a finding.",
       },
       {
         term: "Tags",
@@ -110,7 +110,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Graph tools",
-        text: "Choose Spectrogram or Waveform, click a finding to jump to it, drag to zoom and drag the Overview frame to pan. Markers and areas add notes; Save view stores a numbered PNG in spectrograms/ beside the audio.",
+        text: "Choose Spectrogram or Waveform. Drag to zoom and drag the Overview frame to pan. Marker and Area add notes. Use Clear selection beside Area to discard an unsaved area or restore the view from before a drag zoom. Loop, to the right of the playback slider, repeats the passage. Save view stores a numbered PNG in spectrograms/ beside the audio.",
       },
       {
         term: "Lines",

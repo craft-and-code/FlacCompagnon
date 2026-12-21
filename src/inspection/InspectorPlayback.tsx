@@ -23,12 +23,6 @@ export function InspectorPlayback(props: {
           label={player.playing() ? "Pause" : t("Play selection", "Lire la sélection")}
           onClick={() => (player.playing() ? player.stop() : void player.play(props.span))}
         />
-        <IconButton
-          icon={<Repeat size={18} />}
-          label={t("Loop", "Lecture en boucle")}
-          aria-pressed={player.loop()}
-          onClick={player.toggleLoop}
-        />
         <output>{seconds(player.cursor())}</output>
         <input
           aria-label={t("Playback position", "Position de lecture")}
@@ -38,6 +32,14 @@ export function InspectorPlayback(props: {
           step="any"
           value={player.cursor()}
           onInput={(event) => props.seek(event.currentTarget.valueAsNumber)}
+        />
+        <IconButton
+          class="inspect-loop"
+          size="row"
+          icon={<Repeat size={18} aria-hidden="true" />}
+          label={t("Loop", "Lecture en boucle")}
+          aria-pressed={player.loop()}
+          onClick={player.toggleLoop}
         />
         <Show when={player.mono && props.allowMono}>
           <Button aria-pressed={player.mono?.()} onClick={player.toggleMono}>

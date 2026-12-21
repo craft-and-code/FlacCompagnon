@@ -62,7 +62,7 @@ While a track opens, the inspector lists each step as it happens: reading and fi
 
 Both views show the file quality, alerts and key measurements. **Advanced** adds the graph and its tools. Expand **Full analysis results** to see measurements even if their columns are hidden. If an explicit quality tag is present, FlacCompagnon compares it with the file specifications and the available checks. A missing recording leaves its report readable. If the file checksum has changed, analyze the track again before comparing it with the graph.
 
-Choose **Spectrogram** or **Waveform**. Click a finding to see the relevant view. Some findings describe a whole track. Only timed events have a location. Drag on the graph to zoom, then drag the frame in **Overview** to pan. A click on the playback bar moves the native player without changing its play or pause state. The channel setting changes the graph. Playback follows the configured output.
+Choose **Spectrogram** or **Waveform**. Click a finding in the **Inspect** panel to see the relevant view. Some findings describe a whole track. Only timed events have a location. Drag on the graph to zoom, then drag the frame in **Overview** to pan. A click on the playback bar moves the native player without changing its play or pause state. **Loop**, to the right of the playback slider, repeats the passage and stays blue while active. The channel setting changes the graph. Playback follows the configured output.
 
 In **Advanced → Spectrogram**, **Lines** toggles the 16, 20 and 22 kHz reference lines that fall within the visible frequency range. The app remembers your choice. The guides are drawn only on the live graph.
 
@@ -74,7 +74,7 @@ In **Advanced → Spectrogram**, **Lines** toggles the 16, 20 and 22 kHz referen
 
 **Full screen (F)**, beside the zoom buttons, shows the current spectrogram view with nothing but data: a black background, thin axes in kHz and time with round values, a dB scale and one line of file facts. It keeps the zoom, palette and cutoff line of the view. Press **F** or **Escape** to return to the inspector.
 
-Use **Marker** or **Area** to add notes. **Save view** creates a numbered PNG in the adjacent `spectrograms/` folder. Choose **Versions** to open a saved view and **Resume** to restore its settings and annotations. Older plain PNGs are previews only.
+Use **Marker** or **Area** to add notes. **Clear selection**, beside **Area**, becomes available when you draw an area or drag to zoom. It discards the unsaved area or restores the view from before the drag, even after panning in **Overview**. **Save view** creates a numbered PNG in the adjacent `spectrograms/` folder. Choose **Versions** to open a saved view and **Resume** to restore its settings and annotations. Older plain PNGs are previews only.
 
 ### Measure album loudness
 

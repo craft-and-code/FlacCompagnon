@@ -3,5 +3,9 @@
   min-width: 64px;
 }
 .inspect-player output {
+  margin-inline-start: var(--control-gap);
   font: 12px var(--mono);
+}
+.inspect-player .inspect-loop[aria-pressed="true"] {
+  color: var(--accent);
 }
