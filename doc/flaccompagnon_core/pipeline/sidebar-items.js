@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["analyze_file","analyze_file_cancellable","analyze_file_selected"],"mod":["stage","transcode"]};
+window.SIDEBAR_ITEMS = {"fn":["analyze_file","analyze_file_cancellable","analyze_file_selected","analyze_file_selected_cancellable"],"mod":["stage","transcode"]};
