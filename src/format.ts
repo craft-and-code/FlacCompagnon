@@ -24,7 +24,7 @@ export function formatSampleRate(rate: number): string {
 /// file and used by [`isAudioPath`]. Mirrors `SUPPORTED_EXTENSIONS` in
 /// `core/src/scan.rs` — the backend decides what it can actually decode, this
 /// copy only exists so a drop can be refused without a round trip.
-const AUDIO_EXTS = [
+export const AUDIO_EXTS = [
   "flac",
   "wav",
   "wave",

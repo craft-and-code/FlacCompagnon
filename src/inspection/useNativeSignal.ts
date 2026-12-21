@@ -13,7 +13,7 @@ function lane(data: InspectionEnvelope): Summary {
   };
 }
 
-function unpack(buffer: ArrayBuffer, fft: number): Spectrum {
+export function unpack(buffer: ArrayBuffer, fft: number): Spectrum {
   const bins = fft / 2 + 1;
   const powers = new Float32Array(buffer);
   const columns = powers.length / bins;

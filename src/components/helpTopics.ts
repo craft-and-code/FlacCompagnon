@@ -21,7 +21,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     entries: [
       {
         term: "Analyze",
-        text: "Drop a folder or audio files on the window, or click the empty area to pick a folder. The analysis screen shows progress, stages and findings as files finish; the table replaces it at the end.",
+        text: "Drop a folder or audio files on the window, or click the empty area to pick a folder. The analysis screen shows progress, stages and findings as files finish; the table replaces it at the end. On the empty start screen, One-file spectrogram… (bottom right) shows one file’s Fast spectrogram without analyzing it or adding it to the list.",
       },
       {
         term: "Read the results",

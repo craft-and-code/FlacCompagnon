@@ -186,7 +186,7 @@ function GrowingSpectrum(props: { preview: GrowingPreview; cutoff: number | null
   );
 }
 
-function SpectrumCanvas(props: {
+export function SpectrumCanvas(props: {
   image: () => Spectrum | undefined;
   redraw?: () => unknown;
   view: Snapshot;

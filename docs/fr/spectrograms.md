@@ -20,6 +20,10 @@ Les profils PCM admis, DSF/DFF DSD64/128/256/512 et DST64/128/256 utilisent le l
 
 Une ISO sélectionnée dans l’application représente son programme préféré complet, stéréo lorsqu’il existe. Les API partagées de spectrogrammes et d’enveloppes acceptent aussi une piste SACD explicite et revalident ses limites dans la TOC. Secteurs chiffrés, disques physiques et autres géométries restent hors périmètre.
 
+## Un seul fichier sans analyse
+
+**One-file spectrogram…**, dans le coin inférieur droit de l’écran d’accueil vide, affiche le spectrogramme complet d’un seul fichier en mode Fast, dessiné pendant le décodage, quel que soit le réglage de qualité de l’inspecteur. Aucun contrôle n’est exécuté et rien n’est écrit. Si des vues de l’inspecteur sont déjà enregistrées à côté du fichier, la même vue complète est calculée à partir de l’audio décodé au lieu d’être diffusée. Voir le [guide d’utilisation](user-guide.md#analyser-des-fichiers-par-glisser-deposer).
+
 ## Taille et couleur
 
 Le menu **Spectrograms** propose deux sous-menus, **Size** et **Color** :

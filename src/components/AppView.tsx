@@ -11,6 +11,8 @@ import type { createAppState } from "./createAppState";
 import { ConvertSidebar, TagSidebar } from "./AppSidebars";
 import { DeferredPanel } from "./DeferredPanel";
 import { Dropzone } from "./Dropzone";
+import { OneFileButton, OneFileSpectrogram } from "../oneFile/OneFileSpectrogram";
+import { useOneFileSpectrogram } from "../oneFile/useOneFileSpectrogram";
 import { Footer } from "./Footer";
 import { AnalysisProgress } from "./AnalysisProgress";
 import { DropGuard } from "./Progress";
@@ -29,6 +31,7 @@ const PlaylistFormatModal = lazy(() =>
 /** Desktop layout reads the live session without owning backend state. */
 export function AppView(props: { app: ReturnType<typeof createAppState> }) {
   const inspection = useTrackInspection(props.app);
+  const oneFile = useOneFileSpectrogram();
   return (
     <div id="app">
       <TopBar
@@ -79,11 +82,18 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
             </p>
           )}
           {!props.app.hasResults() && !props.app.analysis.busy && (
-            <Dropzone
-              dragOver={props.app.drop.overList}
-              onPick={() => void props.app.pickFolder()}
-            />
+            <div class="start-screen">
+              <Dropzone
+                dragOver={props.app.drop.overList}
+                onPick={() => void props.app.pickFolder()}
+              />
+              <OneFileButton oneFile={oneFile} />
+            </div>
           )}
+          <OneFileSpectrogram
+            oneFile={oneFile}
+            onAnalyze={(path) => void props.app.analysis.analyze([path])}
+          />
 
           {props.app.hasResults() &&
             (!props.app.analysis.busy || props.app.analysis.keepResultsWhileBusy) &&
