@@ -29,7 +29,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Inspect a track",
-        text: "Select a row to preview its analysis and spectrogram above the table; double-click it or choose Full analysis for the inspector with the graph, findings and playback.",
+        text: "Select a row to preview its analysis and spectrogram above the table; double-click it or choose Full analysis for the inspector with the graph, findings and playback. A flagged transcode shows an Estimated source: the codec and the bitrate range its cutoff is typical of.",
       },
       {
         term: "Tags",

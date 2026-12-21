@@ -24,6 +24,10 @@ Le détail inclut le score même en l’absence de verdict, afin de distinguer u
 
 Le résumé devient `Flagged` si ce test ou l’une des deux autres détections d’authenticité est positif. `Clean` signifie qu’aucun détecteur terminé n’a levé d’alerte, sans certifier l’histoire du fichier.
 
+## Source estimée
+
+Quand un fichier est signalé, la carte de qualité de l’inspecteur ajoute **Estimated source** : le codec dont la grille correspond et la plage de débit typique de sa coupure, avec un niveau de confiance. Les plages MP3 suivent le passe-bas par défaut de LAME (une coupure vers 16,8 kHz donne « MP3, about 112–160 kbps ») ; les encodeurs AAC varient davantage, d’où des plages plus larges. Si les grilles MP3 et AAC correspondent toutes deux, le codec reste indéterminé : la carte indique « MP3 or AAC » sans plage. Un transcodage pleine bande n’a pas de coupure à lire et la confiance devient faible. L’estimation combine seulement des mesures déjà faites ; elle décrit le contenu, jamais l’historique d’encodage. L’idée suit les travaux de Herre et Geiger sur le « décodeur inverse ».
+
 ## Limites et calibration
 
 Le modèle suppose qu’un signal non compressé se concentre moins fortement sur la grille du codec qu’un transcodage correspondant. Sons tonals, très faibles, traités ou inhabituels peuvent contredire cette hypothèse. Gain, mélange, rééchantillonnage et réencodage peuvent affaiblir ou effacer la signature. Un codec ou réglage non couvert peut être manqué.

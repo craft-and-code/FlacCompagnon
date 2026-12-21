@@ -177,6 +177,8 @@ export interface FileAnalysis {
   // The transcoding evidence, 0..1 — see Rust's `FileAnalysis::lattice_score`.
   // `null` means the search did not run, which is not the same as a low score.
   lattice_score: number | null;
+  // "MP3" or "AAC": the detector behind `lattice_score`. Older reports omit it.
+  lattice_codec?: string | null;
   fake_stereo: boolean | null;
   // Older JSON reports omit these measurements.
   phase_correlation?: number | null;

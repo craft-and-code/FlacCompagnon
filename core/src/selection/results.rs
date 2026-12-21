@@ -31,6 +31,7 @@ impl FileAnalysis {
                 detail: "Authenticity analysis was not requested.".into(),
             };
             self.lattice_score = None;
+            self.lattice_codec = None;
             self.badge = None;
         }
         if !selection.enabled(Kind::Spectrum) {

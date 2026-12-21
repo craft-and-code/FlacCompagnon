@@ -3,6 +3,7 @@ use super::*;
 #[test]
 fn a_missing_codec_cannot_be_cleared_by_the_other_codecs_negative() {
     let negative = || TranscodeEvidence {
+        codec: "MP3",
         likelihood: 0.01,
         offset: 0,
         detected: false,
@@ -25,6 +26,7 @@ fn a_missing_codec_cannot_be_cleared_by_the_other_codecs_negative() {
 #[test]
 fn a_positive_remains_useful_when_the_other_codec_cannot_run() {
     let positive = || TranscodeEvidence {
+        codec: "MP3",
         likelihood: 0.1,
         offset: 7,
         detected: true,
@@ -155,4 +157,28 @@ fn every_skip_reason_is_distinct_and_non_empty() {
     }
     assert!(texts[0].contains("boom"), "{}", texts[0]);
     assert!(texts[2].contains("96.0 kHz"), "{}", texts[2]);
+}
+
+#[test]
+fn the_codec_is_named_only_when_one_lattice_matches() {
+    let evidence = |codec, detected| TranscodeEvidence {
+        codec,
+        likelihood: 0.1,
+        offset: 0,
+        detected,
+    };
+    let one = combine(
+        Some(evidence("AAC", true)),
+        Some(evidence("MP3", false)),
+        0.0125,
+        0.031,
+    );
+    assert_eq!(one.unwrap().codec, "AAC");
+    let both = combine(
+        Some(evidence("AAC", true)),
+        Some(evidence("MP3", true)),
+        0.0125,
+        0.031,
+    );
+    assert_eq!(both.unwrap().codec, "MP3 or AAC");
 }

@@ -167,6 +167,11 @@ pub struct FileAnalysis {
     /// file too short, or a decode that failed. **Not** the same as a low
     /// score, and the reason this is an `Option` rather than a `0.0`.
     pub lattice_score: Option<f32>,
+    /// The codec whose lattice produced [`Self::lattice_score`]: "MP3", "AAC",
+    /// or "MP3 or AAC" when both detectors fired. Absent when the search did
+    /// not run, and in older reports.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lattice_codec: Option<String>,
     /// `true` when a >= 2 channel file is actually dual-mono.
     pub fake_stereo: Option<bool>,
     /// L/R correlation (-1..1), measured on two-channel audio. Absent for

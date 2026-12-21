@@ -6,6 +6,7 @@ use crate::ClippingInfo;
 /// which is a third case and not a synonym for clean.
 fn evidence(detected: bool) -> LatticeResult {
     Ok(TranscodeEvidence {
+        codec: "MP3",
         likelihood: if detected { 0.184 } else { 0.008 },
         offset: 289,
         detected,

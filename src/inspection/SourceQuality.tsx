@@ -2,6 +2,7 @@ import { Show } from "solid-js";
 import type { TagSet } from "../types";
 import type { Track } from "./evidence";
 import { compareQualityTags, sourceQuality } from "./qualityEvidence";
+import { estimateSource } from "./sourceEstimate";
 import { useLanguage } from "./translation";
 import "./SourceQuality.css";
 
@@ -9,6 +10,7 @@ export function SourceQuality(props: { track: Track; tags?: TagSet | null }) {
   const t = useLanguage();
   const source = () => sourceQuality(props.track);
   const tag = () => compareQualityTags(props.track, props.tags);
+  const estimate = () => estimateSource(props.track);
   const labels = {
     cd: t("CD quality", "Qualité CD"),
     hires: "Hi-Res",
@@ -54,6 +56,35 @@ export function SourceQuality(props: { track: Track; tags?: TagSet | null }) {
           </Show>
         </dd>
       </div>
+      <Show when={estimate()} keyed>
+        {(e) => (
+          <div>
+            <dt>{t("Estimated source", "Source estimée")}</dt>
+            <dd>
+              <strong>
+                {e.range
+                  ? t(
+                      `${e.codec}, about ${e.range[0]}–${e.range[1]} kbps`,
+                      `${e.codec}, environ ${e.range[0]}–${e.range[1]} kbit/s`,
+                    )
+                  : t(`${e.codec}, bitrate not estimated`, `${e.codec}, débit non estimé`)}
+              </strong>
+              <span
+                data-evidence={e.confidence === "medium" ? "unchecked" : "resolution"}
+                title={t(
+                  "An estimate from the codec lattice and the cutoff. Encoders, settings and later processing all move the cutoff, so this is a range, not the encoding history.",
+                  "Estimation tirée de la grille du codec et de la coupure. Encodeur, réglages et traitements ultérieurs déplacent la coupure : c’est une plage, pas l’historique d’encodage.",
+                )}
+              >
+                {" · "}
+                {e.confidence === "medium"
+                  ? t("medium confidence", "confiance moyenne")
+                  : t("low confidence", "confiance faible")}
+              </span>
+            </dd>
+          </div>
+        )}
+      </Show>
       <Show when={tag()} keyed>
         {(claim) => (
           <div>

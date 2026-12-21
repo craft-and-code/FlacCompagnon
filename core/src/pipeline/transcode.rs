@@ -115,13 +115,19 @@ fn combine(
             (true, false) => a,
             (false, true) => m,
             // Both agree: report whichever is further past its own threshold.
-            _ => {
+            (agree, _) => {
                 let margin = |e: &TranscodeEvidence, lambda: f64| e.likelihood / lambda;
-                if margin(&m, mp3_threshold) > margin(&a, aac_threshold) {
+                let mut best = if margin(&m, mp3_threshold) > margin(&a, aac_threshold) {
                     m
                 } else {
                     a
+                };
+                // Two positives do not say which codec it was: on the test
+                // corpus a 256 kbps AAC source clears the MP3 margin first.
+                if agree {
+                    best.codec = "MP3 or AAC";
                 }
+                best
             }
         }),
         // One positive is useful evidence, but one negative cannot clear a

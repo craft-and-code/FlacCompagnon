@@ -24,6 +24,10 @@ The lattice result is included in the detection detail even when no finding occu
 
 The authenticity summary becomes `Flagged` if this or either independent authenticity detection is positive. `Clean` means no completed detector raised a finding. It is not a certificate of recording history.
 
+## Estimated source
+
+When a file is flagged, the inspector's quality card adds **Estimated source**: the codec whose lattice matched and the bitrate range its cutoff is typical of, with a confidence. MP3 ranges follow LAME's default lowpass (for example a cutoff near 16.8 kHz reads "MP3, about 112–160 kbps"); AAC encoders differ more, so their ranges are wider. When both the MP3 and the AAC lattices match, the codec cannot be told apart: the card says "MP3 or AAC" and gives no range. A full-band transcode has no cutoff to read, so the confidence drops to low. On the test corpus a 256 kbps AAC source clears the MP3 margin first, which is why two positives are not resolved into one codec. The estimate only combines measurements the analysis already made; it describes the content, never the encoding history. The idea follows Herre and Geiger's "inverse decoder" research, which recovers encoder parameters from decoded audio.
+
 ## Limits
 
 The statistic assumes that, after the appropriate transform and scaling, uncompressed material does not concentrate on a codec grid as strongly as a matching transcode. Tonal, very quiet, processed or unusual signals can violate that model. Encoding, resampling, mixing, gain changes and re-encoding can weaken or erase a lattice. A codec or configuration outside the implemented analysis can also be missed.

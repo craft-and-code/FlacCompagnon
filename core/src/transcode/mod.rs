@@ -91,6 +91,9 @@ impl Band {
 /// What a codec detector concluded about one file.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TranscodeEvidence {
+    /// Which detector measured this: "MP3" or "AAC", or "MP3 or AAC" when
+    /// both found their lattice and the codec cannot be told apart.
+    pub codec: &'static str,
     /// The detection criterion `L` from the paper's §1.4: the fraction of
     /// (subband, scalefactor) trials whose rounding error fell below its
     /// threshold. The best shape's counts are pooled across frames, then

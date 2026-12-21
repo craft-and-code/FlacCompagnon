@@ -110,6 +110,7 @@ pub fn detect(
     let first = channels.first()?;
 
     let mut best = TranscodeEvidence {
+        codec: "MP3",
         likelihood: 0.0,
         offset: 0,
         detected: false,
@@ -460,6 +461,7 @@ fn sweep(
         }
     }
     Some(TranscodeEvidence {
+        codec: "MP3",
         likelihood: best.0,
         offset: best.1,
         detected: best.0 > params.significance,

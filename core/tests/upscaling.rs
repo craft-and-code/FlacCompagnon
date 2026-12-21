@@ -115,6 +115,7 @@ fn verdict(summary: &AnalysisSummary, declared: u32) -> Detections {
         Some(declared),
         summary.real_bit_depth,
         Ok(TranscodeEvidence {
+            codec: "MP3",
             likelihood: 0.0,
             offset: 0,
             detected: false,

@@ -38,6 +38,10 @@ pub(super) fn apply_outcome(
         .as_ref()
         .and_then(|r| r.as_ref().ok())
         .map(|e| e.likelihood as f32);
+    result.lattice_codec = transcoded
+        .as_ref()
+        .and_then(|r| r.as_ref().ok())
+        .map(|e| e.codec.to_owned());
     result.clipping = summary.clipping.clone();
     result.dr_db = summary.dr_db;
     result.integrated_lufs = summary.integrated_lufs;

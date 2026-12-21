@@ -35,6 +35,7 @@ impl FileAnalysis {
         if let Some(codec) = self.codec.as_deref().filter(|codec| is_lossy_codec(codec)) {
             self.detections = Detections::lossy(codec);
             self.lattice_score = None;
+            self.lattice_codec = None;
             self.badge = None;
         }
     }

@@ -59,6 +59,7 @@ pub(super) fn skeleton(
         bitrate_kbps: None, // filled in once `duration_secs` is known — see `analyze_file`
         lossy_bandwidth_checked: false,
         lossy_bandwidth_hint: None,
+        lattice_codec: None,
         modified_unix: modified.map(|(seconds, _)| seconds),
         modified_subsec_nanos: modified.map(|(_, nanos)| nanos),
         detections: Detections::not_analyzed(),
