@@ -34,6 +34,7 @@ const APP_ACTIONS: &[&str] = &[
     "reset",
     "add_flac_md5",
     "check_for_updates",
+    "compare",
     "preferences",
     "help_overview",
     "help_results",
