@@ -67,6 +67,7 @@ export interface ResultRowProps {
   onMouseDown: (ev: MouseEvent) => void;
   onInspect: (finding?: Finding) => void;
   onRowClick: (ev: MouseEvent) => void;
+  onContextMenu: (ev: MouseEvent) => void;
 }
 /// Row buttons must not also start a drag or change the selection, so they
 /// swallow both events before they reach the row.
@@ -186,6 +187,7 @@ export function ResultRow(props: ResultRowProps) {
       aria-rowindex={props.rowIndex}
       class={rowClass(props.selected, props.dragging, props.dropEdge)}
       onClick={props.onRowClick}
+      onContextMenu={props.onContextMenu}
       onDblClick={(event) => {
         if (event.button || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
           return;

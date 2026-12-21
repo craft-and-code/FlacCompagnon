@@ -40,6 +40,8 @@ Each row represents one track. Visible columns can show the format, sample rate,
 
 > **On-screen cue:** use the small magnifier on a row to reveal the file in Finder or Explorer. The nearby play button starts that track.
 
+Right-click a row for **Inspect**, **Play**, **Show in Finder** (⇧⌘R), **Copy Paths** (⌥⌘C), **Rename…** and **Remove from List**. When the row is part of a selection, Show in Finder and Copy Paths cover every selected file: Finder opens one window per folder with the files selected, up to five folders, and the paths are copied one per line in table order. Remove from List never deletes files.
+
 To rename a track, select its row, then click its name again. **Enter** applies the new name while keeping the extension; **Escape** cancels. Renaming never replaces an existing destination. Audio measurements, including album loudness in exports, stay associated with the renamed track. Wait for the rename to finish before adding more files.
 
 The toolbar trash button removes the selected tracks from the list and clears the selection. With nothing selected, it clears the whole list. After removing a selection, another click clears the remaining list. These actions never delete the audio files from disk. FlacCompagnon asks before discarding unsaved tags when you remove selected rows or replace the report.

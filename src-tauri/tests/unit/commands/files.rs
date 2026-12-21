@@ -62,3 +62,36 @@ fn a_restored_source_is_never_repointed_to_a_different_copy() {
     assert_eq!(found[0].from, still_missing.to_str().unwrap());
     assert_eq!(found[0].to, new.join("missing.flac").to_str().unwrap());
 }
+
+#[test]
+fn reveal_skips_missing_and_duplicate_files_and_caps_the_folders() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut paths = Vec::new();
+    for folder in 0..7 {
+        let sub = dir.path().join(format!("album{folder}"));
+        std::fs::create_dir(&sub).expect("mkdir");
+        for track in 0..2 {
+            let file = sub.join(format!("{track}.flac"));
+            std::fs::write(&file, b"x").expect("write");
+            paths.push(file.to_string_lossy().into_owned());
+        }
+    }
+    paths.insert(1, dir.path().join("gone.flac").to_string_lossy().into());
+    paths.push(paths[0].clone());
+
+    let targets = reveal_targets(&paths);
+    // Two files from each of the first five folders, in request order.
+    assert_eq!(targets.len(), 2 * MAX_REVEAL_FOLDERS, "{targets:?}");
+    assert!(targets[0].ends_with("album0/0.flac"));
+    assert!(targets[1].ends_with("album0/1.flac"));
+    assert!(targets
+        .iter()
+        .all(|p| !p.to_string_lossy().contains("album5")));
+}
+
+#[test]
+fn revealing_only_missing_files_is_an_error() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let gone = dir.path().join("gone.flac").to_string_lossy().into_owned();
+    assert_eq!(reveal_files(vec![gone]), Err("File not found.".to_string()));
+}

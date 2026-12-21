@@ -1,4 +1,5 @@
 import { batch, type Accessor } from "solid-js";
+import * as api from "../api";
 import type { MutableRef } from "../handles";
 import type { useAnalysis } from "./useAnalysis";
 import { useGlobalShortcut } from "./useGlobalShortcut";
@@ -18,6 +19,7 @@ interface ShortcutOptions {
   guardedDeselectAll: () => void;
   guardTagDraft: (run: () => void, discards?: boolean) => void;
   resetSearch: () => void;
+  notify: (message: string, kind: "error" | "info") => void;
 }
 /** TableActions retains the existing native interaction contract. */
 export function createTableActions({
@@ -33,6 +35,7 @@ export function createTableActions({
   guardedDeselectAll,
   guardTagDraft,
   resetSearch,
+  notify,
 }: ShortcutOptions) {
   const removeTracks = (paths: string[], clearSelection: boolean) => {
     if (busy() || paths.length === 0) return;
@@ -129,5 +132,35 @@ export function createTableActions({
     },
     () => ({ enabled: canSelect() }),
   );
-  return { deleteRow, reset };
+  // File actions for one or several rows: the row menu and the shortcuts
+  // below. Paths stay in display order, so pasted paths read like the table.
+  const revealPaths = (paths: string[]) => {
+    if (paths.length === 0) return;
+    api.revealFiles(paths).catch((error) => notify(String(error), "error"));
+  };
+  const copyPaths = (paths: string[]) => {
+    if (paths.length === 0) return;
+    navigator.clipboard
+      .writeText(paths.join("\n"))
+      .then(() =>
+        notify(paths.length === 1 ? "Path copied." : `${paths.length} paths copied.`, "info"),
+      )
+      .catch((error) => notify(String(error), "error"));
+  };
+  // ⇧⌘R as in Music, ⌥⌘C as in Finder. `code`, not `key`: Option turns C
+  // into "ç" on macOS.
+  useGlobalShortcut(
+    () => (ev) => {
+      if (!(ev.metaKey || ev.ctrlKey) || selection.selectedPaths.length === 0) return;
+      if (ev.shiftKey && !ev.altKey && ev.code === "KeyR") {
+        ev.preventDefault();
+        revealPaths(selection.selectedPaths);
+      } else if (ev.altKey && !ev.shiftKey && ev.code === "KeyC") {
+        ev.preventDefault();
+        copyPaths(selection.selectedPaths);
+      }
+    },
+    () => ({ enabled: canSelect() }),
+  );
+  return { deleteRow, reset, revealPaths, copyPaths };
 }

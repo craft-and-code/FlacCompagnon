@@ -130,6 +130,8 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                       .revealInFolder(p)
                       .catch((e) => props.app.toastState.showToast(String(e), "error"))
                   }
+                  onRevealPaths={props.app.revealPaths}
+                  onCopyPaths={props.app.copyPaths}
                   onTogglePlay={props.app.playback.togglePlay}
                   onDelete={props.app.deleteRow}
                 />

@@ -1633,6 +1633,8 @@ dependencies = [
  "flaccompagnon-services",
  "flaccompagnon-spectrogram",
  "keyring",
+ "objc2-app-kit",
+ "objc2-foundation",
  "reqwest",
  "semver",
  "serde",

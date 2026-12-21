@@ -5,6 +5,7 @@ import type { MutableRef } from "../handles";
 import type { CoverArt, FileAnalysis, TagSet } from "../types";
 import { ColumnHeader } from "./ColumnHeader";
 import { ColumnMenu } from "./ColumnMenu";
+import { RowMenu, type RowMenuItem } from "./RowMenu";
 import { dropZone } from "./dropZones";
 import "./ResultsTable.css";
 import { ResultsPagination } from "./ResultsPagination";
@@ -71,6 +72,9 @@ export interface ResultsTableProps {
   onReveal: (path: string) => void;
   onTogglePlay: (path: string) => void;
   onDelete: (path: string, isSelected: boolean) => void;
+  /// Several files at once, in display order: the row menu and its shortcuts.
+  onRevealPaths: (paths: string[]) => void;
+  onCopyPaths: (paths: string[]) => void;
 }
 export function ResultsTable(props: ResultsTableProps) {
   const tableRef = { current: null } as {
@@ -145,6 +149,53 @@ export function ResultsTable(props: ResultsTableProps) {
     x: number;
     y: number;
   } | null>(null);
+  const [rowMenu, setRowMenu] = createSignal<{ x: number; y: number; path: string } | null>(null);
+  // A right-click on a selected row acts on the whole selection; on any other
+  // row it selects that row first, as in Finder.
+  const openRowMenu = (path: string, event: MouseEvent) => {
+    event.preventDefault();
+    if (props.editingPath) return;
+    if (!props.selectedPaths.includes(path)) props.onSelectRow(path, new MouseEvent("click"));
+    setRowMenu({ x: event.clientX, y: event.clientY, path });
+  };
+  const rowMenuTargets = () => {
+    const path = rowMenu()?.path;
+    if (!path) return [];
+    return props.selectedPaths.includes(path) ? props.selectedPaths : [path];
+  };
+  const rowMenuItems = (): RowMenuItem[] => {
+    const path = rowMenu()?.path;
+    if (!path) return [];
+    const targets = rowMenuTargets();
+    const file = props.files.find((f) => f.path === path);
+    const unavailable = props.trackActionsDisabled || props.missing.has(path) || !!file?.error;
+    return [
+      { label: "Inspect", disabled: unavailable, run: () => props.onInspect(path) },
+      { label: "Play", disabled: unavailable, run: () => props.onTogglePlay(path) },
+      {
+        label: "Show in Finder",
+        shortcut: "⇧⌘R",
+        separated: true,
+        run: () => props.onRevealPaths(targets),
+      },
+      {
+        label: targets.length === 1 ? "Copy Path" : "Copy Paths",
+        shortcut: "⌥⌘C",
+        run: () => props.onCopyPaths(targets),
+      },
+      {
+        label: "Rename…",
+        separated: true,
+        disabled: targets.length !== 1 || props.trackActionsDisabled || props.missing.has(path),
+        run: () => props.onStartRename(path),
+      },
+      {
+        label: "Remove from List",
+        disabled: props.trackActionsDisabled,
+        run: () => props.onDelete(path, props.selectedPaths.includes(path)),
+      },
+    ];
+  };
   const columnDragState = useColumnDrag({
     get onReorder() {
       return columnPrefsState.reorder;
@@ -224,6 +275,7 @@ export function ResultsTable(props: ResultsTableProps) {
             columns={middleColumns()}
             totalColumns={totalColumns()}
             drag={rowDragState}
+            onRowContextMenu={openRowMenu}
           />
         </tbody>
       </table>
@@ -234,6 +286,12 @@ export function ResultsTable(props: ResultsTableProps) {
         rows={columnPrefsState.menuRows}
         onToggle={columnPrefsState.toggle}
         onClose={() => setColMenu(null)}
+      />
+      <RowMenu
+        at={rowMenu()}
+        title={rowMenuTargets().length > 1 ? `${rowMenuTargets().length} files selected` : null}
+        items={rowMenuItems()}
+        onClose={() => setRowMenu(null)}
       />
     </div>
   );
