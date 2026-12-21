@@ -8,9 +8,37 @@ import { openingLine } from "../inspection/openingSteps";
 import { FAST_FFT } from "../inspection/spectrogramPrefs";
 import { SpectrumCanvas } from "../inspection/TrackPreview";
 import type { useOneFileSpectrogram } from "./useOneFileSpectrogram";
+import { FrequencyMarks } from "./FrequencyMarks";
+import { GUIDES } from "./frequencyGuides";
 import "./OneFileSpectrogram.css";
 
 type OneFile = ReturnType<typeof useOneFileSpectrogram>;
+const GUIDE_HELP =
+  "Dashed reference lines: " +
+  GUIDES.map((g) => `${g.hz / 1000} kHz, ${g.meaning}`).join("; ") +
+  ". Landmarks only, not a verdict.";
+const GUIDES_KEY = "oneFileGuides";
+
+/** Whether the guide lines show, remembered across launches (on by default). */
+function rememberedGuides() {
+  const read = () => {
+    try {
+      return localStorage.getItem(GUIDES_KEY) !== "0";
+    } catch {
+      return true;
+    }
+  };
+  const [on, setOn] = createSignal(read());
+  const choose = (next: boolean) => {
+    setOn(next);
+    try {
+      localStorage.setItem(GUIDES_KEY, next ? "1" : "0");
+    } catch {
+      /* storage disabled: the choice lasts until the window closes */
+    }
+  };
+  return [on, choose] as const;
+}
 const CHANNEL_LABELS: Record<Channel, string> = { mix: "Mix", left: "L", right: "R" };
 
 /** The start screen's corner button. It sits beside the drop zone, not in it,
@@ -34,6 +62,7 @@ export function OneFileButton(props: { oneFile: OneFile; disabled?: boolean }) {
 export function OneFileSpectrogram(props: { oneFile: OneFile; onAnalyze: (path: string) => void }) {
   const oneFile = props.oneFile;
   const [log, setLog] = createSignal(false);
+  const [guides, chooseGuides] = rememberedGuides();
   const meta = () => {
     const v = oneFile.view();
     if (!v || v.sampleRate == null) return "";
@@ -94,19 +123,31 @@ export function OneFileSpectrogram(props: { oneFile: OneFile; onAnalyze: (path: 
                     Log
                   </button>
                 </div>
+                <div class="one-file-seg">
+                  <button
+                    type="button"
+                    aria-pressed={guides()}
+                    title={GUIDE_HELP}
+                    onClick={() => chooseGuides(!guides())}
+                  >
+                    Lines
+                  </button>
+                </div>
               </div>
-              <div class="track-preview-plot one-file-plot">
-                <SpectrumCanvas
-                  image={image}
-                  redraw={() => growing()?.done}
-                  view={view()}
-                  rate={rate()}
-                  duration={duration()}
-                  cutoff={null}
-                  caption={caption()}
-                  waiting={waiting()}
-                />
-              </div>
+              <FrequencyMarks rate={rate()} log={log()} guides={guides()}>
+                <div class="track-preview-plot one-file-plot">
+                  <SpectrumCanvas
+                    image={image}
+                    redraw={() => growing()?.done}
+                    view={view()}
+                    rate={rate()}
+                    duration={duration()}
+                    cutoff={null}
+                    caption={caption()}
+                    waiting={waiting()}
+                  />
+                </div>
+              </FrequencyMarks>
               <Show when={v().error && image()}>
                 <p role="alert">{v().error}</p>
               </Show>

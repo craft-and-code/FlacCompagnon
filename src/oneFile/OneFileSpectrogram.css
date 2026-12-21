@@ -76,9 +76,10 @@
   opacity: 0.45;
   cursor: default;
 }
+/* Fills FrequencyMarks' plot area, which sets the height. */
 .one-file-plot {
-  height: min(60vh, 520px);
-  margin: 12px 0;
+  position: absolute;
+  inset: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   cursor: default;

@@ -1,0 +1,61 @@
+/* The plot and its scale share one height, so a tick's percentage from the
+   top is the same frequency on both. */
+.freq-marks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 46px;
+  height: min(60vh, 520px);
+  margin: 12px 0;
+}
+.freq-marks-plot {
+  position: relative;
+  min-width: 0;
+}
+.freq-guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed color-mix(in srgb, var(--text) 60%, transparent);
+  pointer-events: none;
+}
+.freq-guide span {
+  position: absolute;
+  left: 8px;
+  bottom: 2px;
+  padding: 0 5px;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--background) 75%, transparent);
+  color: var(--text);
+  font-size: 10.5px;
+}
+.freq-scale {
+  position: relative;
+  border-left: 1px solid var(--border);
+}
+.freq-tick {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.freq-tick::before {
+  content: "";
+  width: 6px;
+  border-top: 1px solid currentColor;
+}
+.freq-tick.marked {
+  color: var(--text);
+  font-weight: 600;
+}
+.freq-unit {
+  position: absolute;
+  left: 10px;
+  bottom: -18px;
+  color: var(--muted);
+  font-size: 10px;
+}

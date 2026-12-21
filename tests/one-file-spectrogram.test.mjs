@@ -126,3 +126,43 @@ test("a file chosen while another is opening replaces it, and the late result is
   assert.ok(!commands().includes("inspection_spectrum"));
   one.dispose();
 });
+
+const marks = await import(
+  `data:text/javascript;base64,${Buffer.from(
+    (
+      await buildSolid({
+        stdin: {
+          contents: `export * from "./src/oneFile/frequencyGuides";`,
+          resolveDir: process.cwd(),
+        },
+      })
+    ).outputFiles[0].text,
+  ).toString("base64")}`
+);
+
+test("guides sit at 16, 20 and 22 kHz and only inside the file's band", () => {
+  // 44.1 kHz: the plot runs from 22.05 kHz at the top to 0 at the bottom.
+  const cd = marks.guidesFor(44100, false);
+  assert.deepEqual(cd.map((g) => g.label), ["16 kHz", "20 kHz", "22 kHz"]);
+  assert.ok(Math.abs(cd[0].top - (22050 - 16000) / 22050) < 1e-9);
+  assert.ok(Math.abs(cd[2].top - 50 / 22050) < 1e-9);
+  // 32 kHz files end at 16 kHz: no guide fits.
+  assert.deepEqual(marks.guidesFor(32000, false), []);
+});
+
+test("the scale steps by 2 kHz at CD rates and stays inside the band", () => {
+  const ticks = marks.scaleFor(44100, false);
+  assert.deepEqual(
+    ticks.map((t) => t.label),
+    ["0", "2", "4", "6", "8", "10", "12", "14", "16", "18", "20", "22"],
+  );
+  assert.equal(ticks[0].top, 1); // 0 Hz at the bottom
+  // 96 kHz: a 48 kHz band gets coarser steps, never past the top.
+  const hires = marks.scaleFor(96000, false).map((t) => t.hz);
+  assert.equal(Math.max(...hires), 45000);
+  assert.ok(hires.every((hz, i) => i === 0 || hz - hires[i - 1] === 5000));
+  // Log: 1-2-5 steps, rising towards the top.
+  const log = marks.scaleFor(44100, true);
+  assert.deepEqual(log.map((t) => t.hz), [100, 200, 500, 1000, 2000, 5000, 10000, 20000]);
+  assert.ok(log.every((t, i) => i === 0 || t.top < log[i - 1].top));
+});
