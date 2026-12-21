@@ -116,6 +116,14 @@ fn lossy_codec_is_neutral_and_keeps_signal_measurements() {
 }
 
 #[test]
+fn content_class_follows_lame_lowpass_and_stops_at_full_band() {
+    use crate::analysis::lossy::content_like_kbps;
+    assert_eq!(content_like_kbps(16_000.0), Some(128));
+    assert_eq!(content_like_kbps(17_500.0), Some(160));
+    assert_eq!(content_like_kbps(18_900.0), Some(192));
+    assert_eq!(content_like_kbps(19_600.0), None);
+}
+#[test]
 fn bandwidth_hint_uses_both_codec_bitrate_and_the_measured_cutoff() {
     for (name, expected) in [
         ("limited-320.mp3", true),
@@ -145,6 +153,7 @@ fn bandwidth_hint_uses_both_codec_bitrate_and_the_measured_cutoff() {
                 hint.audio_bitrate_kbps
             );
             assert!((15_000.0..=17_000.0).contains(&hint.cutoff_hz), "{name}");
+            assert_eq!(hint.content_like_kbps, Some(128), "{name}");
         }
     }
 }

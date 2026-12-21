@@ -11,6 +11,33 @@ pub struct BandwidthHint {
     pub audio_bitrate_kbps: u32,
     /// Effective cutoff in Hz at the hint’s spectral floor.
     pub cutoff_hz: f64,
+    /// The bitrate class this cutoff is typical of (LAME's default lowpass),
+    /// when it is clearly lower than the declared one. An estimate of the
+    /// content, never a statement about the encoding history.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_like_kbps: Option<u32>,
+}
+
+/// Highest cutoff that still counts as a clear drop for a declared bitrate.
+/// A genuine 320 kbps MP3 reaches about 20 kHz, so a cutoff below 19 kHz is
+/// already unusual there; at 256 kbps the cue keeps its original 17 kHz.
+fn cutoff_limit_hz(audio_bitrate_kbps: u32) -> f64 {
+    if audio_bitrate_kbps >= 300 {
+        19_000.0
+    } else {
+        17_000.0
+    }
+}
+
+/// The bitrate class a cutoff is typical of, from LAME's default lowpass
+/// (about 17 kHz at 128, 17.5 at 160 and 18.6 at 192 kbps).
+pub(crate) fn content_like_kbps(cutoff_hz: f64) -> Option<u32> {
+    match cutoff_hz {
+        c if c <= 17_200.0 => Some(128),
+        c if c <= 18_000.0 => Some(160),
+        c if c <= 19_000.0 => Some(192),
+        _ => None,
+    }
 }
 
 pub(crate) fn is_lossy_codec(codec: &str) -> bool {
@@ -67,7 +94,7 @@ pub(crate) fn bandwidth_hint(
     // the general cutoff column, then require a substantial spectral drop.
     let cutoff_hz =
         spectrum::cutoff_at_floor(&summary.spectrum_db, file.sample_rate, fft_size, -55.0).0;
-    if !(1.0..=17_000.0).contains(&cutoff_hz) {
+    if !(1.0..=cutoff_limit_hz(audio_bitrate_kbps)).contains(&cutoff_hz) {
         return None;
     }
     let (drop_db, _) =
@@ -75,5 +102,6 @@ pub(crate) fn bandwidth_hint(
     (drop_db >= 20.0).then_some(BandwidthHint {
         audio_bitrate_kbps,
         cutoff_hz,
+        content_like_kbps: content_like_kbps(cutoff_hz).filter(|&k| k < audio_bitrate_kbps),
     })
 }

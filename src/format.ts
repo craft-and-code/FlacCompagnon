@@ -394,7 +394,10 @@ export function detectionLabels(d: Detections): string[] {
 }
 
 export function bandwidthHintText(hint: LossyBandwidthHint): string {
-  return `${hint.audio_bitrate_kbps} kbps audio, with an effective cutoff around ${(hint.cutoff_hz / 1000).toFixed(1)} kHz.`;
+  const cutoff = `${hint.audio_bitrate_kbps} kbps audio, with an effective cutoff around ${(hint.cutoff_hz / 1000).toFixed(1)} kHz`;
+  return hint.content_like_kbps
+    ? `${cutoff}, typical of about ${hint.content_like_kbps} kbps.`
+    : `${cutoff}.`;
 }
 
 function md5SearchWords(m: FlacMd5Status | null): string {

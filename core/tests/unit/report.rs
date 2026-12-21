@@ -197,6 +197,7 @@ fn json_stabilizes_the_bandwidth_hint_cutoff() {
     file.lossy_bandwidth_hint = Some(crate::analysis::lossy::BandwidthHint {
         audio_bitrate_kbps: 320,
         cutoff_hz: 15_500.123_456_789_1,
+        content_like_kbps: Some(128),
     });
     let mut report = crate::folder_report(std::path::Path::new("/music"), vec![file]);
     let first = build_json(&report).unwrap();

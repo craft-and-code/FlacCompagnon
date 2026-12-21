@@ -48,6 +48,8 @@ export interface Detections {
 export interface LossyBandwidthHint {
   audio_bitrate_kbps: number;
   cutoff_hz: number;
+  /** Bitrate class the cutoff is typical of, when clearly lower than declared. */
+  content_like_kbps?: number | null;
 }
 
 export type LossyFilter = "all" | "lossy" | "bandwidth";
