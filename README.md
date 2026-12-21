@@ -73,6 +73,8 @@ The **MD5** column only appears when the analysis actually includes FLAC files, 
 
 ### 4. Spectrogram generation
 
+In **Full analysis → Advanced**, use **Lines** to show or hide the 16, 20 and 22 kHz reference lines on the live spectrogram.
+
 Click **Generate spectrograms** to render a lossless PNG per track entirely in Rust. **Spectrograms → Size** offers a **1200 × 627** standard plot (default) or **1800 × 940**; margins hold the time/frequency axes, level color bar, title/artist, audio properties and FlacCompagnon signature. **Spectrograms → Color** sets the palette for previews, the inspector and PNG exports. **Blue** is the default. The app remembers your choice across restarts. Images are written atomically in `spectrograms/` beside the audio. The reusable `flaccompagnon-spectrogram` crate owns computation and rendering; there is no Python, system-font or FFmpeg renderer. Admitted DSF/DFF, DST and SACD ISO programmes use the shared native wideband decoder. Optional FFmpeg remains only for existing out-of-profile uncompressed DSD. See the [spectrogram guide](docs/spectrograms.md) and [reusable crate API](spectrogram/README.md).
 
 ### 5. Audio quality, channel and restoration checks

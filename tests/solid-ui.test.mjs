@@ -775,6 +775,44 @@ test("switching tracks ignores late thumbnail reads and errors", async () => {
   }
 });
 
+test("Advanced toggles the spectrogram reference lines without recomputing the signal", async () => {
+  const dispose = await inspectionFixture();
+  const guides = () => [...root.querySelectorAll(".inspect-plot .frequency-guide")];
+  const transforms = () => calls.filter(([name]) => name === "inspection_spectrum").length;
+  try {
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+
+    const lines = button("Lines");
+    assert.equal(lines.getAttribute("aria-pressed"), "false");
+    assert.deepEqual(guides(), []);
+    const before = transforms();
+    click(lines);
+    assert.equal(lines.getAttribute("aria-pressed"), "true");
+    assert.deepEqual(guides().map((line) => line.textContent), ["16 kHz", "20 kHz", "22 kHz"]);
+    const top = Number.parseFloat(guides()[0].style.getPropertyValue("--guide-top"));
+    assert.ok(Math.abs(top - 27.43764) < 0.00001, "16 kHz on a linear 0–22.05 kHz axis");
+    click(lines);
+    assert.deepEqual(guides(), []);
+    await tick();
+    assert.equal(transforms(), before);
+
+    click(lines);
+    click(button("Simple"));
+    assert.equal(button("Lines"), undefined);
+    click(button("Advanced"));
+    await tick();
+    assert.equal(button("Lines").getAttribute("aria-pressed"), "true");
+    click(button("Waveform"));
+    assert.equal(button("Lines"), undefined);
+    assert.deepEqual(guides(), []);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("track inspection keeps the table, exposes the report and seeks without pausing", async () => {
   const dispose = await inspectionFixture();
   const sent = (command) => calls.filter(([name]) => name === command).map(([, args]) => args);

@@ -60,6 +60,10 @@ A spectral boundary can come from filtering, recording conditions or an
 encoder. It is not a proof of lossy provenance. The renderer supports optional
 measured cutoff/time markers; the app does not draw a guessed cutoff line.
 
+On the live **Advanced** spectrogram, **Lines** toggles fixed reference lines at
+16, 20 and 22 kHz within the visible frequency range. They help read the graph
+and do not appear in saved PNGs.
+
 ## Reuse and verification
 
 `flaccompagnon-spectrogram` has no app, Tauri, decoder or filesystem dependency.

@@ -63,6 +63,10 @@ Elle ne prouve pas, isolément, une origine avec perte. Le moteur accepte des
 repères mesurés de coupure ou de temps ; l’application n’affiche pas de ligne de
 coupure supposée automatiquement.
 
+Sur le spectrogramme interactif de la vue **Advanced**, **Lines** affiche ou
+masque les repères fixes de 16, 20 et 22 kHz compris dans la plage visible. Ils
+aident à lire le graphique et ne figurent pas dans les PNG enregistrés.
+
 ## Réutilisation et vérification
 
 `flaccompagnon-spectrogram` ne dépend ni de Tauri, ni d’une application, ni d’un

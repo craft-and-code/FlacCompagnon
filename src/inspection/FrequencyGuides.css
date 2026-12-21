@@ -1,0 +1,21 @@
+.frequency-guides {
+  pointer-events: none;
+}
+.frequency-guide::before {
+  content: "";
+  position: absolute;
+  inset: var(--guide-top) 0 auto;
+  border-top: 1px dashed color-mix(in srgb, var(--text) 70%, transparent);
+  filter: drop-shadow(0 1px var(--background));
+}
+.frequency-guide span {
+  position: absolute;
+  /* The upper guides can be close together on a log axis. */
+  left: calc(8px + 20% * var(--guide-index));
+  top: clamp(0px, calc(var(--guide-top) - 0.6em), calc(100% - 1.2em));
+  padding-inline: 4px;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--background) 85%, transparent);
+  color: var(--text);
+  line-height: 1.2;
+}

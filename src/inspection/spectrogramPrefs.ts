@@ -41,5 +41,11 @@ export const [spectrogramLoad, setSpectrogramLoad] = remembered<SpectrogramLoad>
   "auto",
 );
 
+export function useSpectrogramGuides() {
+  const [choice, choose] = remembered("inspectorFrequencyGuides", ["off", "on"], "off");
+  const visible = () => choice() === "on";
+  return [visible, () => choose(visible() ? "off" : "on")] as const;
+}
+
 /** Transform length of the Fast preview, matching the Rust side. */
 export const FAST_FFT = 2048 as const;

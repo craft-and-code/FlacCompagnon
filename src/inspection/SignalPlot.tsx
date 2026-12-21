@@ -6,6 +6,7 @@ import { clamp, db, frequency, hz, position, seconds, timeAt, timeFraction } fro
 import { canvasFrame, drawEvents, drawMean, drawSpectrum, drawWave, timeTicks } from "./plot";
 import { LoudnessPlot, type LoudnessLoader } from "./LoudnessPlot";
 import { Playhead } from "./Playhead";
+import { FrequencyGuides } from "./FrequencyGuides";
 import { useLanguage } from "./translation";
 import { usePlotWidth } from "./usePlotWidth";
 import "./SignalPlot.css";
@@ -16,6 +17,7 @@ export function SignalPlot(props: {
   waves?: Summary[];
   rate: number;
   image?: Spectrum;
+  showGuides: boolean;
   tool: Tool;
   cursor: number;
   draft?: Note;
@@ -221,6 +223,9 @@ export function SignalPlot(props: {
             onPointerCancel={cancel}
             onLostPointerCapture={cancel}
           />
+          <Show when={spec() && props.image && props.showGuides}>
+            <FrequencyGuides band={props.view.band} log={opts().log} />
+          </Show>
           <Show when={!(spec() ? props.image : props.waves)}>
             <span class="inspect-wait">
               {spec()

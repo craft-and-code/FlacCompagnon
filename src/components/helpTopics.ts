@@ -109,6 +109,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Choose Spectrogram or Waveform, click a finding to jump to it, drag to zoom and drag the Overview frame to pan. Markers and areas add notes; Save view stores a numbered PNG in spectrograms/ beside the audio.",
       },
       {
+        term: "Lines",
+        text: "In Advanced, toggle the 16, 20 and 22 kHz reference lines on the live spectrogram. The app remembers your choice. The lines are reading guides and stay out of saved PNGs.",
+      },
+      {
         term: "Full screen",
         text: "Full screen (F) shows the current spectrogram with only the data: black background, kHz and time axes, a dB scale and the file’s facts.",
       },
