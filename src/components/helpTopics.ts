@@ -53,7 +53,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "results",
     title: "Reviewing results",
     intro:
-      "Open the funnel next to the search field. The table shows files that match any selected filter.",
+      "Open the funnel to the right of the three selection buttons. The table shows files that match any selected filter.",
     entries: [
       { term: "To review", text: "Show files with a finding or an analysis error." },
       { term: "Checks without results", text: "Show files with a check that was skipped or gave no result." },

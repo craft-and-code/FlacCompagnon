@@ -109,39 +109,33 @@ export function TopBar(props: TopBarProps) {
             />
           )}
         </div>
+        <div class="topbar-selection-actions">
+          <IconButton
+            icon={<CheckSquare size={17} strokeWidth={1.7} />}
+            title="Select all tracks"
+            class="topbar-toolbtn"
+            disabled={!props.selectionEnabled || !props.hasReport}
+            onClick={props.onSelectAll}
+          />
+          <IconButton
+            icon={<Square size={17} strokeWidth={1.7} />}
+            title="Deselect all"
+            class="topbar-toolbtn"
+            disabled={!props.selectionEnabled || props.selectedCount === 0}
+            onClick={props.onDeselectAll}
+          />
+          <IconButton
+            icon={<ArrowLeftRight size={16} strokeWidth={1.7} />}
+            title="Invert selection"
+            class="topbar-toolbtn"
+            disabled={!props.selectionEnabled || !props.hasReport}
+            onClick={props.onInvertSelection}
+          />
+        </div>
         <ResultFilterMenu
           filters={props.resultFilters}
           onClear={props.onClearResultFilters}
           disabled={!props.hasReport}
-        />
-      </div>
-      {/* Sized to match .topbar-search's height rather than the standard
-                20×20 .icon-btn box (see .topbar-toolbtn in TopBar.css) — the same
-                fix the renumber button below already needed: ListOrdered's small
-                "1 2 3" glyphs read as noise at the standard size, and once one
-                button in this row was bumped up, leaving these two at the smaller
-                size would look like an oversight rather than a choice. */}
-      <div class="topbar-selection-actions">
-        <IconButton
-          icon={<CheckSquare size={17} strokeWidth={1.7} />}
-          title="Select all tracks"
-          class="topbar-toolbtn"
-          disabled={!props.selectionEnabled || !props.hasReport}
-          onClick={props.onSelectAll}
-        />
-        <IconButton
-          icon={<Square size={17} strokeWidth={1.7} />}
-          title="Deselect all"
-          class="topbar-toolbtn"
-          disabled={!props.selectionEnabled || props.selectedCount === 0}
-          onClick={props.onDeselectAll}
-        />
-        <IconButton
-          icon={<ArrowLeftRight size={16} strokeWidth={1.7} />}
-          title="Invert selection"
-          class="topbar-toolbtn"
-          disabled={!props.selectionEnabled || !props.hasReport}
-          onClick={props.onInvertSelection}
         />
       </div>
 

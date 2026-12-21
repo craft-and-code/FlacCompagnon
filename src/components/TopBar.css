@@ -16,20 +16,20 @@
   margin-left: auto;
 }
 
-/* Keep the search and its filters together when the toolbar wraps. */
+/* Keep these tools together when the toolbar wraps. Only the search field
+   can shrink, so the filter panel stays aligned with the funnel. */
 .topbar-search-tools {
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(120px, var(--app-sidebar-width)) max-content max-content;
   align-items: center;
   gap: var(--app-pane-gap);
-  --filter-button-space: calc(var(--form-control-height) + var(--app-pane-gap));
-  flex: 1 1 calc(120px + var(--filter-button-space));
-  min-inline-size: calc(120px + var(--filter-button-space));
-  max-inline-size: calc(var(--app-sidebar-width) + var(--filter-button-space));
+  flex: 1;
+  min-inline-size: min-content;
+  max-inline-size: max-content;
 }
 .topbar-search {
   position: relative;
-  flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -99,7 +99,6 @@
 .topbar-selection-actions {
   display: flex;
   align-items: stretch;
-  flex: none;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }

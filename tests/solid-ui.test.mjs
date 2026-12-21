@@ -1624,6 +1624,20 @@ test("an unreadable file shows its error across the measurement columns", async 
   }
 });
 
+test("the results funnel follows the three selection buttons in the toolbar", async () => {
+  const dispose = await appFixture();
+  try {
+    const group = root.querySelector(".topbar-selection-actions");
+    const selection = [...group.querySelectorAll("button")];
+    const tools = [...root.querySelectorAll(".topbar .topbar-toolbtn")];
+    assert.equal(selection.length, 3);
+    selection.forEach((control, index) => assert.equal(tools[index], control));
+    assert.equal(tools[3], button("Filter results"));
+  } finally {
+    dispose();
+  }
+});
+
 test("the results filter menu includes tracks matching either selected filter without changing the table columns", async () => {
   const dispose = await appFixture({ fileCount: 4 });
   try {
