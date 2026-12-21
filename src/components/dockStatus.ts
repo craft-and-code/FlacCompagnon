@@ -1,6 +1,7 @@
-import { createEffect, onCleanup } from "solid-js";
-import { getCurrentWindow, ProgressBarStatus, UserAttentionType } from "@tauri-apps/api/window";
+import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
+import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { sendNotification } from "@tauri-apps/plugin-notification";
+import { setDockProgress } from "../api";
 import { badgeWhenDone, bounceWhenDone, notifyWhenDone } from "../preferences/scanAlerts";
 
 export type ScanOutcome = "done" | "cancelled" | "failed";
@@ -32,7 +33,7 @@ export function scanAlert(input: {
   };
 }
 
-/** Dock progress while a task runs; on a background finish, one bounce and
+/** Dock progress once a task advances; on a background finish, one bounce and
  * the number of files to review, both cleared when the window comes back. */
 export function useDockStatus(task: {
   busy: () => boolean;
@@ -48,28 +49,23 @@ export function useDockStatus(task: {
       /* not running inside Tauri */
     }
   };
-  let failed = false;
+  const [failed, setFailed] = createSignal(false);
+  createEffect(
+    on(task.busy, (busy) => {
+      if (busy) setFailed(false);
+    }),
+  );
+  const progress = createMemo(() => {
+    const percent = task.busy() ? task.percent() : null;
+    return percent != null && percent > 0 ? percent : null;
+  });
   createEffect(() => {
-    if (!task.busy()) {
-      if (!failed)
-        quietly(() => getCurrentWindow().setProgressBar({ status: ProgressBarStatus.None }));
-      return;
-    }
-    failed = false;
-    const percent = task.percent();
-    quietly(() =>
-      getCurrentWindow().setProgressBar(
-        percent == null
-          ? { status: ProgressBarStatus.Indeterminate }
-          : { status: ProgressBarStatus.Normal, progress: percent },
-      ),
-    );
+    const error = failed();
+    quietly(() => setDockProgress(error ? 100 : progress(), error));
   });
   const clear = () => {
-    failed = false;
+    setFailed(false);
     quietly(() => getCurrentWindow().setBadgeCount());
-    if (!task.busy())
-      quietly(() => getCurrentWindow().setProgressBar({ status: ProgressBarStatus.None }));
   };
   const onFocus = () => clear();
   globalThis.addEventListener?.("focus", onFocus);
@@ -95,12 +91,7 @@ export function useDockStatus(task: {
         quietly(() => getCurrentWindow().requestUserAttention(UserAttentionType.Informational));
       if (alert.badge != null)
         quietly(() => getCurrentWindow().setBadgeCount(alert.badge ?? undefined));
-      if (alert.failed) {
-        failed = true;
-        quietly(() =>
-          getCurrentWindow().setProgressBar({ status: ProgressBarStatus.Error, progress: 100 }),
-        );
-      }
+      if (alert.failed) setFailed(true);
     },
   };
 }

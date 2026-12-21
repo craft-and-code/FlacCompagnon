@@ -271,7 +271,7 @@ const actual = await loadSolid(
                 : path.endsWith("/webview")
                   ? "export const getCurrentWebview = () => ({onDragDropEvent: callback => globalThis.__flacSolidNative.drop(callback)});"
                   : path.endsWith("/window")
-                    ? "export const getCurrentWindow = () => ({show: async () => {}, setFocus: async () => {}, setProgressBar: async () => {}, setBadgeCount: async () => {}, requestUserAttention: async () => {}}); export const ProgressBarStatus = {None: 'none', Normal: 'normal', Indeterminate: 'indeterminate', Paused: 'paused', Error: 'error'}; export const UserAttentionType = {Critical: 1, Informational: 2};"
+                    ? "export const getCurrentWindow = () => ({show: async () => {}, setFocus: async () => {}, setBadgeCount: async () => {}, requestUserAttention: async () => {}}); export const UserAttentionType = {Critical: 1, Informational: 2};"
                     : path.endsWith("/plugin-notification")
                       ? "export const isPermissionGranted = async () => false; export const requestPermission = async () => 'denied'; export const sendNotification = () => {};"
                       : "export const open = () => globalThis.__flacSolidNative.open(); export const save = (...args) => globalThis.__flacSolidNative.save(...args);",
@@ -1221,12 +1221,19 @@ async function measureAlbums() {
   await tick();
 }
 
-test("native drop reports track progress until the results arrive", async () => {
+test("the Dock stays clear during import until analysis progress advances", async () => {
   const dispose = await appFixture({ fileCount: 14 });
+  const dockProgress = () =>
+    calls.filter(([name]) => name === "set_dock_progress").map(([, args]) => args.progress);
   let finishAnalysis;
   analysisGate = new Promise((resolve) => (finishAnalysis = resolve));
   try {
     await drop(["/fixture"]);
+    assert.deepEqual(dockProgress(), [null]);
+    for (const listener of listeners.get("analyze://progress") ?? []) {
+      listener({ payload: { current: 0, total: 14, file: "First track.flac" } });
+    }
+    assert.deepEqual(dockProgress(), [null]);
     for (const listener of listeners.get("analyze://progress") ?? []) {
       listener({ payload: { current: 13, total: 14, file: "Last track.flac" } });
     }
@@ -1235,11 +1242,13 @@ test("native drop reports track progress until the results arrive", async () => 
       "Analyzing 14/14 — Last track.flac",
     );
     assert.equal(root.querySelector(".progress-bar").style.width, "93%");
+    assert.deepEqual(dockProgress(), [null, 93]);
     assert.equal(root.querySelectorAll("tr[data-path]").length, 0);
 
     finishAnalysis();
     await tick();
     assert.equal(root.querySelector(".progress"), null);
+    assert.deepEqual(dockProgress(), [null, 93, null]);
     assert.equal(root.querySelectorAll("tr[data-path]").length, 14);
   } finally {
     finishAnalysis();

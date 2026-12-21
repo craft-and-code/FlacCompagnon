@@ -33,6 +33,7 @@ mod analysis_status;
 pub mod batch;
 pub mod convert;
 pub mod credentials;
+pub mod dock;
 pub mod files;
 pub mod inspection;
 pub mod lookup;

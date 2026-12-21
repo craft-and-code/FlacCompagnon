@@ -28,6 +28,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. Right-click the header to show or hide columns; hold a header and drag it to move it.",
       },
       {
+        term: "Dock progress",
+        text: "On macOS, a small bar appears inside the Dock icon once analysis progress starts advancing. Settings › General controls the alerts when a scan finishes in the background.",
+      },
+      {
         term: "Inspect a track",
         text: "Select a row to preview its analysis and spectrogram above the table; double-click it or choose Full analysis for the inspector with the graph, findings and playback.",
       },
