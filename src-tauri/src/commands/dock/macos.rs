@@ -45,9 +45,9 @@ fn draw_bar(bounds: NSRect, progress: u8, failed: bool) {
     let track = NSRect::new(
         NSPoint::new(
             bounds.origin.x + bounds.size.width * 0.26,
-            bounds.origin.y + bounds.size.height * 0.13,
+            bounds.origin.y + bounds.size.height * 0.155,
         ),
-        NSSize::new(bounds.size.width * 0.48, bounds.size.height * 0.05),
+        NSSize::new(bounds.size.width * 0.48, bounds.size.height * 0.065),
     );
     NSColor::whiteColor().colorWithAlphaComponent(0.28).set();
     fill_rounded(track);
