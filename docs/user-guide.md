@@ -174,7 +174,7 @@ Use **Save…** to save a CSV and a JSON report. Report updates and exports run 
 
 Extended M3U waits for pending tag reads, keeps tag labels on one line and uses the filename when the title tag is empty or unavailable. If a file path contains a line break, FlacCompagnon reports it and preserves any existing playlist at the destination.
 
-For automated use, see [Using the CLI](cli.md). It provides the same analyses from a terminal and can write the same JSON format.
+For automated use, see [Using the CLI](cli.md). It provides the same analyses from a terminal and can write the same JSON format. Check the exit code as well as the report when scripting an export.
 
 Reports record the decoder provenance used for their measurements. Older reports remain readable. When their audio files are added again, FlacCompagnon refreshes measurements made with an older decoder on affected floating-point WavPack, multichannel ALAC and DSD sources. A completed album loudness measurement stays in the list for the current session. Saving a report preserves the album measurement in JSON and adds an `album_integrated_lufs` column to CSV. Aède can use matching JSON measurements for normalized playback in Phémios. Adding tracks retires the previous measurements for affected albums. Analyzing a track again also retires any measurement that still includes it after relocation. Use **Measure Album Loudness** to refresh them.
 

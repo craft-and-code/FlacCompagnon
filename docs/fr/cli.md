@@ -135,11 +135,13 @@ flaccompagnon [OPTIONS] <FILE|FOLDER>...
 
 ## Codes de sortie et automatisation
 
-| Code | Signification                                                                |
-| ---- | ---------------------------------------------------------------------------- |
-| `0`  | Traitement terminé sans erreur de fichier                                    |
-| `1`  | Échec du traitement, de l’écriture du rapport ou d’au moins un fichier audio |
-| `2`  | Arguments de commande invalides                                              |
+| Code | Signification                                                       |
+| ---- | ------------------------------------------------------------------- |
+| `0`  | Traitement terminé sans erreur de fichier                           |
+| `1`  | Échec d’accès à un chemin, d’analyse audio ou d’écriture du rapport |
+| `2`  | Arguments de commande invalides                                     |
+
+Si un fichier ou un dossier passé en argument est introuvable, la CLI affiche son chemin sur la sortie d’erreur et renvoie le code 1 après avoir traité les entrées disponibles. Un rapport JSON peut tout de même contenir leurs résultats. Le parcours des dossiers continue d’ignorer les fichiers de formats non pris en charge et les liens cassés qu’il y découvre.
 
 Une détection d’authenticité ou un événement de clipping ne provoque **pas** le code 1. Un script doit consulter les résultats JSON pour réagir à ces observations. Un rapport peut être écrit avant une sortie avec le code 1. Une erreur de contrôle d’intégrité FLAC renvoie ce code même quand les autres mesures ont abouti.
 

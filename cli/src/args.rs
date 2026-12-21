@@ -156,6 +156,7 @@ pub(crate) fn help() {
         println!("  {option:<29} {description}");
     }
     println!("\nAnalyses: {}\n\nFLAC MD5 alone uses the shared internal Rust verifier, including native/Ogg FLAC.\nNo external flac executable is invoked.\nJSON always contains the full report and runs all analyses.\n--analysis cannot be combined with --json or --json-layout.\nExisting valid results are reused.\nAlbum grouping uses audio folders; CD/Disc subfolders share their parent.", ANALYSES.join(", "));
+    println!("Missing input paths are reported on stderr and cause exit code 1, even if a report is written.");
 }
 
 #[cfg(test)]
