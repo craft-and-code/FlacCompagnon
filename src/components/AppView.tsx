@@ -168,7 +168,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
 
           {props.app.analysis.busy && (
             <AnalysisProgress
-              analyzing={!props.app.analysis.keepResultsWhileBusy}
+              monitor={props.app.analysis.monitor}
               label={props.app.analysis.progressLabel}
               percent={props.app.analysis.progressPercent}
               measuringAlbum={props.app.analysis.measuringAlbum}

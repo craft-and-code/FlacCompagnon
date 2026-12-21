@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { sendNotification } from "@tauri-apps/plugin-notification";
-import { setDockProgress } from "../api";
+import { setDockStatus } from "../api";
 import { badgeWhenDone, bounceWhenDone, notifyWhenDone } from "../preferences/scanAlerts";
 
 export type ScanOutcome = "done" | "cancelled" | "failed";
@@ -11,6 +11,7 @@ export type ScanOutcome = "done" | "cancelled" | "failed";
 export function scanAlert(input: {
   outcome: ScanOutcome;
   focused: boolean;
+  imported: number;
   review: number;
   bounce: boolean;
   badge: boolean;
@@ -20,7 +21,9 @@ export function scanAlert(input: {
   return {
     bounce: !quiet && input.bounce,
     badge:
-      !quiet && input.badge && input.outcome === "done" && input.review > 0 ? input.review : null,
+      !quiet && input.badge && input.outcome === "done" && input.imported > 0
+        ? input.imported
+        : null,
     failed: !quiet && input.outcome === "failed",
     notification:
       quiet || !input.notify
@@ -33,8 +36,7 @@ export function scanAlert(input: {
   };
 }
 
-/** Dock progress once a task advances; on a background finish, one bounce and
- * the number of files to review, both cleared when the window comes back. */
+/** Dock progress once a task advances and the imported count after a background scan. */
 export function useDockStatus(task: {
   busy: () => boolean;
   percent: () => number | null;
@@ -49,10 +51,11 @@ export function useDockStatus(task: {
       /* not running inside Tauri */
     }
   };
-  const [failed, setFailed] = createSignal(false);
+  const idle = { failed: false, badge: null };
+  const [alertState, setAlertState] = createSignal<{ failed: boolean; badge: number | null }>(idle);
   createEffect(
     on(task.busy, (busy) => {
-      if (busy) setFailed(false);
+      if (busy) setAlertState(idle);
     }),
   );
   const progress = createMemo(() => {
@@ -60,21 +63,18 @@ export function useDockStatus(task: {
     return percent != null && percent > 0 ? percent : null;
   });
   createEffect(() => {
-    const error = failed();
-    quietly(() => setDockProgress(error ? 100 : progress(), error));
+    const { failed, badge } = alertState();
+    quietly(() => setDockStatus(failed ? 100 : progress(), failed, badge));
   });
-  const clear = () => {
-    setFailed(false);
-    quietly(() => getCurrentWindow().setBadgeCount());
-  };
-  const onFocus = () => clear();
-  globalThis.addEventListener?.("focus", onFocus);
-  onCleanup(() => globalThis.removeEventListener?.("focus", onFocus));
+  const onFocus = () => setAlertState(idle);
+  window.addEventListener("focus", onFocus);
+  onCleanup(() => window.removeEventListener("focus", onFocus));
   return {
-    finished(outcome: ScanOutcome) {
+    finished(outcome: ScanOutcome, imported: number) {
       const alert = scanAlert({
         outcome,
         focused: typeof document !== "undefined" && document.hasFocus(),
+        imported,
         review: task.review(),
         bounce: bounceWhenDone(),
         badge: badgeWhenDone(),
@@ -89,9 +89,7 @@ export function useDockStatus(task: {
       }
       if (alert.bounce)
         quietly(() => getCurrentWindow().requestUserAttention(UserAttentionType.Informational));
-      if (alert.badge != null)
-        quietly(() => getCurrentWindow().setBadgeCount(alert.badge ?? undefined));
-      if (alert.failed) setFailed(true);
+      setAlertState({ failed: alert.failed, badge: alert.badge });
     },
   };
 }

@@ -271,7 +271,7 @@ const actual = await loadSolid(
                 : path.endsWith("/webview")
                   ? "export const getCurrentWebview = () => ({onDragDropEvent: callback => globalThis.__flacSolidNative.drop(callback)});"
                   : path.endsWith("/window")
-                    ? "export const getCurrentWindow = () => ({show: async () => {}, setFocus: async () => {}, setBadgeCount: async () => {}, requestUserAttention: async () => {}}); export const UserAttentionType = {Critical: 1, Informational: 2};"
+                    ? "export const getCurrentWindow = () => ({show: async () => {}, setFocus: async () => {}, requestUserAttention: async () => {}}); export const UserAttentionType = {Critical: 1, Informational: 2};"
                     : path.endsWith("/plugin-notification")
                       ? "export const isPermissionGranted = async () => false; export const requestPermission = async () => 'denied'; export const sendNotification = () => {};"
                       : "export const open = () => globalThis.__flacSolidNative.open(); export const save = (...args) => globalThis.__flacSolidNative.save(...args);",
@@ -1221,10 +1221,11 @@ async function measureAlbums() {
   await tick();
 }
 
-test("the Dock stays clear during import until analysis progress advances", async () => {
+test("the Dock stays clear at 0% and shows the imported count after background analysis", async (t) => {
+  t.mock.method(document, "hasFocus", () => false);
   const dispose = await appFixture({ fileCount: 14 });
-  const dockProgress = () =>
-    calls.filter(([name]) => name === "set_dock_progress").map(([, args]) => args.progress);
+  const dockUpdates = () => calls.filter(([name]) => name === "set_dock_status").map(([, args]) => args);
+  const dockProgress = () => dockUpdates().map(({ progress }) => progress);
   let finishAnalysis;
   analysisGate = new Promise((resolve) => (finishAnalysis = resolve));
   try {
@@ -1249,7 +1250,10 @@ test("the Dock stays clear during import until analysis progress advances", asyn
     await tick();
     assert.equal(root.querySelector(".progress"), null);
     assert.deepEqual(dockProgress(), [null, 93, null]);
+    assert.deepEqual(dockUpdates().at(-1), { progress: null, failed: false, badge: 14 });
     assert.equal(root.querySelectorAll("tr[data-path]").length, 14);
+    window.dispatchEvent(new Event("focus"));
+    assert.deepEqual(dockUpdates().at(-1), { progress: null, failed: false, badge: null });
   } finally {
     finishAnalysis();
     dispose();
@@ -1340,7 +1344,10 @@ test("the analysis screen shows stages, workers, an estimate and findings as fil
       elapsed_ms: 1_500,
     });
     await send("analyze://file", { file: { ...files[1], sample_rate: 192000 }, elapsed_ms: 1_800 });
-    await send("analyze://status", { ...status, done: 1, done_bytes: 1_000_000, elapsed_ms: 20_800 });
+    await send("analyze://status", { ...status, done: 1, done_bytes: 2_000_000, elapsed_ms: 20_800 });
+    await send("analyze://progress", { current: 1, total: 3, file: "Second track.flac" });
+    assert.equal(root.querySelector(".analysis-bar").style.width, "67%");
+    assert.equal(calls.findLast(([name]) => name === "set_dock_status")[1].progress, 67);
     assert.match(text(), /less than a minute left/);
     const review = root.querySelector(".analysis-problems").textContent;
     assert.match(review, /Track 0\.flac.*FLAC MD5 mismatch.*Identical stereo channels/);

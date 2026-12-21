@@ -10,12 +10,14 @@ import { useAlbumMeasurement } from "./useAlbumMeasurement";
 import { useMd5Signing } from "./useMd5Signing";
 import { useSpectrogramGeneration } from "./useSpectrogramGeneration";
 import { useBatchCancellation } from "./useBatchCancellation";
+import { useAnalysisMonitor } from "./useAnalysisMonitor";
+import type { ScanOutcome } from "./dockStatus";
 export interface UseAnalysisArgs {
   onToast: (msg: string, kind?: "info" | "error") => void;
   onFilesChanged: (present: Set<string>) => void;
   onFilesRefreshed: (paths: string[]) => void;
-  /// An analysis started from the list or the drop zone has ended.
-  onScanFinished?: (outcome: "done" | "cancelled" | "failed") => void;
+  /// An analysis batch has ended.
+  onScanFinished?: (outcome: ScanOutcome, imported: number) => void;
 }
 type Task = ProgressTask | "album" | "report" | "signature" | "signature-refresh";
 const progressVerbs = {
@@ -31,6 +33,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
   const [targets, setTargets] = createSignal<string[]>([]);
   const [displayOrder, setDisplayOrder] = createSignal<string[]>([]);
   const [task, setTask] = createSignal<Task | null>(null);
+  const monitor = useAnalysisMonitor(() => task() === "analysis");
   const busy = () => task() != null;
   const canCancel = () => busy() && task() !== "report";
   const { cancelling, cancel: cancelTask, settle } = useBatchCancellation(canCancel, (message) =>
@@ -67,7 +70,11 @@ export function useAnalysis(props: UseAnalysisArgs) {
       setProgressPercent(kind === "album" || kind === "report" ? null : 0);
       setTask(kind);
     });
-  const finishTask = () => settle(() => setTask(null));
+  const finishTask = (completed?: () => void) =>
+    settle(() => {
+      setTask(null);
+      completed?.();
+    });
   const updateProgress = (p: Progress, source: ProgressTask | "signature") => {
     const active = task();
     const progressTask = active === "signature-refresh" && source === "analysis" ? active : source;
@@ -97,6 +104,8 @@ export function useAnalysis(props: UseAnalysisArgs) {
     startTask(kind, `${progressVerbs[kind]}…`);
     const previous = report();
     const nextTargets = [...new Set([...targets(), ...paths])];
+    let outcome: ScanOutcome = "failed";
+    let imported = 0;
     try {
       // Re-encoding changes the file's fingerprint. Refresh the full report, including MD5.
       const analyses = kind === "signature-refresh" ? null : checks.forRequest();
@@ -111,7 +120,8 @@ export function useAnalysis(props: UseAnalysisArgs) {
       });
       const completed = result.report.files.length;
       const count = `${completed} ${completed === 1 ? "file" : "files"}`;
-      props.onScanFinished?.(result.cancelled ? "cancelled" : "done");
+      outcome = result.cancelled ? "cancelled" : "done";
+      imported = added;
       if (result.cancelled) {
         props.onToast(completed ? `Analysis cancelled — kept ${count} from this scan.` : "Analysis cancelled.");
       } else if (refreshed.length) {
@@ -125,9 +135,8 @@ export function useAnalysis(props: UseAnalysisArgs) {
       }
     } catch (e) {
       showImportError(e);
-      props.onScanFinished?.("failed");
     } finally {
-      await finishTask();
+      await finishTask(() => props.onScanFinished?.(outcome, imported));
     }
   };
   const taskOptions = (kind: Task, label: string) => ({
@@ -225,6 +234,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
   };
   return {
     checks,
+    monitor,
     get report() {
       return report();
     },
@@ -256,7 +266,9 @@ export function useAnalysis(props: UseAnalysisArgs) {
       return cancelling() ? "Cancelling…" : progressLabel();
     },
     get progressPercent() {
-      return progressPercent();
+      const active = task() === "analysis" ? monitor.dashboard() : null;
+      if (!active) return progressPercent();
+      return active.status.phase === "analyzing" ? active.estimate.percent : null;
     },
     setDisplayOrder,
     updateProgress,

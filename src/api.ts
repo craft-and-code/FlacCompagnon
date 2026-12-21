@@ -42,8 +42,8 @@ import type {
   UpdateInfo,
 } from "./types";
 
-export const setDockProgress = (progress: number | null, failed = false) =>
-  invoke<void>("set_dock_progress", { progress, failed });
+export const setDockStatus = (progress: number | null, failed: boolean, badge: number | null) =>
+  invoke<void>("set_dock_status", { progress, failed, badge });
 
 const listedTrack = (file: FileAnalysis) => ({
   path: file.path,

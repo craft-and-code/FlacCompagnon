@@ -4,12 +4,13 @@ import { loadSolid } from "./solid-build.mjs";
 
 // The real Tauri modules load fine in Node; only their calls need Tauri.
 const { scanAlert } = await loadSolid('export {scanAlert} from "./src/components/dockStatus.ts";');
-const base = { outcome: "done", focused: false, review: 3, bounce: true, badge: true };
+const base = { outcome: "done", focused: false, imported: 8, review: 3, bounce: true, badge: true };
 const quiet = { bounce: false, badge: null, failed: false, notification: null };
 
-test("a background finish bounces once and shows the files to review", () => {
-  assert.deepEqual(scanAlert(base), { ...quiet, bounce: true, badge: 3 });
-  assert.deepEqual(scanAlert({ ...base, review: 0 }), { ...quiet, bounce: true });
+test("a background finish bounces once and badges the newly imported files", () => {
+  assert.deepEqual(scanAlert(base), { ...quiet, bounce: true, badge: 8 });
+  assert.deepEqual(scanAlert({ ...base, review: 0 }), { ...quiet, bounce: true, badge: 8 });
+  assert.deepEqual(scanAlert({ ...base, imported: 0 }), { ...quiet, bounce: true });
 });
 
 test("nothing happens in front of the user or after a cancel", () => {

@@ -48,7 +48,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     },
     onFilesChanged,
     onFilesRefreshed: cache.invalidate,
-    onScanFinished: (outcome) => dock.finished(outcome),
+    onScanFinished: (outcome, imported) => dock.finished(outcome, imported),
   });
   const orderedPaths = createMemo(() => analysis.orderedFiles.map((f) => f.path));
   const albumLevels = createMemo(() => albumLoudnessByPath(analysis.report?.files ?? []));

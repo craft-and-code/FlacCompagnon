@@ -195,7 +195,7 @@ export function GeneralSection(props: {
           checked={badgeWhenDone()}
           onChange={(ev) => setBadgeWhenDone(ev.currentTarget.checked)}
         >
-          Show the number of files to review on the Dock icon
+          Show the number of newly imported files on the Dock icon
         </CheckboxRow>
         <CheckboxRow
           checked={notifyWhenDone()}

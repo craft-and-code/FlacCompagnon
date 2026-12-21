@@ -70,7 +70,7 @@ pub fn run() {
             commands::analysis::analyze_paths,
             commands::album_loudness::measure_album_loudness,
             commands::batch::cancel_task,
-            commands::dock::set_dock_progress,
+            commands::dock::set_dock_status,
             commands::convert::convert_files,
             commands::convert::list_convert_sources,
             commands::spectrograms::generate_spectrograms,

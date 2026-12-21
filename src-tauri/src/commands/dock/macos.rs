@@ -5,37 +5,45 @@ use objc2::{runtime::Bool, MainThreadMarker};
 use objc2_app_kit::{
     NSApplication, NSAutoresizingMaskOptions, NSBezierPath, NSColor, NSImage, NSImageView,
 };
-use objc2_foundation::{NSPoint, NSRect, NSSize};
+use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
-pub(super) fn update(progress: Option<u8>, failed: bool) {
+pub(super) fn update(progress: Option<u8>, failed: bool, badge: Option<u32>) {
     let Some(main_thread) = MainThreadMarker::new() else {
         return;
     };
     let app = NSApplication::sharedApplication(main_thread);
     let tile = app.dockTile();
-    let Some(progress) = progress else {
-        if tile.contentView(main_thread).is_some() {
-            tile.setContentView(None);
-            tile.display();
+    let view = tile.contentView(main_thread);
+    if let Some((progress, icon)) =
+        progress.and_then(|value| app.applicationIconImage().map(|icon| (value, icon)))
+    {
+        let size = tile.size();
+        let draw = RcBlock::new(move |bounds: NSRect| {
+            icon.drawInRect(bounds);
+            draw_bar(bounds, progress, failed);
+            Bool::YES
+        });
+        let image = NSImage::imageWithSize_flipped_drawingHandler(size, false, &draw);
+        if let Some(view) = view.and_then(|view| view.downcast::<NSImageView>().ok()) {
+            view.setImage(Some(&image));
+        } else {
+            let view = NSImageView::imageViewWithImage(&image, main_thread);
+            view.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), size));
+            view.setAutoresizingMask(
+                NSAutoresizingMaskOptions::ViewWidthSizable
+                    | NSAutoresizingMaskOptions::ViewHeightSizable,
+            );
+            tile.setContentView(Some(&view));
         }
-        return;
-    };
-    let Some(icon) = app.applicationIconImage() else {
-        return;
-    };
-    let size = tile.size();
-    let draw = RcBlock::new(move |bounds: NSRect| {
-        icon.drawInRect(bounds);
-        draw_bar(bounds, progress, failed);
-        Bool::YES
-    });
-    let image = NSImage::imageWithSize_flipped_drawingHandler(size, false, &draw);
-    let view = NSImageView::imageViewWithImage(&image, main_thread);
-    view.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), size));
-    view.setAutoresizingMask(
-        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
-    );
-    tile.setContentView(Some(&view));
+    } else if view.is_some() {
+        tile.setContentView(None);
+    }
+
+    // Apply the badge after restoring the standard icon so a redraw keeps the count.
+    let label = badge
+        .filter(|&count| count > 0)
+        .map(|count| NSString::from_str(&count.to_string()));
+    tile.setBadgeLabel(label.as_deref());
     tile.display();
 }
 

@@ -5,15 +5,16 @@ mod macos;
 
 use tauri::WebviewWindow;
 
-/// Update the main window's progress indicator. Missing or zero progress clears it.
+/// Update the main window's taskbar progress and badge.
 #[tauri::command]
-pub(crate) fn set_dock_progress(
+pub(crate) fn set_dock_status(
     window: WebviewWindow,
     progress: Option<u8>,
     failed: bool,
+    badge: Option<u32>,
 ) -> Result<(), String> {
     if window.label() != "main" {
-        return Err("Dock progress belongs to the main window".into());
+        return Err("Dock status belongs to the main window".into());
     }
 
     let progress = if failed {
@@ -27,7 +28,7 @@ pub(crate) fn set_dock_progress(
     #[cfg(target_os = "macos")]
     {
         window
-            .run_on_main_thread(move || macos::update(progress, failed))
+            .run_on_main_thread(move || macos::update(progress, failed, badge))
             .map_err(|error| error.to_string())
     }
 
@@ -45,12 +46,19 @@ pub(crate) fn set_dock_progress(
                 status: Some(status),
                 progress: progress.map(u64::from),
             })
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+        #[cfg(target_os = "linux")]
+        window
+            .set_badge_count(badge.map(i64::from))
+            .map_err(|error| error.to_string())?;
+        #[cfg(windows)]
+        let _ = badge;
+        Ok(())
     }
 
     #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     {
-        let _ = progress;
+        let _ = (progress, badge);
         Ok(())
     }
 }

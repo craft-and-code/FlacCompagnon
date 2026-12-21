@@ -29,7 +29,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Dock progress",
-        text: "On macOS, a small bar appears inside the Dock icon once analysis progress starts advancing. Settings › General controls the alerts when a scan finishes in the background.",
+        text: "On macOS, the bar inside the Dock icon follows the analysis window once progress advances. When a scan finishes in the background, the badge shows how many files were added. Settings › General controls these alerts.",
       },
       {
         term: "Inspect a track",
