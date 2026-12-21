@@ -10,6 +10,7 @@ export interface MenuActions {
   exportJson: () => void;
   openReport: () => void;
   measureAlbumLoudness: () => void;
+  addMissingMd5: () => void;
   reset: () => void;
   setSpectrogramSize: (size: SpectrogramSize) => void;
   setSpectrogramColor: (color: SpectrogramColor) => void;
@@ -52,6 +53,9 @@ export function dispatchMenuAction(action: string, actions: MenuActions, enabled
       break;
     case "measure_album_loudness":
       actions.measureAlbumLoudness();
+      break;
+    case "add_flac_md5":
+      actions.addMissingMd5();
       break;
     case "reset":
       actions.reset();

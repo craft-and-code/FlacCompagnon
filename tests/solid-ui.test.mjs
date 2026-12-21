@@ -65,6 +65,7 @@ let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysi
 let albumGate, albumResult;
 let inspectionRevisions, streamFastPreview, savedInspectionImages, thumbnailRequests;
 let cancelGate, reportGate, renameGate, missingFixtures, missingCheckGate, relocationFixtures;
+let signingGate;
 let lastSaveOptions;
 let folderDialogs;
 const tag = {
@@ -116,6 +117,8 @@ const native = {
             spectrogram_dirs: [],
           }
         );
+      case "add_flac_md5":
+        return signingGate;
       case "cancel_task":
         return cancelGate;
       case "load_report":
@@ -315,6 +318,7 @@ async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   thumbnailRequests = new Map();
   streamFastPreview = false;
   spectrogramResult = undefined;
+  signingGate = undefined;
   files = actual.fixtureFiles(fileCount);
   trackTags = new Map();
   tagReadGate = undefined;
@@ -1863,6 +1867,58 @@ test("cancelling keeps completed rows and adding the same folder resumes with un
     assert.match(root.textContent, /All 5 files are already in the list/);
   } finally {
     finishAnalysis();
+    dispose();
+    await tick();
+  }
+});
+
+test("MD5 signing and refresh show bottom progress and keep the result rows visible", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  let finishSigning, finishAnalysis;
+  try {
+    files = files.map((file) => ({ ...file, flac_md5: { state: "NoSignature" } }));
+    await drop(["/fixture"]);
+    for (const listener of listeners.get("menu://action") ?? []) {
+      listener({ payload: "add_flac_md5" });
+    }
+    assert.ok(button("Cancel").classList.contains("btn-ghost"));
+    signingGate = new Promise((resolve) => (finishSigning = resolve));
+    click(button("Add Signatures"));
+    await tick();
+
+    const request = calls.find(([name]) => name === "add_flac_md5");
+    const paths = files.map((file) => file.path);
+    assert.deepEqual(request[1].paths, paths);
+    request[1].onProgress.onmessage({ position: 2, total: 2, file: "Track 1.flac" });
+    assert.equal(root.querySelector("#progress-text").textContent, "Adding MD5 signatures 2/2 — Track 1.flac");
+    assert.equal(root.querySelector(".progress-bar").style.width, "50%");
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 2);
+    assert.equal(root.querySelector('.progress [aria-label="Cancel"]').classList.contains("phemios-icon-close"), false);
+
+    analysisGate = new Promise((resolve) => (finishAnalysis = resolve));
+    finishSigning({ signed: paths, errors: [], already_signed: 0, cancelled: false });
+    await tick();
+    for (const listener of listeners.get("analyze://progress") ?? []) {
+      listener({ payload: { current: 1, total: 2, file: "Track 1.flac" } });
+    }
+    assert.deepEqual(calls.filter(([name]) => name === "analyze_paths").at(-1)[1].targets, paths);
+    assert.equal(root.querySelector("#progress-text").textContent, "Refreshing MD5 results 2/2 — Track 1.flac");
+    assert.equal(root.querySelector(".progress-bar").style.width, "50%");
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 2);
+
+    analysisResult = {
+      report: { root: "/fixture", files: files.map((file) => ({ ...file, flac_md5: { state: "Match" } })), has_flac: true },
+      skipped: 0,
+      cancelled: false,
+      album_updates: {},
+    };
+    finishAnalysis();
+    await tick();
+    assert.equal(root.querySelector(".progress"), null);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 2);
+  } finally {
+    finishSigning?.({ signed: [], errors: [], already_signed: 0, cancelled: true });
+    finishAnalysis?.();
     dispose();
     await tick();
   }

@@ -62,6 +62,18 @@ La colonne **Album LUFS** affiche la mesure sur chacune des pistes qu’elle cou
 
 Vous pouvez sélectionner des pistes et consulter leurs tags pendant la mesure. **Cancel album measurement** conserve les albums déjà mesurés pendant cette opération. Utilisez **Save…** ou **File → Export → JSON** pour garder les mesures dans le rapport.
 
+### Ajouter une signature MD5 FLAC manquante
+
+Certains encodeurs laissent la signature MD5 FLAC vide : la colonne **MD5** indique alors **No signature** et le fichier ne pourra pas être vérifié plus tard. Choisissez **Tools → Add Missing MD5 Signatures…** pour l’écrire. Une sélection limite la commande aux pistes choisies ; sans sélection, elle traite tous les FLAC de la liste sans signature. Une confirmation indique d’abord le nombre de fichiers.
+
+FlacCompagnon réencode sans perte chaque FLAC natif sans signature dans un fichier temporaire. Le résultat conserve le PCM d’origine, les tags et les pochettes. L’application vérifie la nouvelle signature avant de remplacer la source, puis actualise la colonne **MD5**. Les fichiers endommagés sont répertoriés dans le bilan. Une annulation ou un échec de vérification préserve l’original.
+
+### Rechercher les mises à jour
+
+Choisissez **Tools → Check for Updates…** pour demander à GitHub la dernière version publiée. La fenêtre indique votre version, la dernière et ses notes de version. **Download** enregistre l’installateur adapté à votre ordinateur dans le dossier Téléchargements et le contrôle avec la somme SHA-256 publiée par GitHub ; un fichier dont la somme ne correspond pas est supprimé. **Open Installer** ouvre ensuite l’image disque sous macOS ou lance le programme d’installation sous Windows ; sous Linux, il affiche le fichier téléchargé. Quittez FlacCompagnon avant d’installer. Rien n’est installé sans votre action. Si aucun installateur ne correspond à votre ordinateur (un Mac Intel, par exemple), **Release Page** ouvre la publication dans le navigateur.
+
+Cochez **Check when FlacCompagnon starts** dans la même fenêtre pour vérifier une fois par lancement ; la fenêtre ne s’ouvre alors que si une version plus récente existe. La case reste décochée tant que vous ne la cochez pas. La vérification envoie à GitHub une requête web ordinaire avec le nom et la version de l’application, et rien sur vos fichiers.
+
 ## Modifier les tags et les images
 
 Sélectionnez une ou plusieurs pistes dans la liste. Le volet **Tags** apparaît à gauche. **Renumber** met à jour le numéro et le nombre total de pistes pour les lignes sélectionnées et visibles, dans l’ordre du tri affiché. Si les résultats, la sélection ou l’ordre changent avant la confirmation, vérifiez la liste et ouvrez de nouveau **Renumber**. Si la mise à jour d’un fichier échoue, l’opération se poursuit et le bilan indique la première erreur.

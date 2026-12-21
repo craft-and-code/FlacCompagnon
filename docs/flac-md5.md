@@ -20,6 +20,17 @@ The same pass feeds the normal analysis, so MD5 verification does not require a 
 
 A mismatch concerns audio integrity. A file can have `MD5 OK` while its file-byte MD5 or CRC changes after retagging, and a file-byte checksum can match while its embedded FLAC signature is absent. FlacCompagnon exposes file fingerprints separately because the questions differ.
 
+## Adding a missing signature
+
+**Tools → Add Missing MD5 Signatures…** re-encodes native FLAC files whose STREAMINFO holds sixteen zero bytes. It operates on selected tracks, or on every unsigned FLAC in the list when there is no selection.
+
+1. The file must start with `fLaC` followed by a 34-byte STREAMINFO block (RFC 9639 §8.2). A file with a nonzero signature is left untouched, including a file whose signature does not match.
+2. Aède validates the complete source and re-encodes the original integer PCM at the same sample rate, channel order and bit depth. The reference encoder writes a new STREAMINFO MD5 and Aède compares it with the original PCM digest.
+3. FlacCompagnon retains the metadata blocks, including tags, artwork and cuesheets. It also retains extended attributes and ACLs on macOS. It discards the old seek table because those offsets belong to the previous compressed frames. The compressed file size may change.
+4. FlacCompagnon verifies the temporary file and confirms that the source is unchanged before replacing it atomically. Cancellation or failure before replacement preserves the original.
+
+Tests compare decoded PCM with an independent FLAC decoder, check the computed signature, and verify that the encoded frames change while the tags are preserved.
+
 ## Limits and tests
 
 The check applies only to FLAC. It authenticates neither the recording history nor losslessness: a perfectly intact FLAC can still contain a lossy transcode, an upsampled source or deliberately clipped material.
@@ -27,6 +38,7 @@ The check applies only to FLAC. It authenticates neither the recording history n
 ```sh
 cargo test -p flaccompagnon-core decode::flac
 cargo test -p flaccompagnon-core flac_md5
+cargo test -p flaccompagnon-services flac_signature
 ```
 
 For a manual independent comparison, run the reference FLAC verifier against a test file and compare its result with the app:
