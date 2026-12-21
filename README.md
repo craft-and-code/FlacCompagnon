@@ -65,6 +65,8 @@ The **MD5** column only appears when the analysis actually includes FLAC files, 
 - **Mismatch** — signature present but the audio does **not** match (corruption or a non-conforming encoder).
 - **No signature** — the file was encoded without an MD5 (nothing to verify against).
 
+**Tools → Add Missing MD5 Signatures…** re-encodes unsigned native FLAC files losslessly using Aède’s shared FLAC encoder. Each output keeps the original PCM and tags, is verified before it replaces the source, and is analyzed again. Damaged files and files that already carry a signature are skipped. See [FLAC MD5](docs/flac-md5.md#adding-a-missing-signature).
+
 ### 4. Spectrogram generation
 
 Click **Generate spectrograms** to render a lossless PNG per track entirely in Rust. **Spectrograms → Size** offers a **1200 × 627** standard plot (default) or **1800 × 940**; margins hold the time/frequency axes, level color bar, title/artist, audio properties and FlacCompagnon signature. **Spectrograms → Color** chooses **Green** (shared with Aède), **Blue**, **Amber** or **Violet**, remembered across restarts. Images are written atomically in `spectrograms/` beside the audio. The reusable `flaccompagnon-spectrogram` crate owns computation and rendering; there is no Python, system-font or FFmpeg renderer. Admitted DSF/DFF, DST and SACD ISO programmes use the shared native wideband decoder. Optional FFmpeg remains only for existing out-of-profile uncompressed DSD. See the [spectrogram guide](docs/spectrograms.md) and [reusable crate API](spectrogram/README.md).
@@ -118,7 +120,7 @@ Nothing is written until you press **Save**; **Reset** discards every pending ch
 
 #### Online lookup (MusicBrainz + Discogs)
 
-This is the **only** feature that uses the network, and it only ever runs when you click **Search online** — never automatically, never in the background.
+Together with **Check for Updates** (see [Network use & privacy](#network-use--privacy)), this is the only feature that uses the network, and it only ever runs when you click **Search online** — never automatically, never in the background.
 
 It picks the most precise starting point available:
 
@@ -240,7 +242,7 @@ flowchart LR
     online -.->|staged into the fields,<br/>you still press Save| tags
 ```
 
-<sub>Analysis only ever reads your audio. The CSV/JSON report, the spectrogram PNGs and the M3U playlist are written only when you ask, and never inside your audio files. The tag panel is the single path that writes to a track, and only on its explicit <b>Save</b> — the audio stream itself is never re-encoded. <b>Search online</b> is the only feature that touches the network, and only on an explicit click.</sub>
+<sub>Analysis only ever reads your audio. The CSV/JSON report, the spectrogram PNGs and the M3U playlist are written only when you ask, and never inside your audio files. The tag panel and <b>Tools → Add Missing MD5 Signatures…</b> are the only paths that write to a track, and only on an explicit <b>Save</b> or confirmation — the audio stream itself is never re-encoded. <b>Search online</b> and <b>Check for Updates</b> are the only features that touch the network, and only on an explicit click (or at startup, if you tick that box).</sub>
 
 The project is a Cargo workspace with four crates:
 
@@ -328,7 +330,7 @@ Nothing links against a system library: the two C codecs used for conversion (li
 | [`symphonia`](https://crates.io/crates/symphonia) / [`claxon`](https://crates.io/crates/claxon) | Audio decoding; `claxon` also drives the fused FLAC + MD5 pass.                                                                                                     |
 | [`lofty`](https://crates.io/crates/lofty)                                                       | Reading and writing tags and cover art across every supported container.                                                                                            |
 | [`cpal`](https://crates.io/crates/cpal)                                                         | Audio output for in-app playback (footer transport, click-to-preview from the table).                                                                               |
-| [`reqwest`](https://crates.io/crates/reqwest)                                                   | The online tag lookup — the only crate here that touches the network. Uses **rustls**, so no system OpenSSL is required.                                            |
+| [`reqwest`](https://crates.io/crates/reqwest)                                                   | The online tag lookup and the update check — the only crate here that touches the network. Uses **rustls**, so no system OpenSSL is required.                       |
 | [`base64`](https://crates.io/crates/base64)                                                     | Moving cover-art bytes between the Rust core and the webview.                                                                                                       |
 | [`flacenc`](https://crates.io/crates/flacenc)                                                   | Conversion panel's FLAC encoder — pure Rust, no C toolchain required.                                                                                               |
 | [`hound`](https://crates.io/crates/hound)                                                       | Conversion panel's WAV encoder (also used by the test suite's own WAV fixtures).                                                                                    |
@@ -513,20 +515,22 @@ There are **two** exceptions, both explicit, deliberate actions that never happe
 - The tag panel's **Save** button writes the tags (and cover art) you edited back into the selected files — only the fields you actually changed are written, and the **audio stream itself is never re-encoded or touched**, only the metadata container around it.
 - Renaming a file from the results table (click twice on its name, see [above](#1-authenticity-detections)) changes its name on disk — again, only its name: the audio and its tags are untouched.
 
-Analysis and playback read the original audio only. Saving tags, renumbering tags and renaming tracks are explicit edits; generating spectrograms, exporting artwork, saving reports and playlists, and converting create separate output files at their chosen destinations. CSV and JSON reports, playlists and artwork exports use atomic file replacement and reject symbolic-link destinations. CSV text fields are protected against spreadsheet formulas; JSON preserves their original text.
+Analysis and playback read the original audio only. Saving tags, renumbering tags, renaming tracks and adding a missing FLAC MD5 signature are explicit edits; generating spectrograms, exporting artwork, saving reports and playlists, and converting create separate output files at their chosen destinations. CSV and JSON reports, playlists and artwork exports use atomic file replacement and reject symbolic-link destinations. CSV text fields are protected against spreadsheet formulas; JSON preserves their original text.
 
 The **conversion panel** (see [above](#10-conversion)) is a separate case: it always writes **new** files, under a destination folder you explicitly pick each time — the sources it reads from are never modified or moved.
 
 ### Network use & privacy
 
-FlacCompagnon works **fully offline**. The single feature that makes a network request is the tag panel's **Search online** button, and only on that click:
+FlacCompagnon works **fully offline**. Two features make network requests, each only when you ask. The first is the tag panel's **Search online** button, and only on that click:
 
 - Requests go to **MusicBrainz**, the **Cover Art Archive**, and — only if you configured a token — **Discogs**, plus HTTPS image hosts referenced by those providers, including redirected artwork hosts.
 - What is sent is the **search text** (artist/album, or a release ID already in your tags). **No audio, no file paths and no file contents** leave the machine. Discogs requests also send your personal access token to authenticate your account.
-- There is **no telemetry, analytics, crash reporting or update check** anywhere in the app.
+- There is **no telemetry, analytics or crash reporting** anywhere in the app.
 - Your Discogs token is saved in the system credential store and sent only to the Discogs API. The backend retrieves it for explicit requests; saved tokens are never returned to the frontend. Artwork requests do not carry this credential. Forgetting it removes the app's entry; revoke it in Discogs settings if an older plaintext copy was exposed.
 
-Requests carry a descriptive `User-Agent`, time out after 20 s and remain on HTTPS through redirects. Provider JSON responses are limited to 4 MiB and cover images to 12 MiB while reading, even without `Content-Length`. Local and embedded artwork use the same 12 MiB limit and a 64-megapixel dimension limit. Report imports are limited to 64 MiB and accept regular files only.
+The second is **Tools → Check for Updates…**. It asks the GitHub API for this project's latest release, sending only the app's name and version in the `User-Agent`. **Download** fetches the installer for your computer from GitHub into the Downloads folder and deletes it unless it matches the SHA-256 checksum GitHub publishes; nothing is installed without your action. The update window's **Check when FlacCompagnon starts** box, off by default, runs the same check once per launch.
+
+Lookup requests carry a descriptive `User-Agent`, time out after 20 s and remain on HTTPS through redirects. Provider JSON responses are limited to 4 MiB and cover images to 12 MiB while reading, even without `Content-Length`. Local and embedded artwork use the same 12 MiB limit and a 64-megapixel dimension limit. Report imports are limited to 64 MiB and accept regular files only.
 
 ---
 

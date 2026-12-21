@@ -40,6 +40,10 @@ aede-audio = { workspace = true, features = ["output", "room-capture", "profiles
 # search terms/params that way).
 reqwest = { version = "0.13", features = ["json", "query"] }
 # The OS credential store owns persistence; no password file or JS readback.
+# Check for Updates: compare release versions and verify the downloaded
+# installer against the SHA-256 GitHub publishes (both already in the lockfile).
+semver = "1"
+sha2 = "0.10"
 keyring = { version = "4.2", default-features = false, features = ["v1"] }
 
 [dev-dependencies]

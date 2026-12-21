@@ -28,8 +28,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The cancel button is `.icon-btn` (IconButton, variant "close") — see
-   IconButton.css. */
 .progress-cancel-album {
   align-self: center;
   flex: none;

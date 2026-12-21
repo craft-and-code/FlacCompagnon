@@ -13,6 +13,7 @@ import type {
   ConvertSummary,
   CoverArt,
   DiscogsCredentialStatus,
+  DownloadProgress,
   FileAnalysis,
   FolderReport,
   InspectionEnvelope,
@@ -29,12 +30,15 @@ import type {
   PlaylistFormat,
   Relocation,
   RenameResult,
+  SignBatch,
+  SignProgress,
   SpectroSummary,
   SpectrogramColor,
   SpectrogramSize,
   TagEdits,
   TagReadResult,
   TagWriteSummary,
+  UpdateInfo,
 } from "./types";
 
 const listedTrack = (file: FileAnalysis) => ({
@@ -73,6 +77,18 @@ export const measureAlbumLoudness = (
     selected,
     onProgress: new Channel(onProgress),
   });
+
+// Tools → Add Missing MD5 Signatures… re-encodes and verifies unsigned FLAC files.
+export const addFlacMd5 = (paths: string[], onProgress: (progress: SignProgress) => void) =>
+  invoke<SignBatch>("add_flac_md5", { paths, onProgress: new Channel(onProgress) });
+
+// Tools → Check for Updates…: the only other commands that reach the network.
+export const checkForUpdates = () => invoke<UpdateInfo>("check_for_updates");
+export const downloadUpdate = (onProgress: (progress: DownloadProgress) => void) =>
+  invoke<string>("download_update", { onProgress: new Channel(onProgress) });
+export const openUpdateInstaller = (path: string) =>
+  invoke<void>("open_update_installer", { path });
+export const openReleasePage = (page: string) => invoke<void>("open_release_page", { page });
 
 export const generateSpectrograms = (
   targets: string[],

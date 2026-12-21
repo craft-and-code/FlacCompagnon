@@ -276,6 +276,38 @@ export interface AlbumBatch {
   cancelled: boolean;
 }
 
+/** Mirrors `commands::signature::SignProgress`. */
+export interface SignProgress {
+  position: number;
+  total: number;
+  file: string;
+}
+
+/** Mirrors `commands::signature::SignBatch`. */
+export interface SignBatch {
+  signed: string[];
+  already_signed: number;
+  errors: string[];
+  cancelled: boolean;
+}
+
+/** Mirrors `updates::release::UpdateInfo`. */
+export interface UpdateInfo {
+  current: string;
+  latest: string;
+  newer: boolean;
+  notes: string;
+  published: string;
+  page: string;
+  asset: { name: string; size: number } | null;
+}
+
+/** Mirrors `commands::lookup::DownloadProgress`. */
+export interface DownloadProgress {
+  received: number;
+  total: number;
+}
+
 export interface SpectroSummary {
   total: number;
   rendered: number;

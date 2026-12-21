@@ -228,6 +228,7 @@ export function createAppState() {
     exportJson: () => void exports.exportReport("json"),
     openReport: () => void pickReport(),
     measureAlbumLoudness: () => void analysis.measureAlbumLoudness(selection.selectedPaths),
+    addMissingMd5: () => analysis.md5Signing.open(selection.selectedPaths),
     reset,
     setSpectrogramSize: spectrogram.setSize,
     setSpectrogramColor: spectrogram.setColor,

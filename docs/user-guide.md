@@ -6,6 +6,8 @@ FlacCompagnon brings library analysis, listening, tag editing and conversion tog
 
 The **Help** menu opens a window with five topics: getting started, how to review results, what every table column measures, the inspector and spectrogram settings, and the keyboard shortcuts. Each menu item opens its own topic; the list on the left switches between them.
 
+The **Tools** menu contains **Add Missing MD5 Signatures…** and **Check for Updates…**.
+
 ## Before you start
 
 You can drop one audio file or a whole folder. Subfolders are scanned, and files already in the list are not added twice. Generated spectrogram subfolders are skipped within the folder you choose.
@@ -67,6 +69,18 @@ Choose **Analysis → Measure Album Loudness**. Selecting tracks chooses their a
 The **Album LUFS** column shows the measurement on each track it covers. It shows a dash when a track has no album reading. You can sort or filter by the album value. Removing a track from the list keeps the measurement on its remaining tracks.
 
 You can select tracks and inspect their tags during the measurement. **Cancel album measurement** keeps the albums already measured in this run. Use **Save…** or **File → Export → JSON** to keep the measurement with the report.
+
+### Add a missing FLAC MD5 signature
+
+Some encoders leave the FLAC MD5 signature empty, so the **MD5** column says **No signature** and the file cannot be checked later. Choose **Tools → Add Missing MD5 Signatures…** to write one. Selecting tracks limits the command to them; with no selection it covers every listed FLAC without a signature. A confirmation names the number of files first.
+
+FlacCompagnon re-encodes each unsigned native FLAC losslessly into a temporary file. The result retains the original PCM, tags and artwork. After verifying the new signature, the app replaces the source and updates the **MD5** column. It skips damaged files and reports them in the batch summary. Cancellation or a failed verification preserves the source.
+
+### Check for updates
+
+Choose **Tools → Check for Updates…** to ask GitHub for the latest release. The window shows your version, the latest one and its release notes. **Download** saves the installer for your computer in the Downloads folder and checks it against the SHA-256 checksum GitHub publishes for it; a file with a wrong checksum is deleted. **Open Installer** then opens the disk image on macOS or starts the setup program on Windows; on Linux it shows the downloaded file. Quit FlacCompagnon before installing. Nothing is installed without your action. When no installer fits your computer (an Intel Mac, for example), **Release Page** opens the release in your browser.
+
+Tick **Check when FlacCompagnon starts** in the same window to check once per launch; the window then opens only when a newer version exists. The box is off until you tick it. The check sends GitHub an ordinary web request with the app's name and version, and nothing about your files.
 
 ## Edit tags and artwork
 
