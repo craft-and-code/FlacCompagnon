@@ -114,7 +114,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "PNG spectrograms",
-        text: "Generate spectrograms writes one PNG per track. Spectrograms › Size and Color choose the image size and palette.",
+        text: "Generate spectrograms writes one PNG per track. Spectrograms › Size sets the PNG size. Color sets the palette for previews, the inspector and PNG exports.",
       },
     ],
   },

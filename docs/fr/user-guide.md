@@ -48,6 +48,8 @@ Choisissez **Spectrogram** ou **Waveform**. Cliquez sur une alerte pour examiner
 
 **Spectrograms › Inspector Quality** règle le dessin des nouvelles pistes. **Normal** (par défaut) attend la piste décodée puis utilise une FFT de 4096 points avec chevauchement. **Fast** calcule le spectrogramme de toute la piste pendant le passage qui ouvre le fichier, avec une FFT de 2048 points par pas, sans chevauchement : l’aperçu se remplit depuis la gauche avec un pourcentage, et une longue piste Hi-Res est prête environ deux fois plus vite. Le zoom et les autres réglages calculent toujours leur propre vue. Aucun mode ne modifie une observation ou une mesure. Le choix s’applique à la piste ouverte suivante et reste mémorisé.
 
+**Spectrograms › Color** définit la palette des aperçus à la volée, de l’inspecteur et des exports PNG. Le changement s’affiche immédiatement, y compris en plein écran. Une palette choisie dans **Settings** de l’inspecteur s’applique uniquement à la vue en cours. Les images enregistrées et les vues restaurées conservent leurs couleurs d’origine.
+
 **Spectrograms › Preview Loading** indique si la sélection d’une ligne charge son spectrogramme. **Automatically** (par défaut) le lance dès que la sélection se stabilise. **On click** laisse l’aperçu vide avec un bouton **Load spectrogram**, ce qui évite des décodages quand vous parcourez une longue liste ; ouvrir **Full analysis** charge toujours la piste.
 
 **Full screen (F)**, à côté des boutons de zoom, affiche la vue actuelle du spectrogramme sans rien d’autre que les données : fond noir, axes fins en kHz et en temps avec des valeurs rondes, échelle en dB et une ligne d’informations sur le fichier. Le zoom, la palette et la ligne de coupure de la vue sont conservés. **F** ou **Échap** ramène à l’inspecteur.
@@ -66,7 +68,7 @@ Vous pouvez sélectionner des pistes et consulter leurs tags pendant la mesure. 
 
 **Tools → Settings…** (⌘, sous macOS, Ctrl+, ailleurs) réunit les réglages de l’application. Les changements s’appliquent aussitôt et sont mémorisés. **Analysis** choisit les contrôles de la prochaine analyse. Utilisez **Authenticity and integrity only** pour une première passe rapide. La colonne **Checks** et le rapport d’analyse avancée indiquent les contrôles ignorés et ceux qui n’ont pas donné de résultat. Pour compléter le rapport, activez les contrôles supplémentaires et ajoutez de nouveau les mêmes fichiers. Pour les fichiers inchangés, l’application combine les deux sélections de contrôles et met à jour les lignes existantes.
 
-**Spectrograms** regroupe la taille et la palette des PNG, la qualité de l’inspecteur et le chargement de l’aperçu. **Tags and updates** permet de choisir le mode Edit ou View du volet des tags et d’activer la recherche de mises à jour au démarrage.
+**Spectrograms** regroupe la palette de couleurs, la taille des PNG, la qualité de l’inspecteur et le chargement de l’aperçu. **Tags and updates** permet de choisir le mode Edit ou View du volet des tags et d’activer la recherche de mises à jour au démarrage.
 
 ### Ajouter une signature MD5 FLAC manquante
 
@@ -124,7 +126,7 @@ Une écoute mise en pause par la conversion reprend à la fin du lot.
 
 ## Générer des spectrogrammes PNG
 
-**Generate spectrograms** produit des PNG en Rust. **Spectrograms → Size** propose **Standard (1200 × 627)** et **Large (1800 × 940)**. **Color** offre **Green** (défaut), **Blue**, **Amber** et **Violet**. Ces choix sont mémorisés ; le bouton démarre la génération. Le profil DSF/DFF non compressé DSD64/128 mono/stéréo est décodé nativement ; les autres profils DSD applicables conservent le décodage FFmpeg optionnel. Consultez [Spectrogrammes PNG natifs](spectrograms.md).
+**Generate spectrograms** produit des PNG en Rust. **Spectrograms → Size** propose **Standard (1200 × 627)** et **Large (1800 × 940)**. **Color** propose **Blue** par défaut, ainsi que **Green**, **Amber**, **Violet** et des palettes multicolores. Ces choix sont mémorisés ; le bouton démarre la génération. Le profil DSF/DFF non compressé DSD64/128 mono/stéréo est décodé nativement ; les autres profils DSD applicables conservent le décodage FFmpeg optionnel. Consultez [Spectrogrammes PNG natifs](spectrograms.md).
 
 ## Écouter une piste
 

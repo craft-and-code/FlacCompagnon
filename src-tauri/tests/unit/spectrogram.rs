@@ -23,7 +23,7 @@ fn fixture(path: &Path) {
 fn standard_and_large_dimensions_preserve_the_requested_plot_sizes() {
     assert_eq!(SpectrogramSize::default().dimensions(), (1200, 627));
     assert_eq!(SpectrogramSize::Full.dimensions(), (1800, 940));
-    assert_eq!(SpectrogramColor::default(), SpectrogramColor::Green);
+    assert_eq!(SpectrogramColor::default(), SpectrogramColor::Blue);
 }
 
 #[test]

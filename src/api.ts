@@ -3,6 +3,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { analysisWasRun } from "./format";
+import { DEFAULT_SPECTROGRAM_COLOR } from "./spectrogramColors";
 import type {
   AddableTag,
   AlbumBatch,
@@ -95,7 +96,7 @@ export const openReleasePage = (page: string) => invoke<void>("open_release_page
 export const generateSpectrograms = (
   targets: string[],
   size: SpectrogramSize = "half",
-  color: SpectrogramColor = "green",
+  color: SpectrogramColor = DEFAULT_SPECTROGRAM_COLOR,
 ) => invoke<SpectroSummary>("generate_spectrograms", { targets, size, color });
 
 export const syncSpectrogramSize = (size: SpectrogramSize) => emit("spectrogram://size", size);

@@ -1,8 +1,9 @@
 import { Button } from "@phemios/ui";
 import { Download, Layers, ImagePlus } from "lucide-solid";
-import { createEffect, createSignal, For, Show, on, onCleanup } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show, on, onCleanup } from "solid-js";
 import { Inspector, type Capture, type FindingRequest } from "./Inspector";
 import { initialView, type AudioSource, type Snapshot } from "./model";
+import { useViewPalette, type ViewDraft } from "./viewPalette";
 import type { Track } from "./evidence";
 import { useLanguage } from "./translation";
 import { capture } from "./capture";
@@ -18,7 +19,7 @@ export type Session = {
   native?: boolean;
   store: (versions: Version[], stem: string, image: Blob, view: Snapshot) => Promise<Version>;
   versions: Version[];
-  current?: Snapshot;
+  current?: ViewDraft;
   startLive?: boolean;
   /** Transform length of the first view; set when a Fast preview is ready for it. */
   fft?: Snapshot["options"]["fft"];
@@ -30,9 +31,17 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
     audio = session.source;
   const [versions, setVersions] = createSignal(session.versions);
   const cached = session.startLive || session.current || props.findingRequest ? undefined : versions()[0];
-  const [view, setView] = createSignal<Snapshot>(
-    session.current ?? cached?.view ?? initialView(audio.buffer, session.fft),
+  const withPalette = useViewPalette();
+  const [draft, setDraft] = createSignal<ViewDraft>(
+    session.current ?? {
+      view: cached?.view ?? initialView(audio.buffer, session.fft),
+      palettePinned: !!cached?.view,
+    },
   );
+  const view = createMemo(() => {
+    const current = draft();
+    return current.palettePinned ? current.view : withPalette(current.view);
+  });
   const [saving, setSaving] = createSignal(false),
     [message, status] = createSignal("");
   const [preview, setPreview] = createSignal<Version | undefined>(cached);
@@ -45,9 +54,12 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
   onCleanup(() => {
     for (const key of urls.values()) URL.revokeObjectURL(key);
   });
-  function change(next: Snapshot) {
-    setView(next);
-    session.current = next;
+  function change(next: Snapshot, restored = false) {
+    const palettePinned =
+      restored || draft().palettePinned || next.options.palette !== view().options.palette;
+    const updated = { view: next, palettePinned };
+    setDraft(updated);
+    session.current = updated;
   }
   async function save(image: Capture) {
     const snapshot = view();
@@ -102,7 +114,7 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
     if (version?.view) {
       // A restored span must never inherit the old transport or an unfinished annotation.
       if (!preview()) setRevision((value) => value + 1);
-      change(version.view);
+      change(version.view, true);
     }
     setPreview(undefined);
     expand(false);

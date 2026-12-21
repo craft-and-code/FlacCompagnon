@@ -12,8 +12,8 @@ const SIZES: &[(&str, &str, &str)] = &[
     ("spectrogram_size_full", "full", "Large (1800 × 940)"),
 ];
 const COLORS: &[(&str, &str, &str)] = &[
-    ("spectrogram_color_green", "green", "Green (1 color)"),
     ("spectrogram_color_blue", "blue", "Blue (1 color)"),
+    ("spectrogram_color_green", "green", "Green (1 color)"),
     ("spectrogram_color_amber", "amber", "Amber (1 color)"),
     ("spectrogram_color_violet", "violet", "Violet (1 color)"),
     (
@@ -62,7 +62,7 @@ pub(super) fn is_action(id: &str) -> bool {
         .any(|choice| choice.0 == id)
 }
 
-/// PNG export choices, then the quality and preview loading preferences.
+/// PNG size and shared palette, then the quality and preview loading preferences.
 pub(super) fn build(app: &tauri::App) -> tauri::Result<Submenu<Wry>> {
     let size = choices(app, "Size", "spectrogram://size", SIZES)?;
     let color = choices(app, "Color", "spectrogram://color", COLORS)?;

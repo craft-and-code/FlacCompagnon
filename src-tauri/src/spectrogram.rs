@@ -28,10 +28,10 @@ impl SpectrogramSize {
 #[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum SpectrogramColor {
-    /// Shared green default in FlacCompagnon and Aède.
-    #[default]
+    /// Green levels.
     Green,
-    /// Blue levels.
+    /// Blue levels match the desktop accent.
+    #[default]
     Blue,
     /// Amber levels.
     Amber,

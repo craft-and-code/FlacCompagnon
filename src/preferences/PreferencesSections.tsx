@@ -111,7 +111,7 @@ export function SpectrogramSection(props: {
   return (
     <>
       <section class="preferences-card">
-        <h4>PNG export</h4>
+        <h4>Appearance</h4>
         <Choice
           label="PNG size"
           value={props.size}
@@ -122,7 +122,7 @@ export function SpectrogramSection(props: {
           onChange={props.onSize}
         />
         <Choice
-          label="PNG colours"
+          label="Preview and PNG colours"
           value={props.color}
           options={SPECTROGRAM_COLORS.map((value) => ({ value, label: COLOR_LABELS[value] }))}
           onChange={props.onColor}

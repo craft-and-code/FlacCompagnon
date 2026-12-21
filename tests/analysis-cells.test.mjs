@@ -143,7 +143,7 @@ test("spectrogram colors preserve monochrome preferences and accept two/three-hu
   ])
     assert.equal(readSpectrogramColor(color), color);
   for (const value of [null, "", "rainbow", "GREEN"])
-    assert.equal(readSpectrogramColor(value), "green");
+    assert.equal(readSpectrogramColor(value), "blue");
 });
 
 test("album LUFS and loudness maxima are inserted after LUFS and stay movable", () => {

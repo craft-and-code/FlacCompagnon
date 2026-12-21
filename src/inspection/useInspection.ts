@@ -2,7 +2,8 @@ import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import * as api from "../api";
 import type { FileAnalysis, InspectionOverview } from "../types";
 import type { Session } from "./AudioPanel";
-import type { AudioSource, Snapshot } from "./model";
+import type { AudioSource } from "./model";
+import type { ViewDraft } from "./viewPalette";
 import { nativeSignalSource } from "./useNativeSignal";
 import type { SpectrumCache } from "./spectrumCache";
 import type { OpenStep } from "./openingSteps";
@@ -15,7 +16,7 @@ import { base, prefix, readVersion, type Version } from "./versions";
 export function useInspection(
   track: FileAnalysis,
   playback: Playback,
-  drafts: Map<string, Snapshot>,
+  drafts: Map<string, ViewDraft>,
   spectra: SpectrumCache,
   opening: { expanded: () => boolean; readyToPreview: () => boolean },
 ) {

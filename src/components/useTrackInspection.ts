@@ -2,7 +2,7 @@ import { batch, createMemo, createSignal, onCleanup } from "solid-js";
 import type { createAppState } from "./createAppState";
 import { useInspection } from "../inspection/useInspection";
 import type { Finding } from "../inspection/evidence";
-import type { Snapshot } from "../inspection/model";
+import type { ViewDraft } from "../inspection/viewPalette";
 import { SpectrumCache } from "../inspection/spectrumCache";
 
 export const RENAME_CLICK_GAP_MS = 500;
@@ -41,7 +41,7 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
       /* ignore */
     }
   };
-  const drafts = new Map<string, Snapshot>();
+  const drafts = new Map<string, ViewDraft>();
   const spectra = new SpectrumCache();
   let timer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(timer));

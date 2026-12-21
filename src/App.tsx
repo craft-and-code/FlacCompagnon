@@ -3,6 +3,7 @@ import { createAppState } from "./components/createAppState";
 import { HelpCenter } from "./components/HelpCenter";
 import { UpdateCenter } from "./components/UpdateDialog";
 import { useUpdateCheck } from "./components/useUpdateCheck";
+import { PreferredPalette } from "./inspection/viewPalette";
 import { PreferencesWindow } from "./preferences/PreferencesWindow";
 
 /** One Solid owner keeps native subscriptions alive across panel changes. */
@@ -11,7 +12,9 @@ export function App() {
   const updates = useUpdateCheck();
   return (
     <>
-      <AppView app={app} />
+      <PreferredPalette.Provider value={() => app.spectrogram.color}>
+        <AppView app={app} />
+      </PreferredPalette.Provider>
       <HelpCenter />
       <UpdateCenter updates={updates} />
       <PreferencesWindow

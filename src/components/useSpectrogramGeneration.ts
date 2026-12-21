@@ -20,7 +20,7 @@ export interface SpectrogramBatchReport {
 
 export function useSpectrogramGeneration(options: Options) {
   const [report, setReport] = createSignal<SpectrogramBatchReport | null>(null);
-  const generate = async (size: SpectrogramSize = "half", color: SpectrogramColor = "green") => {
+  const generate = async (size?: SpectrogramSize, color?: SpectrogramColor) => {
     const paths = options.paths();
     if (options.busy() || paths.length === 0) return;
     setReport(null);

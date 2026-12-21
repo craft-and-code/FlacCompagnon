@@ -6,7 +6,7 @@ import {
   spectrogramLoad,
   spectrogramSpeed,
 } from "../inspection/spectrogramPrefs";
-import { isSpectrogramColor } from "../spectrogramColors";
+import { DEFAULT_SPECTROGRAM_COLOR, isSpectrogramColor } from "../spectrogramColors";
 import type { SpectrogramColor, SpectrogramSize } from "../types";
 export const SPECTROGRAM_SIZE_STORAGE_KEY = "spectrogramSize";
 export const SPECTROGRAM_COLOR_STORAGE_KEY = "spectrogramColor";
@@ -14,7 +14,7 @@ export function readSpectrogramSize(value: string | null): SpectrogramSize {
   return value === "full" ? "full" : "half";
 }
 export function readSpectrogramColor(value: string | null): SpectrogramColor {
-  return isSpectrogramColor(value) ? value : "green";
+  return isSpectrogramColor(value) ? value : DEFAULT_SPECTROGRAM_COLOR;
 }
 export function writeSpectrogramSize(storage: Pick<Storage, "setItem">, value: SpectrogramSize) {
   storage.setItem(SPECTROGRAM_SIZE_STORAGE_KEY, value);

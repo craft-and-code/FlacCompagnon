@@ -27,8 +27,8 @@ Le menu **Spectrograms** propose deux sous-menus, **Size** et **Color** :
 - **Standard (1200 × 627)** est le format par défaut. La hauteur est l’arrondi
   de 1200 × 470 / 900.
 - **Large (1800 × 940)** conserve la surface détaillée existante.
-- **Green**, commun à FlacCompagnon et Aède, est la couleur par défaut.
-  **Blue**, **Amber** et **Violet** proposent d’autres dégradés monochromes,
+- **Blue** reprend la couleur d’accent de FlacCompagnon par défaut.
+  **Green**, **Amber** et **Violet** proposent d’autres dégradés monochromes,
   avec la même échelle de niveaux.
 
 Ces choix sont mémorisés. Le menu change la préférence ; les images sont écrites

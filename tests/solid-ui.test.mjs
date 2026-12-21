@@ -29,7 +29,9 @@ for (const key of [
   globalThis[key] = dom.window[key];
 globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window);
 globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window);
+globalThis.devicePixelRatio = 1;
 globalThis.ResizeObserver = class {
+  constructor(resize) { this.resize = resize; }
   observe() {}
   disconnect() {}
 };
@@ -294,7 +296,10 @@ function button(text) {
     (element) => element.textContent.trim() === text || element.getAttribute("aria-label") === text,
   );
 }
-async function appFixture({ fileCount = 3, playbackOutput } = {}) {
+function menu(payload) {
+  for (const listener of listeners.get("menu://action") ?? []) listener({ payload });
+}
+async function appFixture({ fileCount = 3, playbackOutput, spectrogramColor } = {}) {
   calls.length = 0;
   openResult = null;
   folderDialogs = 0;
@@ -329,6 +334,7 @@ async function appFixture({ fileCount = 3, playbackOutput } = {}) {
   tagWriteResult = undefined;
   localStorage.clear();
   localStorage.setItem("theme", "light");
+  if (spectrogramColor) localStorage.setItem("spectrogramColor", spectrogramColor);
   if (playbackOutput) localStorage.setItem("playbackOutput", JSON.stringify(playbackOutput));
   const dispose = actual.mountApp(root);
   await tick();
@@ -340,8 +346,8 @@ async function drop(paths, x = 30) {
   await tick();
 }
 
-async function inspectionFixture() {
-  const dispose = await appFixture();
+async function inspectionFixture(options) {
+  const dispose = await appFixture(options);
   const canvas = dom.window.HTMLCanvasElement.prototype;
   const old = canvas.getContext;
   const css = globalThis.getComputedStyle;
@@ -353,6 +359,19 @@ async function inspectionFixture() {
     globalThis.getComputedStyle = css;
   };
 }
+
+test("the loading label has no collapsed spinner before a deferred panel appears", async () => {
+  const dispose = actual.mountDeferredPanel(root);
+  try {
+    const status = root.querySelector('[role="status"]');
+    assert.equal(status.textContent.trim(), "Loading…");
+    assert.equal(status.querySelector(".spinner"), null);
+    await tick();
+    assert.equal(root.textContent, "Ready");
+  } finally {
+    dispose();
+  }
+});
 
 test("dropping an album shows findings and a spectrum before any selection", async () => {
   const dispose = await inspectionFixture();
@@ -413,11 +432,145 @@ test("dropping an album shows findings and a spectrum before any selection", asy
   }
 });
 
+test("clicking the spectrogram keeps the preview and measurements behind the inspector", async () => {
+  const dispose = await inspectionFixture();
+  const preview = () => root.querySelector(".track-preview");
+  try {
+    menu("spectrogram_load_click");
+    await drop(["/fixture"]);
+    click(button("Load spectrogram"));
+    await tick();
+    const canvas = preview().querySelector("canvas");
+    const metrics = preview().querySelector(".inspect-metrics");
+    assert.ok(canvas && metrics);
+    click(canvas);
+    assert.equal(preview().querySelector("canvas"), canvas);
+    await tick();
+    assert.ok(root.querySelector(".track-inspector"));
+    assert.equal(preview().querySelector(".inspect-metrics"), metrics);
+    assert.equal(preview().inert, true);
+    click(button("Settings"));
+    assert.equal(inspectorPalette().value, "blue");
+    click(button("Back to table"));
+    assert.equal(preview().querySelector("canvas"), canvas);
+    assert.equal(preview().inert, false);
+    assert.equal(calls.filter(([cmd]) => cmd === "inspection_spectrum").length, 1);
+  } finally {
+    menu("spectrogram_load_auto");
+    dispose();
+  }
+});
+
+test("Normal and Fast previews draw with the preferred spectrogram colours", async (t) => {
+  const dispose = await inspectionFixture({ spectrogramColor: "amber" });
+  const gradients = [];
+  const ramp = (color) => actual.paletteGradient(color).match(/#[a-f0-9]+/gi);
+  t.mock.method(ResizeObserver.prototype, "observe", function (element) {
+    if (!element.matches(".track-preview canvas")) return;
+    Object.defineProperty(element, "clientWidth", { value: 320 });
+    this.resize();
+  });
+  dom.window.HTMLCanvasElement.prototype.getContext = () => ({
+    scale() {}, fillRect() {}, drawImage() {}, putImageData() {},
+    createLinearGradient() {
+      const stops = [];
+      gradients.push(stops);
+      return { addColorStop: (_, color) => stops.push(color) };
+    },
+    getImageData: () => ({ data: new Uint8ClampedArray(256 * 4) }),
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+  });
+  try {
+    files[0].cutoff_hz = files[1].cutoff_hz = null;
+    menu("spectrogram_load_click");
+    await drop(["/fixture"]);
+    click(button("Load spectrogram"));
+    await tick();
+    assert.deepEqual(gradients.at(-1), ramp("amber"), "restored preference");
+    menu("preferences");
+    click(root.querySelector("#preferences-panel-tab-spectrograms"));
+    click(button("Preview and PNG colours"));
+    await tick();
+    click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent === "Blue"));
+    click(root.querySelector(".preferences-inner .cover-modal-close"));
+    assert.deepEqual(gradients.at(-1), ramp("blue"), "the open preview updates immediately");
+    assert.equal(localStorage.getItem("spectrogramColor"), "blue");
+    assert.equal(calls.filter(([cmd]) => cmd === "open_inspection").length, 1);
+    assert.equal(calls.filter(([cmd]) => cmd === "inspection_spectrum").length, 1);
+
+    menu("spectrogram_speed_fast");
+    streamFastPreview = true;
+    click(root.querySelectorAll("tr[data-path] .fname")[1]);
+    gradients.length = 0;
+    click(button("Load spectrogram"));
+    await tick();
+    assert.ok(gradients.length >= 2, "streaming and completed Fast previews");
+    for (const stops of gradients) assert.deepEqual(stops, ramp("blue"));
+  } finally {
+    menu("spectrogram_speed_normal");
+    menu("spectrogram_load_auto");
+    dispose();
+  }
+});
+
+const inspectorPalette = () => root.querySelector('.inspect-settings select:has(option[value="mono"])');
+
+test("the live inspector follows colour changes until a local palette is chosen", async () => {
+  const dispose = await inspectionFixture();
+  try {
+    menu("spectrogram_color_blue");
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    click(button("Settings"));
+    assert.equal(inspectorPalette().value, "blue");
+    input(root.querySelector('.inspect-settings input[type="range"]'), "-95");
+    click(button("Full screen (F)"));
+    const scale = document.querySelector(".raw-spectrogram-scale");
+    const blue = scale.style.background;
+    menu("spectrogram_color_violet");
+    assert.equal(inspectorPalette().value, "violet");
+    assert.notEqual(scale.style.background, blue, "the full-screen legend follows the plot");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "f" }));
+    assert.equal(root.querySelector('.inspect-settings input[type="range"]').value, "-95");
+    inspectorPalette().value = "mono";
+    inspectorPalette().dispatchEvent(new Event("change", { bubbles: true }));
+    menu("spectrogram_color_amber");
+    assert.equal(inspectorPalette().value, "mono");
+    click(button("Back to table"));
+    click(button("Full analysis"));
+    await tick();
+    click(button("Settings"));
+    assert.equal(inspectorPalette().value, "mono", "the draft keeps its palette");
+    assert.equal(calls.filter(([cmd]) => cmd === "open_inspection").length, 1);
+    assert.equal(calls.filter(([cmd]) => cmd === "inspection_spectrum").length, 1);
+  } finally {
+    dispose();
+  }
+});
+
+test("resuming a saved spectrogram preserves its palette even when the preference changes", async () => {
+  const dispose = await inspectionFixture();
+  try {
+    const view = actual.initialView({ duration: 180, sampleRate: 44100 });
+    view.options.palette = "violet_amber";
+    const png = await actual.embed(new Blob([savedSpectrogramPng]), files[0].path, view);
+    savedInspectionImages.set("track-0_spectrum_v01.png", await png.arrayBuffer());
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    click(button("Resume"));
+    click(button("Settings"));
+    assert.equal(inspectorPalette().value, "violet_amber");
+    menu("spectrogram_color_blue");
+    assert.equal(inspectorPalette().value, "violet_amber");
+  } finally {
+    dispose();
+  }
+});
+
 test("the native menu sets preview loading and the quality of the next decode", async () => {
   const dispose = await inspectionFixture();
-  const menu = (payload) => {
-    for (const listener of listeners.get("menu://action") ?? []) listener({ payload });
-  };
   const opened = () => calls.filter(([name]) => name === "open_inspection").map(([, args]) => args);
   try {
     menu("spectrogram_load_click");
@@ -483,9 +636,6 @@ test("revisiting a track reuses its spectrum until the audio changes", async () 
 
 test("revisiting a Fast preview skips streaming unless the verified file changed", async () => {
   const dispose = await inspectionFixture();
-  const menu = (payload) => {
-    for (const listener of listeners.get("menu://action") ?? []) listener({ payload });
-  };
   const opened = () => calls.filter(([name]) => name === "open_inspection").map(([, args]) => args);
   try {
     streamFastPreview = true;
@@ -517,9 +667,6 @@ test("revisiting a Fast preview skips streaming unless the verified file changed
 
 test("a saved PNG shows in the table and full analysis without opening the audio", async () => {
   const dispose = await inspectionFixture();
-  const menu = (payload) => {
-    for (const listener of listeners.get("menu://action") ?? []) listener({ payload });
-  };
   const transforms = () => calls.filter(([name]) => name === "inspection_spectrum").length;
   const opened = () => calls.filter(([name]) => name === "open_inspection").length;
   try {
@@ -529,12 +676,14 @@ test("a saved PNG shows in the table and full analysis without opening the audio
     menu("spectrogram_speed_fast");
     await drop(["/fixture"]);
     await new Promise((resolve) => setTimeout(resolve, 210));
-    assert.ok(root.querySelector('.track-preview img[alt="Track 0.png"]'));
+    const thumbnail = root.querySelector('.track-preview img[alt="Track 0.png"]');
+    assert.ok(thumbnail);
     assert.equal(opened(), 0);
 
     click(button("Full analysis"));
     await tick();
     assert.ok(root.querySelector('.reader-preview img[alt="Track 0.png"]'));
+    assert.equal(root.querySelector(".track-preview img"), thumbnail);
     assert.equal(opened(), 0);
     assert.equal(transforms(), 0);
 
@@ -543,6 +692,11 @@ test("a saved PNG shows in the table and full analysis without opening the audio
     assert.equal(opened(), 1);
     assert.equal(transforms(), 1);
     assert.equal(root.querySelector(".reader-preview"), null);
+    click(button("Inspect next track"));
+    await tick();
+    assert.equal(root.querySelector(".track-preview img"), thumbnail);
+    assert.equal(root.querySelector(".track-preview h2").textContent, "Track 0.flac");
+    assert.equal(root.querySelector(".track-inspector h2").textContent, "Track 1.flac");
   } finally {
     menu("spectrogram_speed_normal");
     dispose();
@@ -692,9 +846,6 @@ test("track inspection keeps the table, exposes the report and seeks without pau
 
 test("a reopened report previews the first present file automatically after checking its paths", async () => {
   const dispose = await inspectionFixture();
-  const menu = (payload) => {
-    for (const listener of listeners.get("menu://action") ?? []) listener({ payload });
-  };
   const opened = () => calls.filter(([name]) => name === "open_inspection").map(([, args]) => args.path);
   const preview = () => root.querySelector(".track-preview");
   let finishPresenceCheck;
@@ -1955,6 +2106,7 @@ test("spectrogram rendering uses the listed tracks instead of expanding a droppe
     await tick();
     const request = calls.find(([name]) => name === "generate_spectrograms");
     assert.ok(request);
+    assert.equal(request[1].color, "blue");
     assert.deepEqual(
       new Set(request[1].targets),
       new Set(files.filter((file) => file.path !== removed.dataset.path).map((file) => file.path)),

@@ -23,7 +23,7 @@ The **Spectrograms** menu contains **Size** and **Color** submenus:
 
 - **Standard (1200 × 627)** is the default. The height rounds 1200 × 470 / 900.
 - **Large (1800 × 940)** retains the existing detailed plot.
-- **Green** is the shared default for FlacCompagnon and Aède. **Blue**, **Amber**
+- **Blue** matches the app’s accent and is the default. **Green**, **Amber**
   and **Violet** are other monochrome ramps with the same fixed level scale.
 - **Blue / Amber** and **Violet / Amber** use two hues.
 - **Blue / Violet / Amber** uses three hues. **Violet / Red / Yellow (legacy FFmpeg)**
