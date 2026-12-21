@@ -126,26 +126,44 @@ What this rule is _not_: an instruction to unify things that merely look alike t
 Before saying a change is done:
 
 ```bash
-npx tsc --noEmit     # frontend types (noUnusedLocals is on — dead code fails)
-npm run build        # typecheck + Vite build
-cargo test           # Rust workspace
-cargo clippy         # Rust lints
+npx tsc --noEmit                         # frontend types (noUnusedLocals is on — dead code fails)
+npm run build                            # typecheck + Vite build
+npm test                                 # frontend tests (Node's test runner)
+cargo test --workspace                   # every Rust crate
+cargo clippy --workspace --all-targets   # Rust lints, tests included
 ```
 
+Frontend tests run on Node (`node --test tests/*.test.mjs`); TypeScript modules load through `tests/solid-build.mjs` (`loadSolid`, or `buildSolid` with an esbuild plugin that stands in for `@tauri-apps/*`). To check a change in the real app rather than the dev server, `npx tauri build --debug --bundles app` produces a clickable bundle under `target/debug/bundle/`.
+
 If a command cannot run in the current environment, say which verification is missing and ask the maintainer to run it. Do not claim a change was verified by a command that did not run.
+
+## Documentation travels with the change
+
+A change in behaviour updates the user-facing documentation in the same commit, without waiting to be asked: `README.md`, `docs/user-guide.md` and its French copy under `docs/fr/`, the topic page in `docs/` the change touches, the in-app Help window (`src/components/helpTopics.ts`, `columnHelp.ts`), tooltips and menu labels. Before calling the work done, search these for the old behaviour and fix every sentence that is now wrong. Check Markdown with `npx prettier --check`; `npm test` also checks the site's internal links and anchors.
+
+## Leave one version on disk
+
+Long sessions pile up copies: scratch clones, extra worktrees, superseded branches, stale app bundles and multi-gigabyte `target/` folders. When a piece of work is finished, leave the machine with **one** working copy of the project, on the branch the work continues from:
+
+- Quit any app or dev server the session started, by its own process or bundle id.
+- Remove the temporary worktrees and scratch checkouts the session created (`git worktree remove`, then `git worktree prune`). Leave alone those another session or person is still using.
+- Delete local branches whose work is merged or pushed elsewhere, once nothing unpushed would be lost (check with `git log <branch> --not --remotes` first). Never delete a branch with unpushed commits without asking.
+- Delete build output that belongs to a removed copy or an outdated build (old `target/` folders, stale `.app` bundles, generated test files copied elsewhere). `cargo clean` reclaims the current checkout's `target/` when space runs short.
+- Say what was removed and what was kept, so nothing disappears silently.
 
 ## Comments
 
 Comments explain **why**, not what. The codebase's existing style — a short paragraph above a non-obvious function explaining the constraint that shaped it (a Tauri quirk, a race, a format limitation) — is the standard to match. Do not add comments that restate the code.
 
-## Working from other people's code
+## Learning from other people's code
 
-An AI assistant working on this repo has read a huge amount of public code during training, and can fetch and read live repositories or web pages when browsing is available. Left unguided, that's a real risk for a project whose whole premise — detecting fake-lossless audio via spectral heuristics — overlaps with existing open-source and freeware tools (spectrogram viewers, fake-detection utilities, and the like). Asked to "add a heuristic for X," an assistant can end up reproducing a known tool's approach, naming, or even its bugs without ever being told to copy anything — it just resembles what it has already seen. (Source: [Coder avec l'IA sans pomper le projet d'un autre ?](https://korben.info/ia-clone-projet-open-source.html) — a shipped app pulled after it turned out to share its name, its features, and even its bugs with an existing open-source project, entirely unintentionally.)
+Studying other tools is encouraged; **reproducing** them is not. Learn the idea, build our own. An AI assistant has read a huge amount of public code during training and can fetch live repositories, so it can reproduce a known tool's approach, naming or bugs without meaning to. (Source: [Coder avec l'IA sans pomper le projet d'un autre ?](https://korben.info/ia-clone-projet-open-source.html) — a shipped app pulled after it turned out to share its name, features and bugs with an existing open-source project, entirely unintentionally.)
 
-- **Do not fetch, clone, or read another project's source** (open-source or not) to use as a model for how to implement something here, unless the maintainer explicitly asks and scopes it. Reading a _format specification_ or _protocol documentation_ is fair game — that's how a decoder gets written correctly — reading another project's _implementation_ to copy its structure is not.
-- Implement from the spec and from first principles, not from memory of a specific known codebase. Describing an algorithm in your own words and writing it fresh is fine; reproducing a particular project's actual code — variable names, structure, comments, bugs and all — is not, even unprompted and even recalled from training data rather than fetched live.
-- Before naming anything new that ships to users (a new binary, a new feature), check the name isn't already in use elsewhere first.
-- Before a release, a deliberate comparison pass against the handful of existing tools this app's feature set overlaps with is worth the same checklist status as `cargo clippy`/`cargo test` — not to avoid _similar features_ (that's normal and expected of any tool in the same space) but to catch anything that's copied rather than reimplemented: matching interface text, matching internal naming, matching edge-case bugs.
+- **Allowed:** studying another tool's behaviour, features, documentation, interface, papers and specifications; reading public open-source code to understand an approach (note its licence); implementing the idea ourselves, even when the visible behaviour or the published algorithm is the same.
+- **Not allowed:** non-public code (leaked, decompiled, proprietary); copying or line-by-line paraphrasing of code, structure, identifiers, comments, strings, icons, branding or a distinctive layout; carrying over its bugs; copying its constants or thresholds (derive our own and cite how); bringing code in without the maintainer's decision — only as a dependency or a vendored copy recorded in `THIRD_PARTY_NOTICES.txt`, and never GPL/AGPL (the app is MIT, `core` MPL-2.0).
+- **How:** write the approach down in your own words, close the source, implement from those notes and the specifications to fit this architecture, verify against our own ground truth, and name the tool, the idea and its licence in the commit or PR, and in the README when it shapes a user-facing feature. If you are unsure whether something is the idea or its expression, rewrite it or ask.
+- Before naming anything new that ships to users (a binary, a feature), check the name is not already in use.
+- Before a release, a comparison pass against the handful of tools this app's features overlap with is as mandatory as `cargo clippy`/`cargo test`: not to avoid similar features, which are normal, but to catch anything copied rather than reimplemented — matching interface text, internal naming or edge-case bugs.
 
 ## Behaviour to preserve
 
