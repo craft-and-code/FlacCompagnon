@@ -1,13 +1,21 @@
 import { analysisWasRun } from "../format";
+import { CHECK_GROUPS } from "../preferences/checkCatalog";
 import { findings, type Finding, type Track } from "./evidence";
 import { seconds } from "./geometry";
 import type { Translator } from "./model";
 
-export type MissingCheck = { label: string; detail: string; unsupportedRate?: true };
+// Sample rates the codec-lattice search has tables for; see `core/src/transcode/mod.rs`.
+const LATTICE_RATES = [32_000, 44_100, 48_000];
+
+export type MissingCheck = {
+  label: string;
+  detail: string;
+  kind: "skipped" | "unavailable" | "unsupported-rate";
+};
+
 export const english: Translator = (label) => label;
 
-// The supported codec tables are listed in core/src/transcode/mod.rs.
-const LATTICE_RATES = [32_000, 44_100, 48_000];
+const CHECKS = CHECK_GROUPS.flatMap((group) => group.checks);
 
 export function missingChecks(f: Track, t: Translator): MissingCheck[] {
   if (f.error)
@@ -15,46 +23,72 @@ export function missingChecks(f: Track, t: Translator): MissingCheck[] {
       {
         label: t("Audio analysis", "Analyse audio"),
         detail: t("The file could not be analyzed.", "Le fichier n’a pas pu être analysé."),
+        kind: "unavailable",
       },
     ];
 
+  const flac = f.format.toUpperCase() === "FLAC";
   const checks: MissingCheck[] = [];
-  const omitted = (name: string) => !analysisWasRun(f, name);
-  if (!f.detections?.lossy) {
-    if (omitted("authenticity") || f.detections?.summary === "Not analyzed") {
+  for (const { name, label, labelFr } of CHECKS) {
+    if ((name !== "flac-md5" || flac) && !analysisWasRun(f, name)) {
+      checks.push({
+        label: t(label, labelFr),
+        detail: t("Not selected for this analysis.", "Non sélectionné pour cette analyse."),
+        kind: "skipped",
+      });
+    }
+  }
+
+  if (analysisWasRun(f, "authenticity") && !f.detections?.lossy) {
+    if (!f.detections || f.detections.summary === "Not analyzed") {
       checks.push({
         label: t("Authenticity", "Authenticité"),
-        detail: t("Authenticity was not analyzed.", "L’authenticité n’a pas été analysée."),
+        detail: t(
+          "The authenticity check gave no result.",
+          "Le contrôle d’authenticité n’a donné aucun résultat.",
+        ),
+        kind: "unavailable",
       });
-    } else if (f.lattice_score == null && !f.detections?.transcoding) {
+    } else if (f.lattice_score == null && !f.detections.transcoding) {
       const rate = f.sample_rate;
       checks.push(
         rate && !LATTICE_RATES.includes(rate)
           ? {
               label: t("AAC/MP3 · unsupported rate", "AAC/MP3 · fréquence non prise en charge"),
-              unsupportedRate: true,
               detail: t(
                 `The AAC/MP3 source check only covers 32, 44.1 and 48 kHz. This file is ${rate / 1000} kHz.`,
                 `La recherche de source AAC/MP3 couvre 32, 44,1 et 48 kHz. Ce fichier est à ${rate / 1000} kHz.`,
               ),
+              kind: "unsupported-rate",
             }
           : {
               label: t("AAC/MP3 · no result", "AAC/MP3 · aucun résultat"),
-              detail: f.detections?.detail
+              detail: f.detections.detail
                 ? t(
                     "No AAC/MP3 source check result. ",
                     "Aucun résultat pour la recherche de source AAC/MP3. ",
                   ) + f.detections.detail
                 : t(
-                    "The report contains no AAC/MP3 source check result.",
-                    "Le rapport ne fournit aucun résultat pour la recherche de source AAC/MP3.",
+                    "The AAC/MP3 source check gave no result. This can happen when a track is too short or cannot be decoded completely.",
+                    "La recherche de source AAC/MP3 n’a donné aucun résultat. La piste peut être trop courte ou impossible à décoder entièrement.",
                   ),
+              kind: "unavailable",
             },
       );
     }
   }
 
-  if (f.format.toUpperCase() === "FLAC") {
+  if (analysisWasRun(f, "clipping") && !f.clipping)
+    checks.push({
+      label: t("Clipping / true peak", "Écrêtage / crête vraie"),
+      detail: t(
+        "Clipping and true peak were not measured. This report may come from an older version.",
+        "L’écrêtage et la crête vraie n’ont pas été mesurés. Ce rapport vient peut-être d’une ancienne version.",
+      ),
+      kind: "unavailable",
+    });
+
+  if (flac && analysisWasRun(f, "flac-md5")) {
     const md5 = f.flac_md5?.state;
     if (md5 === "NoSignature") {
       checks.push({
@@ -63,6 +97,7 @@ export function missingChecks(f: Track, t: Translator): MissingCheck[] {
           "The FLAC file contains no reference MD5 signature.",
           "Le fichier FLAC ne contient aucune signature MD5 de référence.",
         ),
+        kind: "unavailable",
       });
     } else if (!md5 || md5 === "Present" || md5 === "Error") {
       checks.push({
@@ -71,39 +106,9 @@ export function missingChecks(f: Track, t: Translator): MissingCheck[] {
           "The report contains no MD5 comparison result.",
           "Le rapport ne fournit aucun résultat de comparaison MD5.",
         ),
+        kind: "unavailable",
       });
     }
-  }
-
-  if (omitted("clipping") || !f.clipping)
-    checks.push({
-      label: t("Clipping / true peak", "Écrêtage / crête vraie"),
-      detail: t(
-        "Clipping and true peak were not measured.",
-        "L’écrêtage et la crête vraie n’ont pas été mesurés.",
-      ),
-    });
-
-  // Imported, selective reports can also omit individual measurements.
-  const optionalChecks = [
-    ["bit-depth", t("Effective bit depth", "Précision réelle")],
-    ["spectrum", t("Spectrum", "Spectre")],
-    ["stereo", t("Stereo", "Stéréo")],
-    ["phase", "Phase"],
-    ["hf-stereo", t("High-frequency stereo", "Stéréo dans les aigus")],
-    ["loudness", t("Loudness", "Sonie")],
-    ["dynamics", t("Dynamics", "Dynamique")],
-    ["clicks", t("Clicks", "Clics")],
-    ["dropouts", t("Dropouts", "Coupures")],
-    ["dc-offset", t("DC offset", "Décalage continu")],
-    ["fingerprints", t("File fingerprints", "Empreintes du fichier")],
-  ];
-  for (const [name, label] of optionalChecks) {
-    if (omitted(name))
-      checks.push({
-        label,
-        detail: t(`${label} was not measured.`, `${label} · mesure non effectuée.`),
-      });
   }
   return checks;
 }

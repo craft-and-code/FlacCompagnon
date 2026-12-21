@@ -1,0 +1,79 @@
+.choice-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--form-control-height, 36px);
+  line-height: 1.2;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  min-width: 0;
+}
+.choice-select > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.choice-select svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.choice-select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.choice-options {
+  position: fixed;
+  z-index: 1000;
+  max-width: calc(100vw - 16px);
+  max-height: 280px;
+  overflow: auto;
+  padding: 5px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: 0 12px 36px #0008;
+}
+.choice-options [role="option"] {
+  padding: 9px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.choice-options [role="option"].active {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.choice-options [aria-selected="true"] {
+  font-weight: 600;
+}
+.choice-options [aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.choice-options-filtered {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow: hidden;
+}
+.choice-options-filtered .choice-options-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+.choice-options .choice-filter {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+}
+.choice-filter-empty {
+  padding: 5px 10px;
+}

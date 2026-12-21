@@ -78,8 +78,8 @@ export function AnalysisResults(props: {
   const notes = createMemo(() => [...warnings(), ...trackNotes(props.track, t)]);
   const signals = createMemo(() => signalFindings(props.track, t));
   const checks = createMemo(() => (props.track.error ? [] : missingChecks(props.track, t)));
-  const rateCheck = createMemo(() => checks().find((check) => check.unsupportedRate));
-  const otherChecks = createMemo(() => checks().filter((check) => !check.unsupportedRate));
+  const rateCheck = createMemo(() => checks().find((check) => check.kind === "unsupported-rate"));
+  const otherChecks = createMemo(() => checks().filter((check) => check.kind !== "unsupported-rate"));
   const canReveal = (finding: Finding) => !!props.onFinding && finding.time != null;
   const reportFindings = () => [
     ...signals().filter((finding) => !canReveal(finding)).map(signalLabel),
@@ -182,7 +182,11 @@ export function AnalysisResults(props: {
             {t("Checks without results", "Contrôles sans résultat")}
           </h3>
           <ul class="inspect-report-list">
-            <For each={checks()}>{(check) => <li>{check.detail}</li>}</For>
+            <For each={checks()}>
+              {({ label, detail }) => (
+                <li><strong>{label}</strong> · {detail}</li>
+              )}
+            </For>
           </ul>
         </Show>
         {props.children}

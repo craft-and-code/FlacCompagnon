@@ -27,7 +27,7 @@ export function Modal(props: ModalProps) {
       () => {
         if (!props.open) return;
         const onKeyDown = (ev: KeyboardEvent) => {
-          if (ev.key === "Escape") props.onClose();
+          if (ev.key === "Escape" && !ev.defaultPrevented) props.onClose();
         };
         document.addEventListener("keydown", onKeyDown);
         onCleanup(() => document.removeEventListener("keydown", onKeyDown));

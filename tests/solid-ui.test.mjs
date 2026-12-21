@@ -17,6 +17,7 @@ for (const key of [
   "window",
   "document",
   "HTMLElement",
+  "HTMLHeadElement",
   "Element",
   "Node",
   "MouseEvent",
@@ -1879,6 +1880,16 @@ test("MD5 signing and refresh show bottom progress and keep the result rows visi
     files = files.map((file) => ({ ...file, flac_md5: { state: "NoSignature" } }));
     await drop(["/fixture"]);
     for (const listener of listeners.get("menu://action") ?? []) {
+      listener({ payload: "preferences" });
+    }
+    const integrity = [...root.querySelectorAll('.preferences-body input[type="checkbox"]')].find(
+      (check) => check.getAttribute("aria-label") === "FLAC MD5 signature",
+    );
+    assert.ok(integrity?.checked);
+    integrity.click();
+    assert.equal(integrity.checked, false);
+    click(root.querySelector(".preferences-inner .cover-modal-close"));
+    for (const listener of listeners.get("menu://action") ?? []) {
       listener({ payload: "add_flac_md5" });
     }
     assert.ok(button("Cancel").classList.contains("btn-ghost"));
@@ -1901,7 +1912,9 @@ test("MD5 signing and refresh show bottom progress and keep the result rows visi
     for (const listener of listeners.get("analyze://progress") ?? []) {
       listener({ payload: { current: 1, total: 2, file: "Track 1.flac" } });
     }
-    assert.deepEqual(calls.filter(([name]) => name === "analyze_paths").at(-1)[1].targets, paths);
+    const refresh = calls.filter(([name]) => name === "analyze_paths").at(-1)[1];
+    assert.deepEqual(refresh.targets, paths);
+    assert.equal(refresh.analyses, null, "signature refresh still checks MD5 with a partial preset");
     assert.equal(root.querySelector("#progress-text").textContent, "Refreshing MD5 results 2/2 — Track 1.flac");
     assert.equal(root.querySelector(".progress-bar").style.width, "50%");
     assert.equal(root.querySelectorAll("tr[data-path]").length, 2);
@@ -1917,6 +1930,10 @@ test("MD5 signing and refresh show bottom progress and keep the result rows visi
     assert.equal(root.querySelector(".progress"), null);
     assert.equal(root.querySelectorAll("tr[data-path]").length, 2);
   } finally {
+    for (const listener of listeners.get("menu://action") ?? []) {
+      listener({ payload: "preferences" });
+    }
+    button("All checks")?.click();
     finishSigning?.({ signed: [], errors: [], already_signed: 0, cancelled: true });
     finishAnalysis?.();
     dispose();
@@ -4001,4 +4018,184 @@ test("keyboard and background media commands share playback while editors keep t
     await tick();
   }
   assert.equal((listeners.get("media://action") ?? new Set()).size, 0);
+});
+
+test("desktop settings switch from a partial report to full checks without duplicating a track", async () => {
+  const dispose = await inspectionFixture();
+  const openSettings = () => {
+    for (const listener of listeners.get("menu://action") ?? []) {
+      listener({ payload: "preferences" });
+    }
+  };
+  const lastScan = () => calls.filter(([name]) => name === "analyze_paths").at(-1)?.[1];
+  const selected = ["authenticity", "spectrum", "bit-depth", "flac-md5"];
+  const full = { ...files[0], lattice_score: 0.001, integrated_lufs: -14 };
+  const partial = { ...full, clipping: null, integrated_lufs: null, analyses_run: selected };
+  const setResult = (track) => {
+    analysisResult = {
+      report: { root: "/fixture", files: [track], has_flac: true },
+      skipped: 0,
+      cancelled: false,
+      album_updates: {},
+    };
+  };
+  const checksColumn = () => root.querySelector('th[data-col-key="checks"]');
+  const checksHeading = () =>
+    [...root.querySelectorAll(".track-inspector .inspect-report-heading")].find(
+      (heading) => heading.textContent === "Checks without results",
+    );
+  try {
+    openSettings();
+    click(button("Authenticity and integrity only"));
+    assert.equal(button("Authenticity and integrity only").disabled, true);
+    click(root.querySelector(".preferences-inner .cover-modal-close"));
+    setResult(partial);
+    await drop([full.path]);
+    assert.deepEqual(lastScan().analyses, selected);
+    assert.equal(checksColumn(), null, "Checks is hidden by default");
+
+    root.querySelector("thead").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+    const checksLabel = [...root.querySelectorAll(".column-menu label")].find(
+      (label) => label.textContent.trim() === "Checks",
+    );
+    assert.ok(checksLabel);
+    checksLabel.querySelector("input").dispatchEvent(new InputEvent("input", { bubbles: true }));
+    click(root.querySelector(".column-menu-backdrop"));
+    assert.ok(checksColumn(), "the context menu shows Checks");
+    assert.match(
+      root.querySelector('td[title*="Loudness: Not selected"]').title,
+      /Clipping and true peak: Not selected/,
+    );
+
+    click(button("Full analysis"));
+    await tick();
+    click(root.querySelector(".track-inspector .inspect-analysis-line button"));
+    await tick();
+    assert.equal(root.querySelector(".track-inspector .inspect-report").open, true);
+    assert.equal(document.activeElement, checksHeading());
+    assert.match(checksHeading().nextElementSibling.textContent, /Loudness · Not selected/);
+    click(button("Back to table"));
+
+    openSettings();
+    click(button("All checks"));
+    click(root.querySelector(".preferences-inner .cover-modal-close"));
+    setResult(full);
+    await drop([full.path]);
+    assert.equal(lastScan().analyses, null);
+    assert.deepEqual(lastScan().listed[0].analyses_run, selected);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 1);
+    assert.equal(root.querySelector('td[title*="Loudness: Not selected"]'), null);
+    click(button("Full analysis"));
+    await tick();
+    assert.equal(checksHeading(), undefined);
+    assert.match(root.querySelector(".inspect-metrics").textContent, /-14.0 LUFS/);
+  } finally {
+    dispose();
+  }
+});
+
+test("Escape dismisses the shared settings choice before closing the settings window", async () => {
+  const dispose = await appFixture();
+  try {
+    for (const listener of listeners.get("menu://action") ?? []) {
+      listener({ payload: "preferences" });
+    }
+    const settings = () => root.querySelector(".preferences-inner");
+    click([...settings().querySelectorAll('[role="tab"]')].find((tab) => tab.textContent.trim() === "Spectrograms"));
+    const trigger = settings().querySelector('[role="combobox"][aria-label="Inspector quality"]');
+    click(trigger);
+    await tick();
+    assert.equal(trigger.getAttribute("aria-expanded"), "true");
+    const escape = () => trigger.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "Escape", bubbles: true, cancelable: true,
+    }));
+    escape();
+    assert.equal(trigger.getAttribute("aria-expanded"), "false");
+    assert.ok(settings());
+    click(trigger);
+    await tick();
+    click([...document.querySelectorAll('[role="option"]')].find((option) => option.textContent.includes("Fast")));
+    assert.match(trigger.textContent, /Fast/);
+    escape();
+    assert.equal(settings(), null);
+  } finally {
+    dispose();
+  }
+});
+
+test("settings tabs move selection and focus together with the keyboard", async () => {
+  const dispose = await appFixture();
+  try {
+    for (const listener of listeners.get("menu://action") ?? []) {
+      listener({ payload: "preferences" });
+    }
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const list = root.querySelector('[role="tablist"][aria-label="Settings sections"]');
+    assert.ok(list);
+    const [analysis, spectrograms, general] = list.querySelectorAll('[role="tab"]');
+    const expectSelected = (tab) => {
+      const tabs = [analysis, spectrograms, general];
+      assert.deepEqual(tabs.filter((item) => item.tabIndex === 0), [tab]);
+      assert.deepEqual(tabs.filter((item) => item.getAttribute("aria-selected") === "true"), [tab]);
+      assert.equal(document.activeElement, tab);
+      const panel = document.getElementById(tab.getAttribute("aria-controls"));
+      assert.equal(panel.getAttribute("role"), "tabpanel");
+      assert.equal(panel.getAttribute("aria-labelledby"), tab.id);
+    };
+    const key = (tab, key, modifiers = {}) =>
+      tab.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...modifiers }));
+    expectSelected(analysis);
+    key(analysis, "ArrowLeft");
+    expectSelected(general);
+    key(general, "ArrowRight");
+    expectSelected(analysis);
+    key(analysis, "ArrowRight");
+    expectSelected(spectrograms);
+    assert.ok(button("Inspector quality"));
+    key(spectrograms, "ArrowRight", { ctrlKey: true });
+    expectSelected(spectrograms);
+    key(spectrograms, "End");
+    expectSelected(general);
+    key(general, "Home");
+    expectSelected(analysis);
+    click(spectrograms);
+    expectSelected(spectrograms);
+  } finally {
+    dispose();
+  }
+});
+
+test("settings and the tag sidebar share their mode without hiding unsaved tags", async () => {
+  const dispose = await appFixture();
+  const openTagSettings = () => {
+    for (const listener of listeners.get("menu://action") ?? []) {
+      listener({ payload: "preferences" });
+    }
+    click(root.querySelector('#preferences-panel-tab-general'));
+    return button("Tag panel opens in");
+  };
+  const closeSettings = () => click(root.querySelector(".preferences-inner .cover-modal-close"));
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector("tr[data-path] .fname"));
+    await tick();
+    const toggle = root.querySelector('input[role="switch"][aria-label="Edit tags"]');
+    assert.equal(toggle.checked, true);
+    const field = root.querySelector(".tag-field input");
+    input(field, "Draft title");
+
+    assert.equal(openTagSettings().disabled, true);
+    closeSettings();
+    assert.equal(field.value, "Draft title");
+    click(button("Reset"));
+
+    click(openTagSettings());
+    await tick();
+    click([...document.querySelectorAll('[role="option"]')].find((item) => item.textContent === "View (read only)"));
+    closeSettings();
+    assert.equal(toggle.checked, false);
+    assert.equal(localStorage.getItem("tagPanelMode"), "view");
+  } finally {
+    dispose();
+  }
 });

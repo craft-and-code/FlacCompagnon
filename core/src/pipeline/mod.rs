@@ -83,6 +83,17 @@ pub fn analyze_file_selected(
     analyze_selected_cancellable(path, opts, selection, &|| false)
 }
 
+/// [`analyze_file_selected`] with the cancellation checkpoints of
+/// [`analyze_file_cancellable`]; the desktop app's "checks to run" choice.
+pub fn analyze_file_selected_cancellable(
+    path: &Path,
+    opts: &ScanOptions,
+    selection: AnalysisSelection,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> FileAnalysis {
+    analyze_selected_cancellable(path, opts, selection, cancelled)
+}
+
 fn analyze_contents(
     path: &Path,
     opts: &ScanOptions,

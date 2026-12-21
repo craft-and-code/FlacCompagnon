@@ -1,0 +1,72 @@
+.preferences-inner.modal-card {
+  width: 720px;
+  height: 680px;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.preferences-layout {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.preferences-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+}
+
+.preferences-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  border-start-start-radius: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.preferences-intro {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.preferences-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 258px), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.preferences-card {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.preferences-card h4 {
+  margin: 0 0 3px;
+  font-size: 13px;
+}
+
+.preferences-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: center;
+  gap: var(--control-gap);
+}
+
+.preferences-choice .choice-select {
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
