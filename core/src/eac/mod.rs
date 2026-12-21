@@ -1,7 +1,8 @@
-//! Read-only EAC evidence and explicit checks of current library audio.
+//! Read-only rip-log evidence (EAC and XLD) and explicit checks of current library audio.
 //! Historical extraction declarations never certify the present file or the log's author.
 mod parse;
 mod verify;
+mod xld;
 pub use parse::{parse, recognizes};
 use serde::{Deserialize, Serialize};
 pub use verify::{verify, Candidate, FileCheck};
@@ -95,11 +96,24 @@ pub struct Session {
     /// Session-level faults and parser limitations.
     pub warnings: Vec<String>,
 }
+/// The program that wrote a log.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ripper {
+    /// Exact Audio Copy.
+    #[default]
+    Eac,
+    /// X Lossless Decoder.
+    Xld,
+}
 /// Bounded parsed evidence retaining the complete decoded original text.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Log {
     /// Schema/parser revision for invalidating derived results.
     pub version: u32,
+    /// Which ripper's grammar was read. Reports from before XLD support omit it.
+    #[serde(default)]
+    pub ripper: Ripper,
     /// Detected text representation.
     pub encoding: String,
     /// Original decoded text for manual inspection.

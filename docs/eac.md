@@ -1,4 +1,4 @@
-# EAC extraction evidence and current files
+# EAC and XLD extraction evidence and current files
 
 `flaccompagnon_core::eac` owns the only EAC parser and current-audio comparison. Hosts admit source paths; historical Windows filenames remain inert matching labels. `parse` recognizes bounded English/French track blocks in UTF-8, BOM-marked UTF-16 and Windows-1252, retaining original text and separate concatenated sessions. Unknown grammar, missing end markers/CRC, duplicate track blocks, explicit read/sync/suspicious positions, aborted extraction and contradictory test/copy passes cannot become an unqualified success. Track-quality percentages are not audio-quality scores.
 
@@ -11,6 +11,10 @@ The parser records original AccurateRip/CTDB declarations, including their versi
 Whole-file MD5, CRC32 and SHA-256 share one cancellable read. SHA-256 reuses the already approved optional `aede-audio/integrity-sha256` implementation; no new product package is introduced. `file_digest` includes tags and artwork; FLAC STREAMINFO MD5 and EAC PCM CRC do not. The first whole-file observation creates a reference candidate. Retain `reference_digest` separately from the actual digest so repeated checks cannot silently adopt a changed file. Metadata-only edits can change file fingerprints while preserving audio checks.
 
 Cancellation, source replacement and edits reject publication. Tests use explicitly fictional English/French legacy/Unicode logs and independently computed zlib CRC vectors plus standard MD5/SHA-256 vectors. These fixtures do not establish universal EAC version/language support, log-signature validation or physical-disc/database verification.
+
+## XLD logs
+
+`parse` also reads X Lossless Decoder logs into the same `Log`, marked `ripper: "xld"` (reports written before this field read as `"eac"`), so `verify` compares current files the same way. XLD's plain "CRC32 hash" covers every sample, zeros included, which is EAC's CRC with null samples, so XLD sessions always use that policy; the "(skip zero)" variant is not used. "CRC32 hash (test run)" is the test pass, the TOC table supplies exact sector intervals, and "->" lines under a track are its historical AccurateRip declarations. A track counts as copied when it has a CRC32 hash, and a session is complete only with "End of status report". Non-zero read errors, skipped or damaged sectors, inconsistencies in error sectors and dropped or duplicated bytes are faults; jitter and retries that XLD reports as "maybe fixed" are not. An XLD signature block is **present but unvalidated**, like the EAC checksum. Tests use a fictional log written in XLD's layout, not a real one; logs from other XLD versions may differ. whipper and CUERipper logs are not read yet.
 
 Discovery can probe the first 4 KiB with `recognizes` before reading a complete log. Recognized malformed journals remain explicit host errors, while large unrelated application logs are ignored. Matching duplicate basenames may use the original immediate disc-folder label as a disambiguator; uncertain matches remain unavailable. Range extractions retain their whole-file fingerprints without claiming per-track PCM coverage.
 
