@@ -6,7 +6,13 @@ FlacCompagnon brings library analysis, listening, tag editing and conversion tog
 
 The **Help** menu opens a window with five topics: getting started, how to review results, what every table column measures, the inspector and spectrogram settings, and the keyboard shortcuts. Each menu item opens its own topic; the list on the left switches between them.
 
-The **Tools** menu contains **Add Missing MD5 Signatures…** and **Check for Updates…**.
+The **Tools** menu holds **Settings…** (⌘, on macOS, Ctrl+, elsewhere) and the two commands that change something outside the list: **Add Missing MD5 Signatures…** and **Check for Updates…** (see below).
+
+Changes in **Settings** apply immediately and are remembered. **Analysis** chooses the checks for the next scan. Use **Authenticity and integrity only** for a quick first pass. The **Checks** column and the advanced analysis report identify skipped checks and checks that gave no result. To complete a report, select the extra checks and add the same files again. Unchanged files are analyzed with the combined selection and the app refreshes the existing rows.
+
+**Spectrograms** controls PNG size and colors, inspector quality and when the preview loads. **Tags and updates** controls whether the tag panel opens in Edit or View and whether the app checks for updates at startup.
+
+The **Help** menu opens a window with five topics: getting started, what each verdict means, what every table column measures, the inspector and spectrogram settings, and the keyboard shortcuts. Each menu item opens its own topic; the list on the left switches between them.
 
 ## Before you start
 

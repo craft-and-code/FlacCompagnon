@@ -19,6 +19,7 @@ export function TagSidebar(props: { app: AppState; onClose: () => void }) {
       <TagPanel
         width={tagsWidth.width()}
         handleRef={props.app.tagPanelRef}
+        tagMode={props.app.tagMode}
         selectedPaths={props.app.selection.selectedPaths}
         tagSets={props.app.selectedTagSets()}
         formats={props.app.selectedFormats()}

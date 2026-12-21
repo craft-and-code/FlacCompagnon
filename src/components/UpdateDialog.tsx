@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { Match, Show, Switch, onCleanup, onMount } from "solid-js";
 import { fmtSize } from "../format";
 import { Modal } from "./Modal";
-import { useUpdateCheck, type UpdateState } from "./useUpdateCheck";
+import type { useUpdateCheck, UpdateState } from "./useUpdateCheck";
 import "./UpdateDialog.css";
 
 const isMac = navigator.userAgent.includes("Mac");
@@ -16,8 +16,7 @@ function installHint() {
 
 /** The Check for Updates window. Like Help, it opens from the menu even while
  * a batch runs, since checking touches no listed file. */
-export function UpdateCenter() {
-  const updates = useUpdateCheck();
+export function UpdateCenter({ updates }: { updates: ReturnType<typeof useUpdateCheck> }) {
   const unlisten = listen<string>("menu://action", (e) => {
     if (e.payload === "check_for_updates") void updates.check();
   });

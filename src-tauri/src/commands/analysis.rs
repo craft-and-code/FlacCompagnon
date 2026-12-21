@@ -13,8 +13,8 @@ use std::{
 };
 
 use flaccompagnon_core::{
-    self as core, album_loudness, analysis::lossy::supports_bandwidth_check, FileAnalysis,
-    FolderReport, ScanOptions,
+    self as core, album_loudness, analysis::lossy::supports_bandwidth_check, AnalysisSelection,
+    FileAnalysis, FolderReport, ScanOptions,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -46,6 +46,9 @@ pub(super) struct ListedEvidence {
     #[serde(default)]
     lossy_bandwidth_checked: bool,
     pub(super) has_album_evidence: bool,
+    /// The checks this row's measurements cover; `None` means all of them.
+    #[serde(default)]
+    analyses_run: Option<Vec<String>>,
 }
 
 impl ListedEvidence {
@@ -67,8 +70,28 @@ impl ListedEvidence {
             })
     }
 
-    fn can_reuse_analysis(&self, path: &Path) -> bool {
-        (self.lossy_bandwidth_checked || !supports_bandwidth_check(self.codec.as_deref()))
+    /// The checks this row was measured with.
+    fn coverage(&self) -> Option<AnalysisSelection> {
+        match &self.analyses_run {
+            None => Some(AnalysisSelection::all()),
+            Some(names) => AnalysisSelection::from_names(names).ok(),
+        }
+    }
+
+    fn rescan_selection(&self, path: &Path, requested: AnalysisSelection) -> AnalysisSelection {
+        match self.coverage() {
+            Some(previous) if self.is_current(path) => requested.union(previous),
+            _ => requested,
+        }
+    }
+
+    fn can_reuse_analysis(&self, path: &Path, selection: AnalysisSelection) -> bool {
+        (self.lossy_bandwidth_checked
+            || !supports_bandwidth_check(self.codec.as_deref())
+            || !selection.enabled(core::AnalysisKind::Spectrum))
+            && self
+                .coverage()
+                .is_some_and(|coverage| coverage.covers(selection))
             && self.is_current(path)
     }
 }
@@ -86,6 +109,7 @@ fn analysis_paths(
     targets: &[String],
     listed: &HashMap<PathBuf, ListedEvidence>,
     recursive: bool,
+    selection: AnalysisSelection,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(Vec<PathBuf>, usize), String> {
     let Some(paths) = core::gather_targets_cancellable(targets, recursive, cancelled) else {
@@ -102,7 +126,7 @@ fn analysis_paths(
         }
         if listed
             .get(&path)
-            .is_some_and(|record| record.can_reuse_analysis(&path))
+            .is_some_and(|record| record.can_reuse_analysis(&path, selection))
         {
             skipped += 1;
         } else {
@@ -115,6 +139,7 @@ fn analysis_paths(
 fn analyze_track(
     path: &Path,
     opts: &ScanOptions,
+    selection: AnalysisSelection,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Option<FileAnalysis> {
     if cancelled() {
@@ -123,7 +148,7 @@ fn analyze_track(
     // Some analysis stages can finish after a cancellation request. Keep
     // their result if no stage actually interrupted this track.
     let interrupted = AtomicBool::new(false);
-    let result = core::analyze_file_cancellable(path, opts, &|| {
+    let result = core::analyze_file_selected_cancellable(path, opts, selection, &|| {
         if cancelled() {
             interrupted.store(true, Ordering::Relaxed);
             true
@@ -162,10 +187,16 @@ pub async fn analyze_paths(
     app: AppHandle,
     targets: Vec<String>,
     listed: Vec<ListedTrack>,
+    analyses: Option<Vec<String>>,
 ) -> Result<AnalysisBatch, String> {
     if targets.is_empty() {
         return Err("Nothing to analyze.".to_string());
     }
+    // Settings › Checks to run; `None` runs every check.
+    let selection = match analyses {
+        Some(names) => AnalysisSelection::from_names(names)?,
+        None => AnalysisSelection::all(),
+    };
     let batch = start_batch()?;
     tauri::async_runtime::spawn_blocking(move || {
         let cancelled = || batch.cancelled();
@@ -176,7 +207,8 @@ pub async fn analyze_paths(
         let mut opts = ScanOptions::default();
         let root = display_root(&targets);
         let tracker = Arc::new(Tracker::new(app.clone(), root.clone()));
-        let (paths, skipped) = analysis_paths(&targets, &listed, opts.recursive, &cancelled)?;
+        let (paths, skipped) =
+            analysis_paths(&targets, &listed, opts.recursive, selection, &cancelled)?;
         let total = paths.len();
         tracker.scanned(&paths, skipped, worker_count(total));
         if paths
@@ -203,9 +235,13 @@ pub async fn analyze_paths(
                 |path| {
                     let hook = Arc::clone(&tracker);
                     let at = path.clone();
+                    // A re-measured row keeps the checks it already had.
+                    let wanted = listed
+                        .get(path)
+                        .map_or(selection, |record| record.rescan_selection(path, selection));
                     let result = core::with_stage_hook(
                         move |stage| hook.stage(&at, stage),
-                        || analyze_track(path, &opts, &cancelled),
+                        || analyze_track(path, &opts, wanted, &cancelled),
                     );
                     tracker.finish(path, result.as_ref());
                     result

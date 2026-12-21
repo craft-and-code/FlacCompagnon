@@ -2,6 +2,7 @@ import { batch, createMemo, createSignal } from "solid-js";
 // Manual display order drives exports and stays independent of path sorting.
 import { removeRowsKeepingAlbumEvidence, repointAlbumEvidencePaths } from "../albumEvidence";
 import * as api from "../api";
+import { useAnalysisChecks } from "../preferences/analysisChecks";
 import { baseName } from "../format";
 import type { FolderReport, Progress, ProgressTask, Relocation } from "../types";
 import { filesInDisplayOrder, mergeAnalysisReport } from "./analysisReport";
@@ -23,6 +24,7 @@ const progressVerbs = {
 };
 
 export function useAnalysis(props: UseAnalysisArgs) {
+  const checks = useAnalysisChecks();
   const [report, setReport] = createSignal<FolderReport | null>(null);
   const [targets, setTargets] = createSignal<string[]>([]);
   const [displayOrder, setDisplayOrder] = createSignal<string[]>([]);
@@ -94,7 +96,9 @@ export function useAnalysis(props: UseAnalysisArgs) {
     const previous = report();
     const nextTargets = [...new Set([...targets(), ...paths])];
     try {
-      const result = await api.analyzePaths(paths, previous?.files ?? []);
+      // Re-encoding changes the file's fingerprint. Refresh the full report, including MD5.
+      const analyses = kind === "signature-refresh" ? null : checks.forRequest();
+      const result = await api.analyzePaths(paths, previous?.files ?? [], analyses);
       const { added, refreshed, report: merged } = mergeAnalysisReport(previous, result);
       batch(() => {
         if (added) setReportPath(null);
@@ -216,6 +220,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     );
   };
   return {
+    checks,
     get report() {
       return report();
     },

@@ -67,6 +67,10 @@ The **MD5** column only appears when the analysis actually includes FLAC files, 
 
 **Tools → Add Missing MD5 Signatures…** re-encodes unsigned native FLAC files losslessly using Aède’s shared FLAC encoder. Each output keeps the original PCM and tags, is verified before it replaces the source, and is analyzed again. Damaged files and files that already carry a signature are skipped. See [FLAC MD5](docs/flac-md5.md#adding-a-missing-signature).
 
+### Settings
+
+**Tools → Settings…** (⌘, / Ctrl+,) gathers the app's choices in one window: the **checks the next analysis runs** (all by default; for example only authenticity and integrity, to scan a large library faster), the spectrogram PNG size and colours, the inspector's quality and loading, the tag panel's View or Edit mode and the update check at startup. Changes apply at once and are remembered. Enable the **Checks** column from the table header to see checks without results. To complete an analysis, enable the extra checks and add the same files again. The app preserves the previous selection of checks for unchanged files and refreshes the existing rows.
+
 ### 4. Spectrogram generation
 
 Click **Generate spectrograms** to render a lossless PNG per track entirely in Rust. **Spectrograms → Size** offers a **1200 × 627** standard plot (default) or **1800 × 940**; margins hold the time/frequency axes, level color bar, title/artist, audio properties and FlacCompagnon signature. **Spectrograms → Color** chooses **Green** (shared with Aède), **Blue**, **Amber** or **Violet**, remembered across restarts. Images are written atomically in `spectrograms/` beside the audio. The reusable `flaccompagnon-spectrogram` crate owns computation and rendering; there is no Python, system-font or FFmpeg renderer. Admitted DSF/DFF, DST and SACD ISO programmes use the shared native wideband decoder. Optional FFmpeg remains only for existing out-of-profile uncompressed DSD. See the [spectrogram guide](docs/spectrograms.md) and [reusable crate API](spectrogram/README.md).

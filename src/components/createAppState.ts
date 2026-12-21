@@ -21,6 +21,7 @@ import { useRenameFile } from "./useRenameFile";
 import { useRenumberTracks } from "./useRenumberTracks";
 import { useSpectrogramSettings } from "./useSpectrogramSettings";
 import type { TableScrollHandle } from "./useTableWindow";
+import { useTagPanelMode } from "./useTagPanelMode";
 import { useToast } from "./useToast";
 export function createAppState() {
   const toastState = useToast();
@@ -61,6 +62,7 @@ export function createAppState() {
   // Track the row currently being renamed inline.
   const [editingPath, setEditingPath] = createSignal<string | null>(null);
   const spectrogram = useSpectrogramSettings();
+  const tagMode = useTagPanelMode();
   const {
     pendingAction,
     guardTagDraft,
@@ -289,6 +291,7 @@ export function createAppState() {
     presence,
     relocateMissing,
     tagPanelRef,
+    tagMode,
     selectedTagSets,
     selectedFormats,
     drop,

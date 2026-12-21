@@ -11,7 +11,7 @@ export function ChecksCell(props: { file: FileAnalysis }) {
       <td
         class="c-muted has-tip"
         title={checks()
-          .map((check) => check.detail)
+          .map(({ label, detail, kind }) => (kind === "skipped" ? `${label}: ${detail}` : detail))
           .join("\n")}
       >
         {checks()[0]?.label}

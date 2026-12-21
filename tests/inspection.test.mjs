@@ -489,16 +489,22 @@ test("a partial analysis names the checks that gave no result", async () => {
   const t = (english) => english;
   const clean = {
     file_name: "a.flac", format: "FLAC", sample_rate: 44100,
-    detections: { summary: "Clean" }, lattice_score: 0.001, clipping: { clipped: false }, flac_md5: { state: "Match" },
+    detections: { summary: "Clean" }, lattice_score: 0.001, clipping: { clipped: false },
+    flac_md5: { state: "Match" },
   };
   assert.deepEqual(missingChecks(clean, t), []);
   const hiRes = missingChecks({ ...clean, sample_rate: 96000, lattice_score: null }, t);
   assert.equal(hiRes.length, 1);
+  assert.equal(hiRes[0].kind, "unsupported-rate");
   assert.match(hiRes[0].detail, /96 kHz/);
-  assert.match(missingChecks({ ...clean, lattice_score: null }, t)[0].label, /no result/);
-  const selected = missingChecks({ ...clean, analyses_run: ["spectrum"], lattice_score: null, clipping: undefined }, t);
-  assert.ok(selected.some(({ label }) => label === "Authenticity"));
-  assert.ok(selected.some(({ label }) => label === "Clipping / true peak"));
-  assert.ok(!selected.some(({ label }) => label === "Spectrum"));
-  assert.match(missingChecks({ ...clean, clipping: undefined }, t)[0].label, /Clipping/);
+  assert.match(missingChecks({ ...clean, lattice_score: null }, t)[0].detail, /too short/);
+  const selected = missingChecks({
+    ...clean, analyses_run: ["spectrum"], sample_rate: 96000, lattice_score: null, clipping: undefined,
+  }, t);
+  assert.equal(selected.length, 13);
+  assert.ok(selected.some(({ label }) => label === "FLAC MD5 signature"));
+  assert.ok(selected.every(({ kind }) => kind === "skipped"));
+  assert.equal(missingChecks({ ...clean, format: "WAV", analyses_run: ["spectrum"] }, t).length, 12);
+  assert.match(missingChecks({ ...clean, clipping: undefined }, t)[0].detail, /older version/);
+
 });
