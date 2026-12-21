@@ -1,6 +1,7 @@
 import { createEffect, onCleanup } from "solid-js";
 import { getCurrentWindow, ProgressBarStatus, UserAttentionType } from "@tauri-apps/api/window";
-import { badgeWhenDone, bounceWhenDone } from "../preferences/scanAlerts";
+import { sendNotification } from "@tauri-apps/plugin-notification";
+import { badgeWhenDone, bounceWhenDone, notifyWhenDone } from "../preferences/scanAlerts";
 
 export type ScanOutcome = "done" | "cancelled" | "failed";
 
@@ -12,6 +13,7 @@ export function scanAlert(input: {
   review: number;
   bounce: boolean;
   badge: boolean;
+  notify?: boolean;
 }) {
   const quiet = input.focused || input.outcome === "cancelled";
   return {
@@ -19,6 +21,14 @@ export function scanAlert(input: {
     badge:
       !quiet && input.badge && input.outcome === "done" && input.review > 0 ? input.review : null,
     failed: !quiet && input.outcome === "failed",
+    notification:
+      quiet || !input.notify
+        ? null
+        : input.outcome === "failed"
+          ? "The analysis stopped with an error."
+          : input.review === 0
+            ? "No files to review."
+            : `${input.review} ${input.review === 1 ? "file" : "files"} to review.`,
   };
 }
 
@@ -72,7 +82,15 @@ export function useDockStatus(task: {
         review: task.review(),
         bounce: bounceWhenDone(),
         badge: badgeWhenDone(),
+        notify: notifyWhenDone(),
       });
+      if (alert.notification) {
+        try {
+          sendNotification({ title: "FlacCompagnon: analysis finished", body: alert.notification });
+        } catch {
+          /* permission withdrawn in System Settings */
+        }
+      }
       if (alert.bounce)
         quietly(() => getCurrentWindow().requestUserAttention(UserAttentionType.Informational));
       if (alert.badge != null)

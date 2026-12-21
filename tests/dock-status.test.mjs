@@ -2,37 +2,37 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadSolid } from "./solid-build.mjs";
 
-// The real Tauri window module loads fine in Node; only its calls need Tauri.
+// The real Tauri modules load fine in Node; only their calls need Tauri.
 const { scanAlert } = await loadSolid('export {scanAlert} from "./src/components/dockStatus.ts";');
 const base = { outcome: "done", focused: false, review: 3, bounce: true, badge: true };
+const quiet = { bounce: false, badge: null, failed: false, notification: null };
 
 test("a background finish bounces once and shows the files to review", () => {
-  assert.deepEqual(scanAlert(base), { bounce: true, badge: 3, failed: false });
-  assert.deepEqual(scanAlert({ ...base, review: 0 }), { bounce: true, badge: null, failed: false });
+  assert.deepEqual(scanAlert(base), { ...quiet, bounce: true, badge: 3 });
+  assert.deepEqual(scanAlert({ ...base, review: 0 }), { ...quiet, bounce: true });
 });
 
 test("nothing happens in front of the user or after a cancel", () => {
-  assert.deepEqual(scanAlert({ ...base, focused: true }), {
-    bounce: false,
-    badge: null,
-    failed: false,
-  });
-  assert.deepEqual(scanAlert({ ...base, outcome: "cancelled" }), {
-    bounce: false,
-    badge: null,
-    failed: false,
-  });
+  assert.deepEqual(scanAlert({ ...base, focused: true, notify: true }), quiet);
+  assert.deepEqual(scanAlert({ ...base, outcome: "cancelled", notify: true }), quiet);
 });
 
 test("preferences turn each alert off, and a failure keeps its own red state", () => {
-  assert.deepEqual(scanAlert({ ...base, bounce: false, badge: false }), {
-    bounce: false,
-    badge: null,
-    failed: false,
-  });
+  assert.deepEqual(scanAlert({ ...base, bounce: false, badge: false }), quiet);
   assert.deepEqual(scanAlert({ ...base, outcome: "failed" }), {
+    ...quiet,
     bounce: true,
-    badge: null,
     failed: true,
   });
+});
+
+test("the optional notification says how many files need review", () => {
+  const notify = { ...base, bounce: false, badge: false, notify: true };
+  assert.equal(scanAlert(notify).notification, "3 files to review.");
+  assert.equal(scanAlert({ ...notify, review: 1 }).notification, "1 file to review.");
+  assert.equal(scanAlert({ ...notify, review: 0 }).notification, "No files to review.");
+  assert.equal(
+    scanAlert({ ...notify, outcome: "failed" }).notification,
+    "The analysis stopped with an error.",
+  );
 });

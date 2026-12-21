@@ -22,6 +22,12 @@ const apiPermissions = new Map([
   ["@tauri-apps/api/window:UserAttentionType", []],
   ["@tauri-apps/api/webview:getCurrentWebview", []],
   ["@tauri-apps/plugin-dialog:open", ["dialog:allow-open"]],
+  [
+    "@tauri-apps/plugin-notification:isPermissionGranted",
+    ["notification:allow-is-permission-granted"],
+  ],
+  ["@tauri-apps/plugin-notification:requestPermission", ["notification:allow-request-permission"]],
+  ["@tauri-apps/plugin-notification:sendNotification", ["notification:allow-notify"]],
   ["@tauri-apps/plugin-dialog:save", ["dialog:allow-save"]],
 ]);
 const factories = new Map([

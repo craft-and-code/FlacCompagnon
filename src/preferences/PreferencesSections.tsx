@@ -12,7 +12,14 @@ import type { useTagPanelMode } from "../components/useTagPanelMode";
 import type { useUpdateCheck } from "../components/useUpdateCheck";
 import { ALL_CHECKS, type useAnalysisChecks } from "./analysisChecks";
 import { CHECK_GROUPS } from "./checkCatalog";
-import { badgeWhenDone, bounceWhenDone, setBadgeWhenDone, setBounceWhenDone } from "./scanAlerts";
+import {
+  badgeWhenDone,
+  bounceWhenDone,
+  chooseNotifyWhenDone,
+  notifyWhenDone,
+  setBadgeWhenDone,
+  setBounceWhenDone,
+} from "./scanAlerts";
 
 const INTEGRITY_PRESET = ["authenticity", "spectrum", "bit-depth", "flac-md5"];
 
@@ -189,6 +196,17 @@ export function GeneralSection(props: {
           onChange={(ev) => setBadgeWhenDone(ev.currentTarget.checked)}
         >
           Show the number of files to review on the Dock icon
+        </CheckboxRow>
+        <CheckboxRow
+          checked={notifyWhenDone()}
+          onChange={(ev) => {
+            const box = ev.currentTarget;
+            void chooseNotifyWhenDone(box.checked).then((on) => {
+              box.checked = on;
+            });
+          }}
+        >
+          Send a system notification (macOS asks for permission)
         </CheckboxRow>
       </section>
       <section class="preferences-card">

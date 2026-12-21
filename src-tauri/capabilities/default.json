@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Local main-window events, lifecycle, dragging, Dock status and file dialogs only.",
+  "description": "Local main-window events, lifecycle, dragging, Dock status, scan notifications and file dialogs only.",
   "local": true,
   "windows": ["main"],
   "permissions": [
@@ -14,6 +14,9 @@
     "core:window:allow-set-progress-bar",
     "core:window:allow-set-badge-count",
     "core:window:allow-request-user-attention",
+    "notification:allow-is-permission-granted",
+    "notification:allow-request-permission",
+    "notification:allow-notify",
     "dialog:allow-open",
     "dialog:allow-save"
   ]
