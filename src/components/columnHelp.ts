@@ -22,6 +22,7 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   size: "File size on disk in decimal units (1 kB = 1000 bytes); hover for the exact byte count.",
   detections:
     "The three authenticity detections: Upscaling (unused precision), Upsampling (a high rate with limited bandwidth) and Transcoding (a lossy codec’s quantization lattice inside a lossless file). Clean when none fires.",
+  checks: "Analysis checks that were skipped or gave no result. Hover to see the details.",
   cutoff:
     "Highest frequency with appreciable content. A sharp cutoff near 16–20 kHz is typical of lossy sources, but a cutoff alone never names a codec.",
   channels: "Number of audio channels.",

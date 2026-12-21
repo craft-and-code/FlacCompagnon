@@ -1,81 +1,9 @@
 import { createSignal } from "solid-js";
+import { CHECK_GROUPS } from "./checkCatalog";
 // Settings › Analysis: which checks the next analysis runs. The names are
 // the core's measurement names (`core::selection::ANALYSES`), so a row
 // analyzed with fewer checks says which ones it is missing, as the CLI's
 // `--analysis` already does. All checks are on until the user narrows them.
-
-export interface CheckChoice {
-  name: string;
-  label: string;
-  hint: string;
-}
-
-/** Every check, grouped as the Settings window shows them. */
-export const CHECK_GROUPS: { title: string; checks: CheckChoice[] }[] = [
-  {
-    title: "Authenticity",
-    checks: [
-      {
-        name: "authenticity",
-        label: "Upscaling, upsampling, transcoding",
-        hint: "The Detections, Verdict and Est. source columns.",
-      },
-      {
-        name: "spectrum",
-        label: "Spectral cutoff",
-        hint: "The Cutoff column; also needed by the authenticity checks.",
-      },
-      { name: "bit-depth", label: "Real bit depth", hint: "The Real bits column." },
-    ],
-  },
-  {
-    title: "Integrity",
-    checks: [
-      {
-        name: "flac-md5",
-        label: "FLAC MD5 signature",
-        hint: "Decodes every FLAC frame against its stored MD5.",
-      },
-      {
-        name: "fingerprints",
-        label: "File MD5 and CRC32",
-        hint: "Fingerprints of the file's bytes, for checksum lists.",
-      },
-    ],
-  },
-  {
-    title: "Levels",
-    checks: [
-      {
-        name: "loudness",
-        label: "Loudness and true peak",
-        hint: "LUFS, loudness range and true peak.",
-      },
-      { name: "dynamics", label: "Dynamic range", hint: "The DR column." },
-      { name: "clipping", label: "Clipping", hint: "Sample and inter-sample clipping." },
-    ],
-  },
-  {
-    title: "Channels",
-    checks: [
-      {
-        name: "stereo",
-        label: "Stereo and balance",
-        hint: "Fake stereo, mono and channel balance.",
-      },
-      { name: "phase", label: "Phase", hint: "Polarity, band phase and local phase." },
-      { name: "hf-stereo", label: "High-frequency stereo", hint: "Stereo width above 10 kHz." },
-      { name: "dc-offset", label: "DC offset", hint: "A constant offset on either channel." },
-    ],
-  },
-  {
-    title: "Defects",
-    checks: [
-      { name: "clicks", label: "Clicks", hint: "Short impulses that may be audible." },
-      { name: "dropouts", label: "Dropouts", hint: "Short silences inside the music." },
-    ],
-  },
-];
 
 export const ALL_CHECKS = CHECK_GROUPS.flatMap((group) => group.checks.map((c) => c.name));
 const KEY = "analysisChecks";

@@ -64,7 +64,9 @@ Vous pouvez sélectionner des pistes et consulter leurs tags pendant la mesure. 
 
 ### Réglages (Settings)
 
-**Tools → Settings…** (⌘, sous macOS, Ctrl+, ailleurs) réunit les choix de l’application dans une seule fenêtre ; chaque changement s’applique aussitôt et reste mémorisé. **Analysis** choisit les contrôles de la prochaine analyse, groupés en authenticité, intégrité, niveaux, canaux et défauts : moins de contrôles finissent plus vite, par exemple **Authenticity and integrity only** sur une grande bibliothèque. Une colonne dont le contrôle n’a pas été exécuté l’indique dans son info-bulle ; le Verdict reste **OK** avec cette remarque tant que les contrôles d’authenticité et, pour un FLAC, son contrôle MD5 ont été exécutés, et passe à **Doubtful** sinon, et une nouvelle analyse avec plus de contrôles ne mesure que ce qui manque. **Spectrograms** regroupe la taille et les couleurs des PNG ainsi que la qualité et le chargement de l’inspecteur, les mêmes choix que le menu Spectrograms et la barre de l’inspecteur. **Tags and updates** choisit si le volet des tags s’ouvre en Edit ou en View et s’il faut rechercher les mises à jour au démarrage.
+**Tools → Settings…** (⌘, sous macOS, Ctrl+, ailleurs) réunit les réglages de l’application. Les changements s’appliquent aussitôt et sont mémorisés. **Analysis** choisit les contrôles de la prochaine analyse. Utilisez **Authenticity and integrity only** pour une première passe rapide. La colonne **Checks** et le rapport d’analyse avancée indiquent les contrôles ignorés et ceux qui n’ont pas donné de résultat. Pour compléter le rapport, activez les contrôles supplémentaires et ajoutez de nouveau les mêmes fichiers. Pour les fichiers inchangés, l’application combine les deux sélections de contrôles et met à jour les lignes existantes.
+
+**Spectrograms** regroupe la taille et la palette des PNG, la qualité de l’inspecteur et le chargement de l’aperçu. **Tags and updates** permet de choisir le mode Edit ou View du volet des tags et d’activer la recherche de mises à jour au démarrage.
 
 ### Ajouter une signature MD5 FLAC manquante
 

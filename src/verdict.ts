@@ -1,10 +1,5 @@
 import { detectionLabels } from "./format";
-import {
-  latticeRateUncovered,
-  missingChecks,
-  trackNotes,
-  trackWarnings,
-} from "./inspection/coverage";
+import { missingChecks, trackNotes, trackWarnings } from "./inspection/coverage";
 import type { Track } from "./inspection/evidence";
 
 /// One answer per file to "can I trust this file?", ordered from worst to best
@@ -85,20 +80,18 @@ export function verdictOf(f: Track): Verdict {
       : { level: "ok", reason };
   if (d?.lossy) return ok("Lossy file, as its format says.");
   const missing = missingChecks(f, english);
-  // A Hi-Res file whose only gap is the transcoding search's rate tables is
-  // not suspect: nothing ran and found a problem, the check simply has no
-  // answer at that rate. It is OK with that as its note.
-  if (missing.length === 1 && latticeRateUncovered(f))
-    return ok("No authenticity or integrity problem found.", missing[0]);
-  // Settings › Analysis can skip checks on purpose. When the ones this
-  // verdict is made of still ran (authenticity, and the MD5 of a FLAC), the
-  // skipped ones are a note, not a reason to doubt the file.
   const run = f.analyses_run;
   const coversVerdict =
-    run?.includes("authenticity") && (f.format !== "FLAC" || run.includes("flac-md5"));
-  if (coversVerdict && missing.length === 1)
-    return ok("No authenticity or integrity problem found.", missing[0]);
-  if (missing.length) return { level: "doubtful", reason: missing.join(" ") };
+    run?.includes("authenticity") &&
+    (f.format.toUpperCase() !== "FLAC" || run.includes("flac-md5"));
+  const remaining = missing.filter((check) => check.kind !== "skipped");
+  const noResult = remaining.some((check) => check.kind === "unavailable");
+  if (missing.length && !noResult && (coversVerdict || (!run && remaining.length))) {
+    const note = remaining[0]?.detail ?? "Some checks were skipped.";
+    return ok("No authenticity or integrity problem found.", note);
+  }
+  if (missing.length)
+    return { level: "doubtful", reason: remaining[0]?.detail ?? "Some checks were skipped." };
   if (f.badge?.includes("unverified"))
     return { level: "doubtful", reason: "The container could not be analyzed." };
   return ok(VERDICT_MEANINGS.ok + ".");

@@ -1,61 +1,108 @@
 import { analysisWasRun } from "../format";
+import { CHECK_GROUPS } from "../preferences/checkCatalog";
 import { findings, type Finding, type Track } from "./evidence";
 import type { Translator } from "./model";
 
 // Sample rates the codec-lattice search has tables for; see `core/src/transcode/mod.rs`.
 const LATTICE_RATES = [32_000, 44_100, 48_000];
 
-/// True when the transcoding search did not run only because the track's
-/// sample rate has no codec tables (Hi-Res, DSD-converted rates).
-export function latticeRateUncovered(f: Track): boolean {
-  const rate = f.sample_rate;
-  return f.lattice_score == null && f.analyses_run == null && !!rate && !LATTICE_RATES.includes(rate);
-}
+export type MissingCheck = {
+  label: string;
+  detail: string;
+  kind: "skipped" | "unavailable" | "unsupported-rate";
+};
 
-/// Why a track without warnings is still not a complete clean bill of health.
-///
-/// "Partial analysis" otherwise reads like a failure. Most often it is not: a
-/// Hi-Res or DSD file simply has no codec tables to search, so the transcoding
-/// check cannot give an answer either way. Naming the missing check tells the
-/// user what the verdict does and does not cover.
-export function missingChecks(f: Track, t: Translator): string[] {
-  const reasons: string[] = [];
-  if (f.analyses_run != null)
-    reasons.push(
-      t(
-        `This report ran only some checks: ${f.analyses_run.join(", ") || "none"}.`,
-        `Ce rapport ne contient que certains contrôles : ${f.analyses_run.join(", ") || "aucun"}.`,
-      ),
-    );
-  if (f.detections?.summary === "Not analyzed")
-    reasons.push(
-      t(
-        "The authenticity checks (upscaling, upsampling, transcoding) did not run.",
-        "Les contrôles d’authenticité (suréchantillonnage, conversion) n’ont pas été effectués.",
-      ),
-    );
-  if (f.lattice_score == null && f.analyses_run == null) {
-    const rate = f.sample_rate ?? 0;
-    reasons.push(
-      latticeRateUncovered(f)
-        ? t(
-            `The transcoding search covers 32, 44.1 and 48 kHz only, so this ${rate / 1000} kHz file could not be checked for an AAC or MP3 source.`,
-            `La recherche de transcodage couvre seulement 32, 44,1 et 48 kHz : ce fichier à ${rate / 1000} kHz n’a pas pu être vérifié pour une source AAC ou MP3.`,
-          )
-        : t(
-            "The transcoding search did not run, usually because the track is too short or could not be decoded completely.",
-            "La recherche de transcodage n’a pas été effectuée, en général parce que la piste est trop courte ou n’a pas pu être décodée entièrement.",
-          ),
-    );
+const CHECKS = CHECK_GROUPS.flatMap((group) => group.checks);
+
+export function missingChecks(f: Track, t: Translator): MissingCheck[] {
+  if (f.error)
+    return [
+      {
+        label: t("Audio analysis", "Analyse audio"),
+        detail: t("The file could not be analyzed.", "Le fichier n’a pas pu être analysé."),
+        kind: "unavailable",
+      },
+    ];
+
+  const flac = f.format.toUpperCase() === "FLAC";
+  const checks: MissingCheck[] = [];
+  for (const { name, label, labelFr } of CHECKS) {
+    if ((name !== "flac-md5" || flac) && !analysisWasRun(f, name)) {
+      checks.push({
+        label: t(label, labelFr),
+        detail: t("Not selected for this analysis.", "Non sélectionné pour cette analyse."),
+        kind: "skipped",
+      });
+    }
   }
-  if (!f.clipping && f.analyses_run == null)
-    reasons.push(
-      t(
-        "Clipping and true peak were not measured; this report may come from an older version.",
-        "Écrêtage et crête vraie non mesurés ; ce rapport vient peut-être d’une ancienne version.",
+
+  if (analysisWasRun(f, "authenticity") && !f.detections?.lossy) {
+    if (!f.detections || f.detections.summary === "Not analyzed") {
+      checks.push({
+        label: t("Authenticity", "Authenticité"),
+        detail: t(
+          "The authenticity check gave no result.",
+          "Le contrôle d’authenticité n’a donné aucun résultat.",
+        ),
+        kind: "unavailable",
+      });
+    } else if (f.lattice_score == null && !f.detections.transcoding) {
+      const rate = f.sample_rate;
+      checks.push(
+        rate && !LATTICE_RATES.includes(rate)
+          ? {
+              label: t("AAC/MP3 · unsupported rate", "AAC/MP3 · fréquence non prise en charge"),
+              detail: t(
+                `The AAC/MP3 source check only covers 32, 44.1 and 48 kHz. This file is ${rate / 1000} kHz.`,
+                `La recherche de source AAC/MP3 couvre 32, 44,1 et 48 kHz. Ce fichier est à ${rate / 1000} kHz.`,
+              ),
+              kind: "unsupported-rate",
+            }
+          : {
+              label: t("AAC/MP3 · no result", "AAC/MP3 · aucun résultat"),
+              detail: t(
+                "The AAC/MP3 source check gave no result. This can happen when a track is too short or cannot be decoded completely.",
+                "La recherche de source AAC/MP3 n’a donné aucun résultat. La piste peut être trop courte ou impossible à décoder entièrement.",
+              ),
+              kind: "unavailable",
+            },
+      );
+    }
+  }
+
+  if (analysisWasRun(f, "clipping") && !f.clipping)
+    checks.push({
+      label: t("Clipping / true peak", "Écrêtage / crête vraie"),
+      detail: t(
+        "Clipping and true peak were not measured. This report may come from an older version.",
+        "L’écrêtage et la crête vraie n’ont pas été mesurés. Ce rapport vient peut-être d’une ancienne version.",
       ),
-    );
-  return reasons;
+      kind: "unavailable",
+    });
+
+  if (flac && analysisWasRun(f, "flac-md5")) {
+    const md5 = f.flac_md5?.state;
+    if (md5 === "NoSignature") {
+      checks.push({
+        label: t("MD5 · no signature", "MD5 · signature absente"),
+        detail: t(
+          "The FLAC file contains no reference MD5 signature.",
+          "Le fichier FLAC ne contient aucune signature MD5 de référence.",
+        ),
+        kind: "unavailable",
+      });
+    } else if (!md5 || md5 === "Present" || md5 === "Error") {
+      checks.push({
+        label: t("MD5 · unverified", "MD5 · non vérifié"),
+        detail: t(
+          "The report contains no MD5 comparison result.",
+          "Le rapport ne fournit aucun résultat de comparaison MD5.",
+        ),
+        kind: "unavailable",
+      });
+    }
+  }
+  return checks;
 }
 
 /// What the inspector headlines as "Check this track", in one place so the

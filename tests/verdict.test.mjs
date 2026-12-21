@@ -25,7 +25,7 @@ test("the verdict column folds detections into one level per file", () => {
   // A Hi-Res rate the transcoding tables do not cover is a note, not a doubt.
   const hires = verdictOf({ ...clean, sample_rate: 96000, lattice_score: null });
   assert.equal(hires.level, "notice");
-  assert.match(hires.reason, /32, 44.1 and 48 kHz only/);
+  assert.match(hires.reason, /only covers 32, 44.1 and 48 kHz/);
   // At a covered rate the same gap still means the search failed to run.
   assert.equal(verdictOf({ ...clean, lattice_score: null }).level, "doubtful");
   const mp3 = { ...clean, format: "MP3", detections: { ...clean.detections, lossy: true, summary: "Clean" }, lattice_score: null };
@@ -81,7 +81,7 @@ test("checks skipped in Settings are a note only while the verdict's own checks 
   const partial = { ...clean, clipping: null, analyses_run: ["authenticity", "spectrum", "bit-depth", "flac-md5"] };
   const verdict = verdictOf(partial);
   assert.equal(verdict.level, "notice");
-  assert.match(verdict.reason, /ran only some checks/);
+  assert.match(verdict.reason, /Some checks were skipped/);
   // Without the MD5 check a FLAC's integrity is unknown, and without the
   // authenticity checks nothing is known: both stay Doubtful.
   assert.equal(verdictOf({ ...partial, analyses_run: ["authenticity", "spectrum"] }).level, "doubtful");

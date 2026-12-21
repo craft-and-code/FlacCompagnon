@@ -33,6 +33,7 @@ import {
   parentDir,
 } from "../format";
 import type { FileAnalysis, TagSet } from "../types";
+import { ChecksCell } from "./ChecksCell";
 import { DcOffsetCell } from "./DcOffsetCell";
 import { DiscontinuityCell } from "./DiscontinuityCell";
 import { HighFrequencyStereoCell } from "./HighFrequencyStereoCell";
@@ -66,6 +67,7 @@ export type ColumnKey =
   | "modified"
   | "size"
   | "detections"
+  | "checks"
   | "cutoff"
   | "channels"
   | "stereo"
@@ -229,6 +231,13 @@ const columns: ColumnDef[] = [
     sort: "detections",
     defaultVisible: true,
     render: (f) => <DetectionsCell file={f} />,
+  },
+  {
+    key: "checks",
+    label: "Checks",
+    defaultVisible: false,
+    initialAfter: "detections",
+    render: (file) => <ChecksCell file={file} />,
   },
   {
     key: "cutoff",

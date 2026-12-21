@@ -1,55 +1,72 @@
-/* The Settings window reuses the Help window's two-pane layout; these are
-   only its controls. */
-.pref-intro {
-  margin: 0 0 12px;
-  color: var(--muted);
+.preferences-inner.modal-card {
+  width: 720px;
+  height: 680px;
+  min-height: 0;
+  align-items: stretch;
 }
-.pref-presets {
+
+.preferences-layout {
   display: flex;
-  gap: 14px;
-  margin-bottom: 10px;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
-.pref-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  font-size: 12.5px;
-  cursor: pointer;
+
+.preferences-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
 }
-.pref-link:disabled {
+
+.preferences-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  border-start-start-radius: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.preferences-intro {
+  margin: 0;
   color: var(--muted);
-  cursor: default;
+  line-height: 1.4;
 }
-.pref-group,
-.pref-choice {
-  margin: 0 0 14px;
-  padding: 0;
-  border: 0;
-}
-.pref-group legend,
-.pref-choice legend {
-  margin-bottom: 6px;
-  padding: 0;
-  font-weight: 600;
-}
-.pref-check {
+
+.preferences-cards {
   display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 8px;
-  padding: 3px 0;
-  cursor: pointer;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 258px), 1fr));
+  align-items: start;
+  gap: 12px;
 }
-.pref-check small {
-  grid-column: 2;
-  color: var(--muted);
-  font-size: 11.5px;
+
+.preferences-card {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
-.pref-choice label {
-  display: flex;
+
+.preferences-card h4 {
+  margin: 0 0 3px;
+  font-size: 13px;
+}
+
+.preferences-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   align-items: center;
-  gap: 8px;
-  padding: 2px 0;
+  gap: var(--control-gap);
+}
+
+.preferences-choice .choice-select {
+  border-radius: var(--radius-md);
   cursor: pointer;
 }

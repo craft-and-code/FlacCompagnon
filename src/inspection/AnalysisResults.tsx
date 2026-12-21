@@ -1,4 +1,4 @@
-import { For, Show, type JSX } from "solid-js";
+import { For, Show, createMemo, type JSX } from "solid-js";
 import { ChevronRight, CircleCheck, TriangleAlert, CircleHelp } from "lucide-solid";
 import { analysisWasRun } from "../format";
 import type { TagSet } from "../types";
@@ -72,6 +72,7 @@ export function AnalysisResults(props: {
   children?: JSX.Element;
 }) {
   const t = useLanguage();
+  const checks = createMemo(() => (props.track.error ? [] : missingChecks(props.track, t)));
   return (
     <section class="inspect-results">
       <Verdict track={props.track} />
@@ -79,6 +80,21 @@ export function AnalysisResults(props: {
         <SourceQuality track={props.track} tags={props.tags} />
       </Show>
       <AnalysisMetrics track={props.track} />
+      <Show when={checks().length}>
+        <section class="inspect-checks">
+          <h4>{t("Checks without results", "Contrôles sans résultat")}</h4>
+          <dl>
+            <For each={checks()}>
+              {(check) => (
+                <div>
+                  <dt>{check.label}</dt>
+                  <dd>{check.detail}</dd>
+                </div>
+              )}
+            </For>
+          </dl>
+        </section>
+      </Show>
       <details class="inspect-report">
         <summary>
           <ChevronRight
@@ -141,10 +157,7 @@ export function Verdict(props: { track: Track }) {
           {f.error ||
             warnings.join(" · ") ||
             (incomplete
-              ? t(
-                  "No problem found, but not every check gave a result:",
-                  "Aucun problème trouvé, mais tous les contrôles n’ont pas donné de résultat :",
-                )
+              ? t("Some checks gave no result.", "Certains contrôles n’ont pas donné de résultat.")
               : notes.length
                 ? t(
                     `Worth a look, but no sign of a fake or damaged file: ${notes.join(" · ")}.`,
@@ -155,11 +168,6 @@ export function Verdict(props: { track: Track }) {
                     "Aucune conversion suspecte ni saturation signalée.",
                   ))}
         </p>
-        <Show when={!f.error && !warnings.length && missing.length}>
-          <ul class="inspect-verdict-missing">
-            <For each={missing}>{(reason) => <li>{reason}</li>}</For>
-          </ul>
-        </Show>
         <Show when={f.flac_md5?.state === "Match"}>
           <small>
             {t("FLAC checksum matched in the report.", "Signature FLAC conforme dans le rapport.")}

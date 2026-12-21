@@ -66,11 +66,29 @@
   border-bottom: 1px solid var(--border);
   padding-bottom: 12px;
 }
-.inspect-verdict-missing {
-  margin: 4px 0 0;
-  padding-left: 18px;
+.inspect-checks {
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.inspect-checks h4,
+.inspect-checks dl,
+.inspect-checks dd {
+  margin: 0;
+}
+.inspect-checks dl {
+  display: grid;
+  gap: 7px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.inspect-checks dt {
+  font-weight: 600;
+}
+.inspect-checks dd {
   color: var(--muted);
-  font-size: 12px;
 }
 /* The table's verdict word, so the inspector and the Verdict column never
    read differently for the same file. */

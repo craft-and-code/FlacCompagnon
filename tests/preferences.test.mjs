@@ -3,7 +3,7 @@ import test from "node:test";
 import { loadSolid } from "./solid-build.mjs";
 
 const { ALL_CHECKS, CHECK_GROUPS, analysisChecks, analysesToRun, setAnalysisChecks } =
-  await loadSolid('export * from "./src/preferences/analysisChecks";');
+  await loadSolid('export * from "./src/preferences/analysisChecks"; export { CHECK_GROUPS } from "./src/preferences/checkCatalog";');
 const { ANALYSIS_NAMES } = await loadSolid(
   `import fs from "node:fs";
    const source = fs.readFileSync("core/src/selection/mod.rs", "utf8");

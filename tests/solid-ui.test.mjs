@@ -13,6 +13,7 @@ for (const key of [
   "window",
   "document",
   "HTMLElement",
+  "HTMLHeadElement",
   "Element",
   "Node",
   "MouseEvent",
@@ -3055,4 +3056,142 @@ test("keyboard and background media commands share playback while editors keep t
     await tick();
   }
   assert.equal((listeners.get("media://action") ?? new Set()).size, 0);
+});
+
+test("desktop settings switch from a partial report to full checks without duplicating a track", async () => {
+  const dispose = await inspectionFixture();
+  const openSettings = () => {
+    for (const listener of listeners.get("menu://action") ?? []) {
+      listener({ payload: "preferences" });
+    }
+  };
+  const lastScan = () => calls.filter(([name]) => name === "analyze_paths").at(-1)?.[1];
+  const selected = ["authenticity", "spectrum", "bit-depth", "flac-md5"];
+  const full = { ...files[0], lattice_score: 0.001, integrated_lufs: -14 };
+  const partial = { ...full, clipping: null, integrated_lufs: null, analyses_run: selected };
+  const setResult = (track) => {
+    analysisResult = {
+      report: { root: "/fixture", files: [track], has_flac: true },
+      skipped: 0,
+      cancelled: false,
+      album_updates: {},
+    };
+  };
+  const checksColumn = () => root.querySelector('th[data-col-key="checks"]');
+  const checkDetails = () => root.querySelector(".inspect-checks");
+  try {
+    openSettings();
+    click(button("Authenticity and integrity only"));
+    assert.equal(button("Authenticity and integrity only").disabled, true);
+    click(root.querySelector(".preferences-inner .cover-modal-close"));
+    setResult(partial);
+    await drop([full.path]);
+    assert.deepEqual(lastScan().analyses, selected);
+    assert.equal(checksColumn(), null, "Checks is hidden by default");
+
+    root.querySelector("thead").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+    const checksLabel = [...root.querySelectorAll(".column-menu label")].find(
+      (label) => label.textContent.trim() === "Checks",
+    );
+    assert.ok(checksLabel);
+    checksLabel.querySelector("input").dispatchEvent(new InputEvent("input", { bubbles: true }));
+    click(root.querySelector(".column-menu-backdrop"));
+    assert.ok(checksColumn(), "the context menu shows Checks");
+    assert.match(
+      root.querySelector('td[title*="Loudness: Not selected"]').title,
+      /Clipping and true peak: Not selected/,
+    );
+
+    click(button("Full analysis"));
+    await tick();
+    assert.match(checkDetails().textContent, /Checks without results.*Loudness/s);
+    click(button("Back to table"));
+
+    openSettings();
+    click(button("All checks"));
+    click(root.querySelector(".preferences-inner .cover-modal-close"));
+    setResult(full);
+    await drop([full.path]);
+    assert.equal(lastScan().analyses, null);
+    assert.deepEqual(lastScan().listed[0].analyses_run, selected);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 1);
+    assert.equal(root.querySelector('td[title*="Loudness: Not selected"]'), null);
+    click(button("Full analysis"));
+    await tick();
+    assert.equal(checkDetails(), null);
+    assert.match(root.querySelector(".inspect-metrics").textContent, /-14.0 LUFS/);
+  } finally {
+    dispose();
+  }
+});
+
+test("Escape dismisses the shared settings choice before closing the settings window", async () => {
+  const dispose = await appFixture();
+  try {
+    for (const listener of listeners.get("menu://action") ?? []) {
+      listener({ payload: "preferences" });
+    }
+    const settings = () => root.querySelector(".preferences-inner");
+    click([...settings().querySelectorAll('[role="tab"]')].find((tab) => tab.textContent.trim() === "Spectrograms"));
+    const trigger = settings().querySelector('[role="combobox"][aria-label="Inspector quality"]');
+    click(trigger);
+    await tick();
+    assert.equal(trigger.getAttribute("aria-expanded"), "true");
+    const escape = () => trigger.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "Escape", bubbles: true, cancelable: true,
+    }));
+    escape();
+    assert.equal(trigger.getAttribute("aria-expanded"), "false");
+    assert.ok(settings());
+    click(trigger);
+    await tick();
+    click([...document.querySelectorAll('[role="option"]')].find((option) => option.textContent.includes("Fast")));
+    assert.match(trigger.textContent, /Fast/);
+    escape();
+    assert.equal(settings(), null);
+  } finally {
+    dispose();
+  }
+});
+
+test("settings tabs move selection and focus together with the keyboard", async () => {
+  const dispose = await appFixture();
+  try {
+    for (const listener of listeners.get("menu://action") ?? []) {
+      listener({ payload: "preferences" });
+    }
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const list = root.querySelector('[role="tablist"][aria-label="Settings sections"]');
+    assert.ok(list);
+    const [analysis, spectrograms, general] = list.querySelectorAll('[role="tab"]');
+    const expectSelected = (tab) => {
+      const tabs = [analysis, spectrograms, general];
+      assert.deepEqual(tabs.filter((item) => item.tabIndex === 0), [tab]);
+      assert.deepEqual(tabs.filter((item) => item.getAttribute("aria-selected") === "true"), [tab]);
+      assert.equal(document.activeElement, tab);
+      const panel = document.getElementById(tab.getAttribute("aria-controls"));
+      assert.equal(panel.getAttribute("role"), "tabpanel");
+      assert.equal(panel.getAttribute("aria-labelledby"), tab.id);
+    };
+    const key = (tab, key, modifiers = {}) =>
+      tab.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...modifiers }));
+    expectSelected(analysis);
+    key(analysis, "ArrowLeft");
+    expectSelected(general);
+    key(general, "ArrowRight");
+    expectSelected(analysis);
+    key(analysis, "ArrowRight");
+    expectSelected(spectrograms);
+    assert.ok(button("Inspector quality"));
+    key(spectrograms, "ArrowRight", { ctrlKey: true });
+    expectSelected(spectrograms);
+    key(spectrograms, "End");
+    expectSelected(general);
+    key(general, "Home");
+    expectSelected(analysis);
+    click(spectrograms);
+    expectSelected(spectrograms);
+  } finally {
+    dispose();
+  }
 });

@@ -69,7 +69,7 @@ The **MD5** column only appears when the analysis actually includes FLAC files, 
 
 ### Settings
 
-**Tools → Settings…** (⌘, / Ctrl+,) gathers the app's choices in one window: the **checks the next analysis runs** (all by default; for example only authenticity and integrity, to scan a large library faster), the spectrogram PNG size and colours, the inspector's quality and loading, the tag panel's View or Edit mode and the update check at startup. Changes apply at once and are remembered. Rows analyzed with fewer checks name the missing ones in their tooltips; analyzing them again with more checks measures only what they lack.
+**Tools → Settings…** (⌘, / Ctrl+,) gathers the app's choices in one window: the **checks the next analysis runs** (all by default; for example only authenticity and integrity, to scan a large library faster), the spectrogram PNG size and colours, the inspector's quality and loading, the tag panel's View or Edit mode and the update check at startup. Changes apply at once and are remembered. Enable the **Checks** column from the table header to see checks without results. To complete an analysis, enable the extra checks and add the same files again. The app preserves the previous selection of checks for unchanged files and refreshes the existing rows.
 
 ### 4. Spectrogram generation
 

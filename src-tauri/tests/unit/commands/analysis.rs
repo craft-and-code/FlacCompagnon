@@ -233,6 +233,59 @@ fn a_row_measured_with_fewer_checks_is_reused_only_for_checks_it_covers() {
         (vec![track.clone()], 0)
     );
     let record = &listed[&track];
-    assert!(record.coverage().union(md5_only).covers(md5_only));
-    assert!(!record.coverage().covers(AnalysisSelection::all()));
+    assert!(record.coverage().unwrap().union(md5_only).covers(md5_only));
+    assert!(!record.coverage().unwrap().covers(AnalysisSelection::all()));
+}
+
+#[test]
+fn an_unknown_check_does_not_make_an_imported_report_complete() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.flac");
+    std::fs::write(&track, []).unwrap();
+    let targets = [track.to_str().unwrap().to_string()];
+    let mut row = evidence(&track, false);
+    row.analyses_run = Some(vec!["unknown-check".into()]);
+    let listed = HashMap::from([(track.clone(), row)]);
+
+    assert_eq!(
+        analysis_paths(&targets, &listed, true, AnalysisSelection::all(), &|| false).unwrap(),
+        (vec![track], 0)
+    );
+}
+
+#[test]
+fn reanalyzing_real_audio_adds_loudness_and_keeps_the_previous_fingerprint() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.mp3");
+    let reference = include_bytes!("../../../../core/tests/fixtures/lossy-bandwidth/full-320.mp3");
+    std::fs::write(&track, reference).unwrap();
+    let opts = ScanOptions::default();
+    let fingerprints = AnalysisSelection::from_names(["fingerprints"]).unwrap();
+    let loudness = AnalysisSelection::from_names(["loudness"]).unwrap();
+    let previous = analyze_track(&track, &opts, fingerprints, &|| false).unwrap();
+    assert!(previous.error.is_none());
+    assert!(previous.integrated_lufs.is_none());
+    assert!(previous.file_crc32.is_some());
+
+    let mut row = evidence(&track, false);
+    row.format.clone_from(&previous.format);
+    row.codec.clone_from(&previous.codec);
+    row.channels = previous.channels;
+    row.declared_bits = previous.declared_bits;
+    row.decoder_provenance
+        .clone_from(&previous.decoder_provenance);
+    row.analyses_run.clone_from(&previous.analyses_run);
+    assert!(!row.can_reuse_analysis(&track, loudness));
+    let selection = row.rescan_selection(&track, loudness);
+    let complete = analyze_track(&track, &opts, selection, &|| false).unwrap();
+    assert!(complete.error.is_none());
+    assert!(complete.integrated_lufs.is_some());
+    assert_eq!(complete.file_crc32, previous.file_crc32);
+    assert_eq!(
+        complete.analyses_run.unwrap(),
+        fingerprints.union(loudness).names()
+    );
+
+    row.analyses_run = Some(selection.names());
+    assert!(row.can_reuse_analysis(&track, loudness));
 }

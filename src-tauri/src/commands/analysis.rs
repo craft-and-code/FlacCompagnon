@@ -71,19 +71,27 @@ impl ListedEvidence {
     }
 
     /// The checks this row was measured with.
-    fn coverage(&self) -> AnalysisSelection {
-        self.analyses_run
-            .as_ref()
-            .map_or(AnalysisSelection::all(), |names| {
-                AnalysisSelection::from_names(names).unwrap_or(AnalysisSelection::all())
-            })
+    fn coverage(&self) -> Option<AnalysisSelection> {
+        match &self.analyses_run {
+            None => Some(AnalysisSelection::all()),
+            Some(names) => AnalysisSelection::from_names(names).ok(),
+        }
+    }
+
+    fn rescan_selection(&self, path: &Path, requested: AnalysisSelection) -> AnalysisSelection {
+        match self.coverage() {
+            Some(previous) if self.is_current(path) => requested.union(previous),
+            _ => requested,
+        }
     }
 
     fn can_reuse_analysis(&self, path: &Path, selection: AnalysisSelection) -> bool {
         (self.lossy_bandwidth_checked
             || !supports_bandwidth_check(self.codec.as_deref())
             || !selection.enabled(core::AnalysisKind::Spectrum))
-            && self.coverage().covers(selection)
+            && self
+                .coverage()
+                .is_some_and(|coverage| coverage.covers(selection))
             && self.is_current(path)
     }
 }
@@ -230,8 +238,7 @@ pub async fn analyze_paths(
                     // A re-measured row keeps the checks it already had.
                     let wanted = listed
                         .get(path)
-                        .filter(|record| record.is_current(path))
-                        .map_or(selection, |record| selection.union(record.coverage()));
+                        .map_or(selection, |record| record.rescan_selection(path, selection));
                     let result = core::with_stage_hook(
                         move |stage| hook.stage(&at, stage),
                         || analyze_track(path, &opts, wanted, &cancelled),
