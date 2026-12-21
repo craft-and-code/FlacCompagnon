@@ -21,7 +21,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     entries: [
       {
         term: "Analyze",
-        text: "Drop a folder or audio files on the window, or click the empty area to pick a folder. The analysis screen shows progress, stages and findings as files finish; the table replaces it at the end.",
+        text: "Drop a folder or audio files on the window, or click the empty area to pick a folder. The analysis screen shows progress, stages and findings as files finish; the table replaces it at the end. Drop an audio file on Preview one file or click the block to choose it. Spectrograms → Open File Spectrogram… also works from the results table. The viewer shows one file’s Fast spectrogram without analyzing it or adding it to the list, with a kHz scale and optional guides at 16, 20 and 22 kHz.",
       },
       {
         term: "Read the results",

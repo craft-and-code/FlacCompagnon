@@ -1,26 +1,22 @@
-import { For, Show } from "solid-js";
-import { hz, position, type Band } from "./geometry";
+import { For } from "solid-js";
+import type { FrequencyMark } from "./frequencyGuideMarks";
 import "./FrequencyGuides.css";
 
-// Match the rounded frequency landmarks in the one-file spectrogram (#28).
-const frequencies = [16_000, 20_000, 22_000];
-
-export function FrequencyGuides(props: { band: Band; log: boolean }) {
+export function FrequencyGuides(props: { marks: readonly FrequencyMark[]; edgeLabels?: boolean }) {
   return (
-    <div class="frequency-guides" aria-hidden="true">
-      <For each={frequencies}>
-        {(frequency, index) => (
-          <Show when={frequency > props.band.low && frequency < props.band.high}>
-            <div
-              class="frequency-guide"
-              style={{
-                "--guide-top": `${100 * position(frequency, props.band, props.log)}%`,
-                "--guide-index": index(),
-              }}
-            >
-              <span>{hz(frequency)}</span>
-            </div>
-          </Show>
+    <div
+      class="frequency-guides"
+      classList={{ "frequency-guides-edge": props.edgeLabels }}
+      aria-hidden="true"
+    >
+      <For each={props.marks}>
+        {(mark, index) => (
+          <div
+            class="frequency-guide"
+            style={{ "--guide-top": `${100 * mark.top}%`, "--guide-index": index() }}
+          >
+            <span>{mark.label}</span>
+          </div>
         )}
       </For>
     </div>

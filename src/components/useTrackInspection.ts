@@ -78,7 +78,9 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
 
   const source = createMemo(() => {
     const current = path();
-    if (app.appBusy()) return;
+    // Rust keeps one active inspection session. Reopen this track after the
+    // one-file viewer closes so neither view uses a retired session.
+    if (app.appBusy() || app.oneFile.view()) return;
     const file = current ? app.displayedFiles().find((f) => f.path === current) : preview();
     if (!file || file.error || app.presence.missing.has(file.path)) return;
     return file;

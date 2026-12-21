@@ -19,3 +19,16 @@
   color: var(--text);
   line-height: 1.2;
 }
+.frequency-guides-edge .frequency-guide::before {
+  border-color: color-mix(in srgb, var(--text) 60%, transparent);
+  filter: none;
+}
+.frequency-guides-edge .frequency-guide span {
+  left: 8px;
+  top: auto;
+  bottom: calc(100% - var(--guide-top) + 2px);
+  padding-inline: 5px;
+  background: color-mix(in srgb, var(--background) 75%, transparent);
+  font-size: 10.5px;
+  line-height: normal;
+}

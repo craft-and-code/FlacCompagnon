@@ -7,6 +7,7 @@ import { canvasFrame, drawEvents, drawMean, drawSpectrum, drawWave, timeTicks } 
 import { LoudnessPlot, type LoudnessLoader } from "./LoudnessPlot";
 import { Playhead } from "./Playhead";
 import { FrequencyGuides } from "./FrequencyGuides";
+import { guideMarks } from "./frequencyGuideMarks";
 import { useLanguage } from "./translation";
 import { usePlotWidth } from "./usePlotWidth";
 import "./SignalPlot.css";
@@ -224,7 +225,7 @@ export function SignalPlot(props: {
             onLostPointerCapture={cancel}
           />
           <Show when={spec() && props.image && props.showGuides}>
-            <FrequencyGuides band={props.view.band} log={opts().log} />
+            <FrequencyGuides marks={guideMarks(props.view.band, opts().log)} />
           </Show>
           <Show when={!(spec() ? props.image : props.waves)}>
             <span class="inspect-wait">

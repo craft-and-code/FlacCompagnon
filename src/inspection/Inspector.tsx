@@ -140,7 +140,7 @@ export function Inspector(props: {
     }
   }
   const spec = () => options().graph === "spectrum";
-  const [showGuides, toggleGuides] = useSpectrogramGuides();
+  const [showGuides, toggleGuides] = useSpectrogramGuides("inspector");
   const [raw, setRaw] = createSignal(false);
   const fullscreen = () => (spec() && signal.image() ? () => setRaw(true) : undefined);
   useRawShortcut(() => fullscreen()?.());

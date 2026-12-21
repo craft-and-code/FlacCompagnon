@@ -11,6 +11,7 @@ import type { createAppState } from "./createAppState";
 import { ConvertSidebar, TagSidebar } from "./AppSidebars";
 import { DeferredPanel } from "./DeferredPanel";
 import { Dropzone } from "./Dropzone";
+import { OneFileSpectrogram } from "../oneFile/OneFileSpectrogram";
 import { Footer } from "./Footer";
 import { AnalysisProgress } from "./AnalysisProgress";
 import { DropGuard } from "./Progress";
@@ -79,10 +80,18 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
             </p>
           )}
           {!props.app.hasResults() && !props.app.analysis.busy && (
-            <Dropzone
-              dragOver={props.app.drop.overList}
-              onPick={() => void props.app.pickFolder()}
-            />
+            <div class="start-dropzones">
+              <Dropzone
+                kind="list"
+                dragOver={props.app.drop.overList}
+                onPick={() => void props.app.pickFolder()}
+              />
+              <Dropzone
+                kind="preview"
+                dragOver={props.app.drop.overPreview}
+                onPick={props.app.menuActions().openFileSpectrogram}
+              />
+            </div>
           )}
 
           {props.app.hasResults() &&
@@ -250,6 +259,11 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
           />
         )}
       </Show>
+      <OneFileSpectrogram
+        oneFile={props.app.oneFile}
+        analyzingDisabled={props.app.appBusy()}
+        onAnalyze={(path) => void props.app.analysis.analyze([path])}
+      />
 
       {props.app.toastState.toast && (
         <div class={`toast ${props.app.toastState.toast.kind}`}>

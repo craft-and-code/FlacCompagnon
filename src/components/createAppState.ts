@@ -1,4 +1,5 @@
 import { batch, createMemo, createSignal } from "solid-js";
+import { useOneFileSpectrogram } from "../oneFile/useOneFileSpectrogram";
 import type { PlaylistFormat } from "../types";
 import { createConversionSession } from "./createConversionSession";
 import { createPlaybackSession } from "./createPlaybackSession";
@@ -62,6 +63,7 @@ export function createAppState() {
   // Track the row currently being renamed inline.
   const [editingPath, setEditingPath] = createSignal<string | null>(null);
   const spectrogram = useSpectrogramSettings();
+  const oneFile = useOneFileSpectrogram();
   const tagMode = useTagPanelMode();
   const {
     pendingAction,
@@ -198,6 +200,7 @@ export function createAppState() {
     get onAnalyze() {
       return analysis.analyze;
     },
+    onPreviewFile: (path) => void oneFile.show(path),
     onLoadReport: loadReport,
     get onImportForConvert() {
       return convert.addTargets;
@@ -229,6 +232,7 @@ export function createAppState() {
     exportCsv: () => void exports.exportReport("csv"),
     exportJson: () => void exports.exportReport("json"),
     openReport: () => void pickReport(),
+    openFileSpectrogram: () => void oneFile.pick(),
     measureAlbumLoudness: () => void analysis.measureAlbumLoudness(selection.selectedPaths),
     addMissingMd5: () => analysis.md5Signing.open(selection.selectedPaths),
     reset,
@@ -286,6 +290,7 @@ export function createAppState() {
     exports,
     setPlaylistModalOpen,
     spectrogram,
+    oneFile,
     menuActions,
     convert,
     presence,

@@ -7,6 +7,8 @@ use std::sync::{
 use tauri::menu::{CheckMenuItem, Submenu, SubmenuBuilder};
 use tauri::{Listener, Wry};
 
+const OPEN_FILE: &str = "open_file_spectrogram";
+
 const SIZES: &[(&str, &str, &str)] = &[
     ("spectrogram_size_small", "half", "Standard (1200 × 627)"),
     ("spectrogram_size_full", "full", "Large (1800 × 940)"),
@@ -54,21 +56,24 @@ const LOADS: &[(&str, &str, &str)] = &[
 ];
 
 pub(super) fn is_action(id: &str) -> bool {
-    SIZES
-        .iter()
-        .chain(COLORS)
-        .chain(SPEEDS)
-        .chain(LOADS)
-        .any(|choice| choice.0 == id)
+    id == OPEN_FILE
+        || SIZES
+            .iter()
+            .chain(COLORS)
+            .chain(SPEEDS)
+            .chain(LOADS)
+            .any(|choice| choice.0 == id)
 }
 
-/// PNG size and shared palette, then the quality and preview loading preferences.
+/// One-file viewer, PNG size and palette, then inspector preferences.
 pub(super) fn build(app: &tauri::App) -> tauri::Result<Submenu<Wry>> {
     let size = choices(app, "Size", "spectrogram://size", SIZES)?;
     let color = choices(app, "Color", "spectrogram://color", COLORS)?;
     let speed = choices(app, "Inspector Quality", "spectrogram://speed", SPEEDS)?;
     let load = choices(app, "Preview Loading", "spectrogram://load", LOADS)?;
     SubmenuBuilder::new(app.handle(), "Spectrograms")
+        .text(OPEN_FILE, "Open File Spectrogram…")
+        .separator()
         .items(&[&size, &color])
         .separator()
         .items(&[&speed, &load])
