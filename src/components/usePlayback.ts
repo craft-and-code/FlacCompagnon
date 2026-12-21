@@ -197,9 +197,7 @@ export function usePlayback(
   const readiness = usePlaybackEvents(
     () => ({
       event: handleEvent,
-      position: (payload) => {
-        if (current.current?.requestId === payload.request_id) setPosition(payload.position_secs);
-      },
+      position: controls.receivePosition,
       cleanup: (payload) => onToast()(payload.message, "error"),
     }),
     () => stop,

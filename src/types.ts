@@ -446,6 +446,7 @@ export interface PlaybackLevel {
 export interface PlaybackPosition {
   request_id: number;
   position_secs: number;
+  seek_revision: number;
 }
 
 // --- Online tag lookup (MusicBrainz + Discogs) -------------------------------

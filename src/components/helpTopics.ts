@@ -32,6 +32,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Select a row to preview its analysis and spectrogram above the table; double-click it or choose Full analysis for the inspector with the graph, findings and playback.",
       },
       {
+        term: "Playback position",
+        text: "Drag the playback slider in the results footer to choose a position and release it to seek. Dragging on the signal graph in Advanced uses the active graph tool.",
+      },
+      {
         term: "Tags",
         text: "Selecting rows opens the tag panel. View shows every tag the files carry; Edit changes them and writes on Save. Drag the panel’s right edge to resize it.",
       },

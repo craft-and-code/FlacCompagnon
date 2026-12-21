@@ -229,8 +229,8 @@ export const resumePlayback = (requestId: number) => invoke("resume_playback", {
 
 // Playback: move the current track's playhead — the footer's seek bar,
 // dragged or clicked.
-export const seekPlayback = (requestId: number, seconds: number) =>
-  invoke("seek_playback", { requestId, seconds });
+export const seekPlayback = (requestId: number, seconds: number, seekRevision: number) =>
+  invoke("seek_playback", { requestId, seconds, seekRevision });
 export const playbackWaveform = (requestId: number, path: string, prefetch = false) =>
   invoke<PlaybackWaveform>("playback_waveform", prefetch ? { requestId, path, prefetch } : { requestId, path });
 

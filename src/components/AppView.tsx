@@ -151,8 +151,6 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   onTogglePause={props.app.playbackQueue.onPlayPause}
                   onNext={props.app.playbackQueue.onNext}
                   onSeek={props.app.playback.seek}
-                  onScrubStart={props.app.playback.scrubStart}
-                  onScrubEnd={(s) => void props.app.playback.scrubEnd(s)}
                   onToggleMute={props.app.playback.toggleMute}
                   onVolumeChange={props.app.playback.setVolume}
                 />
