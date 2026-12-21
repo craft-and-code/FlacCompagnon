@@ -17,6 +17,7 @@ import {
   bounceWhenDone,
   chooseNotifyWhenDone,
   notifyWhenDone,
+  requestingNotificationPermission,
   setBadgeWhenDone,
   setBounceWhenDone,
 } from "./scanAlerts";
@@ -198,15 +199,11 @@ export function GeneralSection(props: {
           Show the number of newly imported files on the Dock icon
         </CheckboxRow>
         <CheckboxRow
-          checked={notifyWhenDone()}
-          onChange={(ev) => {
-            const box = ev.currentTarget;
-            void chooseNotifyWhenDone(box.checked).then((on) => {
-              box.checked = on;
-            });
-          }}
+          checked={requestingNotificationPermission() || notifyWhenDone()}
+          disabled={requestingNotificationPermission()}
+          onChange={(ev) => void chooseNotifyWhenDone(ev.currentTarget.checked)}
         >
-          Send a system notification (macOS asks for permission)
+          Send a system notification
         </CheckboxRow>
       </section>
       <section class="preferences-card">

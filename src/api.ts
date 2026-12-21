@@ -45,6 +45,13 @@ import type {
 export const setDockStatus = (progress: number | null, failed: boolean, badge: number | null) =>
   invoke<void>("set_dock_status", { progress, failed, badge });
 
+// The plugin's sendNotification returns void, so use its command to handle
+// delivery errors without interrupting the Dock alerts.
+export const sendScanNotification = (body: string) =>
+  invoke<void>("plugin:notification|notify", {
+    options: { title: "FlacCompagnon: analysis finished", body },
+  });
+
 const listedTrack = (file: FileAnalysis) => ({
   path: file.path,
   size_bytes: file.size_bytes,

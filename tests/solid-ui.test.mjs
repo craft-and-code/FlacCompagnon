@@ -69,6 +69,7 @@ let albumGate, albumResult;
 let inspectionRevisions, streamFastPreview, savedInspectionImages, thumbnailRequests;
 let cancelGate, reportGate, renameGate, missingFixtures, missingCheckGate, relocationFixtures;
 let signingGate;
+let notificationPermission, notificationError;
 let lastSaveOptions;
 let folderDialogs;
 const tag = {
@@ -92,6 +93,9 @@ const native = {
   async invoke(command, args) {
     calls.push([command, args]);
     switch (command) {
+      case "plugin:notification|notify":
+        if (notificationError) throw notificationError;
+        return;
       case "analyze_paths": {
         await analysisGate;
         if (analysisResult instanceof Error) throw analysisResult;
@@ -273,7 +277,7 @@ const actual = await loadSolid(
                   : path.endsWith("/window")
                     ? "export const getCurrentWindow = () => ({show: async () => {}, setFocus: async () => {}, requestUserAttention: async () => {}}); export const UserAttentionType = {Critical: 1, Informational: 2};"
                     : path.endsWith("/plugin-notification")
-                      ? "export const isPermissionGranted = async () => false; export const requestPermission = async () => 'denied'; export const sendNotification = () => {};"
+                      ? "export const isPermissionGranted = async () => false; export const requestPermission = () => globalThis.__flacNotificationPermission();"
                       : "export const open = () => globalThis.__flacSolidNative.open(); export const save = (...args) => globalThis.__flacSolidNative.save(...args);",
           }));
         },
@@ -327,6 +331,8 @@ async function appFixture({ fileCount = 3, playbackOutput, spectrogramColor } = 
   streamFastPreview = false;
   spectrogramResult = undefined;
   signingGate = undefined;
+  notificationPermission = "denied";
+  notificationError = undefined;
   files = actual.fixtureFiles(fileCount);
   trackTags = new Map();
   tagReadGate = undefined;
@@ -342,6 +348,7 @@ async function appFixture({ fileCount = 3, playbackOutput, spectrogramColor } = 
   await tick();
   return dispose;
 }
+globalThis.__flacNotificationPermission = async () => notificationPermission;
 async function drop(paths, x = 30) {
   assert.ok(dropHandler, "native drop listener is installed");
   dropHandler({ payload: { type: "drop", position: { x, y: 30 }, paths } });
@@ -1220,6 +1227,51 @@ async function measureAlbums() {
   }
   await tick();
 }
+
+test("notification permission and delivery errors leave the Dock badge working", async (t) => {
+  t.mock.method(document, "hasFocus", () => false);
+  const dispose = await appFixture();
+  let resolvePermission;
+  notificationPermission = new Promise((resolve) => (resolvePermission = resolve));
+  const notificationCheckbox = () => [...root.querySelectorAll(".preferences-body label")].find(
+    (label) => label.textContent.trim() === "Send a system notification",
+  )?.querySelector("input");
+  const openSettings = () => {
+    menu("preferences");
+    click(root.querySelector("#preferences-panel-tab-general"));
+    return notificationCheckbox();
+  };
+  try {
+    const checkbox = openSettings();
+    assert.equal(checkbox.checked, false);
+    checkbox.click();
+    assert.equal(checkbox.disabled, true);
+    resolvePermission("denied");
+    await tick();
+    assert.equal(checkbox.checked, false);
+    assert.equal(checkbox.disabled, false);
+    notificationPermission = "granted";
+    checkbox.click();
+    await tick();
+    assert.equal(checkbox.checked, true);
+
+    click(root.querySelector(".preferences-inner .cover-modal-close"));
+    notificationError = new Error("System notification unavailable");
+    await drop(["/fixture"]);
+    assert.equal(calls.filter(([name]) => name === "plugin:notification|notify").length, 1);
+    assert.deepEqual(calls.findLast(([name]) => name === "set_dock_status")[1], {
+      progress: null,
+      failed: false,
+      badge: 3,
+    });
+
+  } finally {
+    resolvePermission("denied");
+    const checkbox = notificationCheckbox() ?? openSettings();
+    if (checkbox.checked) checkbox.click();
+    dispose();
+  }
+});
 
 test("the Dock stays clear at 0% and shows the imported count after background analysis", async (t) => {
   t.mock.method(document, "hasFocus", () => false);

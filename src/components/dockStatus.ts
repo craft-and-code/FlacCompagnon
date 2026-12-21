@@ -1,7 +1,6 @@
 import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
-import { sendNotification } from "@tauri-apps/plugin-notification";
-import { setDockStatus } from "../api";
+import { sendScanNotification, setDockStatus } from "../api";
 import { badgeWhenDone, bounceWhenDone, notifyWhenDone } from "../preferences/scanAlerts";
 
 export type ScanOutcome = "done" | "cancelled" | "failed";
@@ -80,13 +79,8 @@ export function useDockStatus(task: {
         badge: badgeWhenDone(),
         notify: notifyWhenDone(),
       });
-      if (alert.notification) {
-        try {
-          sendNotification({ title: "FlacCompagnon: analysis finished", body: alert.notification });
-        } catch {
-          /* permission withdrawn in System Settings */
-        }
-      }
+      const { notification } = alert;
+      if (notification) quietly(() => sendScanNotification(notification));
       if (alert.bounce)
         quietly(() => getCurrentWindow().requestUserAttention(UserAttentionType.Informational));
       setAlertState({ failed: alert.failed, badge: alert.badge });

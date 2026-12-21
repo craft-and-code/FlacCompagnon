@@ -3,8 +3,7 @@ import { createSignal } from "solid-js";
 import { isPermissionGranted, requestPermission } from "@tauri-apps/plugin-notification";
 
 // What happens when a scan finishes while the window is in the background.
-// The Dock alerts default to on; the system notification asks macOS for
-// permission, so it stays off until chosen. Stored like the other preferences.
+// The Dock alerts default to on; system notifications are opt-in.
 function remembered(key: string, fallback = true) {
   const read = () => {
     try {
@@ -28,22 +27,23 @@ function remembered(key: string, fallback = true) {
 
 export const [bounceWhenDone, setBounceWhenDone] = remembered("scanAlertBounce");
 export const [badgeWhenDone, setBadgeWhenDone] = remembered("scanAlertBadge");
-const [notifyChoice, setNotifyChoice] = remembered("scanAlertNotify", false);
-export const notifyWhenDone = notifyChoice;
+const [notifyWhenDone, setNotifyWhenDone] = remembered("scanAlertNotify", false);
+const [requestingNotificationPermission, setRequestingNotificationPermission] = createSignal(false);
+export { notifyWhenDone, requestingNotificationPermission };
 
-/** Turning notifications on asks for permission first and stays off if the
- * system refuses, so the checkbox never claims more than macOS allows. */
+/** Keep the preference off if the notification API denies permission. */
 export async function chooseNotifyWhenDone(on: boolean) {
   if (!on) {
-    setNotifyChoice(false);
-    return false;
+    setNotifyWhenDone(false);
+    return;
   }
+  setRequestingNotificationPermission(true);
   try {
     const granted = (await isPermissionGranted()) || (await requestPermission()) === "granted";
-    setNotifyChoice(granted);
-    return granted;
+    setNotifyWhenDone(granted);
   } catch {
-    setNotifyChoice(false);
-    return false;
+    setNotifyWhenDone(false);
+  } finally {
+    setRequestingNotificationPermission(false);
   }
 }

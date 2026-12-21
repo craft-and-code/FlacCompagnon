@@ -27,7 +27,6 @@ const apiPermissions = new Map([
     ["notification:allow-is-permission-granted"],
   ],
   ["@tauri-apps/plugin-notification:requestPermission", ["notification:allow-request-permission"]],
-  ["@tauri-apps/plugin-notification:sendNotification", ["notification:allow-notify"]],
   ["@tauri-apps/plugin-dialog:save", ["dialog:allow-save"]],
 ]);
 const factories = new Map([
@@ -40,6 +39,9 @@ const methodPermissions = new Map([
   ["window:startDragging", ["core:window:allow-start-dragging"]],
   ["window:requestUserAttention", ["core:window:allow-request-user-attention"]],
   ["webview:onDragDropEvent", ["core:event:allow-listen", "core:event:allow-unlisten"]],
+]);
+const pluginCommandPermissions = new Map([
+  ["plugin:notification|notify", ["notification:allow-notify"]],
 ]);
 
 async function frontendSources(directory = new URL("src/", root)) {
@@ -88,6 +90,17 @@ function requiredPermissions(sources) {
       return undefined;
     };
     const visit = (node) => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        imports.get(node.expression.text) === "@tauri-apps/api/core:invoke"
+      ) {
+        const command = node.arguments[0];
+        if (ts.isStringLiteral(command) && command.text.startsWith("plugin:")) {
+          assert.ok(pluginCommandPermissions.has(command.text), `${name}: inventory ${command.text}`);
+          add(pluginCommandPermissions.get(command.text));
+        }
+      }
       if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
         const module = node.arguments[0];
         assert.ok(
