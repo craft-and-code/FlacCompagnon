@@ -271,8 +271,10 @@ const actual = await loadSolid(
                 : path.endsWith("/webview")
                   ? "export const getCurrentWebview = () => ({onDragDropEvent: callback => globalThis.__flacSolidNative.drop(callback)});"
                   : path.endsWith("/window")
-                    ? "export const getCurrentWindow = () => ({show: async () => {}, setFocus: async () => {}});"
-                    : "export const open = () => globalThis.__flacSolidNative.open(); export const save = (...args) => globalThis.__flacSolidNative.save(...args);",
+                    ? "export const getCurrentWindow = () => ({show: async () => {}, setFocus: async () => {}, setProgressBar: async () => {}, setBadgeCount: async () => {}, requestUserAttention: async () => {}}); export const ProgressBarStatus = {None: 'none', Normal: 'normal', Indeterminate: 'indeterminate', Paused: 'paused', Error: 'error'}; export const UserAttentionType = {Critical: 1, Informational: 2};"
+                    : path.endsWith("/plugin-notification")
+                      ? "export const isPermissionGranted = async () => false; export const requestPermission = async () => 'denied'; export const sendNotification = () => {};"
+                      : "export const open = () => globalThis.__flacSolidNative.open(); export const save = (...args) => globalThis.__flacSolidNative.save(...args);",
           }));
         },
       },

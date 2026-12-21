@@ -22,6 +22,7 @@ tauri-build = { version = "2", features = [] }
 aede-autoeq = { workspace = true, features = ["network"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tauri-plugin-notification = "~2.4"
 # OS media keys/Now Playing; zbus avoids an extra Linux libdbus build requirement.
 souvlaki = { version = "=0.8.3", default-features = false, features = ["use_zbus"] }
 serde = { version = "1", features = ["derive"] }

@@ -24,6 +24,7 @@
     "@phemios/ui": "file:vendor/phemios-ui",
     "@tauri-apps/api": "~2.12.1",
     "@tauri-apps/plugin-dialog": "^2",
+    "@tauri-apps/plugin-notification": "~2.4",
     "lucide-solid": "1.61.0",
     "solid-js": "1.9.17"
   },
