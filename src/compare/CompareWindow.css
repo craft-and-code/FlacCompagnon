@@ -1,0 +1,31 @@
+.compare-inner {
+  width: min(720px, 92vw);
+}
+.compare-files p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.compare-warning {
+  border-left: 3px solid var(--warning, #f2b441);
+  padding: 8px 12px;
+  margin: 12px 0;
+}
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.compare-table th,
+.compare-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+}
+.compare-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.compare-error {
+  color: var(--danger, #ff6b5b);
+}

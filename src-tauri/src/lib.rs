@@ -68,6 +68,7 @@ pub fn run() {
             commands::player::media_controls_status,
             commands::analysis::analyze_paths,
             commands::album_loudness::measure_album_loudness,
+            commands::compare::compare_audio,
             commands::batch::cancel_task,
             commands::convert::convert_files,
             commands::convert::list_convert_sources,

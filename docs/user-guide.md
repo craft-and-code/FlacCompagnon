@@ -6,7 +6,7 @@ FlacCompagnon brings library analysis, listening, tag editing and conversion tog
 
 The **Help** menu opens a window with five topics: getting started, how to review results, what every table column measures, the inspector and spectrogram settings, and the keyboard shortcuts. Each menu item opens its own topic; the list on the left switches between them.
 
-The **Tools** menu holds **Settings…** (⌘, on macOS, Ctrl+, elsewhere) and the two commands that change something outside the list: **Add Missing MD5 Signatures…** and **Check for Updates…** (see below).
+The **Tools** menu holds **Settings…** (⌘, on macOS, Ctrl+, elsewhere), **Compare Two Selected Files…** (see below) and the two commands that change something outside the list: **Add Missing MD5 Signatures…** and **Check for Updates…** (see below).
 
 Changes in **Settings** apply immediately and are remembered. **Analysis** chooses the checks for the next scan. Use **Authenticity and integrity only** for a quick first pass. The **Checks** column and the advanced analysis report identify skipped checks and checks that gave no result. To complete a report, select the extra checks and add the same files again. Unchanged files are analyzed with the combined selection and the app refreshes the existing rows.
 
@@ -85,6 +85,8 @@ Some encoders leave the FLAC MD5 signature empty, so the **MD5** column says **N
 FlacCompagnon re-encodes each unsigned native FLAC losslessly into a temporary file. The result retains the original PCM, tags and artwork. After verifying the new signature, the app replaces the source and updates the **MD5** column. It skips damaged files and reports them in the batch summary. Cancellation or a failed verification preserves the source.
 
 ### Check for updates
+
+Select exactly two rows and choose **Tools → Compare Two Selected Files…** to put them side by side: format, duration, integrated loudness, dynamics, true peak, clipped samples, cutoff and verdict, with B − A. **Swap A and B** exchanges them. **Test bit identity** decodes both files and compares the audio sample by sample after lining up their starts (up to 2 seconds apart), ignoring tags, container and compression: two rips of the same CD read "Audio identical", otherwise the window gives the share of differing samples, the largest difference and any length difference. Different masterings can never be identical; when loudness differs by more than 1 LU or dynamics by 2 dB or more, the window says so first, so a difference is not read as damage.
 
 Choose **Tools → Check for Updates…** to ask GitHub for the latest release. The window shows your version, the latest one and its release notes. **Download** saves the installer for your computer in the Downloads folder and checks it against the SHA-256 checksum GitHub publishes for it; a file with a wrong checksum is deleted. **Open Installer** then opens the disk image on macOS or starts the setup program on Windows; on Linux it shows the downloaded file. Quit FlacCompagnon before installing. Nothing is installed without your action. When no installer fits your computer (an Intel Mac, for example), **Release Page** opens the release in your browser.
 

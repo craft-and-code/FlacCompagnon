@@ -67,6 +67,8 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
     let tools_menu = SubmenuBuilder::new(handle, "Tools")
         .item(&preferences)
         .separator()
+        .text("compare", "Compare Two Selected Files…")
+        .separator()
         .text("add_flac_md5", "Add Missing MD5 Signatures…")
         .separator()
         .text("check_for_updates", "Check for Updates…")

@@ -86,6 +86,17 @@ export const addFlacMd5 = (paths: string[], onProgress: (progress: SignProgress)
   invoke<SignBatch>("add_flac_md5", { paths, onProgress: new Channel(onProgress) });
 
 // Tools → Check for Updates…: the only other commands that reach the network.
+export interface Comparison {
+  identical: boolean;
+  offset_frames: number;
+  compared: number;
+  differing: number;
+  max_difference_dbfs: number | null;
+  length_difference_frames: number;
+  incomparable: string | null;
+}
+// Tools → Compare: decodes both files and compares them sample by sample.
+export const compareAudio = (a: string, b: string) => invoke<Comparison>("compare_audio", { a, b });
 export const checkForUpdates = () => invoke<UpdateInfo>("check_for_updates");
 export const downloadUpdate = (onProgress: (progress: DownloadProgress) => void) =>
   invoke<string>("download_update", { onProgress: new Channel(onProgress) });

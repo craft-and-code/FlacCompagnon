@@ -25,12 +25,14 @@
 //!   command that changes where a file lives rather than what's in it.
 //! * [`lookup`] — thin wrappers over the online providers in [`crate::lookup`].
 //! * [`credentials`] — status, migration and explicit changes in the OS vault.
+//! * [`compare`] — A/B bit-identity test of two listed files; reads only.
 //! * [`player`] — start/stop/pause/seek the preview player, and its volume.
 
 pub mod album_loudness;
 pub mod analysis;
 mod analysis_status;
 pub mod batch;
+pub mod compare;
 pub mod convert;
 pub mod credentials;
 pub mod files;

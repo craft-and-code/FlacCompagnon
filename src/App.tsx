@@ -1,5 +1,6 @@
 import { AppView } from "./components/AppView";
 import { createAppState } from "./components/createAppState";
+import { CompareWindow } from "./compare/CompareWindow";
 import { HelpCenter } from "./components/HelpCenter";
 import { UpdateCenter } from "./components/UpdateDialog";
 import { useUpdateCheck } from "./components/useUpdateCheck";
@@ -16,6 +17,12 @@ export function App() {
         <AppView app={app} />
       </PreferredPalette.Provider>
       <HelpCenter />
+      <CompareWindow
+        selected={() => {
+          const chosen = new Set(app.selection.selectedPaths);
+          return app.analysis.orderedFiles.filter((f) => chosen.has(f.path));
+        }}
+      />
       <UpdateCenter updates={updates} />
       <PreferencesWindow
         spectrogram={app.spectrogram}
