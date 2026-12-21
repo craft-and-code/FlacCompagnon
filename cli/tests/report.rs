@@ -80,6 +80,97 @@ fn run(options: &[&str], target: &std::path::Path) -> std::process::Output {
 }
 
 #[test]
+fn json_exit_is_nonzero_when_explicit_inputs_are_missing() {
+    let dir = tempfile::tempdir().unwrap();
+    let audio = dir.path().join("tone.wav");
+    silent_audio(&audio);
+
+    for pass in 0..2 {
+        let result = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+            .current_dir(dir.path())
+            .args([
+                "--json",
+                "report.json",
+                "missing-folder/typo.wav",
+                "tone.wav",
+                "other.wav",
+            ])
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert_eq!(result.status.code(), Some(1), "{stderr}");
+        for path in ["missing-folder/typo.wav", "other.wav"] {
+            assert!(stderr.contains(path), "{stderr}");
+        }
+        if pass > 0 {
+            assert!(stderr.contains("Reusing"), "{stderr}");
+        }
+        let parsed = report::read_json(&dir.path().join("report.json")).unwrap();
+        assert_eq!(
+            Path::new(&parsed.root).canonicalize().unwrap(),
+            dir.path().canonicalize().unwrap()
+        );
+        assert_eq!(parsed.files.len(), 1);
+        assert_eq!(
+            Path::new(&parsed.files[0].path).canonicalize().unwrap(),
+            audio.canonicalize().unwrap()
+        );
+    }
+}
+
+#[test]
+fn json_reports_missing_input_even_when_no_audio_can_be_analyzed() {
+    let dir = tempfile::tempdir().unwrap();
+    let destination = dir.path().join("report.json");
+    let missing = dir.path().join("typo.wav");
+    let result = run(&["--json", destination.to_str().unwrap()], &missing);
+
+    assert_eq!(result.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(stderr.contains("typo.wav"), "{stderr}");
+    assert!(!destination.exists());
+}
+
+#[test]
+fn directory_scans_keep_skipping_unusable_entries() {
+    let dir = tempfile::tempdir().unwrap();
+    silent_audio(&dir.path().join("tone.wav"));
+    std::fs::write(dir.path().join("notes.txt"), "not audio").unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("missing.wav", dir.path().join("broken.wav")).unwrap();
+    let destination = dir.path().join("report.json");
+    let result = run(&["--json", destination.to_str().unwrap()], dir.path());
+
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let parsed = report::read_json(&destination).unwrap();
+    assert_eq!(parsed.files.len(), 1);
+    assert_eq!(parsed.files[0].file_name, "tone.wav");
+}
+
+#[test]
+fn missing_explicit_input_fails_without_json_including_integrity_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let audio = dir.path().join("tone.wav");
+    silent_audio(&audio);
+    for options in [vec!["--show-results"], vec!["-a", "flac-md5"]] {
+        let result = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+            .current_dir(dir.path())
+            .args(options)
+            .args(["tone.wav", "missing-album"])
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert_eq!(result.status.code(), Some(1), "{stderr}");
+        assert!(stderr.contains("missing-album"), "{stderr}");
+        assert!(stderr.contains("Analyzing"), "{stderr}");
+    }
+}
+
+#[test]
 fn lowercase_v_shows_version() {
     let result = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
         .arg("-v")

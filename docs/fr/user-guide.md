@@ -158,7 +158,7 @@ Utilisez **Save…** pour enregistrer un rapport CSV et un rapport JSON. Les mis
 
 Le M3U étendu attend la lecture des tags en cours, ramène leurs libellés sur une seule ligne et utilise le nom du fichier si le titre est vide ou indisponible. Si un chemin de fichier contient un saut de ligne, FlacCompagnon le signale et conserve la playlist qui existe déjà à cet emplacement.
 
-Pour les traitements automatisés, consultez aussi [Utiliser la CLI](cli.md). Elle permet les mêmes analyses depuis un terminal et peut écrire ce même format JSON.
+Pour les traitements automatisés, consultez aussi [Utiliser la CLI](cli.md). Elle permet les mêmes analyses depuis un terminal et peut écrire ce même format JSON. Lors d’un export automatisé, vérifiez le code de sortie en plus du rapport.
 
 La taille des rapports JSON est limitée à 64 Mio à l’import comme à l’export. FlacCompagnon enregistre les gros rapports JSON sans indentation si cela permet de respecter la limite. Les rapports importés doivent être des fichiers ordinaires. La mise à jour d’un rapport ouvert conserve son nom exact, y compris si son extension est écrite `.JSON`. Les exports de rapports, playlists et images remplacent leur destination de façon atomique et refusent les liens symboliques.
 

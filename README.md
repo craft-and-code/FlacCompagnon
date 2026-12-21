@@ -271,6 +271,8 @@ cargo run --release -p flaccompagnon-cli -- ~/Music/Album --json ~/Music/Album/F
 cargo run --release -p flaccompagnon-cli -- track.flac --analysis loudness --analysis phase
 ```
 
+If an explicitly named file or folder is missing, the CLI prints its path on stderr and exits with status 1 after processing the available inputs. A JSON report may still be written from the available files.
+
 The installed executable is named `flaccompagnon`. `--analysis` runs only the selected measurements and their necessary dependencies when no JSON output is requested. Combine names with commas or repeat the option. Without `--analysis`, the engine runs every analysis. JSON exports always contain every measurement; combining `--analysis` with `--json` or `--json-layout` is rejected before scanning. Use `--show-results` to display the complete analysis while exporting JSON. A standalone `-a flac-md5` check uses `flac -t` when the optional `flac` executable is on `PATH`, and the internal Rust verifier otherwise. Use `flaccompagnon --help` for the available names and scan options.
 
 [Aède](https://craft-and-code.github.io/aede/) uses this Rust engine directly through `flaccompagnon-core`. Its `aede analyze` command can save one FlacCompagnon report per album in album or artist folders, according to the chosen `--json-layout` option. Aède stores the measurements with their FlacCompagnon source attribution; it can also import an existing report with `aede import`.
