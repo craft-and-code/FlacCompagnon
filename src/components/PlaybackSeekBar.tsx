@@ -28,6 +28,10 @@ export interface PlaybackSeekBarProps {
   volumeDisabled?: boolean;
   muteDisabled?: boolean;
   onSeek: (seconds: number) => void;
+  /** A pointer drag of the position began: pause until it ends. */
+  onScrubStart?: () => void;
+  /** The drag ended, at `seconds`, or `null` when the position did not change. */
+  onScrubEnd?: (seconds: number | null) => void;
   onToggleMute: () => void;
   onVolumeChange: (v: number) => void;
 }
@@ -96,9 +100,32 @@ export function PlaybackSeekBar(props: PlaybackSeekBarProps) {
   // the native player still publishes its own clock for this request.
   const [draft, setDraft] = createSignal<{ owner: number | undefined; seconds: number }>();
   const position = () => {
-    const preview = draft();
+    const preview = draft() ?? settling();
     const seconds = preview?.owner === requestId() ? preview?.seconds : undefined;
     return Math.max(0, Math.min(duration(), seconds ?? props.position));
+  };
+  // After a release the cursor stays where it was dropped until the player
+  // reports a position near it, instead of jumping back to the old clock
+  // for the moment the seek takes.
+  const SETTLE_SECONDS = 0.75;
+  const [settling, setSettling] = createSignal<{ owner: number | undefined; seconds: number }>();
+  createEffect(() => {
+    const held = settling();
+    if (!held) return;
+    if (held.owner !== requestId() || Math.abs(props.position - held.seconds) < SETTLE_SECONDS) {
+      setSettling(undefined);
+      return;
+    }
+    const timer = setTimeout(() => setSettling(undefined), 1500);
+    onCleanup(() => clearTimeout(timer));
+  });
+  let scrubbing = false;
+  const endScrub = (seconds: number | null) => {
+    if (!scrubbing) return false;
+    scrubbing = false;
+    if (seconds != null) setSettling({ owner: requestId(), seconds });
+    props.onScrubEnd?.(seconds);
+    return true;
   };
   const preview = (input: HTMLInputElement) => {
     const held = draft();
@@ -149,26 +176,39 @@ export function PlaybackSeekBar(props: PlaybackSeekBarProps) {
           aria-valuetext={fmtDuration(position())}
           onPointerDown={(event) => {
             setDraft(undefined);
+            setSettling(undefined);
+            if (props.onScrubStart && !seekDisabled()) {
+              scrubbing = true;
+              props.onScrubStart();
+            }
             preview(event.currentTarget);
           }}
           onInput={(event) => preview(event.currentTarget)}
           onChange={(event) => {
             const held = draft();
             if (!seekDisabled() && (!held || held.owner === requestId())) {
-              props.onSeek(event.currentTarget.valueAsNumber);
+              const seconds = event.currentTarget.valueAsNumber;
+              if (!endScrub(seconds)) props.onSeek(seconds);
             }
             setDraft(undefined);
           }}
           onPointerUp={() => {
             // Releasing at the initial position need not emit a native change.
             const held = draft();
-            if (held)
-              requestAnimationFrame(() => {
-                if (draft() === held) setDraft(undefined);
-              });
+            requestAnimationFrame(() => {
+              if (held && draft() === held) setDraft(undefined);
+              // No change event: the drag ended where it began.
+              endScrub(null);
+            });
           }}
-          onPointerCancel={() => setDraft(undefined)}
-          onBlur={() => setDraft(undefined)}
+          onPointerCancel={() => {
+            setDraft(undefined);
+            endScrub(null);
+          }}
+          onBlur={() => {
+            setDraft(undefined);
+            endScrub(null);
+          }}
         />
       </div>
       <Show when={waveformUnavailable()}>

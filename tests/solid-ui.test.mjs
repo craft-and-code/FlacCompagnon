@@ -997,6 +997,7 @@ test("the default playback waveform reuses the seek control and retains its enve
     ]);
     assert.equal(root.querySelector(".playback-waveform-cursor").getAttribute("x1"), String(1000 / 3));
 
+
     click(waveformToggle);
     assert.equal(root.querySelector(".playback-waveform"), null);
     click(waveformToggle);
@@ -1006,6 +1007,22 @@ test("the default playback waveform reuses the seek control and retains its enve
     assert.deepEqual(calls.filter(([name]) => name === "playback_waveform").map(([, args]) => args), [
       { requestId: 42, path: files[0].path },
     ]);
+
+    // A pointer drag pauses the audio, seeks once on release, then resumes.
+    const before = calls.length;
+    timeline.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    input(timeline, "90");
+    input(timeline, "120");
+    assert.equal(root.querySelector(".playback-time").textContent, "2:00");
+    timeline.dispatchEvent(new Event("change", { bubbles: true }));
+    timeline.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+    await tick();
+    await tick();
+    assert.deepEqual(
+      calls.slice(before).map(([name]) => name).filter((n) => /playback$/.test(n) && n !== "playback_waveform"),
+      ["pause_playback", "seek_playback", "resume_playback"],
+    );
+    assert.equal(root.querySelector(".playback-time").textContent, "2:00");
 
     const volume = root.querySelector('input[aria-label="Volume"]');
     input(volume, "0.6");

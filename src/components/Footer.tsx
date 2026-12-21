@@ -26,6 +26,8 @@ export interface FooterProps {
   onTogglePause: () => void;
   onNext: () => void;
   onSeek: (seconds: number) => void;
+  onScrubStart?: () => void;
+  onScrubEnd?: (seconds: number | null) => void;
   onToggleMute: () => void;
   onVolumeChange: (v: number) => void;
 }
@@ -69,6 +71,8 @@ export function Footer(props: FooterProps) {
           volumeDisabled={transport()?.mode === "dop" || transport()?.mode === "integer"}
           muteDisabled={transport()?.mode === "integer"}
           onSeek={props.onSeek}
+          onScrubStart={props.onScrubStart}
+          onScrubEnd={props.onScrubEnd}
           onToggleMute={props.onToggleMute}
           onVolumeChange={props.onVolumeChange}
         />

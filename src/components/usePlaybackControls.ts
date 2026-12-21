@@ -62,6 +62,32 @@ export function usePlaybackControls(props: Options) {
       if (props.current.current?.requestId === owner) props.onToast(String(error), "error");
     });
   };
+  // Dragging the position: the audio pauses while the cursor follows the
+  // pointer, so the player is not asked to seek on every move, and resumes
+  // after one seek on release if it was playing.
+  const scrub = { owner: null as number | null };
+  const scrubStart = () => {
+    const owner = props.nowPlaying?.requestId;
+    if (!props.nowPlaying?.transport || owner == null || props.paused) return;
+    scrub.owner = owner;
+    void api.pausePlayback(owner).catch(() => {});
+  };
+  const scrubEnd = async (seconds: number | null) => {
+    const resume = scrub.owner;
+    scrub.owner = null;
+    const owner = props.nowPlaying?.requestId;
+    if (!props.nowPlaying?.transport || owner == null) return;
+    try {
+      if (seconds != null) {
+        props.setPosition(seconds);
+        await api.seekPlayback(owner, seconds);
+      }
+      if (resume === owner && props.current.current?.requestId === owner && !props.paused)
+        await api.resumePlayback(owner);
+    } catch (error) {
+      if (props.current.current?.requestId === owner) props.onToast(String(error), "error");
+    }
+  };
   const setVolume = (value: number) => {
     if (["dop", "integer"].includes(props.current.current?.transport?.mode ?? "")) return;
     volumeEdits.current++;
@@ -85,6 +111,8 @@ export function usePlaybackControls(props: Options) {
     },
     togglePause,
     seek,
+    scrubStart,
+    scrubEnd,
     setVolume,
     toggleMute,
     ready,
