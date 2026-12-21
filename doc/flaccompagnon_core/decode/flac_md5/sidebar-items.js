@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["FlacMd5Status"]};
+window.SIDEBAR_ITEMS = {"enum":["FlacMd5Status"],"fn":["compute_flac_md5"]};
