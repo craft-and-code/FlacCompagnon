@@ -200,6 +200,7 @@ export function createAppState() {
     get onAnalyze() {
       return analysis.analyze;
     },
+    onPreviewFile: (path) => void oneFile.show(path),
     onLoadReport: loadReport,
     get onImportForConvert() {
       return convert.addTargets;

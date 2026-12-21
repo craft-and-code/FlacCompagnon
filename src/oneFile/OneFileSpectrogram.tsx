@@ -1,5 +1,5 @@
 import { Button } from "@phemios/ui";
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, batch, createSignal } from "solid-js";
 import { Modal } from "../components/Modal";
 import { fmtDuration } from "../format";
 import { channels, initialView, type Channel } from "../inspection/model";
@@ -144,11 +144,13 @@ export function OneFileSpectrogram(props: {
                 <Button
                   tone="primary"
                   disabled={props.analyzingDisabled}
-                  onClick={() => {
-                    const path = v().path;
-                    oneFile.close();
-                    props.onAnalyze(path);
-                  }}
+                  onClick={() =>
+                    batch(() => {
+                      const path = v().path;
+                      oneFile.close();
+                      props.onAnalyze(path);
+                    })
+                  }
                 >
                   Analyze this file
                 </Button>

@@ -19,7 +19,7 @@ An ISO selected in the App represents its complete preferred programme (stereo w
 
 ## One file without analysis
 
-**Spectrograms → Open File Spectrogram…** shows a single file's whole-track spectrogram in Fast mode, drawn while the file is decoded, whatever the inspector's quality setting. It runs no check and writes nothing. A kHz scale sits on the right, and optional dashed guides at 16, 20 and 22 kHz mark the usual low-pass of MP3/AAC around 128 kbps, of MP3 around 256–320 kbps, and the full CD band. When saved inspector views already exist beside the file, the same whole-track view is computed from the decoded audio instead of streamed. See the [user guide](user-guide.md#analyze-files-by-drag-and-drop).
+Drop one audio file on **Preview one file** on the start screen or click the block to choose it. **Spectrograms → Open File Spectrogram…** also works from the results table. The viewer shows a single file's whole-track spectrogram in Fast mode, drawn while the file is decoded, whatever the inspector's quality setting. It runs no check and writes nothing. A kHz scale sits on the right, and optional dashed guides at 16, 20 and 22 kHz mark the usual low-pass of MP3/AAC around 128 kbps, of MP3 around 256–320 kbps, and the full CD band. When saved inspector views already exist beside the file, the same whole-track view is computed from the decoded audio instead of streamed. See the [user guide](user-guide.md#analyze-files-by-drag-and-drop).
 
 ## Size and color
 

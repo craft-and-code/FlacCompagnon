@@ -1,5 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { createSignal, onCleanup } from "solid-js";
+import { batch, createSignal, onCleanup } from "solid-js";
 import * as api from "../api";
 import { AUDIO_EXTS } from "../format";
 import type { Channel, Spectrum } from "../inspection/model";
@@ -59,14 +59,16 @@ export function useOneFileSpectrogram() {
   }
 
   async function show(path: string) {
-    close();
-    const mine = generation;
     const session = crypto.getRandomValues(new Uint32Array(1))[0];
-    id = session;
     const name = fileName(path);
     const stream = previewStream();
-    setStream(stream);
-    setView({ path, name, channel: "mix" });
+    const mine = batch(() => {
+      close();
+      id = session;
+      setStream(stream);
+      setView({ path, name, channel: "mix" });
+      return generation;
+    });
     try {
       // Fast is forced here whatever the inspector's quality setting says.
       const info = await api.openInspection(session, path, prefix(name), true, stream.channel);

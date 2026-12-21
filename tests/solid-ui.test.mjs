@@ -775,6 +775,45 @@ test("switching tracks ignores late thumbnail reads and errors", async () => {
   }
 });
 
+test("the preview target opens one audio file without analyzing or importing the drop", async (t) => {
+  const dispose = await inspectionFixture();
+  const originalHitTest = document.elementFromPoint;
+  const target = button("Preview one file");
+  const x = 360;
+  t.mock.method(document, "elementFromPoint", (left, top) =>
+    left === x ? target.querySelector("strong") : originalHitTest(left, top),
+  );
+  const opened = () => calls.filter(([name]) => name === "open_inspection");
+  const preview = () => root.querySelector(".one-file");
+  try {
+    streamFastPreview = true;
+    dropHandler({ payload: { type: "over", position: { x, y: 30 } } });
+    assert.ok(target.classList.contains("drag-over"));
+    assert.ok(!button("Analyze files or folders").classList.contains("drag-over"));
+    await drop(["/music/One.flac", "/music/Two.flac"], x);
+    await drop(["/music/Album"], x);
+    assert.match(root.querySelector(".toast").textContent, /Drop one audio file/);
+    assert.equal(opened().length, 0);
+    assert.ok(!target.classList.contains("drag-over"));
+
+    await drop(["/music/One.FLAC"], x);
+    assert.match(preview().textContent, /One\.FLAC/);
+    assert.equal(opened().at(-1)[1].path, "/music/One.FLAC");
+    click(preview().querySelector(".cover-modal-close"));
+
+    openResult = "/music/Two.flac";
+    click(target);
+    await tick();
+    assert.match(preview().textContent, /Two\.flac/);
+    assert.equal(opened().at(-1)[1].path, openResult);
+    assert.ok(!calls.some(([name]) => name === "analyze_paths"));
+    assert.equal(root.querySelector("tr[data-path]"), null);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("the Spectrograms menu opens a single-file preview with or without listed tracks", async () => {
   const dispose = await inspectionFixture();
   const analyzeCalls = () => calls.filter(([name]) => name === "analyze_paths");
@@ -793,6 +832,12 @@ test("the Spectrograms menu opens a single-file preview with or without listed t
     await drop(["/fixture"]);
     const before = listed();
     assert.ok(before.length > 0);
+    assert.equal(button("Preview one file"), undefined);
+    click(button("Full analysis"));
+    await tick();
+    const tableSession = calls.findLast(
+      ([name, args]) => name === "open_inspection" && args.path === before[0],
+    )[1];
     openResult = "/music/Another.flac";
     menu("open_file_spectrogram");
     await tick();
@@ -801,6 +846,12 @@ test("the Spectrograms menu opens a single-file preview with or without listed t
     assert.equal(analyzeCalls().length, 1, "only the drop ran analysis");
     assert.ok(calls.some(([name, args]) =>
       name === "open_inspection" && args.path === openResult && args.fast));
+    assert.ok(calls.some(([name, args]) => name === "close_inspection" && args.id === tableSession.id));
+    click(preview().querySelector(".cover-modal-close"));
+    await tick();
+    const reopened = calls.findLast(([name]) => name === "open_inspection")[1];
+    assert.equal(reopened.path, tableSession.path);
+    assert.notEqual(reopened.id, tableSession.id);
   } finally {
     dispose();
     await tick();
@@ -1162,7 +1213,7 @@ test("the empty screen and toolbar share one folder dialog until it is dismissed
     assert.equal(calls.some(([command]) => command === "analyze_paths"), false);
 
     openResult = "/fixture";
-    click(button("Choose a folder to analyze"));
+    click(button("Analyze files or folders"));
     await tick();
     assert.equal(folderDialogs, 2);
     assert.deepEqual(calls.find(([command]) => command === "analyze_paths")?.[1].targets, [

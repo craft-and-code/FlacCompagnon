@@ -67,8 +67,12 @@ function extOf(path: string): string | null {
 /// image on an audio target); deciding what's really decodable is the
 /// backend's job, from the file's magic bytes rather than its name.
 export function isAudioPath(path: string): boolean {
-  const ext = extOf(path);
-  return ext == null || AUDIO_EXTS.includes(ext);
+  return extOf(path) == null || isAudioFilePath(path);
+}
+
+/// Whether the path has a supported audio extension, as required by the one-file viewer.
+export function isAudioFilePath(path: string): boolean {
+  return AUDIO_EXTS.includes(extOf(path) ?? "");
 }
 
 /// Whether a dropped path looks like an image, for the cover drop target.

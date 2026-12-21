@@ -80,10 +80,18 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
             </p>
           )}
           {!props.app.hasResults() && !props.app.analysis.busy && (
-            <Dropzone
-              dragOver={props.app.drop.overList}
-              onPick={() => void props.app.pickFolder()}
-            />
+            <div class="start-dropzones">
+              <Dropzone
+                kind="list"
+                dragOver={props.app.drop.overList}
+                onPick={() => void props.app.pickFolder()}
+              />
+              <Dropzone
+                kind="preview"
+                dragOver={props.app.drop.overPreview}
+                onPick={props.app.menuActions().openFileSpectrogram}
+              />
+            </div>
           )}
 
           {props.app.hasResults() &&
