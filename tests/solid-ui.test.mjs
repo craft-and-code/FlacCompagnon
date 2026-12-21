@@ -775,6 +775,38 @@ test("switching tracks ignores late thumbnail reads and errors", async () => {
   }
 });
 
+test("the Spectrograms menu opens a single-file preview with or without listed tracks", async () => {
+  const dispose = await inspectionFixture();
+  const analyzeCalls = () => calls.filter(([name]) => name === "analyze_paths");
+  const preview = () => root.querySelector(".one-file");
+  const listed = () => [...root.querySelectorAll("tr[data-path]")].map((row) => row.dataset.path);
+  try {
+    streamFastPreview = true;
+    openResult = "/music/Preview.flac";
+    menu("open_file_spectrogram");
+    await tick();
+    assert.match(preview().textContent, /Preview\.flac/);
+    assert.deepEqual(listed(), []);
+    assert.equal(analyzeCalls().length, 0);
+    click(preview().querySelector(".cover-modal-close"));
+
+    await drop(["/fixture"]);
+    const before = listed();
+    assert.ok(before.length > 0);
+    openResult = "/music/Another.flac";
+    menu("open_file_spectrogram");
+    await tick();
+    assert.match(preview().textContent, /Another\.flac/);
+    assert.deepEqual(listed(), before);
+    assert.equal(analyzeCalls().length, 1, "only the drop ran analysis");
+    assert.ok(calls.some(([name, args]) =>
+      name === "open_inspection" && args.path === openResult && args.fast));
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("track inspection keeps the table, exposes the report and seeks without pausing", async () => {
   const dispose = await inspectionFixture();
   const sent = (command) => calls.filter(([name]) => name === command).map(([, args]) => args);

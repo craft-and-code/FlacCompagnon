@@ -22,7 +22,7 @@ Une ISO sélectionnée dans l’application représente son programme préféré
 
 ## Un seul fichier sans analyse
 
-**One-file spectrogram…**, dans le coin inférieur droit de l’écran d’accueil vide, affiche le spectrogramme complet d’un seul fichier en mode Fast, dessiné pendant le décodage, quel que soit le réglage de qualité de l’inspecteur. Aucun contrôle n’est exécuté et rien n’est écrit. Une échelle en kHz figure à droite, et des repères pointillés facultatifs à 16, 20 et 22 kHz marquent le filtre passe-bas habituel du MP3/AAC vers 128 kbps, du MP3 vers 256–320 kbps, et la bande complète du CD. Si des vues de l’inspecteur sont déjà enregistrées à côté du fichier, la même vue complète est calculée à partir de l’audio décodé au lieu d’être diffusée. Voir le [guide d’utilisation](user-guide.md#analyser-des-fichiers-par-glisser-deposer).
+**Spectrograms → Open File Spectrogram…** affiche le spectrogramme complet d’un seul fichier en mode Fast, dessiné pendant le décodage, quel que soit le réglage de qualité de l’inspecteur. Aucun contrôle n’est exécuté et rien n’est écrit. Une échelle en kHz figure à droite, et des repères pointillés facultatifs à 16, 20 et 22 kHz marquent le filtre passe-bas habituel du MP3/AAC vers 128 kbps, du MP3 vers 256–320 kbps, et la bande complète du CD. Si des vues de l’inspecteur sont déjà enregistrées à côté du fichier, la même vue complète est calculée à partir de l’audio décodé au lieu d’être diffusée. Voir le [guide d’utilisation](user-guide.md#analyser-des-fichiers-par-glisser-deposer).
 
 ## Taille et couleur
 

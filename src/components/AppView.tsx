@@ -11,8 +11,7 @@ import type { createAppState } from "./createAppState";
 import { ConvertSidebar, TagSidebar } from "./AppSidebars";
 import { DeferredPanel } from "./DeferredPanel";
 import { Dropzone } from "./Dropzone";
-import { OneFileButton, OneFileSpectrogram } from "../oneFile/OneFileSpectrogram";
-import { useOneFileSpectrogram } from "../oneFile/useOneFileSpectrogram";
+import { OneFileSpectrogram } from "../oneFile/OneFileSpectrogram";
 import { Footer } from "./Footer";
 import { AnalysisProgress } from "./AnalysisProgress";
 import { DropGuard } from "./Progress";
@@ -31,7 +30,6 @@ const PlaylistFormatModal = lazy(() =>
 /** Desktop layout reads the live session without owning backend state. */
 export function AppView(props: { app: ReturnType<typeof createAppState> }) {
   const inspection = useTrackInspection(props.app);
-  const oneFile = useOneFileSpectrogram();
   return (
     <div id="app">
       <TopBar
@@ -82,18 +80,11 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
             </p>
           )}
           {!props.app.hasResults() && !props.app.analysis.busy && (
-            <div class="start-screen">
-              <Dropzone
-                dragOver={props.app.drop.overList}
-                onPick={() => void props.app.pickFolder()}
-              />
-              <OneFileButton oneFile={oneFile} />
-            </div>
+            <Dropzone
+              dragOver={props.app.drop.overList}
+              onPick={() => void props.app.pickFolder()}
+            />
           )}
-          <OneFileSpectrogram
-            oneFile={oneFile}
-            onAnalyze={(path) => void props.app.analysis.analyze([path])}
-          />
 
           {props.app.hasResults() &&
             (!props.app.analysis.busy || props.app.analysis.keepResultsWhileBusy) &&
@@ -260,6 +251,11 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
           />
         )}
       </Show>
+      <OneFileSpectrogram
+        oneFile={props.app.oneFile}
+        analyzingDisabled={props.app.appBusy()}
+        onAnalyze={(path) => void props.app.analysis.analyze([path])}
+      />
 
       {props.app.toastState.toast && (
         <div class={`toast ${props.app.toastState.toast.kind}`}>

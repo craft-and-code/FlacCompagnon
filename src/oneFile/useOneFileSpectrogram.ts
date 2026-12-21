@@ -8,7 +8,7 @@ import { FAST_FFT } from "../inspection/spectrogramPrefs";
 import { unpack } from "../inspection/useNativeSignal";
 import { prefix } from "../inspection/versions";
 
-// The start screen's "One-file spectrogram": one file's whole-track Fast
+// The Spectrograms menu's one-file viewer shows a whole-track Fast
 // spectrogram and nothing else, like a standalone spectrum viewer. It opens
 // the same native inspection session as the inspector, but runs none of the
 // analysis checks and never adds the file to the list.

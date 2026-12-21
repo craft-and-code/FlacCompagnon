@@ -1,5 +1,4 @@
 import { Button } from "@phemios/ui";
-import { AudioLines } from "lucide-solid";
 import { For, Show, createSignal } from "solid-js";
 import { Modal } from "../components/Modal";
 import { fmtDuration } from "../format";
@@ -41,25 +40,12 @@ function rememberedGuides() {
 }
 const CHANNEL_LABELS: Record<Channel, string> = { mix: "Mix", left: "L", right: "R" };
 
-/** The start screen's corner button. It sits beside the drop zone, not in it,
- * so a click on the zone still chooses a folder. */
-export function OneFileButton(props: { oneFile: OneFile; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      class="one-file-button"
-      disabled={props.disabled}
-      title="Show the spectrogram of one file without analyzing it"
-      onClick={() => void props.oneFile.pick()}
-    >
-      <AudioLines size={15} strokeWidth={1.8} aria-hidden="true" />
-      One-file spectrogram…
-    </button>
-  );
-}
-
 /** One file's Fast spectrogram, and nothing else: no checks, no verdict. */
-export function OneFileSpectrogram(props: { oneFile: OneFile; onAnalyze: (path: string) => void }) {
+export function OneFileSpectrogram(props: {
+  oneFile: OneFile;
+  analyzingDisabled: boolean;
+  onAnalyze: (path: string) => void;
+}) {
   const oneFile = props.oneFile;
   const [log, setLog] = createSignal(false);
   const [guides, chooseGuides] = rememberedGuides();
@@ -157,6 +143,7 @@ export function OneFileSpectrogram(props: { oneFile: OneFile; onAnalyze: (path: 
                 <Button onClick={() => void oneFile.pick()}>Open another file…</Button>
                 <Button
                   tone="primary"
+                  disabled={props.analyzingDisabled}
                   onClick={() => {
                     const path = v().path;
                     oneFile.close();

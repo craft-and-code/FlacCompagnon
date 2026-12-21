@@ -1,34 +1,3 @@
-/* The start screen's corner button and the one-file spectrogram window. */
-.start-screen {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-.one-file-button {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--text);
-  font: inherit;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-.one-file-button:hover,
-.one-file-button:focus-visible {
-  background: color-mix(in srgb, var(--accent) 24%, transparent);
-}
-.one-file-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 .one-file {
   width: min(1100px, 94vw);
 }
