@@ -36,6 +36,8 @@ Select **Cancel** to stop a scan, even while the app is listing files. Any track
 
 Each row represents one track. Visible columns can show the format, sample rate, bit depth, a detection and level measurements. A result calls attention to a measured property; it does not replace listening. **Folder** and **Path** show where each track lives, which helps when the list gathers several folders; hover either one for the full folder. To move a column, hold its header for a moment and drag it left or right; right-click the header row to show or hide columns.
 
+Drag a row by its handle (the dots at the start of the row) to change the order of the list. Keep dragging past the edge of the window to hand the files to another app instead: drop them on a Finder window, a tag editor or any app that accepts files. When the row is part of a selection, the whole selection goes. The files are always copied, never moved, and files missing from disk are left out.
+
 **To review** shows tracks with findings or an analysis error. **Checks without results** shows tracks for which a check gave no result. With both filters enabled, the table shows tracks that match either filter. Hover **Checks** for details. **MD5** shows **✓ OK** when the FLAC signature matches. Enable the optional **Signal** column to open the inspector on reported clipping, clicks or dropouts.
 
 > **On-screen cue:** use the small magnifier on a row to reveal the file in Finder or Explorer. The nearby play button starts that track.

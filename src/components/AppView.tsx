@@ -6,6 +6,7 @@ import { lazy, Show } from "solid-js";
 import * as api from "../api";
 import "../App.css";
 import { commonDir } from "../format";
+import { dragFilesOut } from "./dragOut";
 import { ConfirmDialog } from "./ConfirmDialog";
 import type { createAppState } from "./createAppState";
 import { ConvertSidebar, TagSidebar } from "./AppSidebars";
@@ -125,6 +126,11 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   onCancelRename={props.app.cancelRename}
                   onSubmitRename={props.app.submitRename}
                   onReorder={props.app.analysis.setDisplayOrder}
+                  onDragOut={(paths) =>
+                    dragFilesOut(paths).catch((e) =>
+                      props.app.toastState.showToast(String(e), "error"),
+                    )
+                  }
                   onReveal={(p) =>
                     api
                       .revealInFolder(p)

@@ -56,6 +56,7 @@ pub fn run() {
         .manage(credentials::CredentialStore::default())
         .manage(std::sync::Arc::new(waveform_cache::WaveformCache::default()))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_drag::init())
         .setup(|app| {
             // Playback owns a dedicated audio thread for the app's lifetime;
             // it has to be started before any `play_track` can arrive.

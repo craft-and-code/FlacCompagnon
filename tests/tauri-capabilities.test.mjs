@@ -21,6 +21,8 @@ const apiPermissions = new Map([
   ["@tauri-apps/api/webview:getCurrentWebview", []],
   ["@tauri-apps/plugin-dialog:open", ["dialog:allow-open"]],
   ["@tauri-apps/plugin-dialog:save", ["dialog:allow-save"]],
+  // Third-party Tauri plugin: drags files out of the window.
+  ["@crabnebula/tauri-plugin-drag:startDrag", ["drag:allow-start-drag"]],
 ]);
 const factories = new Map([
   ["@tauri-apps/api/window:getCurrentWindow", "window"],
@@ -56,7 +58,8 @@ function requiredPermissions(sources) {
     for (const node of source.statements) {
       if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier)) continue;
       const module = node.moduleSpecifier.text;
-      if (!module.startsWith("@tauri-apps/")) continue;
+      if (!module.startsWith("@tauri-apps/") && !module.startsWith("@crabnebula/tauri-plugin-"))
+        continue;
       const clause = node.importClause;
       if (clause?.isTypeOnly) continue;
       assert.ok(

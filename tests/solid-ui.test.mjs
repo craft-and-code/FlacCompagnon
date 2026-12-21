@@ -3224,6 +3224,36 @@ test("reversing the scroll at the end of the results leaves the wheel in control
   }
 });
 
+test("dragging rows past the window edge hands the present files out instead of reordering", async () => {
+  localStorage.clear();
+  const fixture = actual.mountTable(root, actual.fixtureFiles(6));
+  const [first, second, third] = fixture.files.map((file) => file.path);
+  const out = [];
+  const reorders = [];
+  fixture.update({
+    selectedPaths: [first, second, third],
+    missing: new Set([second]),
+    onDragOut: (paths) => out.push(paths),
+    onReorder: (order) => reorders.push(order),
+  });
+  try {
+    await tick();
+    const handle = root.querySelector(`tr[data-path="${CSS.escape(first)}"] .drag-handle`);
+    const at = (type, x, y) =>
+      new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
+    handle.dispatchEvent(at("mousedown", 100, 100));
+    document.dispatchEvent(at("mousemove", 100, 140));
+    assert.ok(document.querySelector(".row-drag-ghost"), "an internal drag is under way");
+    document.dispatchEvent(at("mousemove", -5, 140));
+    assert.deepEqual(out, [[first, third]]);
+    assert.equal(document.querySelector(".row-drag-ghost"), null);
+    document.dispatchEvent(at("mouseup", -5, 140));
+    assert.deepEqual(reorders, []);
+  } finally {
+    fixture.dispose();
+  }
+});
+
 test("ten thousand path-keyed rows stay bounded and keep an editor through cache and scroll changes", async () => {
   localStorage.clear();
   const fixture = actual.mountTable(root);

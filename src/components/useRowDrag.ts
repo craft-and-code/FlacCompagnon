@@ -14,6 +14,7 @@ import type { MutableRef } from "../handles";
 // ghost, which is cloned from the live rows so it keeps their exact column
 // widths without this hook having to know anything about the columns.
 import { draggedPaths, reorderPaths, type RowDropTarget } from "./rowReorder";
+import { leftWindow } from "./dragOut";
 const DRAG_THRESHOLD_PX = 4;
 // Beyond this many rows the ghost summarizes the rest as "+N", so a large
 // selection's ghost doesn't become a full-height copy of the table.
@@ -34,6 +35,9 @@ export interface UseRowDragArgs {
   orderedPaths: string[];
   selectedPaths: string[];
   onReorder: (order: string[]) => void;
+  /// The pointer left the window mid-drag: the rows go to other apps as files
+  /// instead of being reordered.
+  onDragOut?: (paths: string[]) => void;
 }
 export function useRowDrag(props: UseRowDragArgs) {
   const [state, setState] = createSignal<RowDragState>(IDLE);
@@ -120,7 +124,7 @@ export function useRowDrag(props: UseRowDragArgs) {
   };
   createEffect(
     on(
-      () => [buildGhost, props.onReorder, props.tableRef],
+      () => [buildGhost, props.onReorder, props.onDragOut, props.tableRef],
       () => {
         const onMove = (ev: MouseEvent) => {
           const s = session.current;
@@ -146,6 +150,17 @@ export function useRowDrag(props: UseRowDragArgs) {
               s.offsetY = built.offsetY;
             }
             setState({ paths: s.paths, active: true, dropTarget: null });
+          }
+          if (
+            props.onDragOut &&
+            leftWindow(ev.clientX, ev.clientY, window.innerWidth, window.innerHeight)
+          ) {
+            session.current = null;
+            s.ghost?.remove();
+            setState(IDLE);
+            suppressClick.current = true;
+            props.onDragOut(s.paths);
+            return;
           }
           if (s.ghost) {
             s.ghost.style.left = `${ev.clientX - s.offsetX}px`;

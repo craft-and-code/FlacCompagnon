@@ -68,6 +68,8 @@ export interface ResultsTableProps {
   onCancelRename: () => void;
   onSubmitRename: (path: string, newStem: string) => void;
   onReorder: (order: string[]) => void;
+  /// Rows dragged out of the window, missing files already left out.
+  onDragOut?: (paths: string[]) => void;
   onReveal: (path: string) => void;
   onTogglePlay: (path: string) => void;
   onDelete: (path: string, isSelected: boolean) => void;
@@ -100,6 +102,14 @@ export function ResultsTable(props: ResultsTableProps) {
     },
     get onReorder() {
       return props.onReorder;
+    },
+    get onDragOut() {
+      const out = props.onDragOut;
+      if (!out) return undefined;
+      return (paths: string[]) => {
+        const present = paths.filter((path) => !props.missing.has(path));
+        if (present.length > 0) out(present);
+      };
     },
   });
   const showMd5 = createMemo(() => props.files.some((f) => f.flac_md5 != null));

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Local main-window events, lifecycle, dragging and file dialogs only.",
+  "description": "Local main-window events, lifecycle, dragging, dragging files out and file dialogs only.",
   "local": true,
   "windows": ["main"],
   "permissions": [
@@ -11,6 +11,7 @@
     "core:window:allow-start-dragging",
     "core:window:allow-show",
     "core:window:allow-set-focus",
+    "drag:allow-start-drag",
     "dialog:allow-open",
     "dialog:allow-save"
   ]
