@@ -23,7 +23,7 @@
 //!   the tag panel: `commands::tags::write_tags_batch`, and indirectly an
 //!   online lookup result the user chose to apply.
 //! * **Exports are written beside the tracks**: the
-//!   CSV/JSON reports, the M3U playlist, the spectrogram PNGs, an extracted
+//!   CSV/JSON reports, the PDF report, the M3U playlist, the spectrogram PNGs, an extracted
 //!   cover. The JSON report is re-importable by dropping it back onto the
 //!   window.
 //! * **Playback envelopes are cached in the app's local cache directory.**
@@ -86,6 +86,7 @@ pub fn run() {
             commands::inspection::images::save_inspection,
             commands::report::save_report_csv,
             commands::report::save_report_json,
+            commands::pdf_report::save_pdf_report,
             commands::report::save_playlist,
             commands::report::load_report,
             commands::files::missing_paths,

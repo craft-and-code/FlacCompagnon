@@ -227,7 +227,7 @@ export interface FolderReport {
   has_flac: boolean;
 }
 
-export type ProgressTask = "analysis" | "spectrogram";
+export type ProgressTask = "analysis" | "spectrogram" | "pdf";
 
 export interface Progress {
   current: number;
@@ -326,6 +326,20 @@ export interface SpectroSummary {
   cancelled: boolean;
   spectrogram_dirs: string[];
   errors: string[];
+}
+
+/** Mirrors `commands::pdf_report::PdfTrack`. */
+export interface PdfTrack {
+  file: FileAnalysis;
+  warnings: string[];
+}
+
+/** Mirrors `commands::pdf_report::PdfSummary`. */
+export interface PdfSummary {
+  path: string;
+  tracks: number;
+  cancelled: boolean;
+  without_charts: string[];
 }
 
 export type SpectrogramSize = "half" | "full";

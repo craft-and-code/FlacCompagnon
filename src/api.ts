@@ -35,6 +35,8 @@ import type {
   RenameResult,
   SignBatch,
   SignProgress,
+  PdfSummary,
+  PdfTrack,
   SpectroSummary,
   SpectrogramColor,
   SpectrogramSize,
@@ -130,6 +132,10 @@ export const saveReportCsv = (dest: string, report: FolderReport) =>
 
 export const saveReportJson = (dest: string, report: FolderReport) =>
   invoke<string>("save_report_json", { dest, report });
+
+// One PDF for the selected tracks; charts are measured from the audio again.
+export const savePdfReport = (dest: string, tracks: PdfTrack[], created: string) =>
+  invoke<PdfSummary>("save_pdf_report", { dest, tracks, created });
 
 // Re-imports a previously-saved JSON report (dropped onto the window).
 export const loadReport = (path: string) => invoke<FolderReport>("load_report", { path });

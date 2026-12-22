@@ -27,6 +27,11 @@ impl Envelope {
         }
     }
 
+    /// Lowest and highest sample of each bucket, left to right.
+    pub fn extrema(&self) -> impl Iterator<Item = (f32, f32)> + '_ {
+        self.min.iter().copied().zip(self.max.iter().copied())
+    }
+
     pub(super) fn push(&mut self, frame: u64, samples: &[f32]) {
         let index = (u128::from(frame) * self.min.len() as u128 / u128::from(self.frames)) as usize;
         if let (Some(lo), Some(hi), Some((sum, count))) = (
