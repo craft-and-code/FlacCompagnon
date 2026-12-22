@@ -133,6 +133,10 @@ export const cancelTask = () => invoke<void>("cancel_task");
 
 export const revealInFolder = (path: string) => invoke("reveal_in_folder", { path });
 
+// Selects several files at once: one file-browser window per folder (at most
+// five folders). Missing files are skipped; it fails only if none exist.
+export const revealFiles = (paths: string[]) => invoke("reveal_files", { paths });
+
 // Opens a folder's own contents in the OS file browser — unlike
 // `revealInFolder`, which selects a file within its *parent*. Backs the
 // results header's folder icon next to the analyzed root path.

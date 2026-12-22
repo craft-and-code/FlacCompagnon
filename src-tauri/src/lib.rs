@@ -89,6 +89,7 @@ pub fn run() {
             commands::files::missing_paths,
             commands::files::relocate_paths,
             commands::files::reveal_in_folder,
+            commands::files::reveal_files,
             commands::files::open_folder,
             commands::signature::add_flac_md5,
             commands::rename::rename_file,

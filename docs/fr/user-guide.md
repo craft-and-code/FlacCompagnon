@@ -30,6 +30,8 @@ Chaque ligne représente une piste. Les colonnes visibles décrivent par exemple
 
 > **Repère à l’écran :** utilisez la petite loupe d’une ligne pour retrouver le fichier dans le Finder ou l’Explorateur. Le bouton de lecture voisin lance directement cette piste.
 
+Un clic droit sur une ligne propose **Inspect**, **Play**, **Show in Finder** (⇧⌘R), **Copy Paths** (⌥⌘C), **Rename…** et **Remove from List**. **Play** devient **Stop** sur la piste en cours de lecture. Si la ligne fait partie d’une sélection, Show in Finder et Copy Paths portent sur tous les fichiers sélectionnés : le Finder ouvre une fenêtre par dossier avec les fichiers sélectionnés, dans la limite de cinq dossiers, et les chemins sont copiés un par ligne dans l’ordre du tableau. Remove from List ne supprime jamais de fichier.
+
 Pour renommer une piste, sélectionnez sa ligne, puis cliquez à nouveau sur son nom. **Enter** applique le nouveau nom en conservant l’extension ; **Escape** annule. Le renommage ne remplace jamais un fichier de destination existant. Les mesures audio, y compris le niveau sonore de l’album dans les exports, restent associées à la piste renommée. Attendez la fin du renommage avant d’ajouter d’autres fichiers.
 
 Le bouton corbeille de la barre d’outils retire les pistes sélectionnées de la liste. Si aucune piste n’est sélectionnée, il vide la liste. Les fichiers restent sur le disque. FlacCompagnon demande confirmation avant d’abandonner des tags non enregistrés lors du retrait de pistes sélectionnées ou du remplacement du rapport.
