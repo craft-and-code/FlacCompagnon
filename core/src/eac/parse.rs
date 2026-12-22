@@ -1,4 +1,5 @@
-//! Conservative English/French track logs, including legacy ANSI and Unicode exports.
+//! Conservative English/French EAC track logs, including legacy ANSI and Unicode exports.
+//! A log with no EAC header but an XLD one is handed to `xld`.
 //! This single bounded line-state machine keeps error precedence, session boundaries
 //! and track finalization together; splitting its transitions would hide incomplete evidence.
 use super::*;
@@ -60,10 +61,10 @@ fn header(line: &str) -> bool {
     HEADERS.iter().any(|h| line.starts_with(h))
 }
 
-/// Recognize a possible EAC header in a bounded prefix before reading a large unrelated log.
+/// Recognize a possible EAC or XLD header in a bounded prefix before reading a large unrelated log.
 /// This is discovery only; `parse` still validates the complete original encoding and structure.
 pub fn recognizes(prefix: &[u8]) -> bool {
-    HEADERS.iter().any(|h| {
+    HEADERS.iter().chain(&super::xld::HEADERS).any(|h| {
         let le: Vec<_> = h.encode_utf16().flat_map(u16::to_le_bytes).collect();
         let be: Vec<_> = h.encode_utf16().flat_map(u16::to_be_bytes).collect();
         prefix.windows(h.len()).any(|v| v == h.as_bytes())
@@ -100,11 +101,17 @@ fn finish(track: &mut Option<Track>, session: &mut Session) {
         session.tracks.push(t);
     }
 }
-/// Parse a recognized EAC log; unrelated logs are `Ok(None)`, malformed text is an error.
+/// Parse a recognized EAC or XLD log; unrelated logs are `Ok(None)`, malformed text is an error.
 /// No checksum, database or extraction claim is upgraded into authenticated evidence.
 pub fn parse(bytes: &[u8]) -> Result<Option<Log>, String> {
     let (text, encoding) = text(bytes)?;
     if !text.lines().any(|l| header(l.trim())) {
+        if text
+            .lines()
+            .any(|l| l.trim().starts_with(super::xld::HEADERS[0]))
+        {
+            return super::xld::parse(text, encoding);
+        }
         return Ok(None);
     }
     let modern = text
@@ -326,6 +333,7 @@ pub fn parse(bytes: &[u8]) -> Result<Option<Log>, String> {
     }
     Ok(Some(Log {
         version: 1,
+        ripper: Ripper::Eac,
         encoding,
         text,
         sessions,

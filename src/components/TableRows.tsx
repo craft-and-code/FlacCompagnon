@@ -12,7 +12,6 @@ type Props = Pick<
   | "tags"
   | "nowPlaying"
   | "selectedPaths"
-  | "sort"
   | "editingPath"
   | "renameBusy"
   | "trackActionsDisabled"
@@ -108,9 +107,7 @@ export function TableRows(props: Props) {
               onDelete={() => props.onDelete(path, selected().has(path))}
               onCancelRename={props.onCancelRename}
               onSubmitRename={(name) => props.onSubmitRename(path, name)}
-              onMouseDown={(event) => {
-                if (!props.sort) props.drag.onRowMouseDown(path, event);
-              }}
+              onMouseDown={(event) => props.drag.onRowMouseDown(path, event)}
               onInspect={(finding) => {
                 lastNameClick = null;
                 if (!props.trackActionsDisabled && !props.editingPath) props.onInspect(path, finding);

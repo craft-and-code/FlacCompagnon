@@ -25,7 +25,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Read the results",
-        text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. Right-click the header to show or hide columns; hold a header and drag it to move it.",
+        text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. Right-click the header to show or hide columns; hold a header and drag it to move it. Drag a row by its handle to reorder the list in manual order. Drag past the window's edge to copy the files to Finder or another app, even with a column sort active.",
       },
       {
         term: "Dock progress",

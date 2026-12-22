@@ -286,11 +286,8 @@ td.drag-handle svg {
   display: block;
   margin: 0 auto;
 }
-/* Dragging only makes sense against the natural order a column sort would
-   override — see the `sort` doc comment in ResultsTable.tsx. The mousedown
-   handler already no-ops in that state; this keeps the cursor from
-   advertising a drag that wouldn't do anything. */
-table.sorted td.drag-handle {
+/* When neither reordering nor file dragging is available, dim the handle. */
+table.drag-disabled td.drag-handle {
   cursor: default;
   color: var(--muted);
   opacity: 0.5;

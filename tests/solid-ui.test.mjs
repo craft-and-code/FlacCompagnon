@@ -3592,6 +3592,97 @@ test("reversing the scroll at the end of the results leaves the wheel in control
   }
 });
 
+test("dragging rows past the window edge hands the present files out instead of reordering", async () => {
+  localStorage.clear();
+  const fixture = actual.mountTable(root, actual.fixtureFiles(6));
+  const [first, second, third] = fixture.files.map((file) => file.path);
+  const out = [];
+  const reorders = [];
+  fixture.update({
+    selectedPaths: [first, second, third],
+    missing: new Set([second]),
+    onDragOut: (paths) => out.push(paths),
+    onReorder: (order) => reorders.push(order),
+  });
+  try {
+    await tick();
+    const handle = root.querySelector(`tr[data-path="${CSS.escape(first)}"] .drag-handle`);
+    const at = (type, x, y) =>
+      new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
+    handle.dispatchEvent(at("mousedown", 100, 100));
+    document.dispatchEvent(at("mousemove", 100, 140));
+    assert.ok(document.querySelector(".row-drag-ghost"), "an internal drag is under way");
+    document.dispatchEvent(at("mousemove", -5, 140));
+    assert.deepEqual(out, [[first, third]]);
+    assert.equal(document.querySelector(".row-drag-ghost"), null);
+    document.dispatchEvent(at("mouseup", -5, 140));
+    assert.deepEqual(reorders, []);
+  } finally {
+    fixture.dispose();
+  }
+});
+
+test("the first click after a native row drag can select another track", async () => {
+  localStorage.clear();
+  const fixture = actual.mountTable(root, actual.fixtureFiles(4));
+  const [first, second] = fixture.files.map((file) => file.path);
+  fixture.update({ selectedPaths: [first], onDragOut: () => {} });
+  try {
+    await tick();
+    const row = (path) => root.querySelector(`tr[data-path="${CSS.escape(path)}"]`);
+    const at = (type, x, y) =>
+      new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
+    row(first).querySelector(".drag-handle").dispatchEvent(at("mousedown", 100, 100));
+    document.dispatchEvent(at("mousemove", -5, 140));
+    // The native drop outside this window may leave no trailing DOM click.
+    document.dispatchEvent(at("mouseup", -5, 140));
+
+    row(second).dispatchEvent(at("mousedown", 130, 170));
+    row(second).dispatchEvent(at("mouseup", 130, 170));
+    click(row(second));
+    assert.deepEqual(
+      [...root.querySelectorAll("tr.selected")].map((item) => item.dataset.path),
+      [second],
+    );
+  } finally {
+    fixture.dispose();
+  }
+});
+
+test("sorted rows can be dragged out in table order while dropping inside keeps the sort", async () => {
+  localStorage.clear();
+  const fixture = actual.mountTable(root, actual.fixtureFiles(4));
+  const [first, second] = fixture.files.map((file) => file.path);
+  const out = [];
+  const reorders = [];
+  fixture.update({
+    sort: { column: "file", direction: "desc" },
+    displayedFiles: [...fixture.files].reverse(),
+    selectedPaths: [first, second],
+    onDragOut: (paths) => out.push(paths),
+    onReorder: (order) => reorders.push(order),
+  });
+  try {
+    await tick();
+    const handle = root.querySelector(`tr[data-path="${CSS.escape(first)}"] .drag-handle`);
+    const at = (type, x, y) =>
+      new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
+    handle.dispatchEvent(at("mousedown", 100, 100));
+    document.dispatchEvent(at("mousemove", 100, 140));
+    assert.ok(document.querySelector(".row-drag-ghost"));
+    assert.equal(root.querySelector(".drop-before, .drop-after"), null);
+    document.dispatchEvent(at("mouseup", 100, 140));
+    assert.deepEqual(out, []);
+    assert.deepEqual(reorders, []);
+
+    handle.dispatchEvent(at("mousedown", 100, 100));
+    document.dispatchEvent(at("mousemove", -5, 140));
+    assert.deepEqual(out, [[second, first]]);
+  } finally {
+    fixture.dispose();
+  }
+});
+
 test("ten thousand path-keyed rows stay bounded and keep an editor through cache and scroll changes", async () => {
   localStorage.clear();
   const fixture = actual.mountTable(root);

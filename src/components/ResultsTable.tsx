@@ -70,6 +70,8 @@ export interface ResultsTableProps {
   onCancelRename: () => void;
   onSubmitRename: (path: string, newStem: string) => void;
   onReorder: (order: string[]) => void;
+  /// Rows dragged out of the window, missing files already left out.
+  onDragOut?: (paths: string[]) => void;
   onReveal: (path: string) => void;
   onTogglePlay: (path: string) => void;
   onDelete: (path: string, isSelected: boolean) => void;
@@ -98,13 +100,24 @@ export function ResultsTable(props: ResultsTableProps) {
   const rowDragState = useRowDrag({
     tableRef,
     get orderedPaths() {
-      return orderedPaths();
+      if (!props.sort) return orderedPaths();
+      const displayed = props.displayedFiles.map((file) => file.path);
+      const visible = new Set(displayed);
+      return [...displayed, ...orderedPaths().filter((path) => !visible.has(path))];
     },
     get selectedPaths() {
       return props.selectedPaths;
     },
     get onReorder() {
-      return props.onReorder;
+      return props.sort ? undefined : props.onReorder;
+    },
+    get onDragOut() {
+      const out = props.onDragOut;
+      if (!out) return undefined;
+      return (paths: string[]) => {
+        const present = paths.filter((path) => !props.missing.has(path));
+        if (present.length > 0) out(present);
+      };
     },
   });
   const showMd5 = createMemo(() => props.files.some((f) => f.flac_md5 != null));
@@ -160,7 +173,10 @@ export function ResultsTable(props: ResultsTableProps) {
   const widthsLocked = createMemo(() => columnWidths().length === totalColumns());
   const tableClassName = createMemo(
     () =>
-      [props.sort ? "sorted" : "", widthsLocked() ? "column-widths-locked" : ""]
+      [
+        props.sort && !props.onDragOut ? "drag-disabled" : "",
+        widthsLocked() ? "column-widths-locked" : "",
+      ]
         .filter(Boolean)
         .join(" ") || undefined,
   );
