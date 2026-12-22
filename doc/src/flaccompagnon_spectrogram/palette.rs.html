@@ -164,28 +164,30 @@
 <a href=#164 id=164 data-nosnippet>164</a>        }
 <a href=#165 id=165 data-nosnippet>165</a>        <span class="prelude-val">Ok</span>(())
 <a href=#166 id=166 data-nosnippet>166</a>    }
-<a href=#167 id=167 data-nosnippet>167</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>color(<span class="kw-2">&amp;</span><span class="self">self</span>, position: f64) -&gt; Color {
-<a href=#168 id=168 data-nosnippet>168</a>        <span class="kw">let </span>position = position.clamp(<span class="number">0.0</span>, <span class="number">1.0</span>);
-<a href=#169 id=169 data-nosnippet>169</a>        <span class="kw">for </span>pair <span class="kw">in </span><span class="self">self</span>.stops.windows(<span class="number">2</span>) {
-<a href=#170 id=170 data-nosnippet>170</a>            <span class="kw">if </span>position &lt;= pair[<span class="number">1</span>].position {
-<a href=#171 id=171 data-nosnippet>171</a>                <span class="kw">let </span>t = (position - pair[<span class="number">0</span>].position) / (pair[<span class="number">1</span>].position - pair[<span class="number">0</span>].position);
-<a href=#172 id=172 data-nosnippet>172</a>                <span class="kw">return </span>std::array::from_fn(|i| {
-<a href=#173 id=173 data-nosnippet>173</a>                    (f64::from(pair[<span class="number">0</span>].color[i]) * (<span class="number">1.0 </span>- t) + f64::from(pair[<span class="number">1</span>].color[i]) * t)
-<a href=#174 id=174 data-nosnippet>174</a>                        .round() <span class="kw">as </span>u8
-<a href=#175 id=175 data-nosnippet>175</a>                });
-<a href=#176 id=176 data-nosnippet>176</a>            }
-<a href=#177 id=177 data-nosnippet>177</a>        }
-<a href=#178 id=178 data-nosnippet>178</a>        [<span class="number">241</span>, <span class="number">240</span>, <span class="number">235</span>]
-<a href=#179 id=179 data-nosnippet>179</a>    }
-<a href=#180 id=180 data-nosnippet>180</a>}
-<a href=#181 id=181 data-nosnippet>181</a>
-<a href=#182 id=182 data-nosnippet>182</a><span class="kw">impl </span>Default <span class="kw">for </span>Palette {
-<a href=#183 id=183 data-nosnippet>183</a>    <span class="kw">fn </span>default() -&gt; <span class="self">Self </span>{
-<a href=#184 id=184 data-nosnippet>184</a>        <span class="self">Self</span>::green()
-<a href=#185 id=185 data-nosnippet>185</a>    }
-<a href=#186 id=186 data-nosnippet>186</a>}
-<a href=#187 id=187 data-nosnippet>187</a>
-<a href=#188 id=188 data-nosnippet>188</a><span class="attr">#[cfg(test)]
-<a href=#189 id=189 data-nosnippet>189</a>#[path = <span class="string">"../tests/unit/palette.rs"</span>]
-<a href=#190 id=190 data-nosnippet>190</a></span><span class="kw">mod </span>tests;
+<a href=#167 id=167 data-nosnippet>167</a>    <span class="doccomment">/// The interpolated color at a position from zero (quiet) to one (loud),
+<a href=#168 id=168 data-nosnippet>168</a>    /// for hosts that compose their own image from the measured levels.
+<a href=#169 id=169 data-nosnippet>169</a>    </span><span class="kw">pub fn </span>color(<span class="kw-2">&amp;</span><span class="self">self</span>, position: f64) -&gt; Color {
+<a href=#170 id=170 data-nosnippet>170</a>        <span class="kw">let </span>position = position.clamp(<span class="number">0.0</span>, <span class="number">1.0</span>);
+<a href=#171 id=171 data-nosnippet>171</a>        <span class="kw">for </span>pair <span class="kw">in </span><span class="self">self</span>.stops.windows(<span class="number">2</span>) {
+<a href=#172 id=172 data-nosnippet>172</a>            <span class="kw">if </span>position &lt;= pair[<span class="number">1</span>].position {
+<a href=#173 id=173 data-nosnippet>173</a>                <span class="kw">let </span>t = (position - pair[<span class="number">0</span>].position) / (pair[<span class="number">1</span>].position - pair[<span class="number">0</span>].position);
+<a href=#174 id=174 data-nosnippet>174</a>                <span class="kw">return </span>std::array::from_fn(|i| {
+<a href=#175 id=175 data-nosnippet>175</a>                    (f64::from(pair[<span class="number">0</span>].color[i]) * (<span class="number">1.0 </span>- t) + f64::from(pair[<span class="number">1</span>].color[i]) * t)
+<a href=#176 id=176 data-nosnippet>176</a>                        .round() <span class="kw">as </span>u8
+<a href=#177 id=177 data-nosnippet>177</a>                });
+<a href=#178 id=178 data-nosnippet>178</a>            }
+<a href=#179 id=179 data-nosnippet>179</a>        }
+<a href=#180 id=180 data-nosnippet>180</a>        [<span class="number">241</span>, <span class="number">240</span>, <span class="number">235</span>]
+<a href=#181 id=181 data-nosnippet>181</a>    }
+<a href=#182 id=182 data-nosnippet>182</a>}
+<a href=#183 id=183 data-nosnippet>183</a>
+<a href=#184 id=184 data-nosnippet>184</a><span class="kw">impl </span>Default <span class="kw">for </span>Palette {
+<a href=#185 id=185 data-nosnippet>185</a>    <span class="kw">fn </span>default() -&gt; <span class="self">Self </span>{
+<a href=#186 id=186 data-nosnippet>186</a>        <span class="self">Self</span>::green()
+<a href=#187 id=187 data-nosnippet>187</a>    }
+<a href=#188 id=188 data-nosnippet>188</a>}
+<a href=#189 id=189 data-nosnippet>189</a>
+<a href=#190 id=190 data-nosnippet>190</a><span class="attr">#[cfg(test)]
+<a href=#191 id=191 data-nosnippet>191</a>#[path = <span class="string">"../tests/unit/palette.rs"</span>]
+<a href=#192 id=192 data-nosnippet>192</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

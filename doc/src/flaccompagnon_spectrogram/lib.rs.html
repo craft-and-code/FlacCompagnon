@@ -15,20 +15,24 @@
 <a href=#15 id=15 data-nosnippet>15</a><span class="kw">pub use </span>palette::{Color, ColorStop, Palette};
 <a href=#16 id=16 data-nosnippet>16</a><span class="kw">pub use </span>render::{render_png, ImageLabels, Marker, MarkerAxis, RenderOptions, Theme};
 <a href=#17 id=17 data-nosnippet>17</a>
-<a href=#18 id=18 data-nosnippet>18</a><span class="doccomment">/// A configuration, input or rendering failure; no partial image is returned.
-<a href=#19 id=19 data-nosnippet>19</a></span><span class="attr">#[derive(Debug, thiserror::Error)]
-<a href=#20 id=20 data-nosnippet>20</a></span><span class="kw">pub enum </span>Error {
-<a href=#21 id=21 data-nosnippet>21</a>    <span class="doccomment">/// Invalid or inconsistent caller-supplied options.
-<a href=#22 id=22 data-nosnippet>22</a>    </span><span class="attr">#[error(<span class="string">"invalid spectrogram configuration: {0}"</span>)]
-<a href=#23 id=23 data-nosnippet>23</a>    </span>Configuration(String),
-<a href=#24 id=24 data-nosnippet>24</a>    <span class="doccomment">/// Invalid samples, incomplete frames or a changed input length.
-<a href=#25 id=25 data-nosnippet>25</a>    </span><span class="attr">#[error(<span class="string">"invalid spectrogram audio: {0}"</span>)]
-<a href=#26 id=26 data-nosnippet>26</a>    </span>Audio(String),
-<a href=#27 id=27 data-nosnippet>27</a>    <span class="doccomment">/// The caller cancelled the operation.
-<a href=#28 id=28 data-nosnippet>28</a>    </span><span class="attr">#[error(<span class="string">"spectrogram generation cancelled"</span>)]
-<a href=#29 id=29 data-nosnippet>29</a>    </span>Cancelled,
-<a href=#30 id=30 data-nosnippet>30</a>    <span class="doccomment">/// Font or PNG rendering failed.
-<a href=#31 id=31 data-nosnippet>31</a>    </span><span class="attr">#[error(<span class="string">"spectrogram rendering failed: {0}"</span>)]
-<a href=#32 id=32 data-nosnippet>32</a>    </span>Render(String),
-<a href=#33 id=33 data-nosnippet>33</a>}
+<a href=#18 id=18 data-nosnippet>18</a><span class="doccomment">/// The bundled OFL Noto Sans, a variable font covering Latin, Greek and
+<a href=#19 id=19 data-nosnippet>19</a>/// Cyrillic, for hosts that draw matching text outside the image.
+<a href=#20 id=20 data-nosnippet>20</a></span><span class="kw">pub static </span>NOTO_SANS: <span class="kw-2">&amp;</span>[u8] = <span class="macro">include_bytes!</span>(<span class="string">"../assets/NotoSans-Variable.ttf"</span>);
+<a href=#21 id=21 data-nosnippet>21</a>
+<a href=#22 id=22 data-nosnippet>22</a><span class="doccomment">/// A configuration, input or rendering failure; no partial image is returned.
+<a href=#23 id=23 data-nosnippet>23</a></span><span class="attr">#[derive(Debug, thiserror::Error)]
+<a href=#24 id=24 data-nosnippet>24</a></span><span class="kw">pub enum </span>Error {
+<a href=#25 id=25 data-nosnippet>25</a>    <span class="doccomment">/// Invalid or inconsistent caller-supplied options.
+<a href=#26 id=26 data-nosnippet>26</a>    </span><span class="attr">#[error(<span class="string">"invalid spectrogram configuration: {0}"</span>)]
+<a href=#27 id=27 data-nosnippet>27</a>    </span>Configuration(String),
+<a href=#28 id=28 data-nosnippet>28</a>    <span class="doccomment">/// Invalid samples, incomplete frames or a changed input length.
+<a href=#29 id=29 data-nosnippet>29</a>    </span><span class="attr">#[error(<span class="string">"invalid spectrogram audio: {0}"</span>)]
+<a href=#30 id=30 data-nosnippet>30</a>    </span>Audio(String),
+<a href=#31 id=31 data-nosnippet>31</a>    <span class="doccomment">/// The caller cancelled the operation.
+<a href=#32 id=32 data-nosnippet>32</a>    </span><span class="attr">#[error(<span class="string">"spectrogram generation cancelled"</span>)]
+<a href=#33 id=33 data-nosnippet>33</a>    </span>Cancelled,
+<a href=#34 id=34 data-nosnippet>34</a>    <span class="doccomment">/// Font or PNG rendering failed.
+<a href=#35 id=35 data-nosnippet>35</a>    </span><span class="attr">#[error(<span class="string">"spectrogram rendering failed: {0}"</span>)]
+<a href=#36 id=36 data-nosnippet>36</a>    </span>Render(String),
+<a href=#37 id=37 data-nosnippet>37</a>}
 </code></pre></div></section></main></body></html>
