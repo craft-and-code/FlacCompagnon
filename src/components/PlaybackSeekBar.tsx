@@ -6,6 +6,7 @@ import { fmtDuration } from "../format";
 import { IconButton } from "./IconButton";
 import { PlaybackWaveform } from "./PlaybackWaveform";
 import type { NowPlaying } from "./usePlayback";
+import { useSeekSlider } from "./useSeekSlider";
 import "./PlaybackSeekBar.css";
 
 const SHOW_REMAINING_KEY = "playbackShowRemaining";
@@ -92,20 +93,13 @@ export function PlaybackSeekBar(props: PlaybackSeekBarProps) {
   const waveformLoading = () => waveformVisible() && waveform.loading;
   const waveformUnavailable = () =>
     waveformVisible() && !waveformLoading() && !!currentWaveform() && !visibleWaveform();
-  // As in Phémios' MediaSeekTimeline, retain the cursor during a drag while
-  // the native player still publishes its own clock for this request.
-  const [draft, setDraft] = createSignal<{ owner: number | undefined; seconds: number }>();
-  const position = () => {
-    const preview = draft();
-    const seconds = preview?.owner === requestId() ? preview?.seconds : undefined;
-    return Math.max(0, Math.min(duration(), seconds ?? props.position));
-  };
-  const preview = (input: HTMLInputElement) => {
-    const held = draft();
-    if (!held || held.owner === requestId()) {
-      setDraft({ owner: requestId(), seconds: input.valueAsNumber });
-    }
-  };
+  const slider = useSeekSlider({
+    position: () => props.position,
+    seek: (seconds) => props.onSeek(seconds),
+    scope: requestId,
+    disabled: seekDisabled,
+  });
+  const position = () => Math.max(0, Math.min(duration(), slider.position()));
 
   return (
     <div class="playback-seekbar">
@@ -147,28 +141,7 @@ export function PlaybackSeekBar(props: PlaybackSeekBarProps) {
           disabled={seekDisabled()}
           aria-label="Playback position"
           aria-valuetext={fmtDuration(position())}
-          onPointerDown={(event) => {
-            setDraft(undefined);
-            preview(event.currentTarget);
-          }}
-          onInput={(event) => preview(event.currentTarget)}
-          onChange={(event) => {
-            const held = draft();
-            if (!seekDisabled() && (!held || held.owner === requestId())) {
-              props.onSeek(event.currentTarget.valueAsNumber);
-            }
-            setDraft(undefined);
-          }}
-          onPointerUp={() => {
-            // Releasing at the initial position need not emit a native change.
-            const held = draft();
-            if (held)
-              requestAnimationFrame(() => {
-                if (draft() === held) setDraft(undefined);
-              });
-          }}
-          onPointerCancel={() => setDraft(undefined)}
-          onBlur={() => setDraft(undefined)}
+          {...slider.events}
         />
       </div>
       <Show when={waveformUnavailable()}>

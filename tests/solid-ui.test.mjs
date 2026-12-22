@@ -1018,12 +1018,31 @@ test("track inspection keeps the table, exposes the report and seeks without pau
         });
       }
     };
+    const pointer = (kind) => slider.dispatchEvent(new MouseEvent(kind, { bubbles: true }));
+    const commit = () => slider.dispatchEvent(new Event("change", { bubbles: true }));
+
     position(90.1, 0);
+    pointer("pointerdown");
+    input(slider, "80");
     input(slider, "36");
     position(90.2, 0);
     assert.equal(slider.valueAsNumber, 36);
+    assert.deepEqual(sent("seek_playback"), []);
+    pointer("pointerup");
+    commit();
+    position(90.3, 0);
+    assert.equal(slider.valueAsNumber, 36);
+    assert.deepEqual(sent("seek_playback"), [{ requestId: 42, seconds: 36, seekRevision: 1 }]);
+
+    pointer("pointerdown");
+    input(slider, "41");
     input(slider, "33");
     position(36.1, 1);
+    assert.equal(slider.valueAsNumber, 33);
+    assert.equal(sent("seek_playback").length, 1);
+    pointer("pointerup");
+    commit();
+    position(36.2, 1);
     assert.equal(slider.valueAsNumber, 33);
     position(33.1, 2);
     assert.equal(slider.valueAsNumber, 33.1);
@@ -1033,8 +1052,17 @@ test("track inspection keeps the table, exposes the report and seeks without pau
     ]);
     assert.deepEqual(sent("pause_playback"), []);
     assert.equal(sent("play_track").length, 1);
+
+    pointer("pointerdown");
+    input(slider, "28");
+    pointer("pointercancel");
+    assert.equal(slider.valueAsNumber, 33.1);
+    assert.equal(sent("seek_playback").length, 2);
+
     click(root.querySelector('.inspect-player [aria-label="Pause"]'));
     input(slider, "25");
+    commit();
+    assert.deepEqual(sent("seek_playback").at(-1), { requestId: 42, seconds: 25, seekRevision: 3 });
     assert.deepEqual(sent("pause_playback"), [{ requestId: 42 }]);
     assert.deepEqual(sent("resume_playback"), []);
     click(button("Waveform"));

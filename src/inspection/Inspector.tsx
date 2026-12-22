@@ -10,6 +10,7 @@ import { Overview } from "./Overview";
 import { Notes, type Draft } from "./Notes";
 import { Findings } from "./Findings";
 import { InspectorPlayback } from "./InspectorPlayback";
+import { useSeekSlider } from "../components/useSeekSlider";
 import { SignalPlot } from "./SignalPlot";
 import { RawSpectrogram, useRawShortcut } from "./RawSpectrogram";
 import { useSpectrogramGuides } from "./spectrogramPrefs";
@@ -46,6 +47,7 @@ export function Inspector(props: {
     () => setPlayError(true),
     span().start,
   );
+  const slider = useSeekSlider({ position: player.cursor, seek: seekInView, scope: span });
   const items = createMemo(() => findings(props.track, signal.peaks(), t));
   const active = () => selected() ?? items().find((item) => item.graph === options().graph);
   const clips = () => signal.peaks()?.clips ?? [];
@@ -165,9 +167,6 @@ export function Inspector(props: {
     if (next !== range) change({ span: next });
     player.seek(playableTime(time, next), next);
   }
-  function playFrom(time: number) {
-    void player.play(span(), playableTime(time, span()));
-  }
   return (
     <div class="inspect-desk" role="region" aria-label={t("Signal inspector", "Inspecteur du signal")} tabIndex={-1} ref={desk}>
       <section class="inspect-work">
@@ -206,7 +205,7 @@ export function Inspector(props: {
         <SignalPlot
           view={props.view}
           tool={tool()}
-          cursor={player.cursor()}
+          cursor={slider.position()}
           rate={rate}
           image={signal.image()}
           showGuides={showGuides()}
@@ -215,7 +214,7 @@ export function Inspector(props: {
           events={events()}
           loudness={props.driver.loudness}
           loudnessEvents={loudnessEvents()}
-          playFrom={playFrom}
+          playFrom={(time) => void player.play(span(), playableTime(time, span()))}
           cutoff={props.track?.cutoff_hz}
           edit={edit}
           select={select}
@@ -228,7 +227,7 @@ export function Inspector(props: {
         <InspectorPlayback
           player={player}
           span={span()}
-          seek={seekInView}
+          slider={slider}
           allowMono={buffer.numberOfChannels === 2 && options().channel === "mix"}
           error={playError()}
         />
@@ -238,7 +237,7 @@ export function Inspector(props: {
               summary={summary}
               span={span()}
               duration={duration}
-              cursor={player.cursor()}
+              cursor={slider.position()}
               move={(next) => change({ span: next })}
               seek={seekOverview}
             />

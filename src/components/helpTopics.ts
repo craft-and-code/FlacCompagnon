@@ -37,7 +37,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Playback position",
-        text: "Drag the playback slider in the results footer to choose a position and release it to seek. The Advanced playback slider seeks as you drag. Dragging on the signal graph in Advanced uses the active graph tool.",
+        text: "Drag the playback slider in Advanced or in the results footer to preview a position. Release it to move there while preserving playback or pause. Dragging on the signal graph in Advanced uses the active graph tool.",
       },
       {
         term: "Tags",
