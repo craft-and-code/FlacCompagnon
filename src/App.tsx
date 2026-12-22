@@ -20,7 +20,7 @@ export function App() {
       <CompareWindow
         selected={() => {
           const chosen = new Set(app.selection.selectedPaths);
-          return app.analysis.orderedFiles.filter((f) => chosen.has(f.path));
+          return app.displayedFiles().filter((file) => chosen.has(file.path));
         }}
       />
       <UpdateCenter updates={updates} />

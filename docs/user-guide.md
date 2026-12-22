@@ -94,9 +94,13 @@ Some encoders leave the FLAC MD5 signature empty, so the **MD5** column says **N
 
 FlacCompagnon re-encodes each unsigned native FLAC losslessly into a temporary file. The result retains the original PCM, tags and artwork. After verifying the new signature, the app replaces the source and updates the **MD5** column. It skips damaged files and reports them in the batch summary. Cancellation or a failed verification preserves the source.
 
-### Check for updates
+### Compare two tracks
 
-Select exactly two rows and choose **Tools → Compare Two Selected Files…** to put them side by side: format, duration, integrated loudness, dynamics, true peak, clipped samples, cutoff and verdict, with B − A. **Swap A and B** exchanges them. **Test bit identity** decodes both files and compares the audio sample by sample after lining up their starts (up to 2 seconds apart), ignoring tags, container and compression: two rips of the same CD read "Audio identical", otherwise the window gives the share of differing samples, the largest difference and any length difference. Different masterings can never be identical; when loudness differs by more than 1 LU or dynamics by 2 dB or more, the window says so first, so a difference is not read as damage.
+Select exactly two visible tracks and choose **Tools → Compare Two Selected Files…**. The window identifies the tracks as **A** and **B**, shows their measurements and displays B − A in the last column. A **same** verdict means the two analysis labels match. **Swap A and B** exchanges the tracks.
+
+Use **Compare audio** to check whether the decoded samples match. Both tracks need the same sample rate and channel count. When both multichannel files identify their speakers, the layouts must also match. If matching audio starts up to two seconds apart, the check can skip the extra leading silence and report the time shift. When samples differ, it shows the share of differing samples, the peak sample difference and any extra audio at the end. The check compares decoded samples independently of tags and file format.
+
+### Check for updates
 
 Choose **Tools → Check for Updates…** to ask GitHub for the latest release. The window shows your version, the latest one and its release notes. **Download** saves the installer for your computer in the Downloads folder and checks it against the SHA-256 checksum GitHub publishes for it; a file with a wrong checksum is deleted. You can close the window while the download finishes in the background. If the latest release changed since the check, use **Try Again** to review the current version before downloading. **Open Installer** then opens the disk image on macOS or starts the setup program on Windows; on Linux it shows the downloaded file. Quit FlacCompagnon before installing. Nothing is installed without your action. When no installer fits your computer (an Intel Mac, for example), **Release Page** opens the release in your browser.
 

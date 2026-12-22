@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadSolid } from "./solid-build.mjs";
 
-const { compareRows, differentMasterings, verdict } = await loadSolid(
-  'export {compareRows, differentMasterings, verdict} from "./src/compare/compareRows.ts";',
+const { compareRows, comparisonSummary } = await loadSolid(
+  'export {compareRows, comparisonSummary} from "./src/compare/compareRows.ts";',
   {},
   "dom",
 );
@@ -27,38 +27,70 @@ const file = (lufs, dr) => ({
   },
 });
 
-test("the table shows B − A and flags different masterings", () => {
-  const rows = compareRows(file(-14.8, 11), file(-8.9, 5));
-  const loud = rows.find((r) => r.label === "Integrated loudness");
-  assert.equal(loud.delta, "+5.9 LU");
+test("the table shows B − A and recognizes matching analysis verdicts", () => {
+  const a = file(-14.8, 11);
+  const b = file(-8.9, 5);
+  const rows = compareRows(a, b);
+  assert.equal(rows.find((r) => r.label === "Integrated loudness").delta, "+5.9 LU");
   assert.equal(rows.find((r) => r.label === "Format").delta, "same");
-  assert.equal(differentMasterings(file(-14.8, 11), file(-8.9, 5)), true);
-  assert.equal(differentMasterings(file(-14.8, 11), file(-14.6, 11.5)), false);
+  assert.equal(rows.find((r) => r.label === "Clipped samples").delta, "0");
+  assert.deepEqual(
+    rows.find((r) => r.label === "Verdict"),
+    {
+      label: "Verdict",
+      a: "Clean",
+      b: "Clean",
+      delta: "same",
+    },
+  );
+  const verdictDelta = () => compareRows(a, b).find((r) => r.label === "Verdict").delta;
+  b.detections.upsampling = true;
+  assert.equal(verdictDelta(), "differs");
+  b.error = "Unable to decode audio";
+  assert.equal(verdictDelta(), "—");
 });
 
-test("the bit-identity verdict names the shift, the share and the length", () => {
-  const base = {
-    identical: true,
-    offset_frames: 0,
-    compared: 1000,
-    differing: 0,
-    max_difference_dbfs: null,
-    length_difference_frames: 0,
-    incomparable: null,
-  };
-  assert.equal(verdict(base, 44100), "Audio identical: 0 of 1000 samples differ.");
-  assert.match(
-    verdict(
-      {
-        ...base,
-        identical: false,
-        offset_frames: 2205,
-        differing: 500,
-        max_difference_dbfs: -12.04,
-      },
-      44100,
-    ),
-    /^Audio differs after B was shifted earlier by 2205 samples \(50\.0 ms\): 50\.0 % of 1000 samples differ; largest difference -12\.0 dBFS\.$/,
+const base = {
+  identical: true,
+  sample_rate: 44100,
+  offset_frames: 0,
+  compared: 1000,
+  differing: 0,
+  max_difference_dbfs: null,
+  length_difference_frames: 0,
+  incomparable: null,
+};
+
+test("the audio result separates a match, alignment, length and incompatible tracks", () => {
+  assert.deepEqual(comparisonSummary(base), {
+    title: "Audio matches",
+    detail: "All 1,000 compared samples match.",
+    metrics: [],
+  });
+  const shifted = comparisonSummary({ ...base, offset_frames: 2205 });
+  assert.equal(shifted.title, "Audio matches after alignment");
+  assert.deepEqual(shifted.metrics, [
+    { label: "Leading silence skipped", value: "50.0 ms from B" },
+  ]);
+
+  const longer = comparisonSummary({ ...base, identical: false, length_difference_frames: -4410 });
+  assert.equal(longer.title, "Matching audio, different lengths");
+  assert.deepEqual(longer.metrics, [{ label: "Extra audio at the end", value: "100.0 ms in A" }]);
+  assert.equal(
+    comparisonSummary({ ...base, incomparable: "Rates differ" }).title,
+    "Cannot compare audio",
   );
-  assert.equal(verdict({ ...base, incomparable: "formats differ" }, 44100), "formats differ");
+});
+
+test("the audio result keeps a single different sample visible", () => {
+  const different = comparisonSummary({
+    ...base,
+    identical: false,
+    compared: 100000,
+    differing: 1,
+    max_difference_dbfs: -90.23,
+  });
+  assert.equal(different.title, "Audio differs");
+  assert.equal(different.detail, "<0.1% of compared samples differ (1 of 100,000).");
+  assert.deepEqual(different.metrics, [{ label: "Peak sample difference", value: "-90.2 dBFS" }]);
 });

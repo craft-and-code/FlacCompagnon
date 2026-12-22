@@ -10,6 +10,7 @@ import type {
   AlbumBatch,
   AlbumProgress,
   AnalysisBatch,
+  Comparison,
   ConvertSettings,
   ConvertSource,
   ConvertSummary,
@@ -96,18 +97,10 @@ export const measureAlbumLoudness = (
 export const addFlacMd5 = (paths: string[], onProgress: (progress: SignProgress) => void) =>
   invoke<SignBatch>("add_flac_md5", { paths, onProgress: new Channel(onProgress) });
 
-// Tools → Check for Updates…: the only other commands that reach the network.
-export interface Comparison {
-  identical: boolean;
-  offset_frames: number;
-  compared: number;
-  differing: number;
-  max_difference_dbfs: number | null;
-  length_difference_frames: number;
-  incomparable: string | null;
-}
-// Tools → Compare: decodes both files and compares them sample by sample.
+// Tools → Compare Two Selected Files… checks the decoded audio.
 export const compareAudio = (a: string, b: string) => invoke<Comparison>("compare_audio", { a, b });
+
+// Tools → Check for Updates…: the only other commands that reach the network.
 export const checkForUpdates = () => invoke<UpdateInfo>("check_for_updates");
 export const downloadUpdate = (version: string, onProgress: (progress: DownloadProgress) => void) =>
   invoke<string>("download_update", { version, onProgress: new Channel(onProgress) });
@@ -181,7 +174,10 @@ export const renameFile = (path: string, newStem: string, listedPaths: string[])
 // Tags: read-only batch used to pre-fill the thumbnail column and (later)
 // the tag panel. Errors are per-file (e.g. DSD isn't taggable), not thrown.
 export const readTagsBatch = (paths: string[], includePictures = true) =>
-  invoke<TagReadResult[]>("read_tags_batch", includePictures ? { paths } : { paths, includePictures });
+  invoke<TagReadResult[]>(
+    "read_tags_batch",
+    includePictures ? { paths } : { paths, includePictures },
+  );
 
 // Tags: batch write — the tag panel's Save button. Applies the same edits to
 // every file in `paths`; per-file failures are reported in the summary
@@ -261,7 +257,10 @@ export const resumePlayback = (requestId: number) => invoke("resume_playback", {
 export const seekPlayback = (requestId: number, seconds: number) =>
   invoke("seek_playback", { requestId, seconds });
 export const playbackWaveform = (requestId: number, path: string, prefetch = false) =>
-  invoke<PlaybackWaveform>("playback_waveform", prefetch ? { requestId, path, prefetch } : { requestId, path });
+  invoke<PlaybackWaveform>(
+    "playback_waveform",
+    prefetch ? { requestId, path, prefetch } : { requestId, path },
+  );
 
 // Playback: volume (0..1) and mute. Plain atomics on the Rust side (see
 // `playback::set_volume`'s doc comment), so neither can fail.
@@ -341,8 +340,13 @@ export const openInspection = <T>(
 export const closeInspection = (id: number) => invoke<void>("close_inspection", { id });
 export const inspectionSpectrum = (id: number, request: InspectionTransform) =>
   invoke<ArrayBuffer>("inspection_spectrum", { id, request });
-export const inspectionWaveform = (id: number, start: number, end: number, channel: string, split: boolean) =>
-  invoke<InspectionEnvelope[]>("inspection_waveform", { id, start, end, channel, split });
+export const inspectionWaveform = (
+  id: number,
+  start: number,
+  end: number,
+  channel: string,
+  split: boolean,
+) => invoke<InspectionEnvelope[]>("inspection_waveform", { id, start, end, channel, split });
 export const inspectionLoudness = (id: number) =>
   invoke<InspectionLoudnessPoint[]>("inspection_loudness", { id });
 export const inspectionThumbnail = (path: string) =>
