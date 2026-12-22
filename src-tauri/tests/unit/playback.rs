@@ -68,13 +68,14 @@ fn queued_controls_keep_their_owner_before_the_blocking_wait_is_scheduled() {
     let intent = PlaybackIntent(AtomicU64::new(0));
     let (sender, commands) = mpsc::channel();
     let owner = intent.next();
-    enqueue_control(&sender, &intent, owner, || Cmd::Seek(owner, 12.)).unwrap();
+    enqueue_control(&sender, &intent, owner, || Cmd::Seek(owner, 12., 1)).unwrap();
     let next = intent.next();
     let mut current = Some((0., next));
-    let Cmd::Seek(captured, seconds) = commands.recv().unwrap() else {
+    let Cmd::Seek(captured, seconds, revision) = commands.recv().unwrap() else {
         panic!("wrong queued control")
     };
     assert_eq!(captured, owner);
+    assert_eq!(revision, 1);
     assert!(
         control_current(&mut current, &intent, captured, |position| {
             *position = seconds;

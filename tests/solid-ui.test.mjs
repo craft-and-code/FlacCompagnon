@@ -1011,8 +1011,26 @@ test("track inspection keeps the table, exposes the report and seeks without pau
     await tick();
     assert.deepEqual(sent("seek_playback"), []);
     const slider = root.querySelector('.inspect-player input[type="range"]');
+    const position = (seconds, revision) => {
+      for (const listener of listeners.get("playback://position") ?? []) {
+        listener({
+          payload: { request_id: 42, position_secs: seconds, seek_revision: revision },
+        });
+      }
+    };
+    position(90.1, 0);
     input(slider, "36");
-    assert.deepEqual(sent("seek_playback").at(-1), { requestId: 42, seconds: 36 });
+    position(90.2, 0);
+    assert.equal(slider.valueAsNumber, 36);
+    input(slider, "33");
+    position(36.1, 1);
+    assert.equal(slider.valueAsNumber, 33);
+    position(33.1, 2);
+    assert.equal(slider.valueAsNumber, 33.1);
+    assert.deepEqual(sent("seek_playback"), [
+      { requestId: 42, seconds: 36, seekRevision: 1 },
+      { requestId: 42, seconds: 33, seekRevision: 2 },
+    ]);
     assert.deepEqual(sent("pause_playback"), []);
     assert.equal(sent("play_track").length, 1);
     click(root.querySelector('.inspect-player [aria-label="Pause"]'));
@@ -1187,7 +1205,7 @@ test("the default playback waveform reuses the seek control and retains its enve
     assert.ok(!calls.some(([name]) => name === "seek_playback"));
     timeline.dispatchEvent(new Event("change", { bubbles: true }));
     assert.deepEqual(calls.filter(([name]) => name === "seek_playback").map(([, args]) => args), [
-      { requestId: 42, seconds: 60 },
+      { requestId: 42, seconds: 60, seekRevision: 1 },
     ]);
     assert.equal(root.querySelector(".playback-waveform-cursor").getAttribute("x1"), String(1000 / 3));
 
@@ -1212,6 +1230,62 @@ test("the default playback waveform reuses the seek control and retains its enve
     input(volume, "0.35");
     assert.equal(calls.filter(([name]) => name === "set_muted").at(-1)?.[1].muted, false);
     assert.equal(calls.filter(([name]) => name === "set_volume").at(-1)?.[1].volume, 0.35);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the footer cursor ignores the old clock after a drag without pausing playback", async (t) => {
+  const dispose = await appFixture();
+  const emit = (event, payload) => {
+    for (const listener of listeners.get(event) ?? []) listener({ payload });
+  };
+  const position = (seconds, revision) =>
+    emit("playback://position", { request_id: 42, position_secs: seconds, seek_revision: revision });
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector(".phemios-play-button"));
+    await tick();
+    emit("playback://started", { request_id: 42, transport: pcmTransport });
+    position(15, 0);
+    const slider = root.querySelector('input[aria-label="Playback position"]');
+    slider.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    input(slider, "90");
+    input(slider, "120");
+    assert.equal(slider.value, "120");
+    assert.ok(!calls.some(([name]) => name === "seek_playback"));
+    slider.dispatchEvent(new Event("change", { bubbles: true }));
+    slider.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+    await tick();
+    position(15.1, 0);
+    assert.equal(slider.value, "120");
+
+    input(slider, "30");
+    slider.dispatchEvent(new Event("change", { bubbles: true }));
+    position(120.2, 1);
+    assert.equal(slider.value, "30");
+    position(30.2, 2);
+    position(120.3, 1);
+    assert.equal(slider.value, "30.2");
+    assert.deepEqual(
+      calls.filter(([name]) => name === "seek_playback").map(([, args]) => args),
+      [
+        { requestId: 42, seconds: 120, seekRevision: 1 },
+        { requestId: 42, seconds: 30, seekRevision: 2 },
+      ],
+    );
+    assert.ok(!calls.some(([name]) => name === "pause_playback" || name === "resume_playback"));
+
+    const invoke = native.invoke.bind(native);
+    t.mock.method(native, "invoke", (name, args) =>
+      name === "seek_playback" ? Promise.reject(new Error("Seek failed")) : invoke(name, args),
+    );
+    input(slider, "50");
+    slider.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    assert.equal(slider.value, "30.2");
+    assert.match(root.textContent, /Seek failed/);
   } finally {
     dispose();
     await tick();

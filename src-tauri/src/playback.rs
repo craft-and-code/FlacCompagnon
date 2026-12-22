@@ -42,7 +42,7 @@ enum Cmd {
     Quiet(u64, mpsc::Sender<Result<(), String>>),
     Pause(u64),
     Resume(u64),
-    Seek(u64, f64),
+    Seek(u64, f64, u32),
     Muted,
     Profile(
         u64,
@@ -108,6 +108,8 @@ pub struct Level {
 pub struct Position {
     pub request_id: u64,
     pub position_secs: f64,
+    /// Last seek applied to this playback request. Zero is the initial position.
+    pub seek_revision: u32,
 }
 /// Decode/device/cleanup failures must never masquerade as natural completion.
 #[derive(Clone, Serialize)]
@@ -214,9 +216,12 @@ pub fn request_resume(owner: u64) -> Result<(), String> {
     request_control(owner, || Cmd::Resume(owner))
 }
 /// Validate seconds and queue a seek for the exact displayed request.
-pub fn request_seek(owner: u64, seconds: f64) -> Result<(), String> {
+pub fn request_seek(owner: u64, seconds: f64, revision: u32) -> Result<(), String> {
     aede_audio::output::validate_position(seconds)?;
-    request_control(owner, || Cmd::Seek(owner, seconds))
+    if revision == 0 {
+        return Err("Seek revision must be positive.".into());
+    }
+    request_control(owner, || Cmd::Seek(owner, seconds, revision))
 }
 /// PCM volume is retained for PCM only; it never changes a DoP carrier.
 pub fn set_volume(volume: f32) {
