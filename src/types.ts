@@ -138,6 +138,17 @@ export interface DiscontinuityAnalysis {
   dropouts: EventSummary;
 }
 
+export interface Comparison {
+  identical: boolean;
+  sample_rate: number;
+  offset_frames: number;
+  compared: number;
+  differing: number;
+  max_difference_dbfs: number | null;
+  length_difference_frames: number;
+  incomparable: string | null;
+}
+
 export interface FileAnalysis {
   /** Complete album evidence is opaque to the UI; native code owns admission. */
   album_loudness?: unknown;
