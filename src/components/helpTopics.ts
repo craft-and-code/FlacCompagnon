@@ -48,6 +48,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Save… writes a CSV and a JSON report you can reload later. File › Export writes M3U playlists, CSV or JSON in the table’s order.",
       },
       {
+        term: "PDF report",
+        text: "Select one or more tracks, then choose Generate PDF from the toolbar, File › Export or the context menu. Each track gets a page with measurements, spectrogram, waveform and loudness. Multiple tracks also get a linked summary.",
+      },
+      {
         term: "Tools",
         text: "Settings… chooses the checks for the next analysis and groups the spectrogram, tag and update preferences. Compare Two Selected Files… shows two tracks side by side, with Compare audio to check whether their decoded samples match. It is also available when you right-click either of two selected tracks. Add Missing MD5 Signatures… re-encodes unsigned FLAC files losslessly and verifies the new signature before replacing each file. Check for Updates… asks GitHub for the latest release and can download the installer for the version shown, checked against GitHub’s checksum.",
       },

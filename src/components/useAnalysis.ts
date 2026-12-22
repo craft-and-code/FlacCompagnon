@@ -8,6 +8,7 @@ import type { FolderReport, Progress, ProgressTask, Relocation } from "../types"
 import { filesInDisplayOrder, mergeAnalysisReport } from "./analysisReport";
 import { useAlbumMeasurement } from "./useAlbumMeasurement";
 import { useMd5Signing } from "./useMd5Signing";
+import { usePdfReport } from "./usePdfReport";
 import { useSpectrogramGeneration } from "./useSpectrogramGeneration";
 import { useBatchCancellation } from "./useBatchCancellation";
 import { useAnalysisMonitor } from "./useAnalysisMonitor";
@@ -23,6 +24,7 @@ type Task = ProgressTask | "album" | "report" | "signature" | "signature-refresh
 const progressVerbs = {
   analysis: "Analyzing",
   spectrogram: "Rendering",
+  pdf: "Drawing PDF charts",
   signature: "Adding MD5 signatures",
   "signature-refresh": "Refreshing MD5 results",
 };
@@ -151,6 +153,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
   const measureAlbumLoudness = useAlbumMeasurement(
     taskOptions("album", "Preparing album loudness…"),
   );
+  const savePdfReport = usePdfReport(taskOptions("pdf", "Preparing PDF report…"));
   const md5Signing = useMd5Signing({
     ...taskOptions("signature", "Preparing MD5 signatures…"),
     onProgress: ({ position, total, file }) =>
@@ -254,7 +257,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
       return cancelling();
     },
     get keepResultsWhileBusy() {
-      return task() === "album" || task() === "spectrogram" || task() === "signature" || task() === "signature-refresh";
+      return task() === "album" || task() === "spectrogram" || task() === "pdf" || task() === "signature" || task() === "signature-refresh";
     },
     get importError() {
       return importError();
@@ -274,6 +277,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     updateProgress,
     analyze,
     measureAlbumLoudness,
+    savePdfReport,
     md5Signing,
     loadReport,
     get reportLoadVersion() {

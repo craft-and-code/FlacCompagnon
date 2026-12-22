@@ -67,6 +67,7 @@ export interface ResultsTableProps {
   /// `RENAME_CLICK_GAP_MS`).
   onInspect: (path: string, finding?: Finding) => void;
   onCompareSelectedFiles?: () => void;
+  onGeneratePdf?: (paths: readonly string[]) => void;
   onStartRename: (path: string) => void;
   onCancelRename: () => void;
   onSubmitRename: (path: string, newStem: string) => void;

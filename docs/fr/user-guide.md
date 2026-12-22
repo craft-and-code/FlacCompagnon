@@ -140,6 +140,12 @@ Quand la liste et les réglages vous conviennent, sélectionnez **Convert** et c
 
 Une écoute mise en pause par la conversion reprend à la fin du lot.
 
+## Générer un rapport PDF
+
+Sélectionnez une ou plusieurs pistes. Choisissez **Generate PDF** dans la barre d’outils ou **Generate PDF…** dans **File → Export** ou via le clic droit. Choisissez où enregistrer le PDF. Avec plusieurs pistes, le PDF commence par une synthèse : totaux, alertes et tableau de toutes les pistes. Cliquez sur une ligne pour aller à la piste. Chaque piste occupe une page avec ses alertes, ses mesures dans quatre tableaux, puis son spectrogramme, sa forme d’onde et son niveau sonore dans le temps. Un champ rouge indique la mesure à l’origine d’une alerte.
+
+Les pistes suivent l’ordre du tableau, y compris les lignes sélectionnées masquées par un filtre. Les tableaux reprennent l’analyse de la liste ; les graphiques sont mesurés à nouveau dans les fichiers audio, qui restent inchangés. Si un fichier est absent, a changé depuis l’analyse ou ne peut pas être décodé, sa page garde les tableaux et explique l’absence de graphiques. Vous pouvez annuler ; un PDF déjà présent à cet emplacement reste alors intact. Les noms de fichiers écrits dans un autre alphabet que latin, grec ou cyrillique apparaissent sous forme de cases vides. Le texte du PDF est en anglais.
+
 ## Générer des spectrogrammes PNG
 
 **Generate spectrograms** produit des PNG en Rust. **Spectrograms → Size** propose **Standard (1200 × 627)** et **Large (1800 × 940)**. **Color** propose **Blue** par défaut, ainsi que **Green**, **Amber**, **Violet** et des palettes multicolores. Ces choix sont mémorisés ; le bouton démarre la génération. Le profil DSF/DFF non compressé DSD64/128 mono/stéréo est décodé nativement ; les autres profils DSD applicables conservent le décodage FFmpeg optionnel. Consultez [Spectrogrammes PNG natifs](spectrograms.md).

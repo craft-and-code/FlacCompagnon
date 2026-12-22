@@ -22,6 +22,10 @@ ogg = "0.9"
 mp3lame-encoder = "0.2"
 walkdir = "2"
 tempfile = "3"
+# PDF report: writes pages and embeds only the font glyphs they use.
+krilla = { version = "0.8", default-features = false, features = ["raster-images"] }
+# Text widths for the PDF layout; the same font reader krilla uses.
+skrifa = "0.42"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

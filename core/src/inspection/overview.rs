@@ -34,3 +34,25 @@ pub struct Overview {
     pub(super) digest: String,
     pub(super) crc: String,
 }
+
+impl Overview {
+    /// Exact length in seconds, from the decoded frames.
+    pub fn duration(&self) -> f64 {
+        self.duration
+    }
+
+    /// The decoded sample rate in Hz.
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    /// CRC32 of the file that supplied the decoded signal.
+    pub fn file_crc32(&self) -> &str {
+        &self.crc
+    }
+
+    /// The whole track's waveform envelope.
+    pub fn waveform(&self) -> &Envelope {
+        &self.overview
+    }
+}

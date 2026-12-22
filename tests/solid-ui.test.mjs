@@ -186,6 +186,8 @@ const native = {
         }
         return { path, file_name: `${args.newStem}.flac` };
       }
+      case "save_pdf_report":
+        return { path: args.dest, tracks: args.tracks.length, without_charts: [], cancelled: false };
       case "save_report_json":
         await jsonExportGate;
         if (jsonExportError) throw jsonExportError;
@@ -1975,6 +1977,57 @@ test("playing a row outside a multi-selection can advance through the table", as
     }
     await tick();
     assert.deepEqual(plays(), [files[1].path, files[2].path]);
+  } finally {
+    dispose();
+  }
+});
+
+test("File Export PDF sends one selected track and prompts only with a selection", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    saveResult = "/fixture/report.pdf";
+    menu("export_pdf");
+    await tick();
+    assert.equal(lastSaveOptions, undefined);
+
+    click(root.querySelector("tr[data-path] .fname"));
+    menu("export_pdf");
+    await tick();
+    const [report] = calls.filter(([command]) => command === "save_pdf_report");
+    assert.ok(report, "the native Export command must generate a PDF");
+    assert.deepEqual(report[1].tracks.map(({ file }) => file.path), [files[0].path]);
+    assert.match(lastSaveOptions.defaultPath, /\.pdf$/);
+  } finally {
+    dispose();
+  }
+});
+
+test("row menu PDF exports the selected tracks or just the other clicked track", async () => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    saveResult = "/fixture/report.pdf";
+    const rows = [...root.querySelectorAll("tr[data-path]")];
+    const open = (row) =>
+      row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    const exportReport = () => click(button("Generate PDF…"));
+    const reportedPaths = () =>
+      calls
+        .filter(([command]) => command === "save_pdf_report")
+        .map(([, args]) => args.tracks.map(({ file }) => file.path));
+
+    click(rows[1].querySelector(".fname"));
+    click(rows[0].querySelector(".fname"), { ctrlKey: true });
+    open(rows[1]);
+    exportReport();
+    await tick();
+    assert.deepEqual(reportedPaths(), [[files[0].path, files[1].path]]);
+
+    open(rows[2]);
+    exportReport();
+    await tick();
+    assert.deepEqual(reportedPaths(), [[files[0].path, files[1].path], [files[2].path]]);
   } finally {
     dispose();
   }

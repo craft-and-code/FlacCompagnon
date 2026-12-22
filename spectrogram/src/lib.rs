@@ -15,6 +15,10 @@ pub use options::*;
 pub use palette::{Color, ColorStop, Palette};
 pub use render::{render_png, ImageLabels, Marker, MarkerAxis, RenderOptions, Theme};
 
+/// The bundled OFL Noto Sans, a variable font covering Latin, Greek and
+/// Cyrillic, for hosts that draw matching text outside the image.
+pub static NOTO_SANS: &[u8] = include_bytes!("../assets/NotoSans-Variable.ttf");
+
 /// A configuration, input or rendering failure; no partial image is returned.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

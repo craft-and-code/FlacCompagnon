@@ -58,6 +58,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
             props.app.spectrogram.color,
           )
         }
+        onGeneratePdf={props.app.menuActions().exportPdf}
         onReset={props.app.menuActions().reset}
         convertOpen={props.app.convert.open}
         onOpenConvert={props.app.convert.togglePanel}
@@ -131,6 +132,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   missing={props.app.presence.missing}
                   onSelectRow={inspection.select}
                   onInspect={inspection.open}
+                  onGeneratePdf={props.app.generatePdf}
                   onCompareSelectedFiles={
                     props.app.visibleSelectedPaths().length === 2
                       ? props.app.menuActions().compareSelectedFiles

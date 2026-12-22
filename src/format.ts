@@ -368,10 +368,18 @@ function nameFrom(path: string, fallback: string): string {
 /// one, so offering `Album.csv` while saving JSON produced `Album.csv.json`.
 export function reportNameFrom(
   path: string,
-  ext: "csv" | "json" = "csv",
+  ext: "csv" | "json" | "pdf" = "csv",
   fallback = "FlacCompagnon",
 ): string {
   return `${nameFrom(path, fallback)}.${ext}`;
+}
+
+/// Place an export in the folder its files share, or leave a bare name.
+export function besideFiles(paths: string[], name: string): string {
+  const dir = commonDir(paths);
+  if (!dir || !name) return dir || name;
+  const sep = pathSeparator(dir);
+  return dir.endsWith(sep) ? `${dir}${name}` : `${dir}${sep}${name}`;
 }
 
 /// Same idea for a playlist. Extended M3U conventionally uses `.m3u8` (UTF-8),

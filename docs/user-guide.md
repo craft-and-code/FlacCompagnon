@@ -156,6 +156,12 @@ Use **Space** for play/pause, **Ctrl/Cmd + Right** for the next track and **Ctrl
 
 Hardware media keys use the operating system’s media session, including while FlacCompagnon is in the background. They follow the same queue and track boundaries as the transport buttons. The operating system decides which active media application receives them.
 
+## Generate a PDF report
+
+Select one or more tracks, then choose **Generate PDF** in the toolbar or **Generate PDF…** in **File → Export** or the context menu. Choose a destination to save a single document. With several tracks, the PDF opens with a summary: totals, findings and a table of all tracks. Click a row to jump to that track. Each track has one page with its warnings, its measurements in four tables, and its spectrogram, waveform and loudness charts. A red field is the measurement behind a warning.
+
+Tracks follow the table’s order, including selected rows hidden by a filter. The tables come from the analysis in the list; the charts are measured again from the audio files, which stay unchanged. If a file is missing, has changed since analysis or cannot be decoded, its page keeps the tables and explains why there are no charts. You can cancel; an existing PDF at that destination is then left as it was. File names in scripts other than Latin, Greek and Cyrillic appear as empty boxes.
+
 ## Generate PNG spectrograms
 
 Select **Generate spectrograms** for native Rust PNGs. In **Spectrograms → Size**, choose **Standard (1200 × 627)** or **Large (1800 × 940)**. **Color** offers single-hue Blue (default), Green, Amber and Violet; two-hue Blue/Amber and Violet/Amber; three-hue Blue/Violet/Amber; and the historical Violet/Red/Yellow FFmpeg intensity palette. Choices survive restarts; generation starts with the button. The admitted uncompressed DSF/DFF DSD64/128 mono/stereo profile decodes natively; other applicable DSD profiles retain optional FFmpeg decoding. The legacy choice preserves the old palette’s hues, while spectral levels, FFT and layout remain native Rust: it does not make old/new images numerically interchangeable. See [Native PNG spectrograms](spectrograms.md).
