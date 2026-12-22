@@ -14,7 +14,7 @@ core/                     Pure Rust analysis library. No Tauri dependency, fully
   src/decode/             One module per decode path (generic, FLAC+MD5, DSD, playback).
   src/dsd/                DSD container parsing + the spectral heuristics, kept apart.
 spectrogram/              Streaming spectral engine + native PNG renderer; no app or decoder dependency.
-services/                 Tag editing, conversion, playlists, relocation, and tagged PNG composition.
+services/                 Tag editing, conversion, playlists, relocation, tagged PNG composition and PDF reports.
   src/tags/               Tag read/write; cover art in its own file.
 cli/                      Standalone `flaccompagnon` analysis executable.
 src-tauri/                The Tauri v2 desktop app wrapping `core` and `services`.
@@ -173,4 +173,4 @@ Changes to the frontend must not break these, which are easy to lose in a refact
 - **Native menu bar** (built in `src-tauri/src/menu.rs`) — emits `menu://action` events the frontend routes to the same functions the toolbar buttons call. On macOS the app menu must keep its Hide/Hide Others/Show All items, or Cmd+H silently stops working (there is no item for the shortcut to bind to).
 - **Playback lives in Rust**, so it survives a webview reload; the frontend stops it unconditionally at startup.
 - **The window starts hidden** and is revealed on `load` to avoid a flash of unstyled content.
-- **Display order** (manual drag reorder) is what CSV/JSON/M3U exports use.
+- **Display order** (manual drag reorder) is what CSV/JSON/M3U/PDF exports use.

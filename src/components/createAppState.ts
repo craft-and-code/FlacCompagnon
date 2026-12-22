@@ -229,6 +229,10 @@ export function createAppState() {
     resetSearch: () => setSearchQuery(""),
     notify: (message, kind) => toastState.showToast(message, kind),
   });
+  const generatePdf = () => {
+    const selected = new Set(selection.selectedPaths);
+    void analysis.savePdfReport(filesInTableOrder().filter((file) => selected.has(file.path)));
+  };
   const menuActions = createMemo(() => ({
     exportM3u: () => void exports.exportPlaylist("Simple"),
     exportM3uExtended: () => void exports.exportPlaylist("Extended"),
@@ -303,6 +307,7 @@ export function createAppState() {
     menuActions,
     comparisonFiles,
     closeComparison: () => setComparisonFiles(null),
+    generatePdf,
     convert,
     presence,
     relocateMissing,

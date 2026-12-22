@@ -118,6 +118,12 @@ The JSON's completeness is not a formatting preference — it is what reloading 
 
 To reload a saved analysis, **drop the `.json` file onto the window**, same gesture as dropping a folder — there's no separate button for it. The table renders instantly from the file, with no audio re-decoded. This also means the export reflects exactly what's on screen: rows removed with the trash icon before saving are **not** included in either file, and won't come back on reload.
 
+#### A PDF to read, print or send
+
+Select tracks and click **Generate PDF** to save one document. It opens with a summary of the selection: totals, the findings and a table of every track with its bandwidth, whose rows link to the track's page. Each track then gets one page: its name and warnings, four tables of measurements, and its spectrogram, waveform and loudness over time. A single track gets its page alone. Fields shown in red are the measurements behind a warning.
+
+Tracks follow the table's order. The tables use the analysis already in the list; the charts are measured from the audio files, which are only read. If a file is missing or cannot be decoded, its page keeps the tables and says why the charts are missing. Everything happens on your computer. The bundled font covers Latin, Greek and Cyrillic; other scripts in a file name appear as empty boxes.
+
 ### 7. Tag editing
 
 Selecting rows opens a **tag panel** on the left — the one place in the app that can write to your audio files, and only when you click **Save** in that panel.
@@ -235,6 +241,7 @@ flowchart LR
     end
 
     save["Save…<br/>CSV + JSON"]
+    pdf["Generate PDF<br/>▸ summary + one page per track"]
     spectro["Spectrograms<br/>▸ native Rust PNG ▸ spectrograms/"]
     m3u["Export playlist…<br/>M3U / Extended M3U"]
 
@@ -510,7 +517,7 @@ Technical English articles remain in `docs/`; French articles live in `docs/fr/`
 
 ## Output layout
 
-Analysis alone writes **nothing**. The only files FlacCompagnon creates are the spectrogram PNGs (_Generate spectrograms_), the CSV + JSON report pair (_Save…_), and an M3U playlist (_Export playlist…_) — each written only where you point it. For a dropped folder:
+Analysis alone writes **nothing**. The only files FlacCompagnon creates are the spectrogram PNGs (_Generate spectrograms_), the CSV + JSON report pair (_Save…_), a PDF report (_Generate PDF_), and an M3U playlist (_Export playlist…_) — each written only where you point it. For a dropped folder:
 
 ```
 My Album/

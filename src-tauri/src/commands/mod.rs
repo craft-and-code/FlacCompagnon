@@ -16,6 +16,7 @@
 //! * [`spectrograms`] — render a lossless PNG per track through the shared Rust crate.
 //! * [`report`] — write CSV/JSON reports and M3U playlists, and read a report
 //!   back in.
+//! * [`pdf_report`] — write one printable PDF with a page per selected track.
 //! * [`tags`] — read/write tags and cover art. The only commands here that
 //!   modify the user's audio files, and only on an explicit Save.
 //! * [`signature`] — add the FLAC MD5 signature an encoder left out; writes
@@ -39,6 +40,7 @@ pub mod dock;
 pub mod files;
 pub mod inspection;
 pub mod lookup;
+pub mod pdf_report;
 pub mod player;
 pub mod rename;
 pub mod report;

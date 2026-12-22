@@ -163,6 +163,16 @@ export function trackWarnings(f: Track, t: Translator): string[] {
   return [...reasons, ...signalFindings(f, t).map(signalLabel)];
 }
 
+/// The same warnings without their positions, so a report can count them.
+export function reportWarnings(f: Track, t: Translator): string[] {
+  if (f.error) return [];
+  const positioned = new Set(signalFindings(f, t).map(signalLabel));
+  return [
+    ...trackWarnings(f, t).filter((label) => !positioned.has(label)),
+    ...signalFindings(f, t).map((item) => item.title),
+  ];
+}
+
 export function trackNotes(f: Track, t: Translator): string[] {
   if (f.error) return [];
   const notes = [

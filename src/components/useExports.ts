@@ -7,7 +7,7 @@ import { createMemo, createSignal } from "solid-js";
 // the backend carrying a third do-both command that would duplicate them.
 import { save } from "@tauri-apps/plugin-dialog";
 import * as api from "../api";
-import { commonDir, pathSeparator, playlistNameFrom, reportNameFrom } from "../format";
+import { besideFiles, playlistNameFrom, reportNameFrom } from "../format";
 import type { FileAnalysis, FolderReport, PlaylistEntry, PlaylistFormat, TagSet } from "../types";
 export interface UseExportsArgs {
   report: FolderReport | null;
@@ -38,12 +38,8 @@ export function useExports(props: UseExportsArgs) {
     if (!props.report) return null;
     return { ...props.report, files: [...props.orderedFiles] };
   };
-  const defaultPath = (name: string): string => {
-    const dir = props.report ? commonDir(props.report.files.map((f) => f.path)) : "";
-    if (!dir) return name;
-    const sep = pathSeparator(dir);
-    return dir.endsWith(sep) ? `${dir}${name}` : `${dir}${sep}${name}`;
-  };
+  const defaultPath = (name: string): string =>
+    besideFiles(props.report?.files.map((f) => f.path) ?? [], name);
   const nameSource = createMemo(() =>
     props.targets.length === 1 ? props.targets[0] : (props.report?.root ?? ""),
   );
