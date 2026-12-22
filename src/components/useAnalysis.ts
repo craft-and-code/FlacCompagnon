@@ -126,12 +126,12 @@ export function useAnalysis(props: UseAnalysisArgs) {
         props.onToast(completed ? `Analysis cancelled — kept ${count} from this scan.` : "Analysis cancelled.");
       } else if (refreshed.length) {
         props.onToast(`Updated ${refreshed.length} · Added ${added} — ${merged.files.length} in the list.`);
+      } else if (completed) {
+        props.onToast(`Added ${count} — ${merged.files.length} in the list.`);
+      } else if (result.skipped) {
+        props.onToast(`All ${result.skipped} files are already in the list.`);
       } else {
-        props.onToast(
-          completed
-            ? `Added ${count} — ${merged.files.length} in the list.`
-            : `All ${result.skipped} files are already in the list.`,
-        );
+        props.onToast("No supported audio files found.");
       }
     } catch (e) {
       showImportError(e);

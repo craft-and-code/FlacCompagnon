@@ -74,7 +74,7 @@ export function useUpdateCheck() {
     const started = ++operation;
     setState({ step: "downloading", info, received: 0, total: info.asset?.size ?? 0 });
     try {
-      const path = await api.downloadUpdate(({ received, total }) => {
+      const path = await api.downloadUpdate(info.latest, ({ received, total }) => {
         if (state().step === "downloading")
           publish(started, { step: "downloading", info, received, total });
       });

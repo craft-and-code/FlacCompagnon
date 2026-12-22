@@ -141,7 +141,7 @@ flaccompagnon [OPTIONS] <FILE|FOLDER>...
 | `1`  | An input path, audio analysis or report write failed |
 | `2`  | Invalid command-line arguments                       |
 
-If an explicitly named file or folder is missing, the CLI prints its path on stderr and exits with code 1 after processing the available inputs. A JSON report may still contain the results for those inputs. Directory scans continue to skip unsupported files and broken links discovered inside the folder.
+If an explicitly named file or folder is missing or inaccessible, the CLI prints its path on stderr and exits with code 1 after processing the available inputs. A JSON report may still contain the results for those inputs. Directory scans continue to skip unsupported files and broken links discovered inside the folder.
 
 An authenticity finding or a clipping event does **not** cause exit code 1. Inspect the JSON results if a script needs to react to those findings. A report may contain error entries and still be written before the process exits with code 1. This includes a FLAC integrity check error even if the remaining measurements succeeded. Do not treat its existence alone as success.
 

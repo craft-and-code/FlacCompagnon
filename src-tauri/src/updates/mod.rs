@@ -57,13 +57,26 @@ pub async fn check() -> Result<UpdateInfo, String> {
     release::parse_release(&json, env!("CARGO_PKG_VERSION"), suffix())
 }
 
-/// Download the latest installer for this computer into `folder`, verify it,
-/// and return its path. `progress` gets (bytes so far, total bytes).
-pub async fn download(folder: &Path, progress: impl Fn(u64, u64)) -> Result<PathBuf, String> {
-    let info = check().await?;
-    let asset = info
-        .asset
-        .ok_or("This release has no installer for this computer; use the release page.")?;
+fn download_asset(info: UpdateInfo, version: &str) -> Result<ReleaseAsset, String> {
+    if info.latest != version {
+        return Err(format!(
+            "The latest release is now {}. Check for updates again before downloading.",
+            info.latest
+        ));
+    }
+    info.asset.ok_or_else(|| {
+        "This release has no installer for this computer; use the release page.".into()
+    })
+}
+
+/// Download the selected release's installer into `folder`, verify it, and
+/// return its path. `progress` gets (bytes so far, total bytes).
+pub async fn download(
+    folder: &Path,
+    version: &str,
+    progress: impl Fn(u64, u64),
+) -> Result<PathBuf, String> {
+    let asset = download_asset(check().await?, version)?;
     let expected = asset
         .sha256
         .clone()

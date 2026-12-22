@@ -1553,6 +1553,18 @@ test("tracks stay selectable by mouse, keyboard and toolbar during album loudnes
   }
 });
 
+test("an empty folder reports that it contains no supported audio", async () => {
+  const dispose = await appFixture({ fileCount: 0 });
+  try {
+    await drop(["/empty"]);
+    assert.equal(root.querySelector(".progress"), null);
+    assert.match(root.querySelector(".toast").textContent, /No supported audio files found/);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("an import failure leaves already analyzed tracks visible", async () => {
   const dispose = await appFixture();
   try {
@@ -3568,6 +3580,36 @@ test("dragging rows past the window edge hands the present files out instead of 
     assert.equal(document.querySelector(".row-drag-ghost"), null);
     document.dispatchEvent(at("mouseup", -5, 140));
     assert.deepEqual(reorders, []);
+  } finally {
+    fixture.dispose();
+  }
+});
+
+test("switching away from the window cancels an unfinished row drag", async () => {
+  localStorage.clear();
+  const fixture = actual.mountTable(root, actual.fixtureFiles(4));
+  const [first] = fixture.files.map((file) => file.path);
+  const handedOff = [];
+  const reordered = [];
+  fixture.update({
+    selectedPaths: [first],
+    onDragOut: (paths) => handedOff.push(paths),
+    onReorder: (paths) => reordered.push(paths),
+  });
+  try {
+    await tick();
+    const handle = root.querySelector("tr[data-path] .drag-handle");
+    const at = (type, x, y) =>
+      new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
+    handle.dispatchEvent(at("mousedown", 100, 100));
+    document.dispatchEvent(at("mousemove", 100, 140));
+    assert.ok(document.querySelector(".row-drag-ghost"));
+    window.dispatchEvent(new Event("blur"));
+    assert.equal(document.querySelector(".row-drag-ghost"), null);
+    document.dispatchEvent(at("mousemove", -5, 140));
+    document.dispatchEvent(at("mouseup", -5, 140));
+    assert.deepEqual(handedOff, []);
+    assert.deepEqual(reordered, []);
   } finally {
     fixture.dispose();
   }

@@ -80,3 +80,18 @@ test("an older download does not overwrite the next update window", async () => 
   await download;
   assert.equal(updater.state().step, "result");
 });
+
+
+test("the download request identifies the release shown in the update window", async () => {
+  let requested;
+  backend.check_for_updates = () => update;
+  backend.download_update = ({ version }) => {
+    requested = version;
+    return "/Downloads/FlacCompagnon.dmg";
+  };
+  const updater = hook();
+  await updater.check();
+  await updater.download();
+  assert.equal(requested, update.latest);
+  assert.equal(updater.state().step, "downloaded");
+});

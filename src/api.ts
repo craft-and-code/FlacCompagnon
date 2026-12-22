@@ -98,8 +98,8 @@ export const addFlacMd5 = (paths: string[], onProgress: (progress: SignProgress)
 
 // Tools → Check for Updates…: the only other commands that reach the network.
 export const checkForUpdates = () => invoke<UpdateInfo>("check_for_updates");
-export const downloadUpdate = (onProgress: (progress: DownloadProgress) => void) =>
-  invoke<string>("download_update", { onProgress: new Channel(onProgress) });
+export const downloadUpdate = (version: string, onProgress: (progress: DownloadProgress) => void) =>
+  invoke<string>("download_update", { version, onProgress: new Channel(onProgress) });
 export const openUpdateInstaller = (path: string) =>
   invoke<void>("open_update_installer", { path });
 export const openReleasePage = (page: string) => invoke<void>("open_release_page", { page });

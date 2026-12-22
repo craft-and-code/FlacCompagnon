@@ -36,7 +36,15 @@ fn run(mut args: Args) -> Result<(), String> {
     // failure status for paths they supplied explicitly, even with a report.
     let requested = args.targets.len();
     args.targets.retain(|target| {
-        if let Err(error) = Path::new(target).metadata() {
+        let path = Path::new(target);
+        let accessible = path.metadata().and_then(|metadata| {
+            if metadata.is_dir() {
+                // A directory's metadata can be readable when its contents are not.
+                std::fs::read_dir(path)?;
+            }
+            Ok(())
+        });
+        if let Err(error) = accessible {
             eprintln!("{target}: could not access input path: {error}");
             return false;
         }
