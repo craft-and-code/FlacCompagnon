@@ -18,9 +18,8 @@ across packets. It is the only module here the decode paths talk to.</li>
 <a href="bitdepth/index.html" title="mod flaccompagnon_core::analysis::bitdepth"><code>bitdepth</code></a> (effective depth),
 <a href="stereo/index.html" title="mod flaccompagnon_core::analysis::stereo"><code>stereo</code></a> (dual-mono disguised as stereo), <a href="clipping/index.html" title="mod flaccompagnon_core::analysis::clipping"><code>clipping</code></a> (full-scale
 runs), <a href="truepeak/index.html" title="mod flaccompagnon_core::analysis::truepeak"><code>truepeak</code></a> (inter-sample peaks, dBTP), <a href="loudness/index.html" title="mod flaccompagnon_core::analysis::loudness"><code>loudness</code></a> (integrated LUFS).</li>
-<li><a href="mdct/index.html" title="mod flaccompagnon_core::analysis::mdct"><code>mdct</code></a> and <a href="requant/index.html" title="mod flaccompagnon_core::analysis::requant"><code>requant</code></a> are the AAC-grid detection: the transform, then
-the search for coefficients that fall back onto the quantization lattice
-only an AAC encoder produces.</li>
+<li><code>upsampling</code> pairs per-channel FFT averages with local <a href="mdct/index.html" title="mod flaccompagnon_core::analysis::mdct"><code>mdct</code></a> edges. The
+<a href="../transcode/index.html" title="mod flaccompagnon_core::transcode"><code>crate::transcode</code></a> module supplies evidence of lossy encoding.</li>
 <li><a href="detections/index.html" title="mod flaccompagnon_core::analysis::detections"><code>detections</code></a> takes the finished measurements and turns them into the
 verdict the UI shows. It is the only module here that decides anything;
 the rest only measure.</li>
