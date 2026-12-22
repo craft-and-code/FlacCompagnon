@@ -1808,6 +1808,97 @@ test("playing a row outside a multi-selection can advance through the table", as
   }
 });
 
+test("the row menu stops the clicked active track and offers Play for other tracks", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  try {
+    await drop(["/fixture"]);
+    const rows = [...root.querySelectorAll("tr[data-path]")];
+    const open = (row) => row.dispatchEvent(new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+    }));
+    const item = (label) => [...root.querySelectorAll(".row-menu [role=menuitem]")]
+      .find((button) => button.firstElementChild.textContent === label);
+
+    click(rows[0]);
+    click(rows[1], { ctrlKey: true });
+    click(rows[0].querySelector(".play-btn"));
+    await tick();
+    open(rows[1]);
+    assert.ok(item("Play"));
+    assert.equal(item("Stop"), undefined);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    assert.equal(root.querySelector(".row-menu"), null);
+
+    open(rows[0]);
+    const stops = () => calls.filter(([command]) => command === "stop_playback").length;
+    const before = stops();
+    click(item("Stop"));
+    await tick();
+    assert.equal(stops(), before + 1);
+    assert.deepEqual(calls.filter(([command]) => command === "play_track").map(([, args]) => args.path),
+      [rows[0].dataset.path]);
+    open(rows[0]);
+    assert.ok(item("Play"));
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("right-clicking a different track protects the open tag draft", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  try {
+    await drop(["/fixture"]);
+    const rows = [...root.querySelectorAll("tr[data-path]")];
+    click(rows[0].querySelector(".fname"));
+    await tick();
+    const title = [...root.querySelectorAll(".tag-field")]
+      .find((field) => field.textContent.includes("Title"))
+      .querySelector("input");
+    input(title, "Unsaved");
+    rows[1].dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    await tick();
+
+    assert.ok(button("Discard"));
+    assert.equal(root.querySelector(".row-menu"), null);
+    click(button("Cancel"));
+    await tick();
+    assert.equal(title.value, "Unsaved");
+    assert.equal(root.querySelector("tr.selected").dataset.path, rows[0].dataset.path);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("Copy Paths keeps table order when the webview needs the clipboard fallback", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  const previousCopy = document.execCommand;
+  let copied;
+  document.execCommand = (command) => {
+    assert.equal(command, "copy");
+    copied = document.querySelector('textarea[aria-hidden="true"]').value;
+    return true;
+  };
+  try {
+    await drop(["/fixture"]);
+    const rows = [...root.querySelectorAll("tr[data-path]")];
+    click(rows[1]);
+    click(rows[0], { ctrlKey: true });
+    rows[1].dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    const copy = [...root.querySelectorAll(".row-menu [role=menuitem]")]
+      .find((item) => item.firstElementChild.textContent === "Copy Paths");
+    click(copy);
+    await tick();
+    assert.equal(copied, rows.map((row) => row.dataset.path).join("\n"));
+  } finally {
+    document.execCommand = previousCopy;
+    dispose();
+    await tick();
+  }
+});
+
 test("an unreadable file shows its error across the measurement columns", async () => {
   const dispose = await appFixture({ fileCount: 2 });
   try {

@@ -531,3 +531,9 @@ export function matchesSearch(fields: readonly string[], query: string): boolean
   );
   return fields.some((field) => pattern.test(fold(field)));
 }
+
+/** Label the same start/stop action in the results row and its context menu. */
+export function playbackActionLabel(playing: boolean, requestId: number | null): string {
+  if (!playing) return "Play";
+  return requestId == null ? "Cancel opening" : "Stop";
+}

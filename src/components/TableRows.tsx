@@ -32,6 +32,7 @@ type Props = Pick<
   columns: ColumnDef[];
   totalColumns: number;
   drag: ReturnType<typeof useRowDrag>;
+  onRowContextMenu: (path: string, event: MouseEvent) => void;
 };
 
 function TableRowSpacer(props: { height: number; columns: number }) {
@@ -114,6 +115,7 @@ export function TableRows(props: Props) {
                 lastNameClick = null;
                 if (!props.trackActionsDisabled && !props.editingPath) props.onInspect(path, finding);
               }}
+              onContextMenu={(event) => props.onRowContextMenu(path, event)}
               onRowClick={(event) => {
                 if (props.drag.consumeClickSuppression()) return;
                 const clickedName = (event.target as HTMLElement).closest(".fname") != null;

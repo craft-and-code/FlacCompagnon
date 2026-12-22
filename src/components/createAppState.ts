@@ -212,11 +212,12 @@ export function createAppState() {
   useProgressEvents(() => analysis.updateProgress);
   useRevealWindow();
   useSuppressContextMenu();
-  const { deleteRow, reset } = createTableActions({
+  const { deleteRow, reset, revealPaths, copyPaths } = createTableActions({
     analysis,
     playback,
     selection,
     displayedPaths,
+    filesInTableOrder,
     busy: appBusy,
     canSelect: canSelectResults,
     resultsTableRef,
@@ -225,6 +226,7 @@ export function createAppState() {
     guardedDeselectAll,
     guardTagDraft,
     resetSearch: () => setSearchQuery(""),
+    notify: (message, kind) => toastState.showToast(message, kind),
   });
   const menuActions = createMemo(() => ({
     exportM3u: () => void exports.exportPlaylist("Simple"),
@@ -322,6 +324,8 @@ export function createAppState() {
     cancelRename,
     submitRename,
     deleteRow,
+    revealPaths,
+    copyPaths,
     playbackQueue,
     playbackOutput,
     playlistModalOpen,

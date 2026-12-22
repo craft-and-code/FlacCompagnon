@@ -65,6 +65,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { term: "Clear filters", text: "Turn off the filters in this menu and keep the search text." },
       { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file." },
       { term: "Signal", text: "Enable this optional column to open the inspector on a reported signal event." },
+      { term: "Right-click a row", text: "Inspect, play or stop the active track, show in Finder, copy paths, rename or remove from the list. With several rows selected, Show in Finder and Copy Paths cover all of them." },
     ],
   },
   {
@@ -135,6 +136,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       { term: "Cmd/Ctrl + → / ←", text: "Next or previous track." },
       { term: "↑ / ↓", text: "Move the selection in the table." },
       { term: "Cmd/Ctrl + A", text: "Select every track shown." },
+      { term: "Shift + Cmd/Ctrl + R", text: "Show the selected files in Finder or Explorer (one window per folder, at most five)." },
+      { term: "Option/Alt + Cmd/Ctrl + C", text: "Copy the selected files’ paths, one per line." },
       { term: "Delete / Backspace", text: "Remove the selected rows from the list (never from disk)." },
       { term: "Enter / Escape", text: "Apply or cancel a rename in the File column." },
       { term: "F", text: "Spectrogram full screen in the inspector; F or Escape returns." },
