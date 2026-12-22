@@ -21,6 +21,7 @@
     "build:cli": "node scripts/audio-source.mjs --locked && cargo build --release --locked -p flaccompagnon-cli"
   },
   "dependencies": {
+    "@crabnebula/tauri-plugin-drag": "~2.1",
     "@phemios/ui": "file:vendor/phemios-ui",
     "@tauri-apps/api": "~2.12.1",
     "@tauri-apps/plugin-dialog": "^2",

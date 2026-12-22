@@ -1,5 +1,6 @@
 // Thin typed wrappers around the Tauri backend commands.
 
+import { startDrag } from "@crabnebula/tauri-plugin-drag";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { analysisWasRun } from "./format";
@@ -130,6 +131,9 @@ export const saveReportJson = (dest: string, report: FolderReport) =>
 export const loadReport = (path: string) => invoke<FolderReport>("load_report", { path });
 
 export const cancelTask = () => invoke<void>("cancel_task");
+
+export const startFileDrag = (paths: string[], icon: string) =>
+  startDrag({ item: paths, icon, mode: "copy" });
 
 export const revealInFolder = (path: string) => invoke("reveal_in_folder", { path });
 

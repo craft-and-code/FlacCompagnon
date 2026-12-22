@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Local main-window events, lifecycle, dragging, Dock status, scan notifications and file dialogs only.",
+  "description": "Local main-window events, lifecycle, window and file dragging, Dock status, scan notifications and file dialogs only.",
   "local": true,
   "windows": ["main"],
   "permissions": [
@@ -11,6 +11,7 @@
     "core:window:allow-start-dragging",
     "core:window:allow-show",
     "core:window:allow-set-focus",
+    "drag:allow-start-drag",
     "core:window:allow-request-user-attention",
     "notification:allow-is-permission-granted",
     "notification:allow-request-permission",

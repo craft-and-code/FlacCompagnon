@@ -55,7 +55,7 @@ export interface ResultRowProps {
   /// whatever was typed.
   onCancelRename: () => void;
   onSubmitRename: (newStem: string) => void;
-  /// Starts a manual reorder — wired only to the drag-handle cell (the dots
+  /// Starts a row drag — wired only to the drag-handle cell (the dots
   /// before the reveal button), not the row as a whole. Hovering *anywhere*
   /// on the row used to show a grab cursor, but a handful of cells
   /// (`.has-tip`, for the filename's full-path tooltip and several detection
