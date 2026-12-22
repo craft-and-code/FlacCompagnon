@@ -1,44 +1,36 @@
-import { StatusBadge, type StatusTone } from "@phemios/ui";
+import { StatusBadge } from "@phemios/ui";
 // The result table's non-trivial cells: the ones that carry a colour, a
 // tooltip explaining the reasoning, or both. Grouped here so a row stays
 // readable and each cell's colour rules live next to the text that explains
 // them.
-import { bandwidthHintText, detectionLabels } from "../format";
+import { bandwidthHintText } from "../format";
 import type { FileAnalysis } from "../types";
-import { Show } from "solid-js";
+import { For } from "solid-js";
+import { ResultFilterBadge } from "./ResultFilterBadge";
+import { fileDetectionLabels, type ResultFilterControls } from "./resultFilters";
 import "./ResultCells.css";
-export function DetectionsCell(props: { file: FileAnalysis }) {
+
+export function DetectionsCell(props: { file: FileAnalysis; controls?: ResultFilterControls }) {
   const hint = () => props.file.lossy_bandwidth_hint;
-  const labels = () => detectionLabels(props.file.detections);
+  const explanation = () => {
+    const bandwidth = hint();
+    return bandwidth && `${bandwidthHintText(bandwidth)} Very weak residual energy can extend above this cutoff. Source material, encoder settings, and deliberate filtering can all limit bandwidth. This is a listening cue. The encoding history remains unknown.`;
+  };
+
   return (
     <td class="detections" title={props.file.detections.detail}>
-      {labels().map((label, index) => (
-        <StatusBadge
-          class="tag"
-          tone={label === "—" || label === "Lossy" ? "muted" : (label.toLowerCase() as StatusTone)}
-        >
-          {index > 0 && " "}
-          {label}
-        </StatusBadge>
-      ))}
-      <Show when={hint()}>
-        {(bandwidth) => {
-          const explanation = () =>
-            `${bandwidthHintText(bandwidth())} Very weak residual energy can extend above this cutoff. Source material, encoder settings, and deliberate filtering can all limit bandwidth. This is a listening cue. The encoding history remains unknown.`;
-          return (
-            <span
-              class="bandwidth-hint has-tip"
-              tabIndex={0}
-              title={explanation()}
-              aria-label={explanation()}
-            >
-              <StatusBadge class="tag" tone="muted">
-                Bandwidth hint
-              </StatusBadge>
-            </span>
-          );
-        }}
-      </Show>
+      <For each={fileDetectionLabels(props.file)}>
+        {(label) => label === "—" ? <span class="c-muted">—</span> : (
+          <ResultFilterBadge
+            filter={label}
+            controls={props.controls}
+            class={label === "Bandwidth hint" ? "bandwidth-hint" : undefined}
+            title={label === "Bandwidth hint" ? explanation() ?? undefined : props.file.detections.detail}
+          >
+            {label}
+          </ResultFilterBadge>
+        )}
+      </For>
     </td>
   );
 }

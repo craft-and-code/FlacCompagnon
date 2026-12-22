@@ -54,6 +54,7 @@ import {
   TruePeakCell,
 } from "./ResultCells";
 import type { SortColumn } from "./tableSort";
+import type { ResultFilterControls } from "./resultFilters";
 export type ColumnKey =
   | "format"
   | "quality"
@@ -122,6 +123,7 @@ export interface ColumnDef {
     tag: TagSet | null,
     album?: AlbumLoudness,
     inspect?: (finding: Finding) => void,
+    filterControls?: ResultFilterControls,
   ) => JSX.Element;
 }
 /// A plain text tag field, muted when absent — the shape every tag-derived
@@ -224,7 +226,7 @@ const columns: ColumnDef[] = [
     label: "Detections",
     sort: "detections",
     defaultVisible: true,
-    render: (f) => <DetectionsCell file={f} />,
+    render: (f, _tag, _album, _inspect, filterControls) => <DetectionsCell file={f} controls={filterControls} />,
   },
   {
     key: "checks",
@@ -497,7 +499,7 @@ export const ALL_COLUMNS: ColumnDef[] = columns.map((column) => {
   const analysis = measurementNames[column.key];
   return {
     ...column,
-    render: (file, tag, album, inspect) =>
+    render: (file, tag, album, inspect, filterControls) =>
       analysis && !analysisWasRun(file, analysis) ? (
         <td
           class="c-muted"
@@ -510,7 +512,7 @@ export const ALL_COLUMNS: ColumnDef[] = columns.map((column) => {
           —
         </td>
       ) : (
-        column.render(file, tag, album, inspect)
+        column.render(file, tag, album, inspect, filterControls)
       ),
   };
 });

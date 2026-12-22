@@ -295,6 +295,15 @@ function click(element, modifiers = {}) {
   assert.ok(element, "control exists");
   element.dispatchEvent(new MouseEvent("click", { bubbles: true, ...modifiers }));
 }
+function tagModeSwitch() {
+  return root.querySelector('input[role="switch"][aria-label="Edit tags"]');
+}
+function enableTagEditing() {
+  const toggle = tagModeSwitch();
+  assert.ok(toggle);
+  if (!toggle.checked) click(toggle);
+  assert.equal(toggle.checked, true);
+}
 function input(element, value) {
   element.value = value;
   element.dispatchEvent(new InputEvent("input", { bubbles: true }));
@@ -307,7 +316,7 @@ function button(text) {
 function menu(payload) {
   for (const listener of listeners.get("menu://action") ?? []) listener({ payload });
 }
-async function appFixture({ fileCount = 3, playbackOutput, spectrogramColor } = {}) {
+async function appFixture({ fileCount = 3, playbackOutput, spectrogramColor, previousTagMode } = {}) {
   calls.length = 0;
   openResult = null;
   folderDialogs = 0;
@@ -344,6 +353,7 @@ async function appFixture({ fileCount = 3, playbackOutput, spectrogramColor } = 
   tagWriteResult = undefined;
   localStorage.clear();
   localStorage.setItem("theme", "light");
+  if (previousTagMode) localStorage.setItem("tagPanelMode", previousTagMode);
   if (spectrogramColor) localStorage.setItem("spectrogramColor", spectrogramColor);
   if (playbackOutput) localStorage.setItem("playbackOutput", JSON.stringify(playbackOutput));
   const dispose = actual.mountApp(root);
@@ -1161,6 +1171,34 @@ test("the cover zoom control opens the lightbox", async () => {
   }
 });
 
+test("the launch drop zones fit complete dash and gap pairs as they resize", async (t) => {
+  const outlines = [];
+  t.mock.method(ResizeObserver.prototype, "observe", function (element) {
+    if (!element.matches(".dropzone-outline")) return;
+    const rect = element.querySelector("rect");
+    const measured = { rect, perimeter: 1805 + outlines.length * 643, resize: this.resize };
+    rect.getTotalLength = () => measured.perimeter;
+    outlines.push(measured);
+    this.resize();
+  });
+  const dispose = await appFixture();
+  try {
+    assert.equal(outlines.length, 2);
+    for (const outline of outlines) {
+      for (const perimeter of [outline.perimeter, outline.perimeter - 437]) {
+        outline.perimeter = perimeter;
+        outline.resize();
+        const dash = Number(outline.rect.getAttribute("stroke-dasharray"));
+        const pairs = perimeter / (2 * dash);
+        assert.ok(Math.abs(dash - 6) < 0.1);
+        assert.ok(Math.abs(pairs - Math.round(pairs)) < 1e-8);
+      }
+    }
+  } finally {
+    dispose();
+  }
+});
+
 test("Solid startup preserves native drop, report loading and the single palette", async () => {
   const dispose = await inspectionFixture();
   try {
@@ -1697,6 +1735,7 @@ test("tracks stay selectable by mouse, keyboard and toolbar during album loudnes
     assert.equal(rows[1].querySelector(".rowdel button").disabled, true);
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
     assert.equal(table.querySelectorAll("tr[data-path]").length, files.length);
+    enableTagEditing();
     const titleInput = [...root.querySelectorAll(".tag-panel input")].find((item) => item.value === tag.title);
     assert.ok(titleInput, "title is loaded");
     input(titleInput, "Pending title");
@@ -2152,6 +2191,7 @@ test("right-clicking a different track protects the open tag draft", async () =>
     const rows = [...root.querySelectorAll("tr[data-path]")];
     click(rows[0].querySelector(".fname"));
     await tick();
+    enableTagEditing();
     const title = [...root.querySelectorAll(".tag-field")]
       .find((field) => field.textContent.includes("Title"))
       .querySelector("input");
@@ -2508,6 +2548,74 @@ test("the advanced waveform clears its draft selection and Loop follows the play
   }
 });
 
+test("detection badges and the funnel share exclusive and combined filters", async () => {
+  const dispose = await appFixture({ fileCount: 6 });
+  try {
+    files[1].detections.transcoding = true;
+    files[1].detections.upscaling = true;
+    files[2].detections.upsampling = true;
+    files[3].detections.lossy = true;
+    files[3].lossy_bandwidth_hint = { audio_bitrate_kbps: 320, cutoff_hz: 16000 };
+    files[4].error = "Could not decode";
+    files[5].detections.transcoding = true;
+
+    await drop(["/fixture"]);
+    const header = root.querySelector(".topbar");
+    assert.ok(header.textContent.includes("Add titles…"));
+    assert.doesNotMatch(header.textContent, /Generate Spectrograms|Generate PDF/i);
+    assert.ok(button("Add titles…").classList.contains("phemios-button-secondary"));
+
+    const row = (index) => root.querySelector(`tr[data-path="${files[index].path}"]`);
+    const shown = () => [...root.querySelectorAll("tr[data-path]")].map((r) => r.dataset.path);
+    const funnel = button("Filter results");
+    const count = () => funnel.querySelector(".result-filter-badge")?.textContent;
+    const panel = document.getElementById(funnel.getAttribute("aria-controls"));
+    const checkbox = (label) =>
+      [...panel.querySelectorAll("label")]
+        .find((item) => item.textContent.trim().startsWith(label))
+        ?.querySelector("input");
+    const transcoded = () => row(1).querySelector('button[aria-label="Filter by transcoded"]');
+
+    click(row(0).querySelector(".fname"));
+    assert.ok(transcoded(), row(1).querySelector(".detections")?.outerHTML);
+    click(transcoded());
+    assert.deepEqual(shown(), [files[1].path, files[5].path]);
+    assert.match(root.querySelector(".summary").textContent, /1 selected/);
+    assert.equal(count(), "1");
+    assert.equal(transcoded().getAttribute("aria-pressed"), "true");
+
+    click(funnel);
+    for (const label of ["Clean", "Transcoded", "Upsampled", "Upscaled", "Lossy", "Bandwidth hint", "Error"]) {
+      assert.ok(checkbox(label), label);
+    }
+    const separator = panel.querySelector("hr");
+    assert.equal(separator.previousElementSibling, checkbox("Missing files").closest("label"));
+    assert.equal(separator.nextElementSibling, checkbox("Clean").closest("label"));
+    assert.equal(checkbox("Transcoded").checked, true);
+    click(checkbox("Upsampled"));
+    assert.equal(count(), "2");
+    assert.deepEqual(shown(), [files[1].path, files[2].path, files[5].path]);
+    click(transcoded());
+    assert.equal(count(), "1");
+    assert.equal(checkbox("Upsampled").checked, false);
+
+    click(transcoded());
+    assert.equal(count(), undefined);
+    assert.equal(shown().length, files.length);
+    click(row(4).querySelector('button[aria-label="Filter by error"]'));
+    assert.deepEqual(shown(), [files[4].path]);
+    assert.equal(checkbox("Error").checked, true);
+    click(button("Clear filters"));
+    assert.equal(count(), undefined);
+    assert.equal(shown().length, files.length);
+    assert.equal(row(0).classList.contains("selected"), true);
+    assert.equal(document.activeElement, funnel);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("lossy and bandwidth chips filter the table without presenting an authenticity verdict", async () => {
   const dispose = await appFixture({ fileCount: 3 });
   try {
@@ -2780,7 +2888,7 @@ test("spectrogram rendering uses the listed tracks instead of expanding a droppe
     click(trash);
     await tick();
     assert.equal(root.querySelectorAll("tr[data-path]").length, 14);
-    click(button("Generate spectrograms"));
+    menu("generate_spectrograms");
     await tick();
     const request = calls.find(([name]) => name === "generate_spectrograms");
     assert.ok(request);
@@ -2802,7 +2910,7 @@ test("a late cancel click does not relabel a completed spectrogram batch", async
   spectrogramResult = new Promise((resolve) => (finish = resolve));
   try {
     await drop(["/fixture"]);
-    click(button("Generate spectrograms"));
+    menu("generate_spectrograms");
     await tick();
     click(button("Cancel"));
     assert.ok(calls.some(([command]) => command === "cancel_task"));
@@ -2832,7 +2940,7 @@ test("spectrogram failures show the reason for each track and where any PNGs wer
       errors,
       spectrogram_dirs: ["/fixture/Disc 2/spectrograms"],
     };
-    click(button("Generate spectrograms"));
+    menu("generate_spectrograms");
     await tick();
 
     const report = root.querySelector(".spectrogram-report");
@@ -3006,6 +3114,7 @@ test("removing a selected row asks before discarding its tag draft", async () =>
     await drop(["/fixture"]);
     click(root.querySelector("tr[data-path] .fname"));
     await tick();
+    enableTagEditing();
     const title = [...root.querySelectorAll(".tag-field")]
       .find((field) => field.textContent.includes("Title"))
       .querySelector("input");
@@ -3047,6 +3156,7 @@ test("keyboard selection scrolls only after the tag draft is discarded", async (
     const target = rows[1].dataset.path;
     click(rows[0]);
     await tick();
+    enableTagEditing();
     const title = [...root.querySelectorAll(".tag-field")]
       .find((field) => field.textContent.includes("Title"))
       .querySelector("input");
@@ -3086,6 +3196,7 @@ test("opening a saved report asks before discarding unsaved tags", async () => {
     await drop(["/fixture"]);
     click(root.querySelector("tr[data-path] .fname"));
     await tick();
+    enableTagEditing();
     const title = [...root.querySelectorAll(".tag-field")]
       .find((field) => field.textContent.includes("Title"))
       .querySelector("input");
@@ -3215,6 +3326,7 @@ test("a blocked cover preview keeps text tags editable and explains their preser
     assert.match(root.querySelector(".tag-picture-warnings").textContent, /16 MiB limit/);
     assert.match(root.querySelector(".tag-picture-warnings").textContent, /pictures are preserved/);
     assert.doesNotMatch(root.textContent, /Tags aren't available/);
+    enableTagEditing();
     const title = [...root.querySelectorAll(".tag-field")]
       .find((field) => field.textContent.includes("Title"))
       ?.querySelector("input");
@@ -3237,6 +3349,7 @@ test("selection, mixed checkbox, tag drafts and discard confirmation remain reac
     await drop(["/fixture"]);
     click(root.querySelector("tr[data-path] .fname"));
     await tick();
+    enableTagEditing();
     const title = [...root.querySelectorAll(".tag-field")]
       .find((field) => field.textContent.includes("Title"))
       ?.querySelector("input");
@@ -3265,8 +3378,8 @@ test("selection, mixed checkbox, tag drafts and discard confirmation remain reac
   }
 });
 
-test("the tag mode switch separates extended tags, remembers View, and protects drafts", async () => {
-  const dispose = await appFixture();
+test("the tag panel starts in View despite an old preference and protects drafts in Edit", async () => {
+  const dispose = await appFixture({ previousTagMode: "edit" });
   const previousCopy = document.execCommand;
   const longValue = "Full value, including MixedCase and the ending ".repeat(8);
   let copied;
@@ -3289,10 +3402,16 @@ test("the tag mode switch separates extended tags, remembers View, and protects 
     await tick();
     const toggle = root.querySelector('input[role="switch"][aria-label="Edit tags"]');
     assert.ok(toggle.hasAttribute("switch"));
-    assert.equal(toggle.checked, true);
-    click(toggle);
-    await tick();
     assert.equal(toggle.checked, false);
+    const coverFrame = root.querySelector(".tag-cover-frame");
+    const hoverCover = () =>
+      dropHandler({ payload: { type: "over", position: { x: 150, y: 30 } } });
+    hoverCover();
+    assert.doesNotMatch(coverFrame.textContent, /Release to import|Drop an image/);
+    assert.match(coverFrame.textContent, /No front cover/i);
+    await drop(["/fixture/cover.png"], 150);
+    assert.ok(!calls.some(([command]) => command === "read_cover_image"));
+    assert.match(root.textContent, /Switch the tag panel to Edit/);
     assert.equal(root.querySelector(".tag-field input"), null);
     assert.ok(root.querySelector(".tag-panel-actions").hidden);
     assert.match(root.querySelector(".tag-values").textContent, /Original title/);
@@ -3309,12 +3428,16 @@ test("the tag mode switch separates extended tags, remembers View, and protects 
     await tick();
     assert.equal(copied, longValue);
     assert.match(root.querySelector('section[aria-label="File location"]').textContent, /Path/);
-    assert.equal(localStorage.getItem("tagPanelMode"), "view");
+    localStorage.removeItem("tagPanelMode");
     click(toggle);
     await tick();
+    assert.match(coverFrame.textContent, /Drop an image/);
+    hoverCover();
+    assert.match(coverFrame.textContent, /Release to import/);
+    dropHandler({ payload: { type: "leave" } });
     let field = root.querySelector(".tag-field input");
     assert.ok(field);
-    assert.equal(localStorage.getItem("tagPanelMode"), "edit");
+    assert.equal(localStorage.getItem("tagPanelMode"), null);
     input(field, "Unsaved");
     assert.equal(toggle.disabled, true);
     click(button("Reset"));
@@ -3354,6 +3477,7 @@ test("applying online album tags preserves each track's artist and track total",
     await drop(["/fixture"]);
     click(button("Select all tracks"));
     await tick();
+    enableTagEditing();
     click(button("Search online…"));
     await tick();
     click(root.querySelector(".lookup-candidate"));
@@ -3395,6 +3519,7 @@ test("online artwork stays a front cover even while editing the back cover", asy
     await drop(["/fixture"]);
     click(root.querySelector("tr[data-path] .fname"));
     await tick();
+    enableTagEditing();
     input(root.querySelector(".tag-cover-role"), "CoverBack");
     click(button("Search online…"));
     await tick();
@@ -3425,6 +3550,7 @@ test("one tagged track does not imply a common MusicBrainz release for a selecti
     await drop(["/fixture"]);
     click(button("Select all tracks"));
     await tick();
+    enableTagEditing();
     click(button("Search online…"));
     await tick();
     assert.equal(calls.some(([command]) => command === "lookup_musicbrainz_detail"), false);
@@ -3443,6 +3569,7 @@ test("replacing a report closes the online result when the selection shrinks", a
     await drop(["/fixture"]);
     click(button("Select all tracks"));
     await tick();
+    enableTagEditing();
     click(button("Search online…"));
     await tick();
     click(root.querySelector(".lookup-candidate"));
@@ -3481,6 +3608,7 @@ test("going back from a saved MusicBrainz release uses the current selection's q
     await drop(["/fixture"]);
     click(root.querySelectorAll("tr[data-path] .fname")[0]);
     await tick();
+    enableTagEditing();
     click(button("Search online…"));
     await tick();
     const lookupInput = () => root.querySelector(".lookup-search-row input");
@@ -3835,6 +3963,7 @@ test("native conversion and cover drops keep their separate targets", async () =
     assert.equal(calls.filter(([name]) => name === "list_convert_sources").length, 1);
     click(root.querySelector("tr[data-path] .fname"));
     await tick();
+    enableTagEditing();
     nextCover = {
       mime: "image/png",
       data_base64: "AA==",
@@ -4083,6 +4212,7 @@ test("bulk selection keeps mixed compilation state and serializes only the expli
     await drop(["/fixture"]);
     click(root.querySelector('[title="Select all tracks"]'));
     await tick();
+    enableTagEditing();
     const checkbox = root.querySelector(".tag-field-checkbox input");
     assert.ok(checkbox);
     assert.equal(checkbox.indeterminate, true);
@@ -4421,6 +4551,7 @@ test("resetting a tag draft also discards a pending cover import", async () => {
     await drop(["/fixture"]);
     click(root.querySelector("tr[data-path] .fname"));
     await tick();
+    enableTagEditing();
     const title = [...root.querySelectorAll(".tag-field")]
       .find((field) => field.textContent.includes("Title"))
       .querySelector("input");
@@ -4457,6 +4588,7 @@ test("a partial tag save explains the failed file and keeps the edit available",
     await drop(["/fixture"]);
     click(button("Select all tracks"));
     await tick();
+    enableTagEditing();
     const title = [...root.querySelectorAll(".tag-field")]
       .find((field) => field.textContent.includes("Title"))
       .querySelector("input");
@@ -4516,6 +4648,7 @@ test("hiding the tag panel keeps the selected track available for analysis", asy
     await drop(["/fixture"]);
     click(root.querySelectorAll("tr[data-path] .fname")[1]);
     await tick();
+    enableTagEditing();
     nextCover = new Promise((_, reject) => {
       failRead = reject;
     });
@@ -5119,36 +5252,24 @@ test("settings tabs move selection and focus together with the keyboard", async 
   }
 });
 
-test("settings and the tag sidebar share their mode without hiding unsaved tags", async () => {
+test("the General settings leave the tag panel in its current session mode", async () => {
   const dispose = await appFixture();
-  const openTagSettings = () => {
-    for (const listener of listeners.get("menu://action") ?? []) {
-      listener({ payload: "preferences" });
-    }
-    click(root.querySelector('#preferences-panel-tab-general'));
-    return button("Tag panel opens in");
-  };
-  const closeSettings = () => click(root.querySelector(".preferences-inner .cover-modal-close"));
   try {
     await drop(["/fixture"]);
     click(root.querySelector("tr[data-path] .fname"));
     await tick();
-    const toggle = root.querySelector('input[role="switch"][aria-label="Edit tags"]');
-    assert.equal(toggle.checked, true);
+    enableTagEditing();
     const field = root.querySelector(".tag-field input");
     input(field, "Draft title");
 
-    assert.equal(openTagSettings().disabled, true);
-    closeSettings();
+    menu("preferences");
+    click(root.querySelector("#preferences-panel-tab-general"));
+    assert.equal(button("Tag panel opens in"), undefined);
+    click(root.querySelector(".preferences-inner .cover-modal-close"));
+    assert.equal(tagModeSwitch().checked, true);
+    assert.equal(tagModeSwitch().disabled, true);
     assert.equal(field.value, "Draft title");
-    click(button("Reset"));
-
-    click(openTagSettings());
-    await tick();
-    click([...document.querySelectorAll('[role="option"]')].find((item) => item.textContent === "View (read only)"));
-    closeSettings();
-    assert.equal(toggle.checked, false);
-    assert.equal(localStorage.getItem("tagPanelMode"), "view");
+    assert.equal(localStorage.getItem("tagPanelMode"), null);
   } finally {
     dispose();
   }

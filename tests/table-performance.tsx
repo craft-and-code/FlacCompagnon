@@ -97,8 +97,6 @@ function Fixture() {
         onPick={noop}
         onSave={noop}
         onExportPlaylist={noop}
-        onGenerateSpectrograms={noop}
-        onGeneratePdf={noop}
         onReset={noop}
         onOpenConvert={noop}
         onRefreshPresence={noop}

@@ -10,7 +10,7 @@ The **Tools** menu holds **Settings…** (⌘, on macOS, Ctrl+, elsewhere), **Co
 
 Changes in **Settings** apply immediately and are remembered. **Analysis** chooses the checks for the next scan. Use **Authenticity and integrity only** for a quick first pass. The **Checks** column and the advanced analysis report identify skipped checks and checks that gave no result. To complete a report, select the extra checks and add the same files again. Unchanged files are analyzed with the combined selection and the app refreshes the existing rows.
 
-**Spectrograms** controls the color palette, PNG size, inspector quality and when the preview loads. **General** controls whether the tag panel opens in Edit or View, what the Dock icon does when a scan finishes in the background, and whether the app checks for updates at startup.
+**Spectrograms** controls the color palette, PNG size, inspector quality and when the preview loads. **General** controls what the Dock icon does when a scan finishes in the background and whether the app checks for updates at startup.
 
 On macOS, a small bar inside the Dock icon follows the analysis window once progress is above 0%. When a scan finishes in the background, the icon bounces once and shows the number of newly imported files. The badge clears when you return to the window. Either alert can be turned off in **General**. **General** can also send a system notification with the number of files to review. Notification delivery depends on your system settings. A failed scan leaves a red bar until you come back. A cancelled scan or one that ends while the window is in front shows nothing.
 
@@ -44,7 +44,7 @@ Drag a row by its handle (the dots at the start of the row) to change the order 
 
 **Possible upsampling** indicates a persistent drop in bandwidth. Above 48 kHz, [the detector](upsampling.md) can compare both the shape of the drop and the noise floor above it across channels. Each active channel must confirm it in at least 70% of its own windows. A sharp filter in the original recording can produce the same finding.
 
-**To review** shows tracks with findings or an analysis error. **Checks without results** shows tracks for which a check gave no result. With both filters enabled, the table shows tracks that match either filter. Hover **Checks** for details. **MD5** shows **✓ OK** when the FLAC signature matches. Enable the optional **Signal** column to open the inspector on reported clipping, clicks or dropouts.
+Click a badge in **Detections** or above the table to show only tracks with that finding. The funnel also lists each badge and the broader filters **To review**, **Checks without results** and **Missing files**. When several filters are checked, a track can match any of them. The number on the funnel counts the active filters. **Clear filters** resets those choices and keeps the search text. Hover **Checks** for details. **MD5** shows **✓ OK** when the FLAC signature matches. Enable the optional **Signal** column to open the inspector on reported clipping, clicks or dropouts.
 
 > **On-screen cue:** use the small magnifier on a row to reveal the file in Finder or Explorer. The nearby play button starts that track.
 
@@ -112,13 +112,13 @@ Tick **Check when FlacCompagnon starts** in the same window to check once per la
 
 Select one or more tracks in the list. The **Tags** panel opens on the left. Its close button hides the panel and keeps your selection; a **Tags** button then appears beside the file count above the table to bring it back, and the choice is remembered.
 
-**View** and **Edit** at the top of the panel choose how it behaves, and the choice is remembered. **View** only shows the tags, each value on one line: a value longer than the panel slides slowly to its end and back, shows in full in its tooltip and is copied by a click; after the common fields come the encoder and every other tag the files carry (ISRC, ReplayGain, MusicBrainz ids, custom tags), under their raw names, followed by the track’s folder and path. **Edit**, the default, is the editor described below. Unsaved changes keep the panel in Edit. Drag the panel’s right edge to make it wider or narrower (the arrow keys work too once the edge has focus); the width is remembered, and a double click on the edge restores the default.
+The tag panel starts in **View** each time the app opens. Switch to **Edit** in the panel when you want to make changes. This choice lasts for the current session. **View** only shows the tags, each value on one line: a value longer than the panel slides slowly to its end and back, shows in full in its tooltip and is copied by a click; after the common fields come the encoder and every other tag the files carry (ISRC, ReplayGain, MusicBrainz ids, custom tags), under their raw names, followed by the track’s folder and path. **Edit** opens the editor described below. Unsaved changes keep the panel in Edit. Drag the panel’s right edge to make it wider or narrower (the arrow keys work too once the edge has focus); the width is remembered, and a double click on the edge restores the default.
 
 It contains the album artwork and the common fields: title, artist, album, album artist, year, genre, track number and comment. Edit one or more fields, then use **Save** at the bottom of the panel to write the changes to the selected files.
 
 Artwork follows the role chosen in the list beneath the cover, such as _Front cover_ or _Back cover_. Change the role to display the matching image. You can:
 
-- drop an image on the cover to stage it for the selected tracks;
+- switch to **Edit**, then drop an image on the cover to stage it for the selected tracks;
 - use the export button below the image to extract it next to the audio files. When exporting several images, the export uses the picture role selected at the start.
 - use the trash button to stage its deletion.
 
@@ -160,13 +160,13 @@ Hardware media keys use the operating system’s media session, including while 
 
 ## Generate a PDF report
 
-Select one or more tracks, then choose **Generate PDF** in the toolbar or **Generate PDF…** in **File → Export** or the context menu. Choose a destination to save a single document. With several tracks, the PDF opens with a summary: totals, findings and a table of all tracks. Click a row to jump to that track. Each track has one page with its warnings, its measurements in four tables, and its spectrogram, waveform and loudness charts. A red field is the measurement behind a warning.
+Select one or more tracks, then choose **Generate PDF…** in **File → Export** or the context menu. Choose a destination to save a single document. With several tracks, the PDF opens with a summary: totals, findings and a table of all tracks. Click a row to jump to that track. Each track has one page with its warnings, its measurements in four tables, and its spectrogram, waveform and loudness charts. A red field is the measurement behind a warning.
 
 Tracks follow the table’s order, including selected rows hidden by a filter. The tables come from the analysis in the list; the charts are measured again from the audio files, which stay unchanged. If a file is missing, has changed since analysis or cannot be decoded, its page keeps the tables and explains why there are no charts. You can cancel; an existing PDF at that destination is then left as it was. File names in scripts other than Latin, Greek and Cyrillic appear as empty boxes.
 
 ## Generate PNG spectrograms
 
-Select **Generate spectrograms** for native Rust PNGs. In **Spectrograms → Size**, choose **Standard (1200 × 627)** or **Large (1800 × 940)**. **Color** offers single-hue Blue (default), Green, Amber and Violet; two-hue Blue/Amber and Violet/Amber; three-hue Blue/Violet/Amber; and the historical Violet/Red/Yellow FFmpeg intensity palette. Choices survive restarts; generation starts with the button. The admitted uncompressed DSF/DFF DSD64/128 mono/stereo profile decodes natively; other applicable DSD profiles retain optional FFmpeg decoding. The legacy choice preserves the old palette’s hues, while spectral levels, FFT and layout remain native Rust: it does not make old/new images numerically interchangeable. See [Native PNG spectrograms](spectrograms.md).
+Choose **Spectrograms → Generate Spectrograms** for native Rust PNGs. In **Spectrograms → Size**, choose **Standard (1200 × 627)** or **Large (1800 × 940)**. **Color** offers single-hue Blue (default), Green, Amber and Violet; two-hue Blue/Amber and Violet/Amber; three-hue Blue/Violet/Amber; and the historical Violet/Red/Yellow FFmpeg intensity palette. Choices survive restarts and apply to the next generation. The admitted uncompressed DSF/DFF DSD64/128 mono/stereo profile decodes natively; other applicable DSD profiles retain optional FFmpeg decoding. The legacy choice preserves the old palette’s hues, while spectral levels, FFT and layout remain native Rust: it does not make old/new images numerically interchangeable. See [Native PNG spectrograms](spectrograms.md).
 
 ## Listen to a track
 

@@ -50,7 +50,6 @@ export interface LossyBandwidthHint {
   cutoff_hz: number;
 }
 
-export type LossyFilter = "all" | "lossy" | "bandwidth";
 
 export interface ClippingInfo {
   clipped_samples: number;

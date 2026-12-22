@@ -52,13 +52,6 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         onPick={() => void props.app.pickFolder()}
         onSave={() => void props.app.exports.saveReport()}
         onExportPlaylist={() => props.app.setPlaylistModalOpen(true)}
-        onGenerateSpectrograms={() =>
-          void props.app.analysis.generateSpectrograms(
-            props.app.spectrogram.size,
-            props.app.spectrogram.color,
-          )
-        }
-        onGeneratePdf={props.app.menuActions().exportPdf}
         onReset={props.app.menuActions().reset}
         convertOpen={props.app.convert.open}
         onOpenConvert={props.app.convert.togglePanel}
@@ -105,9 +98,8 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   rootPath={commonDir(props.app.analysis.report.files.map((f) => f.path))}
                   selectedCount={props.app.selection.selectedPaths.length}
                   visibleCount={props.app.visiblePaths()?.size ?? null}
-                  lossyFilter={props.app.detectionFilter.value()}
-                  setLossyFilter={props.app.detectionFilter.set}
-                  missing={props.app.presence.missing}
+                  filters={props.app.resultFilters}
+                  filterControls={props.app.resultFilter}
                   onToast={props.app.toastState.showToast}
                   onShowTags={inspection.tagsHidden() ? inspection.openTags : undefined}
                 />
@@ -116,7 +108,8 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   scrollRef={props.app.resultsTableRef}
                   onRenderedPaths={props.app.setRenderedPaths}
                   indexingTags={props.app.cache.indexing() && !!props.app.searchQuery().trim()}
-                  filterKey={`${props.app.detectionFilter.value()}:${props.app.resultFilters.map((filter) => filter.active()).join(",")}:${props.app.searchQuery()}`}
+                  filterKey={`${props.app.resultFilters.map((filter) => filter.active()).join(",")}:${props.app.searchQuery()}`}
+                  filterControls={props.app.resultFilter}
                   files={props.app.analysis.orderedFiles}
                   covers={props.app.cache.covers}
                   tags={props.app.cache.tags}

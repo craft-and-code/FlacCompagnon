@@ -1,34 +1,40 @@
 /* --- Drop zone (fills all remaining space) --- */
 .dropzone {
+  position: relative;
   flex: 1;
   min-inline-size: 0;
   min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px dashed var(--border);
+  border: 0;
   /* Same tier as .tag-panel/.table-wrap/.progress — this box occupies the
      exact same layout slot as those two, one at a time. */
   border-radius: var(--radius-lg);
   background: var(--bg-elev);
   color: inherit;
-  padding: 0;
+  padding: 2px;
   text-align: center;
-  transition:
-    border-color 0.15s,
-    background 0.15s;
-}
-/* Only the border colour moves. The dashes stay dashed (they're what says
-   "drop target" at rest, and swapping them for a solid line reads as the box
-   turning into something else), and the background stays put — the icon swap
-   in Dropzone.tsx carries the "release now" signal instead. */
-.dropzone {
   cursor: pointer;
 }
-.dropzone:hover,
-.dropzone:focus-visible,
-.dropzone.drag-over {
-  border-color: var(--accent);
+.dropzone-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 2px;
+  transition: stroke 0.15s;
+}
+.dropzone-outline rect {
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  rx: calc(var(--radius-lg) - 1px);
+}
+.dropzone:is(:hover, :focus-visible, .drag-over) .dropzone-outline {
+  stroke: var(--accent);
 }
 .dropzone-inner {
   max-width: 580px;

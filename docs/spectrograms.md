@@ -1,6 +1,6 @@
 # Native PNG spectrograms
 
-Select **Generate spectrograms** to create one PNG per listed track in a
+Choose **Spectrograms → Generate Spectrograms** to create one PNG per listed track in a
 `spectrograms/` folder beside the audio. Tracks with the same filename stem in a
 folder get separate PNGs, including case and equivalent Unicode spellings of
 accents. The same names are used when you render a subset of the tracks from
@@ -36,7 +36,7 @@ The **Spectrograms** menu contains **Size** and **Color** submenus:
   Rust, so this palette does not make old/new PNGs numerically interchangeable.
 
 Choices survive restarts. Selecting a menu item changes the preference; it does
-not generate or overwrite images until **Generate spectrograms** is selected.
+not generate or overwrite images until **Spectrograms → Generate Spectrograms** is selected.
 Existing `half` preferences now select Standard; `full` still selects Large.
 
 The dimensions above describe the spectral area. With the default frame the

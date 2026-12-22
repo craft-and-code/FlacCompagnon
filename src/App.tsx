@@ -22,8 +22,6 @@ export function App() {
       <PreferencesWindow
         spectrogram={app.spectrogram}
         checks={app.analysis.checks}
-        tags={app.tagMode}
-        tagModeLocked={() => app.tagPanelRef.current?.modeChangeBlocked() ?? false}
         updates={updates}
       />
     </>

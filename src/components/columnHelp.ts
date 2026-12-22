@@ -6,8 +6,10 @@ import type { ColumnKey } from "./resultColumns";
 
 export const COLUMN_HELP: Record<ColumnKey, string> = {
   checks: "Checks that were not performed or did not return a result. Hover for details.",
-  signal: "Reported clipping, possible clicks or possible dropouts. Open a finding on the waveform.",
-  format: "The real container, read from the file itself. Red when it does not match the extension.",
+  signal:
+    "Reported clipping, possible clicks or possible dropouts. Open a finding on the waveform.",
+  format:
+    "The real container, read from the file itself. Red when it does not match the extension.",
   quality:
     "A quality badge (Hi-Res, CD, lossy…) from the file’s specifications and any explicit quality tag, compared with the checks that ran.",
   codec:
@@ -43,7 +45,8 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   truePeak:
     "Inter-sample peak in dBTP (4× oversampling). Above 0 dBTP some players and converters may overload; common on loud masters.",
   loudness: "Integrated loudness in LUFS (EBU R128).",
-  albumLoudness: "Integrated loudness of the album the track belongs to, from Analysis › Measure Album Loudness.",
+  albumLoudness:
+    "Integrated loudness of the album the track belongs to, from Analysis › Measure Album Loudness.",
   momentary: "Loudest 400 ms window, in LUFS; hover for where it is.",
   shortTerm: "Loudest 3-second window, in LUFS; hover for where it is.",
   lra: "Loudness range in LU: how much the loudness varies across the track.",

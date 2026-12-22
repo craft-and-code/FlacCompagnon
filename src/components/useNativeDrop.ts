@@ -146,7 +146,7 @@ export function useNativeDrop(props: UseNativeDropArgs): NativeDropState {
                 const panel = tagPanelRef.current;
                 if (!panel) return;
                 try {
-                  await panel.importCover(api.readCoverImage(paths[0]));
+                  await panel.importCover(() => api.readCoverImage(paths[0]));
                 } catch (e) {
                   onToast(String(e), "error");
                 }

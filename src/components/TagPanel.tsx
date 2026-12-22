@@ -32,7 +32,7 @@ import type { useTagPanelMode } from "./useTagPanelMode";
 export interface TagPanelHandle {
   /// Stage a dropped image only if the original selection and role remain
   /// active when its backend read finishes. A newer drop supersedes this one.
-  importCover(read: Promise<CoverArtData>): Promise<void>;
+  importCover(read: () => Promise<CoverArtData>): Promise<void>;
   /// True while there's an unsaved edit (a field, the cover, or the
   /// compilation flag) for the current selection — the caller uses this to
   /// decide whether switching to a different selection needs confirming
@@ -40,7 +40,6 @@ export interface TagPanelHandle {
   /// edit buffer has already been wiped.
   isDirty(): boolean;
   /// Whether changing the tag panel mode would interrupt an edit or cover import.
-  modeChangeBlocked(): boolean;
   /// Silently discards the current edit buffer — used right before honoring
   /// a confirmed "switch selection anyway" so the wipe that would otherwise
   /// happen implicitly (see `useTagEditor`'s selection-key reset) is instead
@@ -95,6 +94,7 @@ export function TagPanel(props: TagPanelProps) {
     on(() => JSON.stringify([props.selectedPaths, pictureType()]), cancelCoverImport, { defer: true }),
   );
   const mode = () => props.tagMode.mode();
+  const canImportCover = () => mode() === "edit";
   const editor = useTagEditor({
     get paths() {
       return props.selectedPaths;
@@ -133,10 +133,10 @@ export function TagPanel(props: TagPanelProps) {
   bindHandle(
     props.handleRef,
     (() => ({
-      async importCover(read: Promise<CoverArtData>) {
-        if (mode() === "view") throw new Error("Switch the tag panel to Edit to replace artwork.");
+      async importCover(read: () => Promise<CoverArtData>) {
+        if (!canImportCover()) throw new Error("Switch the tag panel to Edit to replace artwork.");
         setCoverLoading(true);
-        const result = await coverRequest.run(() => read);
+        const result = await coverRequest.run(read);
         if (!result.isCurrent() || result.status === "superseded") return;
         setCoverLoading(false);
         if (result.status === "success") editor.stageCover(result.value, pictureType());
@@ -145,7 +145,6 @@ export function TagPanel(props: TagPanelProps) {
       isDirty() {
         return editor.dirty;
       },
-      modeChangeBlocked,
       discardEdits: resetDraft,
     }))(),
   );
@@ -212,6 +211,7 @@ export function TagPanel(props: TagPanelProps) {
           setPictureType(next);
           setLightbox(null);
         }}
+        canImport={canImportCover()}
         dragOver={props.coverDragOver}
         loading={coverLoading()}
         onOpenLightbox={(covers, index) => setLightbox({ covers, index })}

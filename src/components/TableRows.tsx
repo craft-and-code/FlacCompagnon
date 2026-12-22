@@ -8,6 +8,7 @@ import type { useRowDrag } from "./useRowDrag";
 type Props = Pick<
   ResultsTableProps,
   | "displayedFiles"
+  | "filterControls"
   | "covers"
   | "tags"
   | "nowPlaying"
@@ -82,6 +83,7 @@ export function TableRows(props: Props) {
               cover={props.covers.get(path)}
               tag={props.tags.get(path) ?? null}
               columns={props.columns}
+              filterControls={props.filterControls}
               playing={props.nowPlaying?.path === path}
               dop={props.nowPlaying?.path === path && props.nowPlaying.transport?.mode === "dop"}
               playingRequestId={

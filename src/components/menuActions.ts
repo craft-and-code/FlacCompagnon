@@ -11,6 +11,7 @@ export interface MenuActions {
   exportPdf: () => void;
   openReport: () => void;
   openFileSpectrogram: () => void;
+  generateSpectrograms: () => void;
   measureAlbumLoudness: () => void;
   addMissingMd5: () => void;
   compareSelectedFiles: () => void;
@@ -59,6 +60,9 @@ export function dispatchMenuAction(action: string, actions: MenuActions, enabled
       break;
     case "open_file_spectrogram":
       actions.openFileSpectrogram();
+      break;
+    case "generate_spectrograms":
+      actions.generateSpectrograms();
       break;
     case "measure_album_loudness":
       actions.measureAlbumLoudness();

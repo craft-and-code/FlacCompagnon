@@ -5,7 +5,7 @@
 // empty window that ignores a click reads as broken to anyone who does not
 // think of dragging.
 import { ArrowDownToLine, AudioLines, Download } from "lucide-solid";
-import { createUniqueId } from "solid-js";
+import { createSignal, createUniqueId, onCleanup, onMount } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import "./Dropzone.css";
 import { dropZone } from "./dropZones";
@@ -31,6 +31,24 @@ export interface DropzoneProps {
 export function Dropzone(props: DropzoneProps) {
   const target = () => targets[props.kind];
   const instructionId = createUniqueId();
+  const [dashLength, setDashLength] = createSignal(6);
+  let outline!: SVGRectElement;
+
+  onMount(() => {
+    const border = outline.ownerSVGElement;
+    if (!border) return;
+    const observer = new ResizeObserver(() => {
+      const perimeter = outline.getTotalLength();
+      if (perimeter <= 0) return;
+      // Fit whole dash/gap pairs so the pattern closes without a seam, while
+      // keeping the same density on the two differently sized targets.
+      const pairs = Math.max(1, Math.round(perimeter / 12));
+      setDashLength(perimeter / (pairs * 2));
+    });
+    observer.observe(border);
+    onCleanup(() => observer.disconnect());
+  });
+
   return (
     <button
       type="button"
@@ -41,6 +59,9 @@ export function Dropzone(props: DropzoneProps) {
       aria-describedby={instructionId}
       onClick={props.onPick}
     >
+      <svg class="dropzone-outline" aria-hidden="true">
+        <rect ref={outline} x="1" y="1" stroke-dasharray={String(dashLength())} />
+      </svg>
       <span class="dropzone-inner">
         {/* Swapping the icon on hover, not just recolouring the box: the
             arrow-into-line reads as "release here", which is the thing the

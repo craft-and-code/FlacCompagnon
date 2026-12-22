@@ -49,9 +49,6 @@ export interface TopBarProps {
   onPick: () => void;
   onSave: () => void;
   onExportPlaylist: () => void;
-  onGenerateSpectrograms: () => void;
-  /// One PDF with a page per selected track.
-  onGeneratePdf: () => void;
   onReset: () => void;
   /// Opens the conversion panel (right-hand side, mirroring the tag panel).
   convertOpen: boolean;
@@ -216,7 +213,7 @@ export function TopBar(props: TopBarProps) {
         onClick={props.onReset}
       />
       <div class="topbar-actions">
-        <Button disabled={props.busy} onClick={props.onPick} tone="primary">
+        <Button disabled={props.busy} onClick={props.onPick} tone="secondary">
           Add titles…
         </Button>
         <Button
@@ -225,26 +222,6 @@ export function TopBar(props: TopBarProps) {
           tone="secondary"
         >
           Save…
-        </Button>
-        <Button
-          disabled={props.busy || !props.hasReport}
-          title="Generate lossless PNG spectrograms"
-          onClick={props.onGenerateSpectrograms}
-          tone="secondary"
-        >
-          Generate spectrograms
-        </Button>
-        <Button
-          disabled={props.busy || props.selectedCount === 0}
-          title={
-            props.selectedCount === 0
-              ? "Select the tracks to include in the PDF"
-              : `Save a PDF report of ${props.selectedCount} selected track${props.selectedCount === 1 ? "" : "s"}`
-          }
-          onClick={props.onGeneratePdf}
-          tone="secondary"
-        >
-          Generate PDF
         </Button>
       </div>
     </header>

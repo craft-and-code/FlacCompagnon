@@ -1,6 +1,6 @@
 # Spectrogrammes PNG natifs
 
-**Generate spectrograms** crée un PNG par piste présente dans la liste, dans
+**Spectrograms → Generate Spectrograms** crée un PNG par piste présente dans la liste, dans
 un dossier `spectrograms/` à côté des fichiers audio. Les pistes de même nom de
 base dans un dossier reçoivent des PNG distincts, y compris lorsque la casse ou
 l’encodage d’un accent diffère. Les noms restent les mêmes lorsque seules certaines
@@ -36,7 +36,7 @@ Le menu **Spectrograms** propose deux sous-menus, **Size** et **Color** :
   avec la même échelle de niveaux.
 
 Ces choix sont mémorisés. Le menu change la préférence ; les images sont écrites
-uniquement après un clic sur **Generate spectrograms**. Une ancienne préférence
+uniquement après avoir choisi **Spectrograms → Generate Spectrograms**. Une ancienne préférence
 `half` sélectionne désormais Standard ; `full` conserve Large.
 
 Ces dimensions concernent la zone spectrale. Avec le cadre par défaut, le PNG

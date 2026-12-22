@@ -394,10 +394,12 @@ export function playlistNameFrom(
 
 // --- Search filter (TopBar) --------------------------------------------------
 
+type DetectionLabel = "Lossy" | "Upscaled" | "Upsampled" | "Transcoded" | "Clean" | "—";
+
 /** Shared detection labels for the table, sorting and search. */
-export function detectionLabels(d: Detections): string[] {
+export function detectionLabels(d: Detections): DetectionLabel[] {
   if (d.lossy) return ["Lossy"];
-  const tags: string[] = [];
+  const tags: DetectionLabel[] = [];
   if (d.upscaling) tags.push("Upscaled");
   if (d.upsampling) tags.push("Upsampled");
   if (d.transcoding) tags.push("Transcoded");

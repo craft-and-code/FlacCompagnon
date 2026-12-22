@@ -30,7 +30,7 @@ Faites glisser une ligne par sa poignée (les points au début de la ligne) pour
 
 **Possible upsampling** indique une chute persistante de l’énergie spectrale. Au-delà de 48 kHz, [le détecteur](upsampling.md) peut comparer entre les canaux la forme de la coupure et le bruit de fond au-delà de celle-ci. Chaque canal actif doit la confirmer sur au moins 70 % de ses propres fenêtres. Un filtre abrupt sur l’enregistrement original peut produire le même résultat.
 
-**To review** affiche les pistes avec une observation ou une erreur d’analyse. **Checks without results** affiche celles pour lesquelles un contrôle n’a donné aucun résultat. Avec les deux filtres actifs, le tableau affiche les pistes qui répondent à au moins un des deux critères. Survolez **Checks** pour lire le détail. **MD5** affiche **✓ OK** quand la signature FLAC concorde. Activez la colonne facultative **Signal** pour ouvrir l’inspecteur sur un écrêtage, un clic ou une coupure signalée.
+Cliquez sur un badge dans **Detections** ou au-dessus du tableau pour afficher uniquement les pistes correspondantes. L’entonnoir propose aussi chaque badge et les filtres généraux **To review**, **Checks without results** et **Missing files**. Une piste s’affiche si elle correspond à au moins un des filtres cochés. Le compteur de l’entonnoir indique le nombre de filtres actifs. **Clear filters** les réinitialise et conserve le texte de recherche. Survolez **Checks** pour lire le détail. **MD5** affiche **✓ OK** quand la signature FLAC concorde. Activez la colonne facultative **Signal** pour ouvrir l’inspecteur sur un écrêtage, un clic ou une coupure signalée.
 
 > **Repère à l’écran :** utilisez la petite loupe d’une ligne pour retrouver le fichier dans le Finder ou l’Explorateur. Le bouton de lecture voisin lance directement cette piste.
 
@@ -78,7 +78,7 @@ Vous pouvez sélectionner des pistes et consulter leurs tags pendant la mesure. 
 
 **Tools → Settings…** (⌘, sous macOS, Ctrl+, ailleurs) réunit les réglages de l’application. Les changements s’appliquent aussitôt et sont mémorisés. **Analysis** choisit les contrôles de la prochaine analyse. Utilisez **Authenticity and integrity only** pour une première passe rapide. La colonne **Checks** et le rapport d’analyse avancée indiquent les contrôles ignorés et ceux qui n’ont pas donné de résultat. Pour compléter le rapport, activez les contrôles supplémentaires et ajoutez de nouveau les mêmes fichiers. Pour les fichiers inchangés, l’application combine les deux sélections de contrôles et met à jour les lignes existantes.
 
-**Spectrograms** regroupe la palette de couleurs, la taille des PNG, la qualité de l’inspecteur et le chargement de l’aperçu. **General** permet de choisir le mode Edit ou View du volet des tags, ce que fait l’icône du Dock à la fin d’une analyse en arrière-plan, et d’activer la recherche de mises à jour au démarrage.
+**Spectrograms** regroupe la palette de couleurs, la taille des PNG, la qualité de l’inspecteur et le chargement de l’aperçu. **General** règle le comportement de l’icône du Dock à la fin d’une analyse en arrière-plan et la recherche de mises à jour au démarrage.
 
 Sur macOS, une petite barre à l’intérieur de l’icône du Dock suit la progression de la fenêtre d’analyse dès qu’elle dépasse 0 %. Si l’analyse se termine en arrière-plan, l’icône rebondit une fois et affiche le nombre de fichiers nouvellement importés. Le badge disparaît quand vous revenez à la fenêtre. Chaque alerte peut être désactivée dans **General**. **General** peut aussi envoyer une notification système avec le nombre de fichiers à examiner. La réception des notifications dépend de vos réglages système. Une analyse en échec laisse une barre rouge jusqu’à votre retour. Une analyse annulée, ou terminée pendant que la fenêtre est au premier plan, n’affiche rien.
 
@@ -104,13 +104,13 @@ Cochez **Check when FlacCompagnon starts** dans la même fenêtre pour vérifier
 
 Sélectionnez une ou plusieurs pistes dans la liste. Le volet **Tags** apparaît à gauche. **Renumber** met à jour le numéro et le nombre total de pistes pour les lignes sélectionnées et visibles, dans l’ordre du tri affiché. Si les résultats, la sélection ou l’ordre changent avant la confirmation, vérifiez la liste et ouvrez de nouveau **Renumber**. Si la mise à jour d’un fichier échoue, l’opération se poursuit et le bilan indique la première erreur.
 
-**View** et **Edit**, en haut du volet, choisissent son comportement, et ce choix est mémorisé. **View** affiche seulement les tags, chaque valeur sur une ligne : une valeur plus longue que le volet défile au survol, apparaît en entier dans son infobulle et se copie d’un clic ; le dossier et le chemin de la piste sont aussi indiqués. **Edit**, par défaut, est l’éditeur décrit ci-dessous. Des modifications non enregistrées maintiennent le volet en Edit.
+Le volet des tags démarre en **View** à chaque ouverture de l’application. Passez en **Edit** depuis le volet pour modifier les tags. Ce choix vaut pour la session en cours. **View** affiche seulement les tags, chaque valeur sur une ligne : une valeur plus longue que le volet défile au survol, apparaît en entier dans son infobulle et se copie d’un clic ; le dossier et le chemin de la piste sont aussi indiqués. **Edit** ouvre l’éditeur décrit ci-dessous. Des modifications non enregistrées maintiennent le volet en Edit.
 
 Vous y retrouvez l’image de l’album et les champs courants : titre, artiste, album, artiste de l’album, année, genre, numéro de piste et commentaire. Modifiez un ou plusieurs champs, puis utilisez **Save** au bas du volet pour écrire les changements dans les fichiers sélectionnés.
 
 L’image suit le rôle choisi dans la liste sous la jaquette, par exemple _Front cover_ ou _Back cover_. Changez ce rôle pour afficher l’image correspondante. Vous pouvez :
 
-- déposer une image sur la jaquette pour la préparer pour les pistes sélectionnées ;
+- passer en **Edit**, puis déposer une image sur la jaquette pour la préparer pour les pistes sélectionnées ;
 - utiliser le bouton d’export sous l’image pour l’extraire près des fichiers audio. L’export de plusieurs images conserve le rôle sélectionné au départ.
 - utiliser la corbeille pour préparer sa suppression.
 
@@ -144,13 +144,13 @@ Une écoute mise en pause par la conversion reprend à la fin du lot.
 
 ## Générer un rapport PDF
 
-Sélectionnez une ou plusieurs pistes. Choisissez **Generate PDF** dans la barre d’outils ou **Generate PDF…** dans **File → Export** ou via le clic droit. Choisissez où enregistrer le PDF. Avec plusieurs pistes, le PDF commence par une synthèse : totaux, alertes et tableau de toutes les pistes. Cliquez sur une ligne pour aller à la piste. Chaque piste occupe une page avec ses alertes, ses mesures dans quatre tableaux, puis son spectrogramme, sa forme d’onde et son niveau sonore dans le temps. Un champ rouge indique la mesure à l’origine d’une alerte.
+Sélectionnez une ou plusieurs pistes. Choisissez **Generate PDF…** dans **File → Export** ou via le clic droit. Choisissez où enregistrer le PDF. Avec plusieurs pistes, le PDF commence par une synthèse : totaux, alertes et tableau de toutes les pistes. Cliquez sur une ligne pour aller à la piste. Chaque piste occupe une page avec ses alertes, ses mesures dans quatre tableaux, puis son spectrogramme, sa forme d’onde et son niveau sonore dans le temps. Un champ rouge indique la mesure à l’origine d’une alerte.
 
 Les pistes suivent l’ordre du tableau, y compris les lignes sélectionnées masquées par un filtre. Les tableaux reprennent l’analyse de la liste ; les graphiques sont mesurés à nouveau dans les fichiers audio, qui restent inchangés. Si un fichier est absent, a changé depuis l’analyse ou ne peut pas être décodé, sa page garde les tableaux et explique l’absence de graphiques. Vous pouvez annuler ; un PDF déjà présent à cet emplacement reste alors intact. Les noms de fichiers écrits dans un autre alphabet que latin, grec ou cyrillique apparaissent sous forme de cases vides. Le texte du PDF est en anglais.
 
 ## Générer des spectrogrammes PNG
 
-**Generate spectrograms** produit des PNG en Rust. **Spectrograms → Size** propose **Standard (1200 × 627)** et **Large (1800 × 940)**. **Color** propose **Blue** par défaut, ainsi que **Green**, **Amber**, **Violet** et des palettes multicolores. Ces choix sont mémorisés ; le bouton démarre la génération. Le profil DSF/DFF non compressé DSD64/128 mono/stéréo est décodé nativement ; les autres profils DSD applicables conservent le décodage FFmpeg optionnel. Consultez [Spectrogrammes PNG natifs](spectrograms.md).
+**Spectrograms → Generate Spectrograms** produit des PNG en Rust. **Spectrograms → Size** propose **Standard (1200 × 627)** et **Large (1800 × 940)**. **Color** propose **Blue** par défaut, ainsi que **Green**, **Amber**, **Violet** et des palettes multicolores. Ces choix sont mémorisés et s’appliquent à la prochaine génération. Le profil DSF/DFF non compressé DSD64/128 mono/stéréo est décodé nativement ; les autres profils DSD applicables conservent le décodage FFmpeg optionnel. Consultez [Spectrogrammes PNG natifs](spectrograms.md).
 
 ## Écouter une piste
 

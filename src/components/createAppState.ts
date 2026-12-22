@@ -28,7 +28,7 @@ export function createAppState() {
   const toastState = useToast();
   const {
     searchQuery,
-    detectionFilter,
+    resultFilter,
     resultFilters,
     clearResultFilters,
     setSearchQuery,
@@ -241,6 +241,7 @@ export function createAppState() {
     exportPdf: () => generatePdf(selection.selectedPaths),
     openReport: () => void pickReport(),
     openFileSpectrogram: () => void oneFile.pick(),
+    generateSpectrograms: () => void analysis.generateSpectrograms(spectrogram.size, spectrogram.color),
     measureAlbumLoudness: () => void analysis.measureAlbumLoudness(selection.selectedPaths),
     addMissingMd5: () => analysis.md5Signing.open(selection.selectedPaths),
     compareSelectedFiles: () => {
@@ -324,7 +325,7 @@ export function createAppState() {
     visiblePaths,
     resultsTableRef,
     searchQuery,
-    detectionFilter,
+    resultFilter,
     resultFilters,
     clearResultFilters,
     playback,

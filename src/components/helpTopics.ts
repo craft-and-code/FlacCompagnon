@@ -41,7 +41,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Tags",
-        text: "Selecting rows opens the tag panel. View shows every tag the files carry; Edit changes them and writes on Save. Drag the panel’s right edge to resize it.",
+        text: "Selecting rows opens the tag panel. Each session starts in View. Switch to Edit in the panel and select Save to write your changes. Drag the panel’s right edge to resize it.",
       },
       {
         term: "Save and export",
@@ -49,7 +49,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "PDF report",
-        text: "Select one or more tracks, then choose Generate PDF from the toolbar, File › Export or the context menu. Each track gets a page with measurements, spectrogram, waveform and loudness. Multiple tracks also get a linked summary.",
+        text: "Select one or more tracks, then choose Generate PDF from File › Export or the context menu. Each track gets a page with measurements, spectrogram, waveform and loudness. Multiple tracks also get a linked summary.",
       },
       {
         term: "Tools",
@@ -68,15 +68,28 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Open the funnel to the right of the three selection buttons. The table shows files that match any selected filter.",
     entries: [
       { term: "To review", text: "Show files with a finding or an analysis error." },
-      { term: "Checks without results", text: "Show files with a check that was skipped or gave no result." },
+      {
+        term: "Checks without results",
+        text: "Show files with a check that was skipped or gave no result.",
+      },
       { term: "Missing files", text: "Show files the app could not find at the listed path." },
-      { term: "Clear filters", text: "Turn off the filters in this menu and keep the search text." },
+      {
+        term: "Result badges",
+        text: "Click a badge to show only matching tracks. The funnel lets you combine badge filters, counts the active filters and clears them.",
+      },
+      {
+        term: "Clear filters",
+        text: "Turn off the filters in this menu and keep the search text.",
+      },
       {
         term: "Possible upsampling",
         text: "Above 48 kHz, the detector can compare both the shape of a spectral drop and the noise floor above it across channels. Each active channel still needs at least 70% agreement across its own windows. A sharp filter on the original can give the same result.",
       },
       { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file." },
-      { term: "Signal", text: "Enable this optional column to open the inspector on a reported signal event." },
+      {
+        term: "Signal",
+        text: "Enable this optional column to open the inspector on a reported signal event.",
+      },
       { term: "Right-click a row", text: "Inspect, play or stop the active track, show in the file browser, copy paths, rename or remove from the list. With several rows selected, The file browser and Copy Paths actions cover the selection." },
     ],
   },
@@ -135,14 +148,15 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "PNG spectrograms",
-        text: "Generate spectrograms writes one PNG per track. Spectrograms › Size sets the PNG size. Color sets the palette for previews, the inspector and PNG exports.",
+        text: "Spectrograms › Generate Spectrograms writes one PNG per track. Spectrograms › Size sets the PNG size. Color sets the palette for previews, the inspector and PNG exports.",
       },
     ],
   },
   {
     id: "shortcuts",
     title: "Keyboard shortcuts",
-    intro: "Text fields, buttons and sliders keep their own keys; these apply elsewhere in the window.",
+    intro:
+      "Text fields, buttons and sliders keep their own keys; these apply elsewhere in the window.",
     entries: [
       { term: "Space", text: "Play or pause." },
       { term: "Cmd/Ctrl + → / ←", text: "Next or previous track." },
@@ -150,11 +164,17 @@ export const HELP_TOPICS: HelpTopic[] = [
       { term: "Cmd/Ctrl + A", text: "Select every track shown." },
       { term: "Shift + Cmd/Ctrl + R", text: "Show the selected files in Finder or Explorer (one window per folder, at most five)." },
       { term: "Option/Alt + Cmd/Ctrl + C", text: "Copy the selected files’ paths, one per line." },
-      { term: "Delete / Backspace", text: "Remove the selected rows from the list (never from disk)." },
+      {
+        term: "Delete / Backspace",
+        text: "Remove the selected rows from the list (never from disk).",
+      },
       { term: "Enter / Escape", text: "Apply or cancel a rename in the File column." },
       { term: "F", text: "Spectrogram full screen in the inspector; F or Escape returns." },
       { term: "Escape", text: "Close a pop-in or go back from the inspector to the table." },
-      { term: "← / → on a panel handle", text: "Resize the adjacent panel. Shift moves further, and Home resets the width." },
+      {
+        term: "← / → on a panel handle",
+        text: "Resize the adjacent panel. Shift moves further, and Home resets the width.",
+      },
     ],
   },
 ];

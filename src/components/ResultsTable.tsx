@@ -11,6 +11,7 @@ import { dropZone } from "./dropZones";
 import "./ResultsTable.css";
 import { ResultsPagination } from "./ResultsPagination";
 import type { ColumnDef } from "./resultColumns";
+import type { ResultFilterControls } from "./resultFilters";
 import { TableRows } from "./TableRows";
 import type { SortColumn, SortState } from "./tableSort";
 import { useColumnDrag } from "./useColumnDrag";
@@ -44,6 +45,7 @@ export interface ResultsTableProps {
   displayedFiles: FileAnalysis[];
   albumLevels?: ReadonlyMap<string, AlbumLoudness>;
   filterKey: string;
+  filterControls?: ResultFilterControls;
   scrollRef?: MutableRef<TableScrollHandle | null>;
   onRenderedPaths?: (paths: string[]) => void;
   indexingTags?: boolean;

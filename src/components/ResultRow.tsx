@@ -12,6 +12,8 @@ import type { CoverArt, FileAnalysis, TagSet } from "../types";
 import { IconButton } from "./IconButton";
 import { LiveEqualizerBars } from "./LiveEqualizerBars";
 import type { ColumnDef } from "./resultColumns";
+import { ResultFilterBadge } from "./ResultFilterBadge";
+import type { ResultFilterControls } from "./resultFilters";
 import "./ResultRow.css";
 export interface ResultRowProps {
   file: FileAnalysis;
@@ -26,6 +28,7 @@ export interface ResultRowProps {
   /// an error, and the header's own column count in ResultsTable) and what
   /// actually renders here.
   columns: ColumnDef[];
+  filterControls?: ResultFilterControls;
   playing: boolean;
   dop?: boolean;
   /// Set together with `playing` — identifies which `playback://level` events
@@ -207,7 +210,10 @@ export function ResultRow(props: ResultRowProps) {
       />
       {props.file.error ? (
         props.columns.length > 0 && (
-          <td colSpan={props.columns.length} class="c-bad">Error: {props.file.error}</td>
+          <td colSpan={props.columns.length} class="c-bad">
+            <ResultFilterBadge filter="Error" controls={props.filterControls}>Error</ResultFilterBadge>
+            {" "}{props.file.error}
+          </td>
         )
       ) : (
         <For each={props.columns}>
@@ -216,6 +222,7 @@ export function ResultRow(props: ResultRowProps) {
             props.tag,
             undefined,
             props.trackActionsDisabled || props.missing ? undefined : props.onInspect,
+            props.filterControls,
           )}</>}
         </For>
       )}

@@ -1,10 +1,11 @@
 import { IconButton } from "@phemios/ui";
 import { Funnel } from "lucide-solid";
 import { createEffect, createMemo, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
+import type { ResultFilter } from "./resultFilters";
 import "./ResultFilterMenu.css";
 
 export interface ResultFilterOption {
-  label: string;
+  label: ResultFilter;
   count: () => number;
   active: () => boolean;
   toggle: () => void;
@@ -90,11 +91,16 @@ export function ResultFilterMenu(props: {
       >
         <For each={props.filters}>
           {(filter) => (
-            <label class="checkbox-popup-row">
-              <input type="checkbox" checked={filter.active()} onChange={filter.toggle} />
-              {filter.label}
-              <span class="result-filter-count">{filter.count()}</span>
-            </label>
+            <>
+              <label class="checkbox-popup-row">
+                <input type="checkbox" checked={filter.active()} onChange={filter.toggle} />
+                {filter.label}
+                <span class="result-filter-count">{filter.count()}</span>
+              </label>
+              <Show when={filter.label === "Missing files"}>
+                <hr class="checkbox-popup-separator" />
+              </Show>
+            </>
           )}
         </For>
         <button

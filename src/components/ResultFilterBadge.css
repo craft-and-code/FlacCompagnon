@@ -1,0 +1,22 @@
+.result-filter-chip {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.result-filter-chip:is(:hover, :focus-visible, [aria-pressed="true"]) > .phemios-status {
+  border-color: var(--accent);
+}
+
+.result-filter-chip[aria-pressed="true"] > .phemios-status {
+  background: color-mix(in srgb, var(--accent) 15%, var(--bg-elev));
+}
+
+td .result-filter-chip {
+  margin: 1px 2px 1px 0;
+}

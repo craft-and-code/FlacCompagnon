@@ -13,8 +13,9 @@
   inset-inline-end: -2px;
   display: grid;
   place-items: center;
-  inline-size: 14px;
+  min-inline-size: 14px;
   block-size: 14px;
+  padding-inline: 3px;
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-contrast);
@@ -32,6 +33,8 @@
   inline-size: max-content;
   padding-block-end: 0;
   max-inline-size: 100%;
+  max-block-size: calc(100dvh - 2 * var(--form-control-height));
+  overflow-y: auto;
 }
 
 .result-filter-count {
