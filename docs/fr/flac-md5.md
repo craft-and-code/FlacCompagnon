@@ -20,6 +20,17 @@ Cela évite un aller-retour en flottant et rend la comparaison équivalente au c
 
 Un fichier peut rester `MD5 OK` alors que son MD5 ou CRC32 **de fichier** change après retagage. Inversement, une somme de contrôle du fichier peut être identique sur deux copies alors que la signature audio FLAC est absente. Les [empreintes de fichier](fingerprints.md) répondent à une autre question.
 
+## Ajouter une signature manquante
+
+**Tools → Add Missing MD5 Signatures…** réencode les FLAC natifs dont le bloc STREAMINFO contient seize octets nuls. La commande traite les pistes sélectionnées ou tous les FLAC sans signature de la liste quand la sélection est vide.
+
+1. Le fichier doit commencer par `fLaC` puis un bloc STREAMINFO de 34 octets (RFC 9639 §8.2). Une signature existante est conservée, même en cas de discordance.
+2. Aède valide la source entière et réencode les échantillons PCM entiers à leur fréquence et profondeur d’origine, dans le même ordre de canaux. L’encodeur écrit le nouveau MD5 dans STREAMINFO et Aède le compare au MD5 du PCM original.
+3. FlacCompagnon conserve les blocs de métadonnées, dont les tags, les pochettes et le cuesheet. Sur macOS, il conserve aussi les attributs étendus et les ACL. L’ancienne table de recherche est retirée, car elle pointe vers les trames compressées d’origine. La taille du fichier peut changer.
+4. FlacCompagnon vérifie le fichier temporaire et s’assure que la source est restée identique avant de la remplacer. Une annulation ou un échec avant le remplacement préserve l’original.
+
+Les tests comparent le PCM décodé avec un décodeur indépendant, vérifient le MD5 et contrôlent que les trames compressées changent et que les tags et les pochettes sont conservés.
+
 ## Limites et vérification
 
 Ce contrôle concerne seulement le FLAC. Un FLAC intact peut contenir une source avec perte, suréchantillonnée ou écrêtée. Le MD5 ne certifie pas l’historique de l’enregistrement.

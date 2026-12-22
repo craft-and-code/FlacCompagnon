@@ -32,6 +32,36 @@ fn ffmpeg_on_path() -> Option<String> {
 }
 
 fn run(mut args: Args) -> Result<(), String> {
+    // The shared scan deliberately skips unusable entries. Scripts need a
+    // failure status for paths they supplied explicitly, even with a report.
+    let requested = args.targets.len();
+    args.targets.retain(|target| {
+        let path = Path::new(target);
+        let accessible = path.metadata().and_then(|metadata| {
+            if metadata.is_dir() {
+                // A directory's metadata can be readable when its contents are not.
+                std::fs::read_dir(path)?;
+            }
+            Ok(())
+        });
+        if let Err(error) = accessible {
+            eprintln!("{target}: could not access input path: {error}");
+            return false;
+        }
+        true
+    });
+    if args.targets.is_empty() {
+        return Err("no accessible input paths".into());
+    }
+    let unavailable = args.targets.len() < requested;
+    analyze(args)?;
+    if unavailable {
+        return Err("one or more input paths could not be accessed".into());
+    }
+    Ok(())
+}
+
+fn analyze(mut args: Args) -> Result<(), String> {
     if args.json.is_some() || args.json_layout.is_some() {
         reports::resolve_report_paths(&mut args)?;
     }

@@ -33,7 +33,14 @@ function caption(cover: CoverArt): string {
 }
 export function CoverModal(props: CoverModalProps) {
   const cover = createMemo(() => props.covers[props.index] ?? null);
-  const url = createMemo(() => (cover() ? coverDataUrl(cover()) : null));
+  const url = createMemo(() => {
+    const picture = cover();
+    return picture ? coverDataUrl(picture) : null;
+  });
+  const details = createMemo(() => {
+    const picture = cover();
+    return picture ? caption(picture) : "";
+  });
   const multiple = createMemo(() => props.covers.length > 1);
   const open = createMemo(() => cover() != null && url() != null);
   // Left/right cycle covers the same way the on-canvas chevrons do; bound
@@ -87,7 +94,7 @@ export function CoverModal(props: CoverModalProps) {
             )}
           </div>
           <p class="cover-modal-info">
-            {caption(cover())}
+            {details()}
             {multiple() ? ` · ${props.index + 1}/${props.covers.length}` : ""}
           </p>
         </>

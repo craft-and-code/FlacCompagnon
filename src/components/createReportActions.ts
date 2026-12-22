@@ -28,10 +28,11 @@ export function createReportActions({
 }: Options) {
   let active = true;
   let relocation = 0;
-  const folderPicker = new LatestRequest();
+  let picking = false;
+  const reportPicker = new LatestRequest();
   onCleanup(() => {
     active = false;
-    folderPicker.cancel();
+    reportPicker.cancel();
   });
   /// Point the listing at a folder the files moved to.
   ///
@@ -93,16 +94,36 @@ export function createReportActions({
       if (current()) toastState.showToast(String(e), "error");
     }
   };
-  const pickFolder = async () => {
-    if (busy()) return;
+  const loadReport = (path: string) =>
+    guardTagDraft(() => {
+      if (!busy()) void analysis.loadReport(path);
+    });
+
+  const pick = async (kind: "folder" | "report") => {
+    if (busy() || picking) return;
     const report = analysis.report;
-    const result = await folderPicker.run(() => open({ directory: true, multiple: false }));
+    const directory = kind === "folder";
+    picking = true;
+    const result = await reportPicker.run(() =>
+      open({
+        directory,
+        multiple: false,
+        filters: directory ? undefined : [{ name: "Analysis report", extensions: ["json"] }],
+      }),
+    );
+    picking = false;
     if (!result.isCurrent() || busy() || analysis.report !== report) return;
     if (result.status === "error") {
-      toastState.showToast(`Unable to open the folder picker. ${String(result.error)}`, "error");
+      toastState.showToast(`Unable to open the ${kind} picker. ${String(result.error)}`, "error");
     } else if (result.status === "success" && typeof result.value === "string") {
-      await analysis.analyze([result.value]);
+      if (directory) await analysis.analyze([result.value]);
+      else loadReport(result.value);
     }
   };
-  return { relocateMissing, pickFolder };
+  return {
+    relocateMissing,
+    loadReport,
+    pickFolder: () => pick("folder"),
+    pickReport: () => pick("report"),
+  };
 }

@@ -1,10 +1,12 @@
-import { ChevronDown, ChevronUp } from "lucide-solid";
-import { createMemo, createSignal, Show } from "solid-js";
+import type { Finding } from "../inspection/evidence";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type { AlbumLoudness } from "../albumEvidence";
 import type { MutableRef } from "../handles";
 import type { CoverArt, FileAnalysis, TagSet } from "../types";
 import { ColumnHeader } from "./ColumnHeader";
 import { ColumnMenu } from "./ColumnMenu";
+import { RowMenu } from "./RowMenu";
+import { useResultsRowMenu } from "./useResultsRowMenu";
 import { dropZone } from "./dropZones";
 import "./ResultsTable.css";
 import { ResultsPagination } from "./ResultsPagination";
@@ -63,14 +65,19 @@ export interface ResultsTableProps {
   /// Opens the rename field for `path` — only ever called for the sole
   /// selected row, well after the click that selected it (see
   /// `RENAME_CLICK_GAP_MS`).
-  onInspect: (path: string) => void;
+  onInspect: (path: string, finding?: Finding) => void;
   onStartRename: (path: string) => void;
   onCancelRename: () => void;
   onSubmitRename: (path: string, newStem: string) => void;
   onReorder: (order: string[]) => void;
+  /// Rows dragged out of the window, missing files already left out.
+  onDragOut?: (paths: string[]) => void;
   onReveal: (path: string) => void;
   onTogglePlay: (path: string) => void;
   onDelete: (path: string, isSelected: boolean) => void;
+  /// Several files at once, in display order: the row menu and its shortcuts.
+  onRevealPaths: (paths: string[]) => void;
+  onCopyPaths: (paths: string[]) => void;
 }
 export function ResultsTable(props: ResultsTableProps) {
   const tableRef = { current: null } as {
@@ -93,13 +100,24 @@ export function ResultsTable(props: ResultsTableProps) {
   const rowDragState = useRowDrag({
     tableRef,
     get orderedPaths() {
-      return orderedPaths();
+      if (!props.sort) return orderedPaths();
+      const displayed = props.displayedFiles.map((file) => file.path);
+      const visible = new Set(displayed);
+      return [...displayed, ...orderedPaths().filter((path) => !visible.has(path))];
     },
     get selectedPaths() {
       return props.selectedPaths;
     },
     get onReorder() {
-      return props.onReorder;
+      return props.sort ? undefined : props.onReorder;
+    },
+    get onDragOut() {
+      const out = props.onDragOut;
+      if (!out) return undefined;
+      return (paths: string[]) => {
+        const present = paths.filter((path) => !props.missing.has(path));
+        if (present.length > 0) out(present);
+      };
     },
   });
   const showMd5 = createMemo(() => props.files.some((f) => f.flac_md5 != null));
@@ -145,6 +163,7 @@ export function ResultsTable(props: ResultsTableProps) {
     x: number;
     y: number;
   } | null>(null);
+  const rowMenu = useResultsRowMenu(props);
   const columnDragState = useColumnDrag({
     get onReorder() {
       return columnPrefsState.reorder;
@@ -154,7 +173,10 @@ export function ResultsTable(props: ResultsTableProps) {
   const widthsLocked = createMemo(() => columnWidths().length === totalColumns());
   const tableClassName = createMemo(
     () =>
-      [props.sort ? "sorted" : "", widthsLocked() ? "column-widths-locked" : ""]
+      [
+        props.sort && !props.onDragOut ? "drag-disabled" : "",
+        widthsLocked() ? "column-widths-locked" : "",
+      ]
         .filter(Boolean)
         .join(" ") || undefined,
   );
@@ -163,14 +185,6 @@ export function ResultsTable(props: ResultsTableProps) {
       ? `${Math.ceil(columnWidths().reduce((total, width) => total + width, 0))}px`
       : undefined,
   );
-  const sortIndicator = (col?: SortColumn) =>
-    col &&
-    props.sort?.column === col &&
-    (props.sort.direction === "asc" ? (
-      <ChevronDown size={12} strokeWidth={2.4} />
-    ) : (
-      <ChevronUp size={12} strokeWidth={2.4} />
-    ));
   const table = (
     // Dropping audio anywhere on this list adds it, the same way the
     // empty-state dropzone this replaces does — see dropZones.ts.
@@ -202,30 +216,16 @@ export function ResultsTable(props: ResultsTableProps) {
           }}
         >
           <tr>
-            {LEAD_HEADERS.map((h) =>
-              h.sort ? (
-                <th>
-                  <button
-                    type="button"
-                    class="th-sort"
-                    onClick={() => props.onSortChange(h.sort as SortColumn)}
-                  >
-                    {h.label}
-                    {sortIndicator(h.sort)}
-                  </button>
-                </th>
-              ) : (
-                <th>{h.label}</th>
-              ),
-            )}
-            {middleColumns().map((col) => (
-              <ColumnHeader
-                col={col}
-                drag={columnDragState}
-                sortIndicator={sortIndicator}
-                onSort={props.onSortChange}
-              />
-            ))}
+            <For each={[...LEAD_HEADERS, ...middleColumns()]}>
+              {(col) => (
+                <ColumnHeader
+                  col={col}
+                  drag={columnDragState}
+                  sort={props.sort}
+                  onSort={props.onSortChange}
+                />
+              )}
+            </For>
             <th />
           </tr>
         </thead>
@@ -246,6 +246,7 @@ export function ResultsTable(props: ResultsTableProps) {
             columns={middleColumns()}
             totalColumns={totalColumns()}
             drag={rowDragState}
+            onRowContextMenu={rowMenu.open}
           />
         </tbody>
       </table>
@@ -256,6 +257,12 @@ export function ResultsTable(props: ResultsTableProps) {
         rows={columnPrefsState.menuRows}
         onToggle={columnPrefsState.toggle}
         onClose={() => setColMenu(null)}
+      />
+      <RowMenu
+        at={rowMenu.anchor()}
+        title={rowMenu.title()}
+        items={rowMenu.items()}
+        onClose={rowMenu.close}
       />
     </div>
   );

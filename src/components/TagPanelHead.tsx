@@ -1,7 +1,9 @@
-import { Button } from "@phemios/ui";
 import { X } from "lucide-solid";
 import { IconButton } from "./IconButton";
 import type { TagPanelMode } from "./useTagPanelMode";
+import "./TagPanelHead.css";
+
+const switchAttribute = { "attr:switch": "" };
 
 export interface TagPanelHeadProps {
   mode: TagPanelMode;
@@ -13,26 +15,34 @@ export interface TagPanelHeadProps {
 
 /** The tag panel's title strip: the View/Edit switch and the close button. */
 export function TagPanelHead(props: TagPanelHeadProps) {
+  const editing = () => props.mode === "edit";
+  const locked = () => editing() && props.dirty;
+  const nativeSwitch =
+    typeof HTMLInputElement !== "undefined" && "switch" in HTMLInputElement.prototype;
   return (
     <div class="tag-panel-head">
       <h2>Tags</h2>
-      <div class="tag-panel-mode" role="group" aria-label="Tag panel mode">
-        <Button
-          aria-pressed={props.mode === "view"}
-          disabled={props.mode === "edit" && props.dirty}
-          title={
-            props.mode === "edit" && props.dirty
-              ? "Save or reset your changes first"
-              : "Show tags without editing them"
-          }
-          onClick={() => props.onModeChange("view")}
-        >
+      <label
+        class="tag-panel-mode"
+        title={locked() ? "Save or reset your changes first" : undefined}
+      >
+        <span aria-hidden="true" classList={{ "tag-panel-mode-current": !editing() }}>
           View
-        </Button>
-        <Button aria-pressed={props.mode === "edit"} onClick={() => props.onModeChange("edit")}>
+        </span>
+        <input
+          type="checkbox"
+          {...switchAttribute}
+          role="switch"
+          aria-label="Edit tags"
+          classList={{ "tag-panel-mode-fallback": !nativeSwitch }}
+          checked={editing()}
+          disabled={locked()}
+          onChange={(event) => props.onModeChange(event.currentTarget.checked ? "edit" : "view")}
+        />
+        <span aria-hidden="true" classList={{ "tag-panel-mode-current": editing() }}>
           Edit
-        </Button>
-      </div>
+        </span>
+      </label>
       {/* The selected-track count used to live here as text ("N tracks"),
           but ResultsSummary now shows "N selected" above the table, so
           repeating it here was a duplicate. */}

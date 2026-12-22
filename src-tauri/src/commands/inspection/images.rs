@@ -1,6 +1,7 @@
-//! Restrict inspection PNGs to the open source's own spectrogram directory.
+//! Keep inspection PNGs in the source's own spectrogram directory.
 use super::{spawn_blocking, Inspection, Response, State};
 use crate::commands::spectrograms::output_directory;
+use flaccompagnon_core::is_supported_audio;
 use std::{
     fs,
     io::{Read, Write},
@@ -27,6 +28,10 @@ fn candidates(path: &Path, prefix: &str) -> Result<Vec<String>, String> {
     if !simple(prefix) {
         return Err("Invalid file prefix".into());
     }
+    matching_images(path, Some(&format!("{prefix}_")))
+}
+
+fn matching_images(path: &Path, version_prefix: Option<&str>) -> Result<Vec<String>, String> {
     let folder = parent(path)?.join("spectrograms");
     if !folder.symlink_metadata().is_ok_and(|m| m.is_dir()) {
         return Ok(vec![]);
@@ -43,7 +48,8 @@ fn candidates(path: &Path, prefix: &str) -> Result<Vec<String>, String> {
             continue;
         };
         if !(name.eq_ignore_ascii_case(&legacy)
-            || (name.starts_with(&format!("{prefix}_")) && name.ends_with(".png")))
+            || version_prefix
+                .is_some_and(|prefix| name.starts_with(prefix) && name.ends_with(".png")))
         {
             continue;
         }
@@ -58,17 +64,43 @@ fn candidates(path: &Path, prefix: &str) -> Result<Vec<String>, String> {
     Ok(files.into_iter().map(|(_, n)| n).collect())
 }
 
-/// Newest saved views first, including untagged batch output.
+pub(super) fn opening_views(path: &Path, prefix: &str, fast: bool) -> (Option<Vec<String>>, bool) {
+    let views = candidates(path, prefix).ok();
+    // The webview validates each image against the open track before display.
+    // If none can be displayed, it requests a transform from that session.
+    let stream = fast && views.as_ref().is_none_or(Vec::is_empty);
+    (views, stream)
+}
+
+fn read_image(path: &Path, name: String) -> Result<Vec<u8>, String> {
+    let mut bytes = vec![];
+    fs::File::open(parent(path)?.join("spectrograms").join(name))
+        .and_then(|f| f.take(LIMIT + 1).read_to_end(&mut bytes))
+        .map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > LIMIT || !bytes.starts_with(SIGNATURE) {
+        return Err("Invalid PNG".into());
+    }
+    Ok(bytes)
+}
+
+/// Read a batch spectrogram by its matching filename without opening a decoder.
 #[tauri::command]
-pub async fn inspection_versions(
-    state: State<'_, Inspection>,
-    id: u64,
-    prefix: String,
-) -> Result<Vec<String>, String> {
-    let path = state.session(id)?.path;
-    spawn_blocking(move || candidates(&path, &prefix))
-        .await
-        .map_err(|e| e.to_string())?
+pub async fn inspection_thumbnail(path: std::path::PathBuf) -> Result<Response, String> {
+    if !path.is_absolute() || !is_supported_audio(&path) {
+        return Err("Expected an audio file".into());
+    }
+    spawn_blocking(move || {
+        if !path.is_file() {
+            return Ok(Response::new(Vec::new()));
+        }
+        let bytes = match matching_images(&path, None)?.into_iter().next() {
+            Some(name) => read_image(&path, name)?,
+            None => Vec::new(),
+        };
+        Ok(Response::new(bytes))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Only return bounded, regular PNG files from the inspected folder.
@@ -84,14 +116,7 @@ pub async fn inspection_image(
         if !candidates(&path, &prefix)?.contains(&name) {
             return Err("Unknown inspection image".into());
         }
-        let mut bytes = vec![];
-        fs::File::open(parent(&path)?.join("spectrograms").join(name))
-            .and_then(|f| f.take(LIMIT + 1).read_to_end(&mut bytes))
-            .map_err(|e| e.to_string())?;
-        if bytes.len() as u64 > LIMIT || !bytes.starts_with(SIGNATURE) {
-            return Err("Invalid PNG".into());
-        }
-        Ok(Response::new(bytes))
+        read_image(&path, name).map(Response::new)
     })
     .await
     .map_err(|e| e.to_string())?

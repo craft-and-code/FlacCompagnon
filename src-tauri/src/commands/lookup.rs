@@ -1,7 +1,9 @@
-//! Thin command wrappers over the online providers in [`crate::lookup`].
+//! Thin command wrappers over the online providers in [`crate::lookup`] and
+//! the update check in [`crate::updates`].
 //!
 //! These are the only commands that reach the network, and only ever from an
-//! explicit "Search online" click. They hold no logic — the providers do —
+//! explicit "Search online" or "Check for Updates" request (or the update
+//! check at startup, which the user has to switch on). They hold no logic — the providers do —
 //! but they are what makes the surface visible in one place: if a command
 //! that talks to the internet is ever added, it belongs here and nowhere else.
 
@@ -48,4 +50,50 @@ pub async fn lookup_discogs_detail(
 ) -> Result<LookupRelease, String> {
     let token = saved_token(store).await?;
     crate::lookup::discogs_detail(id, token).await
+}
+
+/// Ask GitHub whether a newer release exists (Tools → Check for Updates).
+#[tauri::command]
+pub async fn check_for_updates() -> Result<crate::updates::UpdateInfo, String> {
+    crate::updates::check().await
+}
+
+#[derive(serde::Serialize, Clone)]
+pub struct DownloadProgress {
+    received: u64,
+    total: u64,
+}
+
+fn downloads(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    use tauri::Manager;
+    app.path()
+        .download_dir()
+        .map_err(|_| "This system has no Downloads folder.".to_string())
+}
+
+/// Download and verify the installer shown in the update window.
+#[tauri::command]
+pub async fn download_update(
+    app: tauri::AppHandle,
+    version: String,
+    on_progress: tauri::ipc::Channel<DownloadProgress>,
+) -> Result<String, String> {
+    let folder = downloads(&app)?;
+    let path = crate::updates::download(&folder, &version, |received, total| {
+        let _ = on_progress.send(DownloadProgress { received, total });
+    })
+    .await?;
+    Ok(path.display().to_string())
+}
+
+/// Open a verified installer that [`download_update`] saved.
+#[tauri::command]
+pub fn open_update_installer(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    crate::updates::open_installer(std::path::Path::new(&path), &downloads(&app)?)
+}
+
+/// Open the release page the update check returned.
+#[tauri::command]
+pub fn open_release_page(page: String) -> Result<(), String> {
+    crate::updates::open_release_page(&page)
 }

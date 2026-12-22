@@ -208,7 +208,7 @@ test("existing spectrograms are preserved and each save reserves the next free f
   assert.equal(await files.get("track_v01.png").text(), "original");
 });
 
-test("the overview handles off-centre pointer capture, cancellation, taps and keyboard panning", async () => {
+test("the overview separates playhead taps from dragging and keyboard panning", async () => {
   const { window } = new JSDOM("<div id='root'></div>");
   for (const key of ["window", "document", "Node", "Element", "HTMLElement", "getComputedStyle"])
     globalThis[key] = window[key];
@@ -220,16 +220,18 @@ test("the overview handles off-centre pointer capture, cancellation, taps and ke
     import {Overview} from "./src/inspection/Overview.tsx";
     export function mount(root){
       const [span,move]=createSignal({start:20,end:40});
+      const [cursor,setCursor]=createSignal(0);
       const dispose=render(()=>createComponent(Overview,{
-        get span(){return span()},summary:{min:[0],max:[1]},duration:100,move
+        get span(){return span()},get cursor(){return cursor()},
+        summary:{min:[0],max:[1]},duration:100,move,seek:setCursor
       }),root);
-      return {dispose,span};
+      return {dispose,span,cursor,move};
     }
   `,
     {},
     "dom",
   );
-  const { dispose, span } = mount(document.getElementById("root"));
+  const { dispose, span, cursor, move } = mount(document.getElementById("root"));
   const button = document.querySelector("button"),
     track = button.parentElement;
   track.getBoundingClientRect = () => ({ left: 10, width: 100 });
@@ -247,14 +249,21 @@ test("the overview handles off-centre pointer capture, cancellation, taps and ke
   assert.deepEqual(span(), { start: 20, end: 40 });
   pointer("pointermove", 46);
   assert.deepEqual(span(), { start: 30, end: 50 });
+  assert.equal(cursor(), 0);
   pointer("lostpointercapture", 46);
   pointer("pointermove", 80);
   assert.deepEqual(span(), { start: 30, end: 50 });
   pointer("pointerdown", 77);
   pointer("pointerup", 77);
-  assert.deepEqual(span(), { start: 67, end: 87 });
+  assert.deepEqual(span(), { start: 30, end: 50 });
+  assert.equal(cursor(), 77);
+  assert.equal(track.querySelector(".inspect-playhead").style.left, "77%");
   button.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-  assert.deepEqual(span(), { start: 69, end: 89 });
+  assert.deepEqual(span(), { start: 32, end: 52 });
+  move({ start: 0, end: 100 });
+  pointer("pointerdown", 50);
+  pointer("pointerup", 50);
+  assert.equal(cursor(), 50);
   dispose();
   window.close();
 });
@@ -428,12 +437,14 @@ test("starting inspection playback at a chart cue opens at that time and tracks 
     export const setup = () => createRoot(dispose => {
       const [transport, setTransport] = createSignal(null);
       const [position, setPosition] = createSignal(0);
+      const [paused, setPaused] = createSignal(false);
       const calls = [];
       let onEnd;
       const playback = {
         get nowPlaying(){ return transport(); },
         get position(){ return position(); },
-        paused: false,
+        get paused(){ return paused(); },
+        togglePause(){ setPaused(!paused()); calls.push([paused() ? "pause" : "resume"]); },
         audition(path, time){
           calls.push(["open", path, time]);
           setPosition(time ?? 0);
@@ -459,6 +470,13 @@ test("starting inspection playback at a chart cue opens at that time and tracks 
     session.setPosition(9);
     assert.deepEqual(session.calls, [["open", "track.flac", 8]]);
     assert.equal(session.player.cursor(), 9);
+    session.player.stop();
+    session.player.play({ start: 5, end: 15 });
+    assert.deepEqual(session.calls.slice(1), [["pause"], ["resume"]]);
+    session.player.stop();
+    session.player.seek(11);
+    session.player.play({ start: 5, end: 15 });
+    assert.deepEqual(session.calls.slice(3), [["pause"], ["seek", 11], ["resume"]]);
     assert.equal(session.finished(), true);
     assert.deepEqual(session.calls.at(-1), ["stop", "track.flac"]);
   } finally {
@@ -472,14 +490,21 @@ test("a partial analysis names the checks that gave no result", async () => {
   const clean = {
     file_name: "a.flac", format: "FLAC", sample_rate: 44100,
     detections: { summary: "Clean" }, lattice_score: 0.001, clipping: { clipped: false },
+    flac_md5: { state: "Match" },
   };
   assert.deepEqual(missingChecks(clean, t), []);
   const hiRes = missingChecks({ ...clean, sample_rate: 96000, lattice_score: null }, t);
   assert.equal(hiRes.length, 1);
-  assert.match(hiRes[0], /96 kHz/);
-  assert.match(missingChecks({ ...clean, lattice_score: null }, t)[0], /too short/);
-  const selected = missingChecks({ ...clean, analyses_run: ["spectrum"], lattice_score: null, clipping: undefined }, t);
-  assert.deepEqual(selected.length, 1);
-  assert.match(selected[0], /spectrum/);
-  assert.match(missingChecks({ ...clean, clipping: undefined }, t)[0], /older version/);
+  assert.equal(hiRes[0].kind, "unsupported-rate");
+  assert.match(hiRes[0].detail, /96 kHz/);
+  assert.match(missingChecks({ ...clean, lattice_score: null }, t)[0].detail, /too short/);
+  const selected = missingChecks({
+    ...clean, analyses_run: ["spectrum"], sample_rate: 96000, lattice_score: null, clipping: undefined,
+  }, t);
+  assert.equal(selected.length, 13);
+  assert.ok(selected.some(({ label }) => label === "FLAC MD5 signature"));
+  assert.ok(selected.every(({ kind }) => kind === "skipped"));
+  assert.equal(missingChecks({ ...clean, format: "WAV", analyses_run: ["spectrum"] }, t).length, 12);
+  assert.match(missingChecks({ ...clean, clipping: undefined }, t)[0].detail, /older version/);
+
 });

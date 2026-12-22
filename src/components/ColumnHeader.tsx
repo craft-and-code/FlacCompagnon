@@ -1,58 +1,58 @@
-import { GripVertical } from "lucide-solid";
-import type { JSX } from "solid-js";
-import type { ColumnDef } from "./resultColumns";
-import type { SortColumn } from "./tableSort";
+import { ChevronDown } from "lucide-solid";
+import type { ColumnKey } from "./resultColumns";
+import type { SortColumn, SortState } from "./tableSort";
 import type { useColumnDrag } from "./useColumnDrag";
 
 export interface ColumnHeaderProps {
-  col: ColumnDef;
+  col: { key?: ColumnKey; label: string; sort?: SortColumn };
   drag: ReturnType<typeof useColumnDrag>;
-  sortIndicator: (col?: SortColumn) => JSX.Element;
+  sort: SortState | null;
   onSort: (col: SortColumn) => void;
 }
 
-// Moving a column has always been a press-and-hold on its header, but
-// nothing on screen said so. The grip that appears on hover and the tooltip
-// make the gesture discoverable without adding a control to every header.
 const HINT = "Hold and drag to move this column";
 
-/** One reorderable header cell of the results table. */
 export function ColumnHeader(props: ColumnHeaderProps) {
-  const state = () => props.drag.dragState;
-  const className = () =>
-    state().key === props.col.key && state().dragging
-      ? "col-dragging"
-      : state().dropTarget?.key === props.col.key
-        ? state().dropTarget?.before
-          ? "col-drop-before"
-          : "col-drop-after"
-        : undefined;
-  const grip = <GripVertical class="col-grip" size={12} strokeWidth={2} aria-hidden="true" />;
+  const className = () => {
+    const key = props.col.key;
+    if (!key) return;
+    const state = props.drag.dragState;
+    if (state.key === key && state.dragging) return "col-dragging";
+    if (state.dropTarget?.key === key) {
+      return state.dropTarget.before ? "col-drop-before" : "col-drop-after";
+    }
+  };
+  const sortOrder = () => {
+    if (!props.sort || props.sort.column !== props.col.sort) return;
+    return props.sort.direction === "asc" ? "ascending" : "descending";
+  };
   return (
     <th
+      scope="col"
       data-col-key={props.col.key}
       class={className()}
-      title={props.col.sort ? `Click to sort · ${HINT}` : HINT}
-      onMouseDown={(ev) => props.drag.onColumnMouseDown(props.col.key, ev)}
+      aria-sort={sortOrder()}
+      title={props.col.key ? (props.col.sort ? `Click to sort · ${HINT}` : HINT) : undefined}
+      onMouseDown={(event) => {
+        if (props.col.key) props.drag.onColumnMouseDown(props.col.key, event);
+      }}
     >
       {props.col.sort ? (
         <button
           type="button"
           class="th-sort"
-          onClick={() => {
-            if (props.drag.consumeClickSuppression()) return;
-            props.onSort(props.col.sort as SortColumn);
+          aria-description="Sortable"
+          onClick={(event) => {
+            const sort = props.col.sort;
+            if (!sort || (props.col.key && props.drag.consumeClickSuppression(event))) return;
+            props.onSort(sort);
           }}
         >
-          {grip}
           {props.col.label}
-          {props.sortIndicator(props.col.sort)}
+          <ChevronDown class="th-sort-chevron" size={12} strokeWidth={2.4} aria-hidden="true" />
         </button>
       ) : (
-        <span class="th-plain">
-          {grip}
-          {props.col.label}
-        </span>
+        props.col.label
       )}
     </th>
   );

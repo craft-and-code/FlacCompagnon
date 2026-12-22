@@ -22,10 +22,11 @@
 //! * **Two things write to audio files**, both only on an explicit Save from
 //!   the tag panel: `commands::tags::write_tags_batch`, and indirectly an
 //!   online lookup result the user chose to apply.
-//! * **Everything else is written beside the tracks, never into them**: the
+//! * **Exports are written beside the tracks**: the
 //!   CSV/JSON reports, the M3U playlist, the spectrogram PNGs, an extracted
 //!   cover. The JSON report is re-importable by dropping it back onto the
 //!   window.
+//! * **Playback envelopes are cached in the app's local cache directory.**
 //! * **`commands::convert::convert_files` writes new audio files** — the
 //!   conversion panel's whole purpose — under a folder the user picks
 //!   explicitly; the sources it reads from are never touched.
@@ -45,13 +46,18 @@ mod media_controls;
 mod menu;
 mod playback;
 mod spectrogram;
+mod updates;
+mod waveform_cache;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(commands::inspection::Inspection::default())
         .manage(credentials::CredentialStore::default())
+        .manage(std::sync::Arc::new(waveform_cache::WaveformCache::default()))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_drag::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             // Playback owns a dedicated audio thread for the app's lifetime;
             // it has to be started before any `play_track` can arrive.
@@ -65,6 +71,7 @@ pub fn run() {
             commands::analysis::analyze_paths,
             commands::album_loudness::measure_album_loudness,
             commands::batch::cancel_task,
+            commands::dock::set_dock_status,
             commands::convert::convert_files,
             commands::convert::list_convert_sources,
             commands::spectrograms::generate_spectrograms,
@@ -73,7 +80,7 @@ pub fn run() {
             commands::inspection::inspection_spectrum,
             commands::inspection::inspection_waveform,
             commands::inspection::inspection_loudness,
-            commands::inspection::images::inspection_versions,
+            commands::inspection::images::inspection_thumbnail,
             commands::inspection::images::inspection_image,
             commands::inspection::images::save_inspection,
             commands::report::save_report_csv,
@@ -83,13 +90,19 @@ pub fn run() {
             commands::files::missing_paths,
             commands::files::relocate_paths,
             commands::files::reveal_in_folder,
+            commands::files::reveal_files,
             commands::files::open_folder,
+            commands::signature::add_flac_md5,
             commands::rename::rename_file,
             commands::tags::read_tags_batch,
             commands::tags::write_tags_batch,
             commands::tags::read_cover_image,
             commands::tags::extract_cover_art,
             commands::tags::list_addable_tags,
+            commands::lookup::check_for_updates,
+            commands::lookup::download_update,
+            commands::lookup::open_update_installer,
+            commands::lookup::open_release_page,
             commands::lookup::lookup_musicbrainz,
             commands::lookup::lookup_musicbrainz_detail,
             commands::lookup::lookup_discogs,
@@ -107,6 +120,7 @@ pub fn run() {
             commands::player::pause_playback,
             commands::player::resume_playback,
             commands::player::seek_playback,
+            commands::player::playback_waveform,
             commands::player::set_volume,
             commands::player::set_muted,
         ])

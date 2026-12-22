@@ -34,9 +34,3 @@
   align-items: center;
   gap: 4px;
 }
-.reader-preview img {
-  width: 100%;
-  display: block;
-  margin: 10px auto;
-  border-radius: var(--radius-md);
-}

@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadSolid } from "./solid-build.mjs";
 
-const { sourceEstimateView, verdictOf, sortFiles } = await loadSolid(
+const { sourceEstimateView, trackWarnings, sortFiles } = await loadSolid(
   `export { sourceEstimateView } from "./src/sourceEstimate";
-   export { verdictOf } from "./src/verdict";
+   export { trackWarnings } from "./src/inspection/coverage";
    export { sortFiles } from "./src/components/tableSort";`,
 );
 
@@ -43,9 +43,11 @@ test("a 320 kbps MP3 with a 192 kbps bandwidth is marked and explained", () => {
   assert.match(view.tip, /18\.9 kHz/);
   assert.match(view.tip, /declares 320 kbps, well above/);
   assert.match(view.tip, /not proof/);
-  const verdict = verdictOf(inflated);
-  assert.equal(verdict.level, "doubtful");
-  assert.match(verdict.reason, /~192 kbps, well below the 320 kbps/);
+  const english = (label) => label;
+  assert.deepEqual(trackWarnings(inflated, english), [
+    "Unusually narrow bandwidth for this bitrate",
+  ]);
+  assert.deepEqual(trackWarnings(lossy, english), []);
 });
 
 test("a lossless transcode names both codec families, never one", () => {

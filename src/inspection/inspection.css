@@ -38,3 +38,9 @@
 .inspect-line {
   justify-content: space-between;
 }
+.inspect-playhead {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1px solid var(--text);
+  pointer-events: none;
+}

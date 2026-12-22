@@ -75,6 +75,8 @@ function Fixture() {
         hasReport
         selectionEnabled
         searchQuery={query()}
+        resultFilters={[]}
+        onClearResultFilters={noop}
         selectedCount={selected().length}
         onSearchChange={(value) => {
           start = performance.now();

@@ -2,30 +2,38 @@ import { batch, createMemo, createSignal } from "solid-js";
 // Manual display order drives exports and stays independent of path sorting.
 import { removeRowsKeepingAlbumEvidence, repointAlbumEvidencePaths } from "../albumEvidence";
 import * as api from "../api";
+import { useAnalysisChecks } from "../preferences/analysisChecks";
 import { baseName } from "../format";
-import type {
-  FolderReport,
-  Progress,
-  ProgressTask,
-  Relocation,
-  SpectrogramColor,
-  SpectrogramSize,
-} from "../types";
+import type { FolderReport, Progress, ProgressTask, Relocation } from "../types";
 import { filesInDisplayOrder, mergeAnalysisReport } from "./analysisReport";
 import { useAlbumMeasurement } from "./useAlbumMeasurement";
+import { useMd5Signing } from "./useMd5Signing";
+import { useSpectrogramGeneration } from "./useSpectrogramGeneration";
 import { useBatchCancellation } from "./useBatchCancellation";
+import { useAnalysisMonitor } from "./useAnalysisMonitor";
+import type { ScanOutcome } from "./dockStatus";
 export interface UseAnalysisArgs {
   onToast: (msg: string, kind?: "info" | "error") => void;
   onFilesChanged: (present: Set<string>) => void;
   onFilesRefreshed: (paths: string[]) => void;
+  /// An analysis batch has ended.
+  onScanFinished?: (outcome: ScanOutcome, imported: number) => void;
 }
-type Task = ProgressTask | "album" | "report";
+type Task = ProgressTask | "album" | "report" | "signature" | "signature-refresh";
+const progressVerbs = {
+  analysis: "Analyzing",
+  spectrogram: "Rendering",
+  signature: "Adding MD5 signatures",
+  "signature-refresh": "Refreshing MD5 results",
+};
 
 export function useAnalysis(props: UseAnalysisArgs) {
+  const checks = useAnalysisChecks();
   const [report, setReport] = createSignal<FolderReport | null>(null);
   const [targets, setTargets] = createSignal<string[]>([]);
   const [displayOrder, setDisplayOrder] = createSignal<string[]>([]);
   const [task, setTask] = createSignal<Task | null>(null);
+  const monitor = useAnalysisMonitor(() => task() === "analysis");
   const busy = () => task() != null;
   const canCancel = () => busy() && task() !== "report";
   const { cancelling, cancel: cancelTask, settle } = useBatchCancellation(canCancel, (message) =>
@@ -33,16 +41,8 @@ export function useAnalysis(props: UseAnalysisArgs) {
   );
   const [progressLabel, setProgressLabel] = createSignal("Working…");
   const [progressPercent, setProgressPercent] = createSignal<number | null>(0);
-  const [spectrogramReport, setSpectrogramReport] = createSignal<{
-    message: string;
-    errors: string[];
-    directories: string[];
-  } | null>(null);
   const [reportLoadVersion, setReportLoadVersion] = createSignal(0);
   const [reportPath, setReportPath] = createSignal<string | null>(null);
-  // Appending audio clears reportPath, but previously imported paths still
-  // need an explicit request before the inspector may decode them.
-  let imported = new Set<string>();
   const [importError, setImportError] = createSignal<string | null>(null);
   const showImportError = (error: unknown) =>
     setImportError(error instanceof Error ? error.message : String(error));
@@ -67,42 +67,50 @@ export function useAnalysis(props: UseAnalysisArgs) {
   const startTask = (kind: Task, label: string) =>
     batch(() => {
       setProgressLabel(label);
-      setProgressPercent(kind === "report" || kind === "album" ? null : 0);
+      setProgressPercent(kind === "album" || kind === "report" ? null : 0);
       setTask(kind);
     });
-  const finishTask = () => settle(() => setTask(null));
-  const updateProgress = (p: Progress, source: ProgressTask) => {
-    if (task() !== source) return;
-    const analyzing = source === "analysis";
-    const verb = analyzing ? "Analyzing" : "Rendering";
+  const finishTask = (completed?: () => void) =>
+    settle(() => {
+      setTask(null);
+      completed?.();
+    });
+  const updateProgress = (p: Progress, source: ProgressTask | "signature") => {
+    const active = task();
+    const progressTask = active === "signature-refresh" && source === "analysis" ? active : source;
+    if (active !== progressTask) return;
+    const verb = progressVerbs[progressTask];
     const complete = Math.min(p.current, p.total);
     const position = p.file ? Math.min(complete + 1, p.total) : complete;
     const percent = p.total > 0 ? Math.round((complete / p.total) * 100) : 0;
     batch(() => {
-      setProgressPercent(analyzing ? Math.min(99, percent) : percent);
+      setProgressPercent(source === "analysis" ? Math.min(99, percent) : percent);
       setProgressLabel(`${verb} ${position}/${p.total}${p.file ? ` — ${p.file}` : ""}`);
     });
   };
-  const reset = () => {
-    imported.clear();
-    setReport(null);
-    setTargets([]);
-    setDisplayOrder([]);
-    setReportPath(null);
-    setSpectrogramReport(null);
-    setImportError(null);
-    props.onFilesChanged(new Set());
-  };
-  const analyze = async (paths: string[]) => {
+  const reset = () =>
+    batch(() => {
+      setReport(null);
+      setTargets([]);
+      setDisplayOrder([]);
+      setReportPath(null);
+      spectrograms.dismiss();
+      setImportError(null);
+      props.onFilesChanged(new Set());
+    });
+  const analyze = async (paths: string[], kind: "analysis" | "signature-refresh" = "analysis") => {
     if (busy() || paths.length === 0) return;
     setImportError(null);
-    startTask("analysis", "Analyzing…");
+    startTask(kind, `${progressVerbs[kind]}…`);
     const previous = report();
     const nextTargets = [...new Set([...targets(), ...paths])];
+    let outcome: ScanOutcome = "failed";
+    let imported = 0;
     try {
-      const result = await api.analyzePaths(paths, previous?.files ?? []);
+      // Re-encoding changes the file's fingerprint. Refresh the full report, including MD5.
+      const analyses = kind === "signature-refresh" ? null : checks.forRequest();
+      const result = await api.analyzePaths(paths, previous?.files ?? [], analyses);
       const { added, refreshed, report: merged } = mergeAnalysisReport(previous, result);
-      for (const file of result.report.files) imported.delete(file.path);
       batch(() => {
         if (added) setReportPath(null);
         if (result.report.files.length || Object.keys(result.album_updates).length > 0) {
@@ -112,31 +120,42 @@ export function useAnalysis(props: UseAnalysisArgs) {
       });
       const completed = result.report.files.length;
       const count = `${completed} ${completed === 1 ? "file" : "files"}`;
+      outcome = result.cancelled ? "cancelled" : "done";
+      imported = added;
       if (result.cancelled) {
         props.onToast(completed ? `Analysis cancelled — kept ${count} from this scan.` : "Analysis cancelled.");
       } else if (refreshed.length) {
         props.onToast(`Updated ${refreshed.length} · Added ${added} — ${merged.files.length} in the list.`);
+      } else if (completed) {
+        props.onToast(`Added ${count} — ${merged.files.length} in the list.`);
+      } else if (result.skipped) {
+        props.onToast(`All ${result.skipped} files are already in the list.`);
       } else {
-        props.onToast(
-          completed
-            ? `Added ${count} — ${merged.files.length} in the list.`
-            : `All ${result.skipped} files are already in the list.`,
-        );
+        props.onToast("No supported audio files found.");
       }
     } catch (e) {
       showImportError(e);
     } finally {
-      await finishTask();
+      await finishTask(() => props.onScanFinished?.(outcome, imported));
     }
   };
-  const measureAlbumLoudness = useAlbumMeasurement({
+  const taskOptions = (kind: Task, label: string) => ({
     busy,
     report,
     setReport,
-    start: () => startTask("album", "Preparing album loudness…"),
+    start: () => startTask(kind, label),
     finish: finishTask,
     onProgressLabel: setProgressLabel,
     onToast: props.onToast,
+  });
+  const measureAlbumLoudness = useAlbumMeasurement(
+    taskOptions("album", "Preparing album loudness…"),
+  );
+  const md5Signing = useMd5Signing({
+    ...taskOptions("signature", "Preparing MD5 signatures…"),
+    onProgress: ({ position, total, file }) =>
+      updateProgress({ current: position - 1, total, file }, "signature"),
+    reanalyze: (paths) => analyze(paths, "signature-refresh"),
   });
   const loadReport = async (path: string) => {
     if (busy()) return;
@@ -145,7 +164,6 @@ export function useAnalysis(props: UseAnalysisArgs) {
     try {
       const loaded = await api.loadReport(path);
       const order = loaded.files.map((f) => f.path);
-      imported = new Set(order);
       batch(() => {
         applyReport(loaded, order, order);
         setReportPath(path);
@@ -176,46 +194,24 @@ export function useAnalysis(props: UseAnalysisArgs) {
     });
     applyReport({ ...current, files }, [...new Set(targets().map(move))], displayOrder().map(move));
   };
-  const generateSpectrograms = async (
-    size: SpectrogramSize = "half",
-    color: SpectrogramColor = "green",
-  ) => {
-    const paths = orderedFiles().map((file) => file.path);
-    if (busy() || paths.length === 0) return;
-    setSpectrogramReport(null);
-    startTask(
-      "spectrogram",
-      size === "full" ? "Rendering full-size spectrograms…" : "Rendering spectrograms…",
-    );
-    try {
-      const s = await api.generateSpectrograms(paths, size, color);
-      const failures = s.failed ? ` (${s.failed} failed)` : "";
-      const message = s.cancelled
-        ? `Spectrograms cancelled — ${s.rendered}/${s.total} rendered${failures}.`
-        : `Rendered ${s.rendered}/${s.total} spectrograms${failures}.`;
-      if (s.errors.length > 0) {
-        setSpectrogramReport({ message, errors: s.errors, directories: s.spectrogram_dirs });
-      } else {
-        props.onToast(message);
-      }
-    } catch (e) {
-      setSpectrogramReport({
-        message: "Spectrogram generation could not finish.",
-        errors: [String(e)],
-        directories: [],
-      });
-    } finally {
-      await finishTask();
-    }
-  };
+  const spectrograms = useSpectrogramGeneration({
+    busy,
+    paths: () => orderedFiles().map((file) => file.path),
+    start: (label) => startTask("spectrogram", label),
+    finish: finishTask,
+    onToast: props.onToast,
+  });
   /// Remove rows in one update so display order and selection follow the same list.
   const removeFiles = (paths: string[]) => {
     const current = report();
     if (!current || paths.length === 0) return;
     const files = removeRowsKeepingAlbumEvidence(current.files, new Set(paths));
-    applyReport({ ...current, files, has_flac: files.some((f) => f.flac_md5 != null) }, targets());
+    if (files.length === 0) {
+      reset();
+    } else {
+      applyReport({ ...current, files, has_flac: files.some((f) => f.flac_md5 != null) }, targets());
+    }
   };
-  const removeFile = (path: string) => removeFiles([path]);
   /// Keep the renamed row in place. Apply the report in one batch so the
   /// selection can migrate to the new path without seeing a pruned row first.
   const renameFile = (oldPath: string, newPath: string, newFileName: string) => {
@@ -237,6 +233,8 @@ export function useAnalysis(props: UseAnalysisArgs) {
     );
   };
   return {
+    checks,
+    monitor,
     get report() {
       return report();
     },
@@ -256,7 +254,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
       return cancelling();
     },
     get keepResultsWhileBusy() {
-      return task() === "album" || task() === "spectrogram";
+      return task() === "album" || task() === "spectrogram" || task() === "signature" || task() === "signature-refresh";
     },
     get importError() {
       return importError();
@@ -268,12 +266,15 @@ export function useAnalysis(props: UseAnalysisArgs) {
       return cancelling() ? "Cancelling…" : progressLabel();
     },
     get progressPercent() {
-      return progressPercent();
+      const active = task() === "analysis" ? monitor.dashboard() : null;
+      if (!active) return progressPercent();
+      return active.status.phase === "analyzing" ? active.estimate.percent : null;
     },
     setDisplayOrder,
     updateProgress,
     analyze,
     measureAlbumLoudness,
+    md5Signing,
     loadReport,
     get reportLoadVersion() {
       return reportLoadVersion();
@@ -281,15 +282,13 @@ export function useAnalysis(props: UseAnalysisArgs) {
     get reportPath() {
       return reportPath();
     },
-    isImported: (path: string) => imported.has(path),
     relocateFiles,
-    generateSpectrograms,
+    generateSpectrograms: spectrograms.generate,
     get spectrogramReport() {
-      return spectrogramReport();
+      return spectrograms.report;
     },
-    dismissSpectrogramReport: () => setSpectrogramReport(null),
+    dismissSpectrogramReport: spectrograms.dismiss,
     cancelTask,
-    removeFile,
     renameFile,
     removeFiles,
     reset,

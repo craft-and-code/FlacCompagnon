@@ -1,0 +1,55 @@
+.one-file {
+  width: min(1100px, 94vw);
+}
+.one-file-head,
+.one-file-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.one-file-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 45%;
+}
+.one-file-meta,
+.one-file-foot > span:first-child {
+  color: var(--muted);
+}
+.one-file-spacer {
+  flex: 1;
+}
+.one-file-seg {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.one-file-seg button {
+  padding: 3px 10px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.one-file-seg button[aria-pressed="true"] {
+  background: var(--bg-elev2);
+  color: var(--text);
+}
+.one-file-seg button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* Fills FrequencyMarks' plot area, which sets the height. */
+.one-file-plot {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: default;
+}

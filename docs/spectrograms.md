@@ -17,13 +17,17 @@ There is no Python process or external renderer. The shared native reader handle
 
 An ISO selected in the App represents its complete preferred programme (stereo where available), not an arbitrary child track. The shared spectral and waveform APIs additionally accept checked SACD track coordinates and reject stale TOC boundaries. Encrypted sectors, physical discs and other sector geometries remain unsupported.
 
+## One file without analysis
+
+Drop one audio file on **Preview one file** on the start screen or click the block to choose it. **Spectrograms → Open File Spectrogram…** also works from the results table. The viewer shows a single file's whole-track spectrogram in Fast mode, drawn while the file is decoded, whatever the inspector's quality setting. It runs no check and writes nothing. A kHz scale sits on the right, and optional dashed guides at 16, 20 and 22 kHz mark the usual low-pass of MP3/AAC around 128 kbps, of MP3 around 256–320 kbps, and the full CD band. When saved inspector views already exist beside the file, the same whole-track view is computed from the decoded audio instead of streamed. See the [user guide](user-guide.md#analyze-files-by-drag-and-drop).
+
 ## Size and color
 
 The **Spectrograms** menu contains **Size** and **Color** submenus:
 
 - **Standard (1200 × 627)** is the default. The height rounds 1200 × 470 / 900.
 - **Large (1800 × 940)** retains the existing detailed plot.
-- **Green** is the shared default for FlacCompagnon and Aède. **Blue**, **Amber**
+- **Blue** matches the app’s accent and is the default. **Green**, **Amber**
   and **Violet** are other monochrome ramps with the same fixed level scale.
 - **Blue / Amber** and **Violet / Amber** use two hues.
 - **Blue / Violet / Amber** uses three hues. **Violet / Red / Yellow (legacy FFmpeg)**
@@ -59,6 +63,10 @@ for amplitude normalization and the time/frequency resolution limits.
 A spectral boundary can come from filtering, recording conditions or an
 encoder. It is not a proof of lossy provenance. The renderer supports optional
 measured cutoff/time markers; the app does not draw a guessed cutoff line.
+
+On the live **Advanced** spectrogram, **Lines** toggles fixed reference lines at
+16, 20 and 22 kHz within the visible frequency range. They help read the graph
+and do not appear in saved PNGs.
 
 ## Reuse and verification
 

@@ -87,49 +87,25 @@
   flex: none;
   font-size: 13px;
 }
-.track-preview .inspect-verdict {
+.track-preview .inspect-analysis {
   border: none;
   padding: 0;
   gap: 10px;
 }
-.track-preview .inspect-verdict h3 {
+.track-preview .inspect-analysis h3 {
   font-size: 14px;
 }
-/* Only the large headline icon: the small one inside the verdict word
-   keeps its own size, or it grows over the heading text. */
-.track-preview .inspect-verdict > svg {
+.track-preview .inspect-analysis > svg {
   height: 24px;
   width: 24px;
 }
-/* The preview has a fixed height, so the list of checks a partial
-   analysis is missing shrinks to its first reason on one line; the full
-   list is in the inspector. */
-.track-preview .inspect-verdict-missing {
-  margin: 2px 0 0;
-  padding: 0;
-  list-style: none;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--muted);
-  font-size: 12px;
-}
-.track-preview .inspect-verdict-missing li {
-  display: inline;
-}
-.track-preview .inspect-verdict-missing li + li {
-  display: none;
-}
-.track-preview .inspect-verdict small {
-  display: none;
-}
-.track-preview .inspect-verdict p {
+.track-preview .inspect-analysis p {
   margin: 2px 0 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.track-preview .inspect-verdict > div {
+.track-preview .inspect-analysis > div {
   min-width: 0;
 }
 .track-preview .inspect-metrics {
@@ -152,7 +128,7 @@
   .track-preview .inspect-metrics dt {
     font-size: 11px;
   }
-  .track-preview .inspect-verdict p {
+  .track-preview .inspect-analysis p {
     font-size: 12px;
   }
 }
@@ -169,7 +145,7 @@
 }
 @container (max-width: 500px) {
   .track-preview-heading h2,
-  .track-preview .inspect-verdict h3 {
+  .track-preview .inspect-analysis h3 {
     font-size: 13px;
   }
   .track-preview .inspect-metrics {

@@ -1,4 +1,5 @@
 import { batch, createMemo, createSignal } from "solid-js";
+import { useOneFileSpectrogram } from "../oneFile/useOneFileSpectrogram";
 import type { PlaylistFormat } from "../types";
 import { createConversionSession } from "./createConversionSession";
 import { createPlaybackSession } from "./createPlaybackSession";
@@ -21,12 +22,15 @@ import { useRenameFile } from "./useRenameFile";
 import { useRenumberTracks } from "./useRenumberTracks";
 import { useSpectrogramSettings } from "./useSpectrogramSettings";
 import type { TableScrollHandle } from "./useTableWindow";
+import { useTagPanelMode } from "./useTagPanelMode";
 import { useToast } from "./useToast";
 export function createAppState() {
   const toastState = useToast();
   const {
     searchQuery,
     detectionFilter,
+    resultFilters,
+    clearResultFilters,
     setSearchQuery,
     cache,
     setRenderedPaths,
@@ -59,6 +63,8 @@ export function createAppState() {
   // Track the row currently being renamed inline.
   const [editingPath, setEditingPath] = createSignal<string | null>(null);
   const spectrogram = useSpectrogramSettings();
+  const oneFile = useOneFileSpectrogram();
+  const tagMode = useTagPanelMode();
   const {
     pendingAction,
     guardTagDraft,
@@ -115,7 +121,7 @@ export function createAppState() {
   const convert = createConversionSession(playback, toastState, listBusy);
   // Pointer overlays do not intercept native menu events or keyboard input.
   const appBusy = createMemo(() => listBusy() || convert.busy);
-  const { relocateMissing, pickFolder } = createReportActions({
+  const { relocateMissing, loadReport, pickFolder, pickReport } = createReportActions({
     analysis,
     busy: appBusy,
     presence,
@@ -194,10 +200,8 @@ export function createAppState() {
     get onAnalyze() {
       return analysis.analyze;
     },
-    onLoadReport: (path) =>
-      guardTagDraft(() => {
-        if (!appBusy()) void analysis.loadReport(path);
-      }),
+    onPreviewFile: (path) => void oneFile.show(path),
+    onLoadReport: loadReport,
     get onImportForConvert() {
       return convert.addTargets;
     },
@@ -208,11 +212,12 @@ export function createAppState() {
   useProgressEvents(() => analysis.updateProgress);
   useRevealWindow();
   useSuppressContextMenu();
-  const { deleteRow, reset } = createTableActions({
+  const { deleteRow, reset, revealPaths, copyPaths } = createTableActions({
     analysis,
     playback,
     selection,
     displayedPaths,
+    filesInTableOrder,
     busy: appBusy,
     canSelect: canSelectResults,
     resultsTableRef,
@@ -221,13 +226,17 @@ export function createAppState() {
     guardedDeselectAll,
     guardTagDraft,
     resetSearch: () => setSearchQuery(""),
+    notify: (message, kind) => toastState.showToast(message, kind),
   });
   const menuActions = createMemo(() => ({
     exportM3u: () => void exports.exportPlaylist("Simple"),
     exportM3uExtended: () => void exports.exportPlaylist("Extended"),
     exportCsv: () => void exports.exportReport("csv"),
     exportJson: () => void exports.exportReport("json"),
+    openReport: () => void pickReport(),
+    openFileSpectrogram: () => void oneFile.pick(),
     measureAlbumLoudness: () => void analysis.measureAlbumLoudness(selection.selectedPaths),
+    addMissingMd5: () => analysis.md5Signing.open(selection.selectedPaths),
     reset,
     setSpectrogramSize: spectrogram.setSize,
     setSpectrogramColor: spectrogram.setColor,
@@ -283,11 +292,13 @@ export function createAppState() {
     exports,
     setPlaylistModalOpen,
     spectrogram,
+    oneFile,
     menuActions,
     convert,
     presence,
     relocateMissing,
     tagPanelRef,
+    tagMode,
     selectedTagSets,
     selectedFormats,
     drop,
@@ -299,6 +310,8 @@ export function createAppState() {
     resultsTableRef,
     searchQuery,
     detectionFilter,
+    resultFilters,
+    clearResultFilters,
     playback,
     displayedFiles,
     albumLevels,
@@ -311,6 +324,8 @@ export function createAppState() {
     cancelRename,
     submitRename,
     deleteRow,
+    revealPaths,
+    copyPaths,
     playbackQueue,
     playbackOutput,
     playlistModalOpen,

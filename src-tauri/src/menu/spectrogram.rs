@@ -7,13 +7,15 @@ use std::sync::{
 use tauri::menu::{CheckMenuItem, Submenu, SubmenuBuilder};
 use tauri::{Listener, Wry};
 
+const OPEN_FILE: &str = "open_file_spectrogram";
+
 const SIZES: &[(&str, &str, &str)] = &[
     ("spectrogram_size_small", "half", "Standard (1200 × 627)"),
     ("spectrogram_size_full", "full", "Large (1800 × 940)"),
 ];
 const COLORS: &[(&str, &str, &str)] = &[
-    ("spectrogram_color_green", "green", "Green (1 color)"),
     ("spectrogram_color_blue", "blue", "Blue (1 color)"),
+    ("spectrogram_color_green", "green", "Green (1 color)"),
     ("spectrogram_color_amber", "amber", "Amber (1 color)"),
     ("spectrogram_color_violet", "violet", "Violet (1 color)"),
     (
@@ -41,7 +43,11 @@ const COLORS: &[(&str, &str, &str)] = &[
 /// How the inspector draws a newly opened track; Normal first, the default.
 const SPEEDS: &[(&str, &str, &str)] = &[
     ("spectrogram_speed_normal", "normal", "Normal (precise)"),
-    ("spectrogram_speed_fast", "fast", "Fast (drawn while decoding)"),
+    (
+        "spectrogram_speed_fast",
+        "fast",
+        "Fast (drawn while decoding)",
+    ),
 ];
 /// Whether selecting a row loads its spectrogram; Automatically first, the default.
 const LOADS: &[(&str, &str, &str)] = &[
@@ -50,22 +56,24 @@ const LOADS: &[(&str, &str, &str)] = &[
 ];
 
 pub(super) fn is_action(id: &str) -> bool {
-    SIZES
-        .iter()
-        .chain(COLORS)
-        .chain(SPEEDS)
-        .chain(LOADS)
-        .any(|choice| choice.0 == id)
+    id == OPEN_FILE
+        || SIZES
+            .iter()
+            .chain(COLORS)
+            .chain(SPEEDS)
+            .chain(LOADS)
+            .any(|choice| choice.0 == id)
 }
 
-/// PNG export choices (size, colour), then the inspector's own two choices
-/// under a separator, mirroring the switches on its toolbar.
+/// One-file viewer, PNG size and palette, then inspector preferences.
 pub(super) fn build(app: &tauri::App) -> tauri::Result<Submenu<Wry>> {
     let size = choices(app, "Size", "spectrogram://size", SIZES)?;
     let color = choices(app, "Color", "spectrogram://color", COLORS)?;
     let speed = choices(app, "Inspector Quality", "spectrogram://speed", SPEEDS)?;
-    let load = choices(app, "Inspector Loading", "spectrogram://load", LOADS)?;
+    let load = choices(app, "Preview Loading", "spectrogram://load", LOADS)?;
     SubmenuBuilder::new(app.handle(), "Spectrograms")
+        .text(OPEN_FILE, "Open File Spectrogram…")
+        .separator()
         .items(&[&size, &color])
         .separator()
         .items(&[&speed, &load])

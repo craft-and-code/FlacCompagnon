@@ -6,15 +6,22 @@ import { Modal } from "../components/Modal";
 import { ALL_COLUMNS, type ColumnKey } from "../components/resultColumns";
 import type { FileAnalysis } from "../types";
 import { fmtDuration } from "../format";
+import type { Finding } from "./evidence";
 import { AnalysisResults } from "./AnalysisResults";
 import { ReportDetails } from "./ReportDetails";
 import { AudioPanel } from "./AudioPanel";
+import type { FindingRequest } from "./Inspector";
 import { OpeningStatus } from "./OpeningStatus";
 import type { useInspection } from "./useInspection";
+import { SavedView } from "./SavedView";
 import "./inspection.css";
 import "./TrackInspector.css";
 
-type Context = { app: ReturnType<typeof createAppState>; audio?: ReturnType<typeof useInspection> };
+type Context = {
+  app: ReturnType<typeof createAppState>;
+  audio?: ReturnType<typeof useInspection>;
+  initialFinding?: Finding;
+};
 
 export default function TrackInspector(
   props: Context & {
@@ -81,15 +88,42 @@ export default function TrackInspector(
       </div>
       <Show when={track()} keyed>
         {(file) => (
-          <TrackBody app={props.app} audio={props.audio} track={file} advanced={advanced()} />
+          <TrackBody
+            app={props.app}
+            audio={props.audio}
+            initialFinding={props.initialFinding}
+            track={file}
+            advanced={advanced()}
+            showAdvanced={() => setAdvanced(true)}
+          />
         )}
       </Show>
     </Modal>
   );
 }
 
-function TrackBody(props: Context & { track: FileAnalysis; advanced: boolean }) {
+function TrackBody(props: Context & {
+  track: FileAnalysis;
+  advanced: boolean;
+  showAdvanced: () => void;
+}) {
   const file = props.track;
+  const [findingRequest, setFindingRequest] = createSignal<FindingRequest | undefined>(
+    props.initialFinding ? { finding: props.initialFinding } : undefined,
+  );
+
+  function showFinding(finding: Finding) {
+    setFindingRequest({
+      finding,
+      reveal: (element) => {
+        element.focus({ preventScroll: true });
+        element.scrollIntoView?.({ block: "start" });
+        setFindingRequest(undefined);
+      },
+    });
+    props.showAdvanced();
+  }
+
   return (
     <div class="track-body">
       <div class="inspect-line">
@@ -98,7 +132,11 @@ function TrackBody(props: Context & { track: FileAnalysis; advanced: boolean }) 
           {file.format} · {fmtDuration(file.duration_secs)}
         </small>
       </div>
-      <AnalysisResults track={file} tags={props.app.cache.tags.get(file.path)}>
+      <AnalysisResults
+        track={file}
+        tags={props.app.cache.tags.get(file.path)}
+        onFinding={props.audio && !props.audio.error() ? showFinding : undefined}
+      >
         <Show when={!file.error}>
           <p>{file.detections?.detail}</p>
           <div class="track-groups">
@@ -133,7 +171,7 @@ function TrackBody(props: Context & { track: FileAnalysis; advanced: boolean }) 
           }
         >
           <Show when={props.audio} keyed>
-            {(audio) => <NativePanel audio={audio} track={file} />}
+            {(audio) => <NativePanel audio={audio} track={file} findingRequest={findingRequest()} />}
           </Show>
         </Show>
       </Show>
@@ -141,8 +179,11 @@ function TrackBody(props: Context & { track: FileAnalysis; advanced: boolean }) 
   );
 }
 
-function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useInspection> }) {
-  const { session, error } = props.audio;
+function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useInspection>; findingRequest?: FindingRequest }) {
+  const { session, error, savedPreview, inspectSignal } = props.audio;
+  createEffect(() => {
+    if (props.findingRequest) inspectSignal();
+  });
   return (
     <>
       <Show when={error()}>
@@ -152,17 +193,25 @@ function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useI
         when={session()}
         keyed
         fallback={
-          <Show when={!error()}>
-            <OpeningStatus
-              step={props.audio.step()}
-              since={props.audio.since()}
-              track={props.track}
-              fast={props.audio.fast}
-            />
+          <Show
+            when={savedPreview()}
+            keyed
+            fallback={
+              <Show when={!error()}>
+                <OpeningStatus
+                  step={props.audio.step()}
+                  since={props.audio.since()}
+                  track={props.track}
+                  fast={props.audio.fast()}
+                />
+              </Show>
+            }
+          >
+            {(version) => <SavedView version={version} inspect={inspectSignal} onError={inspectSignal} />}
           </Show>
         }
       >
-        {(value) => <AudioPanel session={value} track={props.track} />}
+        {(value) => <AudioPanel session={value} track={props.track} findingRequest={props.findingRequest} />}
       </Show>
     </>
   );

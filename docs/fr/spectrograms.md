@@ -20,6 +20,10 @@ Les profils PCM admis, DSF/DFF DSD64/128/256/512 et DST64/128/256 utilisent le l
 
 Une ISO sélectionnée dans l’application représente son programme préféré complet, stéréo lorsqu’il existe. Les API partagées de spectrogrammes et d’enveloppes acceptent aussi une piste SACD explicite et revalident ses limites dans la TOC. Secteurs chiffrés, disques physiques et autres géométries restent hors périmètre.
 
+## Un seul fichier sans analyse
+
+Déposez un fichier audio sur **Preview one file** à l’accueil ou cliquez sur le bloc pour le choisir. **Spectrograms → Open File Spectrogram…** reste accessible depuis le tableau de résultats. L’aperçu affiche le spectrogramme complet d’un seul fichier en mode Fast, dessiné pendant le décodage, quel que soit le réglage de qualité de l’inspecteur. Aucun contrôle n’est exécuté et rien n’est écrit. Une échelle en kHz figure à droite, et des repères pointillés facultatifs à 16, 20 et 22 kHz marquent le filtre passe-bas habituel du MP3/AAC vers 128 kbps, du MP3 vers 256–320 kbps, et la bande complète du CD. Si des vues de l’inspecteur sont déjà enregistrées à côté du fichier, la même vue complète est calculée à partir de l’audio décodé au lieu d’être diffusée. Voir le [guide d’utilisation](user-guide.md#analyser-des-fichiers-par-glisser-deposer).
+
 ## Taille et couleur
 
 Le menu **Spectrograms** propose deux sous-menus, **Size** et **Color** :
@@ -27,8 +31,8 @@ Le menu **Spectrograms** propose deux sous-menus, **Size** et **Color** :
 - **Standard (1200 × 627)** est le format par défaut. La hauteur est l’arrondi
   de 1200 × 470 / 900.
 - **Large (1800 × 940)** conserve la surface détaillée existante.
-- **Green**, commun à FlacCompagnon et Aède, est la couleur par défaut.
-  **Blue**, **Amber** et **Violet** proposent d’autres dégradés monochromes,
+- **Blue** reprend la couleur d’accent de FlacCompagnon par défaut.
+  **Green**, **Amber** et **Violet** proposent d’autres dégradés monochromes,
   avec la même échelle de niveaux.
 
 Ces choix sont mémorisés. Le menu change la préférence ; les images sont écrites
@@ -62,6 +66,10 @@ Une limite spectrale peut venir d’un filtre, de l’enregistrement ou d’un e
 Elle ne prouve pas, isolément, une origine avec perte. Le moteur accepte des
 repères mesurés de coupure ou de temps ; l’application n’affiche pas de ligne de
 coupure supposée automatiquement.
+
+Sur le spectrogramme interactif de la vue **Advanced**, **Lines** affiche ou
+masque les repères fixes de 16, 20 et 22 kHz compris dans la plage visible. Ils
+aident à lire le graphique et ne figurent pas dans les PNG enregistrés.
 
 ## Réutilisation et vérification
 

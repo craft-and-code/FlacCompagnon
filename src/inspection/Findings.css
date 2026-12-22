@@ -8,8 +8,8 @@
   gap: 4px;
   max-height: 348px;
   overflow: auto;
-  scrollbar-width: thin;
-  padding: 3px;
+  scrollbar-gutter: stable;
+  padding: 3px 12px 3px 3px;
 }
 .inspect-events button {
   display: grid;

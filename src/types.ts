@@ -23,6 +23,10 @@ export interface InspectionOverview {
   overview: InspectionEnvelope;
   peaks: InspectionPeaks;
 }
+export interface OpenedInspection extends InspectionOverview {
+  savedViews: string[] | null;
+  fastPreview: boolean;
+}
 export type InspectionTransform = import("./inspection/model").AnalysisRequest;
 
 export interface Detections {
@@ -242,6 +246,8 @@ export interface Progress {
 /// Mirrors `analysis_status.rs`: a snapshot of a running analysis batch.
 export type AnalysisStage = "fingerprinting" | "probing" | "decoding" | "transcoding_search";
 export interface AnalysisActiveFile {
+  /** Position in the batch's scan order, unique even for identical basenames. */
+  index: number;
   file: string;
   stage: AnalysisStage;
   elapsed_ms: number;
@@ -287,6 +293,38 @@ export interface AlbumBatch {
   measured: number;
   errors: string[];
   cancelled: boolean;
+}
+
+/** Mirrors `commands::signature::SignProgress`. */
+export interface SignProgress {
+  position: number;
+  total: number;
+  file: string;
+}
+
+/** Mirrors `commands::signature::SignBatch`. */
+export interface SignBatch {
+  signed: string[];
+  already_signed: number;
+  errors: string[];
+  cancelled: boolean;
+}
+
+/** Mirrors `updates::release::UpdateInfo`. */
+export interface UpdateInfo {
+  current: string;
+  latest: string;
+  newer: boolean;
+  notes: string;
+  published: string;
+  page: string;
+  asset: { name: string; size: number } | null;
+}
+
+/** Mirrors `commands::lookup::DownloadProgress`. */
+export interface DownloadProgress {
+  received: number;
+  total: number;
 }
 
 export interface SpectroSummary {
@@ -401,6 +439,13 @@ export interface TagWriteSummary {
   written: number;
   failed: number;
   errors: string[];
+}
+
+export interface PlaybackWaveform {
+  duration_ms: number;
+  peaks: number[];
+  bucket_frames: number;
+  sample_rate: number;
 }
 
 export interface PlaybackFinished {

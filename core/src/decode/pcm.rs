@@ -5,12 +5,22 @@ use super::{flac, validate_decoded_frames, BasicInfo};
 use crate::AnalysisError;
 use std::path::Path;
 
+pub(super) type PcmSink<'a> = dyn FnMut(&[f32], usize) -> Result<(), AnalysisError> + 'a;
+
 /// Visit native-rate PCM packets without retaining the complete file.
 /// Native FLAC uses its strict claxon path; other formats use the analysis decoder.
 /// The returned length counts complete decoded frames, not a duration hint.
 pub fn visit_pcm(
     path: &Path,
     sink: &mut dyn FnMut(&[f32]) -> Result<(), AnalysisError>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(BasicInfo, u64), AnalysisError> {
+    visit_pcm_with_channels(path, &mut |samples, _| sink(samples), cancelled)
+}
+
+pub(super) fn visit_pcm_with_channels(
+    path: &Path,
+    sink: &mut PcmSink<'_>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(BasicInfo, u64), AnalysisError> {
     if cancelled() {
@@ -29,7 +39,11 @@ pub fn visit_pcm(
             bits: Some(stream.bits_per_sample),
             format: "FLAC".into(),
         };
-        let frames = visit_flac_reader(&mut reader, sink, cancelled)?;
+        let frames = visit_flac_reader(
+            &mut reader,
+            &mut |samples| sink(samples, info.channels),
+            cancelled,
+        )?;
         return Ok((info, frames));
     }
     let mut source = probe(path, true)?;
@@ -57,7 +71,7 @@ pub fn visit_pcm(
         );
         let samples = buffer.fill(decoded);
         validate_pcm_samples(samples)?;
-        sink(samples)
+        sink(samples, info.channels)
     })?;
     validate_decoded_frames(packets.frames, integer.then_some(declared).flatten())?;
     Ok((info, packets.frames))
@@ -65,7 +79,7 @@ pub fn visit_pcm(
 
 pub(super) fn visit_reference_flac(
     path: &Path,
-    sink: &mut dyn FnMut(&[f32]) -> Result<(), AnalysisError>,
+    sink: &mut PcmSink<'_>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(BasicInfo, u64), AnalysisError> {
     let stream = flac::open_flac(path)?.streaminfo();
@@ -80,7 +94,7 @@ pub(super) fn visit_reference_flac(
         let Some(samples) = decoder.next_chunk().map_err(decode_error)? else {
             break;
         };
-        sink(&samples)?;
+        sink(&samples, stream.channels as usize)?;
     }
     let frames = decoder.integrity().decoded_frames;
     validate_decoded_frames(frames, stream.samples)?;

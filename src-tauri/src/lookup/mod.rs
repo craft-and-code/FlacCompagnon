@@ -21,7 +21,7 @@
 //! providers' docs doesn't show up in practice, that's the first thing to
 //! check.
 
-mod http;
+pub(crate) mod http;
 
 pub mod discogs;
 pub mod musicbrainz;

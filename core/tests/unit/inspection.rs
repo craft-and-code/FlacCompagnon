@@ -121,3 +121,36 @@ fn opening_reports_hashing_then_rising_decode_progress_then_measuring() {
     assert!(done.windows(2).all(|w| w[0] < w[1]));
     assert!(done.iter().all(|&d| d <= 40_000));
 }
+
+#[test]
+fn revisiting_an_inspected_file_reuses_its_overview_only_while_the_source_matches() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("signal.wav");
+    let mut wav = hound::WavWriter::create(
+        &path,
+        hound::WavSpec {
+            channels: 1,
+            sample_rate: 48000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        },
+    )
+    .unwrap();
+    for _ in 0..1024 {
+        wav.write_sample(2048_i16).unwrap();
+    }
+    wav.finalize().unwrap();
+
+    let (source, overview) = Source::open(&path, None, &|| false).unwrap();
+    let recent = source.without_samples();
+    assert!(recent.pcm.is_none());
+    recent.verify_current(&|| false).unwrap();
+    assert!(recent.verify_current(&|| true).is_err());
+    let lanes = recent
+        .waveform(0.0, overview.duration, None, false, &|| false)
+        .unwrap();
+    assert_eq!(serde_json::to_value(lanes).unwrap()[0]["max"][0], 0.0625);
+
+    std::fs::write(&path, b"replacement").unwrap();
+    assert!(recent.verify_current(&|| false).is_err());
+}

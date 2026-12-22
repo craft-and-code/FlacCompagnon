@@ -2,26 +2,25 @@ import { Button } from "@phemios/ui";
 import { For, Show } from "solid-js";
 import { fmtDurationLong, fmtSize } from "../format";
 import type { AnalysisStatus } from "../types";
-import { isProblem, VERDICT_LABELS } from "../verdict";
 import { AnalysisActivity } from "./AnalysisActivity";
 import { AnalysisLog } from "./AnalysisLog";
 import {
-  estimate,
   fmtElapsed,
   fmtFileRate,
   fmtFinishAt,
   fmtRate,
   fmtRemaining,
+  type Estimate,
   type LogLine,
 } from "./analysisStatusFormat";
 import type { Problem } from "./useAnalysisMonitor";
-import { VerdictIcon } from "./VerdictCell";
-import { VerdictLegend, type VerdictCounts } from "./VerdictLegend";
 import "./AnalysisDashboard.css";
 
 export interface AnalysisDashboardProps {
   status: AnalysisStatus;
-  counts: VerdictCounts;
+  estimate: Estimate;
+  reviewCount: number;
+  checks: ReadonlyMap<string, number>;
   problems: readonly Problem[];
   audioSeconds: number;
   log: readonly LogLine[];
@@ -34,10 +33,8 @@ export interface AnalysisDashboardProps {
 /// how long is left, what each worker is doing and what has been found so far.
 export function AnalysisDashboard(props: AnalysisDashboardProps) {
   const s = () => props.status;
-  const est = () => estimate(s());
+  const est = () => props.estimate;
   const scanning = () => s().phase === "scanning";
-  const problemCount = () =>
-    [...props.counts].reduce((sum, [level, n]) => (isProblem(level) ? sum + n : sum), 0);
   return (
     <section class="analysis-dashboard" aria-live="polite" aria-busy="true">
       <div class="analysis-card analysis-headline">
@@ -102,10 +99,10 @@ export function AnalysisDashboard(props: AnalysisDashboardProps) {
             sub="total playing time"
           />
           <Tile
-            label="Need a look"
-            value={String(problemCount())}
-            sub="files not OK so far"
-            tone={problemCount() ? "bad" : undefined}
+            label="To review"
+            value={String(props.reviewCount)}
+            sub="files with findings"
+            tone={props.reviewCount ? "bad" : undefined}
           />
         </div>
       </Show>
@@ -113,23 +110,30 @@ export function AnalysisDashboard(props: AnalysisDashboardProps) {
       <div class="analysis-columns">
         <AnalysisActivity status={s()} />
         <section class="analysis-card">
-          <h3 class="analysis-card-title">Verdicts so far</h3>
-          <VerdictLegend counts={props.counts} />
-          <h3 class="analysis-card-title">Latest files that need a look</h3>
+          <h3 class="analysis-card-title">To review</h3>
           <ul class="analysis-problems">
             <For each={props.problems} fallback={<li class="analysis-muted">Nothing so far.</li>}>
               {(problem) => (
-                <li title={problem.reason}>
-                  <span class="analysis-problem-file">{problem.file}</span>
-                  <span class={`verdict verdict-${problem.level}`}>
-                    <VerdictIcon level={problem.level} size={13} />
-                    {VERDICT_LABELS[problem.level]}
-                  </span>
-                  <span class="analysis-muted analysis-problem-reason">{problem.reason}</span>
+                <li>
+                  <span class="analysis-problem-file" title={problem.file}>{problem.file}</span>
+                  <span class="analysis-muted analysis-problem-reason">{problem.reasons.join(" · ")}</span>
                 </li>
               )}
             </For>
           </ul>
+          <Show when={props.checks.size}>
+            <h3 class="analysis-card-title">Incomplete checks</h3>
+            <dl class="analysis-incomplete">
+              <For each={[...props.checks]}>
+                {([check, count]) => (
+                  <div>
+                    <dt>{check}</dt>
+                    <dd>{count} {count === 1 ? "file" : "files"}</dd>
+                  </div>
+                )}
+              </For>
+            </dl>
+          </Show>
         </section>
       </div>
 

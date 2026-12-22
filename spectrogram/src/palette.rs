@@ -22,7 +22,7 @@ pub struct Palette {
 }
 
 impl Palette {
-    /// Monochrome Phémios-inspired green, shared by both applications by default.
+    /// Monochrome Phémios-inspired green, the library default.
     pub fn green() -> Self {
         let colors = [
             [17, 18, 19],

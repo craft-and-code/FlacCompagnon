@@ -38,3 +38,12 @@ impl FlacMd5Status {
         }
     }
 }
+
+/// Compute the STREAMINFO MD5 using Aède's shared validator for original FLAC PCM.
+pub fn compute_flac_md5(
+    path: &std::path::Path,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<[u8; 16], crate::AnalysisError> {
+    aede_audio::integer::compute_flac_md5(path, cancelled)
+        .map_err(|error| crate::AnalysisError::Decode(error.to_string()))
+}

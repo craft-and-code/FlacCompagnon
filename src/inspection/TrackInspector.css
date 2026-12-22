@@ -23,7 +23,9 @@
   gap: 14px;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 4px;
+  scrollbar-gutter: stable;
+  margin-inline-end: calc(-1 * var(--modal-inline-padding));
+  padding: 4px var(--modal-inline-padding) 4px 4px;
 }
 .track-body h2 {
   font-size: 19px;

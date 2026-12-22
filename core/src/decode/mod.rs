@@ -53,7 +53,7 @@ pub use flac::{
     decode_and_analyze_flac, decode_flac_to_pcm, flac_md5_signature, is_flac_source,
     verify_flac_md5,
 };
-pub use flac_md5::FlacMd5Status;
+pub use flac_md5::{compute_flac_md5, FlacMd5Status};
 pub use pcm::visit_pcm;
 pub use playback::{decode_to_pcm, PcmAudio, PcmStreamDecoder};
 pub use probe::{probe_info, BasicInfo};

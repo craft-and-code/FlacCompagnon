@@ -2,7 +2,7 @@
 use crate::AnalysisError;
 use std::path::Path;
 /// Complete source duration and bounded equal-width peak buckets.
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Waveform {
     /// Complete duration from counted source frames.
     pub duration_ms: u64,
@@ -124,13 +124,12 @@ fn analyze_source(
     ffmpeg: Option<&str>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Waveform, AnalysisError> {
-    let ((envelope, _), info) = crate::decode::measure::selected(
+    let (envelope, info) = crate::decode::measure::once(
         path,
         selection,
         ffmpeg,
         cancelled,
-        |info, _| Ok((Envelope::new(), info.channels)),
-        |(state, channels), samples| state.push_interleaved(samples, *channels),
+        Envelope::push_interleaved,
     )?;
     envelope.finish(info.sample_rate)
 }

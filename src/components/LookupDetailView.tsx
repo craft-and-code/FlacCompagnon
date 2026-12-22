@@ -28,12 +28,12 @@ export function LookupDetailView(props: LookupDetailViewProps) {
   return (
     <div class="lookup-view">
       <Button
-        class="btn btn-ghost lookup-back-btn"
+        class="lookup-back-btn"
+        icon={<ChevronLeft aria-hidden="true" />}
         type="button"
         onClick={props.onBack}
         tone="ghost"
       >
-        <ChevronLeft size={14} strokeWidth={2} />
         Back to results
       </Button>
 

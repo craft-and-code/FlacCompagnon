@@ -1,5 +1,5 @@
 import type { Band, Span } from "./geometry";
-import { SPECTROGRAM_COLORS } from "../spectrogramColors";
+import { DEFAULT_SPECTROGRAM_COLOR, SPECTROGRAM_COLORS } from "../spectrogramColors";
 
 export const palettes = [...SPECTROGRAM_COLORS, "mono"] as const;
 export const inks = ["mint", "gold", "pink", "blue"] as const;
@@ -26,7 +26,7 @@ export const defaults: Options = {
   channel: "mix",
   fft: 4096,
   window: "Hann",
-  palette: "blue_violet_amber",
+  palette: DEFAULT_SPECTROGRAM_COLOR,
   log: false,
   floor: -115,
   ceiling: 0,

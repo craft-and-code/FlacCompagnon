@@ -1,19 +1,17 @@
 //! One cancellable track at a time. A stale decode can never replace a newer track.
 pub mod images;
+mod sessions;
+
+pub use sessions::Inspection;
 
 use flaccompagnon_core::{
-    inspection::{
-        Envelope, LoudnessPoint, OpenStage, Overview, PreviewEvent, PreviewSink, Source,
-    },
+    inspection::{Envelope, LoudnessPoint, OpenStage, Overview, PreviewEvent, PreviewSink, Source},
     is_supported_audio,
     spectrogram::{self, Aggregation, AnalysisOptions, Channels, Window},
 };
 use std::{
     path::PathBuf,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc, Mutex,
-    },
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 use tauri::{
@@ -22,48 +20,10 @@ use tauri::{
     State,
 };
 
-#[derive(Clone)]
-struct Session {
-    id: u64,
-    path: PathBuf,
-    cancelled: Arc<AtomicBool>,
-    source: Option<Arc<Source>>,
-}
-impl Session {
-    fn stale(&self) -> bool {
-        self.cancelled.load(Ordering::Relaxed)
-    }
-    fn source(&self) -> Result<&Source, String> {
-        self.source
-            .as_deref()
-            .ok_or_else(|| "Track not ready".into())
-    }
-}
-
-/// Desktop inspection state belongs to this application instance.
-#[derive(Default)]
-pub struct Inspection(Mutex<Option<Session>>);
-impl Inspection {
-    fn lock(&self) -> Result<std::sync::MutexGuard<'_, Option<Session>>, String> {
-        self.0.lock().map_err(|_| "Inspector unavailable".into())
-    }
-    fn session(&self, id: u64) -> Result<Session, String> {
-        self.lock()?
-            .as_ref()
-            .filter(|s| s.id == id)
-            .cloned()
-            .ok_or_else(|| "Inspection closed".into())
-    }
-}
-
 /// Release the decoded samples without affecting native playback.
 #[tauri::command]
 pub fn close_inspection(state: State<'_, Inspection>, id: u64) -> Result<(), String> {
-    let mut slot = state.lock()?;
-    if let Some(old) = slot.take_if(|s| s.id == id) {
-        old.cancelled.store(true, Ordering::Relaxed)
-    }
-    Ok(())
+    state.close(id)
 }
 
 /// Open a signal independently from its report, which may remain useful offline.
@@ -74,8 +34,19 @@ const PREVIEW_FFT: usize = 2048;
 /// The least time between two decoding progress messages.
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
+/// Audio overview and existing PNGs in display order. A missing list means discovery failed.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedInspection {
+    #[serde(flatten)]
+    overview: Overview,
+    saved_views: Option<Vec<String>>,
+    fast_preview: bool,
+}
+
 /// Decode and verify a track once. With `fast`, the same pass also computes
-/// the whole-track spectrogram and streams its finished columns to `preview`:
+/// the whole-track spectrogram when there are no saved views, streaming
+/// its finished columns to `preview`:
 /// first `{sampleRate, frames, width, height}` as JSON, then binary messages
 /// of a little-endian `u32` first column followed by `f32` powers. Only
 /// `{ready: true}` confirms the latest attempt, which may have been retried.
@@ -86,23 +57,25 @@ pub async fn open_inspection(
     state: State<'_, Inspection>,
     id: u64,
     path: PathBuf,
+    prefix: String,
     fast: bool,
     preview: Channel,
-) -> Result<Overview, String> {
+) -> Result<OpenedInspection, String> {
     if !is_supported_audio(&path) || !path.is_absolute() {
         return Err("Expected an audio file".into());
     }
-    let session = Session {
-        id,
-        path,
-        cancelled: Arc::default(),
-        source: None,
-    };
-    if let Some(old) = state.lock()?.replace(session.clone()) {
-        old.cancelled.store(true, Ordering::Relaxed)
-    }
+    let (session, cached) = state.begin(id, path)?;
     let completion = preview.clone();
-    let (source, overview) = spawn_blocking(move || {
+    let (opened, saved_views, fast_preview) = spawn_blocking(move || {
+        let (saved_views, fast_preview) = images::opening_views(&session.path, &prefix, fast);
+        let reused = if fast_preview {
+            None
+        } else {
+            session.reuse(cached)
+        };
+        if let Some(opened) = reused {
+            return Ok((opened, saved_views, false));
+        }
         let decoder = spectrogram::requires_dsd_decoder(&session.path)
             .then(crate::ffmpeg::resolve_ffmpeg)
             .flatten();
@@ -165,26 +138,24 @@ pub async fn open_inspection(
             let json = serde_json::json!({ "stage": name, "done": done, "total": total });
             let _ = preview.send(InvokeResponseBody::Json(json.to_string()));
         };
-        let preview = fast.then_some((&options, &sink as PreviewSink<'_>));
+        let preview = fast_preview.then_some((&options, &sink as PreviewSink<'_>));
         Source::open_with_preview(&session.path, decoder, preview, &progress, &|| {
             session.stale()
         })
-            .map(|(source, overview, _)| (source, overview))
+        .map(|(source, overview, _)| ((Arc::new(source), overview), saved_views, fast_preview))
     })
     .await
     .map_err(|e| e.to_string())?
     .map_err(|e| e.to_string())?;
-    let mut slot = state.lock()?;
-    let current = slot
-        .as_mut()
-        .filter(|s| s.id == id)
-        .ok_or("Inspection closed")?;
-    current.source = Some(Arc::new(source));
-    drop(slot);
-    if fast {
+    let overview = state.publish(id, opened)?;
+    if fast_preview {
         let _ = completion.send(InvokeResponseBody::Json(r#"{"ready":true}"#.into()));
     }
-    Ok(overview)
+    Ok(OpenedInspection {
+        overview,
+        saved_views,
+        fast_preview,
+    })
 }
 
 fn selected(channel: &str) -> Result<Option<usize>, String> {

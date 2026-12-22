@@ -8,7 +8,10 @@ export interface MenuActions {
   exportM3uExtended: () => void;
   exportCsv: () => void;
   exportJson: () => void;
+  openReport: () => void;
+  openFileSpectrogram: () => void;
   measureAlbumLoudness: () => void;
+  addMissingMd5: () => void;
   reset: () => void;
   setSpectrogramSize: (size: SpectrogramSize) => void;
   setSpectrogramColor: (color: SpectrogramColor) => void;
@@ -24,8 +27,7 @@ const LOADS: Record<string, SpectrogramLoad> = {
   spectrogram_load_click: "click",
 };
 export function dispatchMenuAction(action: string, actions: MenuActions, enabled: boolean): void {
-  // The inspector's quality and loading only shape the next track opened,
-  // like the same switches on its toolbar, which stay usable while busy.
+  // Set spectrogram preferences without interrupting an analysis already in progress.
   if (action in SPEEDS) return actions.setSpectrogramSpeed(SPEEDS[action]);
   if (action in LOADS) return actions.setSpectrogramLoad(LOADS[action]);
   if (!enabled) return;
@@ -47,8 +49,17 @@ export function dispatchMenuAction(action: string, actions: MenuActions, enabled
     case "export_json":
       actions.exportJson();
       break;
+    case "open_report":
+      actions.openReport();
+      break;
+    case "open_file_spectrogram":
+      actions.openFileSpectrogram();
+      break;
     case "measure_album_loudness":
       actions.measureAlbumLoudness();
+      break;
+    case "add_flac_md5":
+      actions.addMissingMd5();
       break;
     case "reset":
       actions.reset();

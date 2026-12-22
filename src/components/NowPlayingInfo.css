@@ -1,7 +1,4 @@
-/* Same flex share as `.footer-stats`, which it replaces while a track plays,
-   so the transport stays centred whichever of the two is shown. */
 .now-playing {
-  flex: 1;
   display: flex;
   align-items: center;
   gap: 10px;

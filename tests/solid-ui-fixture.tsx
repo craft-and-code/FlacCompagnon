@@ -1,9 +1,10 @@
 import { PlaybackOutputControls } from "../src/components/PlaybackOutputControls";
 import { ConvertSettingsFields } from "../src/components/ConvertSettingsFields";
 import type { PlaybackDevice, PlaybackOutputSettings, ConvertFormat } from "../src/types";
-import { createComponent, createSignal, mergeProps } from "solid-js";
+import { createComponent, createSignal, lazy, mergeProps } from "solid-js";
 import { render } from "solid-js/web";
 import { App } from "../src/App";
+import { DeferredPanel } from "../src/components/DeferredPanel";
 import { ResultsTable, type ResultsTableProps } from "../src/components/ResultsTable";
 import type { FileAnalysis } from "../src/types";
 
@@ -53,6 +54,17 @@ export function fixtureFiles(count: number): FileAnalysis[] {
 export function mountApp(element: HTMLElement) {
   return render(() => <App />, element);
 }
+export function mountDeferredPanel(element: HTMLElement) {
+  const Panel = lazy(async () => ({ default: () => <p>Ready</p> }));
+  return render(
+    () => (
+      <DeferredPanel>
+        <Panel />
+      </DeferredPanel>
+    ),
+    element,
+  );
+}
 export function mountTable(element: HTMLElement, files = fixtureFiles(10000)) {
   let update!: (patch: Partial<ResultsTableProps>) => void;
   const scrollRef = { current: null };
@@ -91,6 +103,9 @@ export function mountTable(element: HTMLElement, files = fixtureFiles(10000)) {
 
 export { createRoot, createSignal } from "solid-js";
 export { useExports } from "../src/components/useExports";
+export { paletteGradient } from "../src/inspection/plot";
+export { initialView } from "../src/inspection/model";
+export { embed } from "../src/inspection/versions";
 
 export function mountOutput(element: HTMLElement) {
   let update!: (devices: PlaybackDevice[]) => void;

@@ -113,7 +113,7 @@ export function RawSpectrogram(props: {
           />
           <div
             class="raw-spectrogram-scale"
-            style={{ background: paletteGradient(options.palette) }}
+            style={{ background: paletteGradient(props.view.options.palette) }}
           />
           <ol class="raw-spectrogram-db" aria-hidden="true">
             <For each={roundTicks(options.floor, options.ceiling, 6, [5, 10, 20, 30])}>

@@ -1,0 +1,57 @@
+.preferences-tabs {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  /* Each tab covers the panel border directly underneath it. */
+  position: relative;
+  z-index: 1;
+  margin-block-end: -1px;
+}
+
+.preferences-tabs [role="tab"] {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-inline-size: 100%;
+  min-block-size: var(--form-control-height);
+  padding: 8px 14px 14px;
+  border: 1px solid var(--border);
+  border-block-end: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: var(--surface);
+  color: var(--muted);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.preferences-tabs [role="tab"] svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.preferences-tabs [role="tab"]:hover {
+  color: var(--text);
+}
+
+.preferences-tabs [role="tab"][aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.preferences-tabs [role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 12px 4px;
+  border-block-end: 2px solid currentColor;
+}
+
+.preferences-tabs [role="tab"]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}

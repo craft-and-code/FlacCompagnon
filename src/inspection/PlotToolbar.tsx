@@ -15,7 +15,6 @@ import { channels, type Options, type Tool, type Channel, type AudioSource } fro
 import { useLanguage } from "./translation";
 import { SelectField } from "./SelectField";
 import { Settings } from "./Settings";
-import { SpectrogramModes } from "./SpectrogramModes";
 
 export function PlotToolbar(props: {
   options: Options;
@@ -30,6 +29,8 @@ export function PlotToolbar(props: {
   names: Record<Channel, string>;
   /** Opens the raw full-screen spectrogram; absent while there is none to show. */
   fullscreen?: () => void;
+  showGuides: boolean;
+  toggleGuides: () => void;
 }) {
   const t = useLanguage(),
     [settings, setSettings] = createSignal(false);
@@ -53,14 +54,27 @@ export function PlotToolbar(props: {
             {t("Waveform", "Forme d’onde")}
           </Button>
         </div>
-        <SpectrogramModes />
-        <Button
-          icon={<SlidersHorizontal />}
-          aria-expanded={settings()}
-          onClick={() => setSettings(!settings())}
-        >
-          {t("Settings", "Réglages")}
-        </Button>
+        <div class="inspect-actions">
+          <Show when={spec()}>
+            <Button
+              aria-pressed={props.showGuides}
+              title={t(
+                "Show or hide frequency guides",
+                "Afficher ou masquer les repères de fréquence",
+              )}
+              onClick={props.toggleGuides}
+            >
+              {t("Lines", "Lignes")}
+            </Button>
+          </Show>
+          <Button
+            icon={<SlidersHorizontal />}
+            aria-expanded={settings()}
+            onClick={() => setSettings(!settings())}
+          >
+            {t("Settings", "Réglages")}
+          </Button>
+        </div>
       </div>
       <Show when={settings()}>
         <Settings rate={props.buffer.sampleRate} options={props.options} update={props.update} />

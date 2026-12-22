@@ -6,7 +6,8 @@ import { FilenameCell } from "./FilenameCell";
 // renders the same placeholder as "no cover at all" — so the row appears
 // immediately and fills in later without needing a distinct loading state.
 import { GripVertical, Music, Play, Search, Square, Trash2 } from "lucide-solid";
-import { coverDataUrl } from "../format";
+import { coverDataUrl, playbackActionLabel } from "../format";
+import type { Finding } from "../inspection/evidence";
 import type { CoverArt, FileAnalysis, TagSet } from "../types";
 import { IconButton } from "./IconButton";
 import { LiveEqualizerBars } from "./LiveEqualizerBars";
@@ -54,7 +55,7 @@ export interface ResultRowProps {
   /// whatever was typed.
   onCancelRename: () => void;
   onSubmitRename: (newStem: string) => void;
-  /// Starts a manual reorder — wired only to the drag-handle cell (the dots
+  /// Starts a row drag — wired only to the drag-handle cell (the dots
   /// before the reveal button), not the row as a whole. Hovering *anywhere*
   /// on the row used to show a grab cursor, but a handful of cells
   /// (`.has-tip`, for the filename's full-path tooltip and several detection
@@ -64,8 +65,9 @@ export interface ResultRowProps {
   /// from them. A dedicated handle removes the ambiguity: it's the only
   /// place the cursor changes, and the only place a drag can start.
   onMouseDown: (ev: MouseEvent) => void;
-  onInspect: () => void;
+  onInspect: (finding?: Finding) => void;
   onRowClick: (ev: MouseEvent) => void;
+  onContextMenu: (ev: MouseEvent) => void;
 }
 /// Row buttons must not also start a drag or change the selection, so they
 /// swallow both events before they reach the row.
@@ -119,9 +121,7 @@ export function ResultRow(props: ResultRowProps) {
       <button
         class={props.playing ? "play-btn playing" : "play-btn"}
         disabled={props.trackActionsDisabled}
-        title={
-          props.playing ? (props.playingRequestId == null ? "Cancel opening" : "Stop") : "Play"
-        }
+        title={playbackActionLabel(props.playing, props.playingRequestId)}
         onMouseDown={stop}
         onClick={(ev) => {
           stop(ev);
@@ -185,6 +185,7 @@ export function ResultRow(props: ResultRowProps) {
       aria-rowindex={props.rowIndex}
       class={rowClass(props.selected, props.dragging, props.dropEdge)}
       onClick={props.onRowClick}
+      onContextMenu={props.onContextMenu}
       onDblClick={(event) => {
         if (event.button || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
           return;
@@ -205,39 +206,20 @@ export function ResultRow(props: ResultRowProps) {
         onSubmit={props.onSubmitRename}
       />
       {props.file.error ? (
-        <ErrorCells file={props.file} tag={props.tag} columns={props.columns} />
+        props.columns.length > 0 && (
+          <td colSpan={props.columns.length} class="c-bad">Error: {props.file.error}</td>
+        )
       ) : (
-        <For each={props.columns}>{(col) => <>{col.render(props.file, props.tag)}</>}</For>
+        <For each={props.columns}>
+          {(col) => <>{col.render(
+            props.file,
+            props.tag,
+            undefined,
+            props.trackActionsDisabled || props.missing ? undefined : props.onInspect,
+          )}</>}
+        </For>
       )}
       {deleteCell()}
     </tr>
-  );
-}
-
-/// An unreadable file has no measurements, so its error message spans the
-/// row. The Verdict cell keeps its own place, wherever the user moved it, so
-/// "Unreadable" still lines up with the other files' verdicts.
-function ErrorCells(props: Pick<ResultRowProps, "file" | "tag" | "columns">) {
-  const at = () => props.columns.findIndex((col) => col.key === "verdict");
-  const message = (span: number) => (
-    <td colSpan={span} class="c-bad">
-      Error: {props.file.error}
-    </td>
-  );
-  return (
-    <>
-      {(() => {
-        const before = at();
-        if (before < 0) return message(props.columns.length);
-        const after = props.columns.length - before - 1;
-        return (
-          <>
-            {before > 0 && (after > 0 ? <td colSpan={before} /> : message(before))}
-            {props.columns[before].render(props.file, props.tag)}
-            {after > 0 && message(after)}
-          </>
-        );
-      })()}
-    </>
   );
 }

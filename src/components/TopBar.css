@@ -16,20 +16,23 @@
   margin-left: auto;
 }
 
-/* Display-only filter for the results table (see ResultsTable's
-   `visiblePaths`) — sits at the opposite end of the bar from the actions.
-   `position: relative` anchors the icon and the clear button inside the
-   field itself, rather than as separate elements alongside it. */
+/* Keep these tools together when the toolbar wraps. Only the search field
+   can shrink, so the filter panel stays aligned with the funnel. */
+.topbar-search-tools {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(120px, var(--app-sidebar-width)) max-content max-content;
+  align-items: center;
+  gap: var(--app-pane-gap);
+  flex: 1;
+  min-inline-size: min-content;
+  max-inline-size: max-content;
+}
 .topbar-search {
   position: relative;
+  min-width: 0;
   display: flex;
   align-items: center;
-  /* Flex line packing reserves the minimum search width first, then grows
-     it into the remaining space. A 272px basis would wrap the commands
-     before the input had a chance to shrink. */
-  flex: 1 1 120px;
-  min-width: 120px;
-  max-width: var(--app-sidebar-width);
 }
 .topbar-search-icon {
   position: absolute;
@@ -96,7 +99,6 @@
 .topbar-selection-actions {
   display: flex;
   align-items: stretch;
-  flex: none;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
@@ -142,6 +144,10 @@
   width: var(--form-control-height);
   height: var(--form-control-height);
   border-radius: var(--radius-md);
+}
+
+.topbar-toolbtn[aria-pressed="true"]:disabled {
+  color: var(--accent);
 }
 
 /* Presence checks and clearing the list each form their own action group. */

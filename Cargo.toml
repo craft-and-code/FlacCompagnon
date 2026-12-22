@@ -15,9 +15,9 @@ license = "MIT"
 authors = ["FlacCompagnon contributors"]
 
 [workspace.dependencies]
-# One immutable shared source for decode-only analysis and minimal App playback.
-aede-audio = { git = "https://github.com/craft-and-code/aede", rev = "5dc8755aa02b428fdf59e854fdc7b3e98b7abd40", default-features = false }
-aede-autoeq = { git = "https://github.com/craft-and-code/aede", rev = "5dc8755aa02b428fdf59e854fdc7b3e98b7abd40", default-features = false }
+# One immutable shared source for decoding, playback and lossless FLAC encoding.
+aede-audio = { git = "https://github.com/craft-and-code/aede", rev = "ebbe851ad9c681d7f49a17af422f9516d27c9c4d", default-features = false }
+aede-autoeq = { git = "https://github.com/craft-and-code/aede", rev = "ebbe851ad9c681d7f49a17af422f9516d27c9c4d", default-features = false }
 
 [profile.release]
 opt-level = 3
@@ -42,4 +42,70 @@ opt-level = 3
 [profile.dev.package.aede-dsp]
 opt-level = 3
 [profile.dev.package.ebur128]
+opt-level = 3
+
+# Decoders behind analysis, playback and spectrograms. Unoptimized, a debug
+# build analyzed a 10-minute FLAC in 18 s instead of 9 s, and took over 20 s
+# to seek near the end of a 10-minute MP3, because formats without native
+# seeking decode the whole prefix (release: 0.3 s).
+[profile.dev.package.claxon]
+opt-level = 3
+[profile.dev.package.symphonia]
+opt-level = 3
+[profile.dev.package.symphonia-core]
+opt-level = 3
+[profile.dev.package.symphonia-bundle-flac]
+opt-level = 3
+[profile.dev.package.symphonia-bundle-mp3]
+opt-level = 3
+[profile.dev.package.symphonia-codec-aac]
+opt-level = 3
+[profile.dev.package.symphonia-codec-adpcm]
+opt-level = 3
+[profile.dev.package.symphonia-codec-alac]
+opt-level = 3
+[profile.dev.package.symphonia-codec-pcm]
+opt-level = 3
+[profile.dev.package.symphonia-codec-vorbis]
+opt-level = 3
+[profile.dev.package.symphonia-format-caf]
+opt-level = 3
+[profile.dev.package.symphonia-format-isomp4]
+opt-level = 3
+[profile.dev.package.symphonia-format-mkv]
+opt-level = 3
+[profile.dev.package.symphonia-format-ogg]
+opt-level = 3
+[profile.dev.package.symphonia-format-riff]
+opt-level = 3
+[profile.dev.package.symphonia-metadata]
+opt-level = 3
+[profile.dev.package.symphonia-utils-xiph]
+opt-level = 3
+[profile.dev.package.rusty_aac]
+opt-level = 3
+[profile.dev.package.ape-decoder]
+opt-level = 3
+[profile.dev.package.dst-decoder]
+opt-level = 3
+
+# PNG encoding and label text for spectrogram images: 0.44 s per image
+# unoptimized, 0.03 s optimized.
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.fdeflate]
+opt-level = 3
+[profile.dev.package.crc32fast]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+[profile.dev.package.flate2]
+opt-level = 3
+[profile.dev.package.adler2]
+opt-level = 3
+[profile.dev.package.simd-adler32]
+opt-level = 3
+[profile.dev.package.fontdue]
+opt-level = 3
+[profile.dev.package.ttf-parser]
 opt-level = 3

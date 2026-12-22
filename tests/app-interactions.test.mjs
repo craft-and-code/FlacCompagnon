@@ -17,7 +17,9 @@ function menuFixture() {
     exportM3uExtended: () => calls.push("extended"),
     exportCsv: () => calls.push("csv"),
     exportJson: () => calls.push("json"),
+    openFileSpectrogram: () => calls.push("open file spectrogram"),
     measureAlbumLoudness: () => calls.push("album loudness"),
+    addMissingMd5: () => calls.push("add md5"),
     reset: () => calls.push("reset"),
     setSpectrogramSize: (size) => calls.push(size),
     setSpectrogramColor: (color) => calls.push(color),
@@ -32,7 +34,9 @@ const nativeActions = [
   "export_m3u_extended",
   "export_csv",
   "export_json",
+  "open_file_spectrogram",
   "measure_album_loudness",
+  "add_flac_md5",
   "reset",
   "spectrogram_size_small",
   "spectrogram_size_full",
@@ -68,7 +72,9 @@ test("conversion blocks every routed native action until the app becomes availab
     "extended",
     "csv",
     "json",
+    "open file spectrogram",
     "album loudness",
+    "add md5",
     "reset",
     "half",
     "full",
@@ -85,7 +91,7 @@ test("conversion blocks every routed native action until the app becomes availab
   assert.equal(calls.length, nativeActions.length);
 });
 
-test("the inspector's quality and loading can be chosen from the menu even while busy", () => {
+test("inspector quality and preview loading can be chosen from the menu even while busy", () => {
   const { calls, actions } = menuFixture();
   for (const action of [
     "spectrogram_speed_fast",

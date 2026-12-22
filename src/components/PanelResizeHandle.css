@@ -1,36 +1,27 @@
-/* A strip over the panel's right border, wider than the border itself so it
-   is easy to catch; the line only shows on hover, drag or keyboard focus. */
 .panel-resize-handle {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 2;
-  /* Stops short of .tag-panel-close, 6px in from the same edge. */
-  width: 6px;
+  flex: 0 0 var(--app-pane-gap);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  min-height: 36px;
+  color: var(--muted);
   cursor: col-resize;
   touch-action: none;
+  border-radius: var(--radius-sm);
 }
-.panel-resize-handle::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 2px;
-  background: transparent;
-  transition: background 0.12s;
-}
-.panel-resize-handle:hover::after,
-.panel-resize-handle:focus-visible::after,
-body.panel-resizing .panel-resize-handle::after {
-  background: var(--accent);
+.panel-resize-handle:is(:hover, :focus-visible, [data-dragging="true"]) {
+  color: var(--accent);
 }
 .panel-resize-handle:focus-visible {
-  outline: none;
+  outline-offset: -1px;
 }
-body.panel-resizing,
-body.panel-resizing * {
-  cursor: col-resize !important;
+.panel-resize-handle[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+#app:has(.panel-resize-handle[data-dragging="true"]) * {
+  cursor: col-resize;
   user-select: none;
 }

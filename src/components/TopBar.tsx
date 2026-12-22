@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-solid";
 import { IconButton } from "./IconButton";
+import { ResultFilterMenu, type ResultFilterOption } from "./ResultFilterMenu";
 import "./TopBar.css";
 export interface TopBarProps {
   busy: boolean;
@@ -22,6 +23,8 @@ export interface TopBarProps {
   hasReport: boolean;
   selectionEnabled: boolean;
   searchQuery: string;
+  resultFilters: readonly ResultFilterOption[];
+  onClearResultFilters: () => void;
   /// Filters which rows the table *renders* — see ResultsTable's
   /// `visiblePaths`. Matches everything a row displays (format, bit depth,
   /// detections, tags, ...), not just the file name — see `fileSearchFields`. Never
@@ -49,6 +52,7 @@ export interface TopBarProps {
   onGenerateSpectrograms: () => void;
   onReset: () => void;
   /// Opens the conversion panel (right-hand side, mirroring the tag panel).
+  convertOpen: boolean;
   onOpenConvert: () => void;
   /// Re-checks that every listed file is still on disk. Separated from the
   /// buttons around it by a gap: it acts on the *listing* rather than on the
@@ -73,64 +77,65 @@ export function TopBar(props: TopBarProps) {
   };
   return (
     <header class="topbar">
-      <div class="topbar-search">
-        <Search class="topbar-search-icon" size={14} strokeWidth={1.8} aria-hidden="true" />
-        <input
-          ref={(element) => {
-            searchInputRef.current = element;
-          }}
-          type="text"
-          placeholder="Filter…"
-          value={props.searchQuery}
-          disabled={!props.hasReport}
-          onInput={(ev) => props.onSearchChange(ev.currentTarget.value)}
-        />
-        {/* Only rendered once there's something to clear, and even then only
-            revealed on hover (see .topbar-search:hover in TopBar.css) — a
-            permanently visible cross here read as a delete affordance, which
-            this isn't: it just resets the display filter. Refocusing the
-            field afterwards (rather than leaving focus on the now-vanished
-            button) means typing a new query doesn't need an extra click. */}
-        {props.searchQuery && (
-          <IconButton
-            icon={<X size={12} strokeWidth={2} />}
-            title="Clear filter"
-            variant="close"
-            class="topbar-search-clear"
-            onClick={() => {
-              props.onSearchChange("");
-              searchInputRef.current?.focus();
+      <div class="topbar-search-tools">
+        <div class="topbar-search">
+          <Search class="topbar-search-icon" size={14} strokeWidth={1.8} aria-hidden="true" />
+          <input
+            ref={(element) => {
+              searchInputRef.current = element;
             }}
+            type="text"
+            placeholder="Filter…"
+            value={props.searchQuery}
+            disabled={!props.hasReport}
+            onInput={(ev) => props.onSearchChange(ev.currentTarget.value)}
           />
-        )}
-      </div>
-      {/* Sized to match .topbar-search's height rather than the standard
-                20×20 .icon-btn box (see .topbar-toolbtn in TopBar.css) — the same
-                fix the renumber button below already needed: ListOrdered's small
-                "1 2 3" glyphs read as noise at the standard size, and once one
-                button in this row was bumped up, leaving these two at the smaller
-                size would look like an oversight rather than a choice. */}
-      <div class="topbar-selection-actions">
-        <IconButton
-          icon={<CheckSquare size={17} strokeWidth={1.7} />}
-          title="Select all tracks"
-          class="topbar-toolbtn"
-          disabled={!props.selectionEnabled || !props.hasReport}
-          onClick={props.onSelectAll}
-        />
-        <IconButton
-          icon={<Square size={17} strokeWidth={1.7} />}
-          title="Deselect all"
-          class="topbar-toolbtn"
-          disabled={!props.selectionEnabled || props.selectedCount === 0}
-          onClick={props.onDeselectAll}
-        />
-        <IconButton
-          icon={<ArrowLeftRight size={16} strokeWidth={1.7} />}
-          title="Invert selection"
-          class="topbar-toolbtn"
-          disabled={!props.selectionEnabled || !props.hasReport}
-          onClick={props.onInvertSelection}
+          {/* Only rendered once there's something to clear, and even then only
+              revealed on hover (see .topbar-search:hover in TopBar.css) — a
+              permanently visible cross here read as a delete affordance, which
+              this isn't: it just resets the display filter. Refocusing the
+              field afterwards (rather than leaving focus on the now-vanished
+              button) means typing a new query doesn't need an extra click. */}
+          {props.searchQuery && (
+            <IconButton
+              icon={<X size={12} strokeWidth={2} />}
+              title="Clear filter"
+              variant="close"
+              class="topbar-search-clear"
+              onClick={() => {
+                props.onSearchChange("");
+                searchInputRef.current?.focus();
+              }}
+            />
+          )}
+        </div>
+        <div class="topbar-selection-actions">
+          <IconButton
+            icon={<CheckSquare size={17} strokeWidth={1.7} />}
+            title="Select all tracks"
+            class="topbar-toolbtn"
+            disabled={!props.selectionEnabled || !props.hasReport}
+            onClick={props.onSelectAll}
+          />
+          <IconButton
+            icon={<Square size={17} strokeWidth={1.7} />}
+            title="Deselect all"
+            class="topbar-toolbtn"
+            disabled={!props.selectionEnabled || props.selectedCount === 0}
+            onClick={props.onDeselectAll}
+          />
+          <IconButton
+            icon={<ArrowLeftRight size={16} strokeWidth={1.7} />}
+            title="Invert selection"
+            class="topbar-toolbtn"
+            disabled={!props.selectionEnabled || !props.hasReport}
+            onClick={props.onInvertSelection}
+          />
+        </div>
+        <ResultFilterMenu
+          filters={props.resultFilters}
+          onClear={props.onClearResultFilters}
+          disabled={!props.hasReport}
         />
       </div>
 
@@ -156,6 +161,7 @@ export function TopBar(props: TopBarProps) {
         icon={<Repeat size={17} strokeWidth={1.7} />}
         title="Convert files…"
         class="topbar-toolbtn"
+        pressed={props.convertOpen}
         disabled={props.busy}
         onClick={props.onOpenConvert}
       />
@@ -187,7 +193,7 @@ export function TopBar(props: TopBarProps) {
       )}
       {props.canUpdateReport && (
         <IconButton
-          icon={<Save size={16} strokeWidth={1.7} />}
+          icon={<Save size={18} strokeWidth={1.6} />}
           title="Write the current listing back over the report it was loaded from"
           class="topbar-toolbtn"
           disabled={props.busy || props.exportBusy}

@@ -1,7 +1,7 @@
-// The "Est. source" wording, shared by the results table, the inspector and
-// the verdict so the three never phrase the same estimate differently.
+// The "Est. source" wording, shared by the results table and the inspector so
+// the two never phrase the same estimate differently.
 // Pure: no DOM, no Solid.
-import { latticeRateUncovered } from "./inspection/coverage";
+import { english, missingChecks } from "./inspection/coverage";
 import type { Track } from "./inspection/evidence";
 import type { SourceBound, SourceEstimate } from "./types";
 
@@ -91,7 +91,7 @@ export function sourceEstimateView(f: Track): SourceEstimateView {
       "Not tested",
       "Not tested: the reference cutoffs cover stereo MP3 and AAC at 44.1 or 48 kHz.",
     );
-  if (latticeRateUncovered(f))
+  if (missingChecks(f, english).some((check) => check.kind === "unsupported-rate"))
     return none(
       "Not tested",
       "Not tested: the transcoding search covers 32, 44.1 and 48 kHz, so it cannot trace this file to a lossy source.",

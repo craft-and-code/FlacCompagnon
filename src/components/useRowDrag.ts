@@ -14,6 +14,7 @@ import type { MutableRef } from "../handles";
 // ghost, which is cloned from the live rows so it keeps their exact column
 // widths without this hook having to know anything about the columns.
 import { draggedPaths, reorderPaths, type RowDropTarget } from "./rowReorder";
+import { leftWindow } from "./dragOut";
 const DRAG_THRESHOLD_PX = 4;
 // Beyond this many rows the ghost summarizes the rest as "+N", so a large
 // selection's ghost doesn't become a full-height copy of the table.
@@ -33,7 +34,10 @@ export interface UseRowDragArgs {
   /// Current display order — read at drag start and used to compute the new one.
   orderedPaths: string[];
   selectedPaths: string[];
-  onReorder: (order: string[]) => void;
+  onReorder?: (order: string[]) => void;
+  /// The pointer left the window mid-drag: the rows go to other apps as files
+  /// instead of being reordered.
+  onDragOut?: (paths: string[]) => void;
 }
 export function useRowDrag(props: UseRowDragArgs) {
   const [state, setState] = createSignal<RowDragState>(IDLE);
@@ -58,6 +62,15 @@ export function useRowDrag(props: UseRowDragArgs) {
   // Set when a real drag just ended, so the click that follows the mouseup
   // doesn't also change the selection.
   const suppressClick = { current: false };
+  const finish = () => {
+    const current = session.current;
+    session.current = null;
+    if (current) {
+      current.ghost?.remove();
+      setState(IDLE);
+    }
+    return current;
+  };
   const buildGhost = (paths: string[], primary: string, rawOffsetX: number, rawOffsetY: number) => {
     const table = props.tableRef.current;
     if (!table) return null;
@@ -120,14 +133,29 @@ export function useRowDrag(props: UseRowDragArgs) {
   };
   createEffect(
     on(
-      () => [buildGhost, props.onReorder, props.tableRef],
+      () => [buildGhost, props.onReorder, props.onDragOut, props.tableRef],
       () => {
+        const cancelDrag = () => {
+          // The drag may lose its final mouse event when focus leaves the window.
+          // Suppression belongs to that gesture.
+          finish();
+          suppressClick.current = false;
+        };
         const onMove = (ev: MouseEvent) => {
           const s = session.current;
           if (!s) return;
+          if (
+            !s.active &&
+            Math.hypot(ev.clientX - s.startX, ev.clientY - s.startY) < DRAG_THRESHOLD_PX
+          ) return;
+          const dragOut = props.onDragOut;
+          if (dragOut && leftWindow(ev.clientX, ev.clientY, window.innerWidth, window.innerHeight)) {
+            finish();
+            suppressClick.current = true;
+            dragOut(s.paths);
+            return;
+          }
           if (!s.active) {
-            if (Math.hypot(ev.clientX - s.startX, ev.clientY - s.startY) < DRAG_THRESHOLD_PX)
-              return;
             s.active = true;
             const table = props.tableRef.current;
             const primaryRow = table?.querySelector<HTMLTableRowElement>(
@@ -151,6 +179,7 @@ export function useRowDrag(props: UseRowDragArgs) {
             s.ghost.style.left = `${ev.clientX - s.offsetX}px`;
             s.ghost.style.top = `${ev.clientY - s.offsetY}px`;
           }
+          if (!props.onReorder) return;
           const hovered = (
             document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
           )?.closest<HTMLTableRowElement>("tr[data-path]");
@@ -167,12 +196,8 @@ export function useRowDrag(props: UseRowDragArgs) {
           }
         };
         const onUp = () => {
-          const s = session.current;
-          session.current = null;
-          if (!s) return;
-          s.ghost?.remove();
-          setState(IDLE);
-          if (!s.active) return; // no real movement — a plain click
+          const s = finish();
+          if (!s?.active) return; // no real movement — a plain click
           suppressClick.current = true;
           const target = s.dropTarget;
           if (!target) return;
@@ -180,15 +205,18 @@ export function useRowDrag(props: UseRowDragArgs) {
           // block at the drop point — this keeps their relative order even when
           // the group wasn't contiguous to begin with.
           const reordered = reorderPaths(s.order, s.paths, target);
-          if (reordered) props.onReorder(reordered);
+          if (reordered) props.onReorder?.(reordered);
         };
+        document.addEventListener("mousedown", cancelDrag, true);
+        window.addEventListener("blur", cancelDrag);
         document.addEventListener("mousemove", onMove);
         document.addEventListener("mouseup", onUp);
         onCleanup(() => {
+          document.removeEventListener("mousedown", cancelDrag, true);
+          window.removeEventListener("blur", cancelDrag);
           document.removeEventListener("mousemove", onMove);
           document.removeEventListener("mouseup", onUp);
-          session.current?.ghost?.remove();
-          session.current = null;
+          finish();
         });
       },
     ),
@@ -197,10 +225,10 @@ export function useRowDrag(props: UseRowDragArgs) {
     // Left button only. A right-click's mouseup can be swallowed once the
     // native context menu takes over the event loop, which used to leave the
     // drag stuck active with its ghost row still on screen.
-    if (ev.button !== 0) return;
-    // Dragging a row that's part of the current multi-selection moves the
-    // whole selection together, in display order; any other row moves alone.
-    const paths = draggedPaths(props.orderedPaths, props.selectedPaths, path);
+    if (ev.button !== 0 || (!props.onReorder && !props.onDragOut)) return;
+    // A selected row takes the whole selection in table order.
+    const order = props.orderedPaths;
+    const paths = draggedPaths(order, props.selectedPaths, path);
     // Belt-and-braces against text selection on top of the CSS
     // `user-select: none` — WKWebView doesn't always honor it once a mouse
     // drag is under way.
@@ -216,7 +244,7 @@ export function useRowDrag(props: UseRowDragArgs) {
       offsetX: 0,
       offsetY: 0,
       dropTarget: null,
-      order: props.orderedPaths,
+      order,
     };
   };
   /// True when the click that just fired was the tail end of a real drag and

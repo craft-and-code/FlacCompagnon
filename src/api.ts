@@ -1,8 +1,10 @@
 // Thin typed wrappers around the Tauri backend commands.
 
+import { startDrag } from "@crabnebula/tauri-plugin-drag";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { analysisWasRun } from "./format";
+import { DEFAULT_SPECTROGRAM_COLOR } from "./spectrogramColors";
 import type {
   AddableTag,
   AlbumBatch,
@@ -13,28 +15,43 @@ import type {
   ConvertSummary,
   CoverArt,
   DiscogsCredentialStatus,
+  DownloadProgress,
   FileAnalysis,
   FolderReport,
   InspectionEnvelope,
   InspectionLoudnessPoint,
-  InspectionOverview,
   InspectionTransform,
   LookupCandidate,
   LookupRelease,
+  OpenedInspection,
   PlaybackDevice,
   PlaybackGain,
   PlaybackOutputSettings,
+  PlaybackWaveform,
   PlaylistEntry,
   PlaylistFormat,
   Relocation,
   RenameResult,
+  SignBatch,
+  SignProgress,
   SpectroSummary,
   SpectrogramColor,
   SpectrogramSize,
   TagEdits,
   TagReadResult,
   TagWriteSummary,
+  UpdateInfo,
 } from "./types";
+
+export const setDockStatus = (progress: number | null, failed: boolean, badge: number | null) =>
+  invoke<void>("set_dock_status", { progress, failed, badge });
+
+// The plugin's sendNotification returns void, so use its command to handle
+// delivery errors without interrupting the Dock alerts.
+export const sendScanNotification = (body: string) =>
+  invoke<void>("plugin:notification|notify", {
+    options: { title: "FlacCompagnon: analysis finished", body },
+  });
 
 const listedTrack = (file: FileAnalysis) => ({
   path: file.path,
@@ -50,10 +67,12 @@ const listedTrack = (file: FileAnalysis) => ({
   lossy_bandwidth_checked:
     file.lossy_bandwidth_checked === true || file.lossy_bandwidth_hint != null,
   has_album_evidence: file.album_loudness != null,
+  analyses_run: file.analyses_run ?? null,
 });
 
-export const analyzePaths = (targets: string[], files: FileAnalysis[]) =>
-  invoke<AnalysisBatch>("analyze_paths", { targets, listed: files.map(listedTrack) });
+/** `analyses` is Settings › Checks to run; `null` runs every check. */
+export const analyzePaths = (targets: string[], files: FileAnalysis[], analyses: string[] | null) =>
+  invoke<AnalysisBatch>("analyze_paths", { targets, listed: files.map(listedTrack), analyses });
 
 export const measureAlbumLoudness = (
   files: FileAnalysis[],
@@ -73,10 +92,22 @@ export const measureAlbumLoudness = (
     onProgress: new Channel(onProgress),
   });
 
+// Tools → Add Missing MD5 Signatures… re-encodes and verifies unsigned FLAC files.
+export const addFlacMd5 = (paths: string[], onProgress: (progress: SignProgress) => void) =>
+  invoke<SignBatch>("add_flac_md5", { paths, onProgress: new Channel(onProgress) });
+
+// Tools → Check for Updates…: the only other commands that reach the network.
+export const checkForUpdates = () => invoke<UpdateInfo>("check_for_updates");
+export const downloadUpdate = (version: string, onProgress: (progress: DownloadProgress) => void) =>
+  invoke<string>("download_update", { version, onProgress: new Channel(onProgress) });
+export const openUpdateInstaller = (path: string) =>
+  invoke<void>("open_update_installer", { path });
+export const openReleasePage = (page: string) => invoke<void>("open_release_page", { page });
+
 export const generateSpectrograms = (
   targets: string[],
   size: SpectrogramSize = "half",
-  color: SpectrogramColor = "green",
+  color: SpectrogramColor = DEFAULT_SPECTROGRAM_COLOR,
 ) => invoke<SpectroSummary>("generate_spectrograms", { targets, size, color });
 
 export const syncSpectrogramSize = (size: SpectrogramSize) => emit("spectrogram://size", size);
@@ -101,7 +132,14 @@ export const loadReport = (path: string) => invoke<FolderReport>("load_report", 
 
 export const cancelTask = () => invoke<void>("cancel_task");
 
+export const startFileDrag = (paths: string[], icon: string) =>
+  startDrag({ item: paths, icon, mode: "copy" });
+
 export const revealInFolder = (path: string) => invoke("reveal_in_folder", { path });
+
+// Selects several files at once: one file-browser window per folder (at most
+// five folders). Missing files are skipped; it fails only if none exist.
+export const revealFiles = (paths: string[]) => invoke("reveal_files", { paths });
 
 // Opens a folder's own contents in the OS file browser — unlike
 // `revealInFolder`, which selects a file within its *parent*. Backs the
@@ -211,6 +249,8 @@ export const resumePlayback = (requestId: number) => invoke("resume_playback", {
 // dragged or clicked.
 export const seekPlayback = (requestId: number, seconds: number) =>
   invoke("seek_playback", { requestId, seconds });
+export const playbackWaveform = (requestId: number, path: string, prefetch = false) =>
+  invoke<PlaybackWaveform>("playback_waveform", prefetch ? { requestId, path, prefetch } : { requestId, path });
 
 // Playback: volume (0..1) and mute. Plain atomics on the Rust side (see
 // `playback::set_volume`'s doc comment), so neither can fail.
@@ -279,9 +319,14 @@ export const convertFiles = (
     copyOthers,
   });
 
-/** With `fast`, the whole-track spectrogram streams to `preview` while decoding. */
-export const openInspection = <T>(id: number, path: string, fast: boolean, preview: Channel<T>) =>
-  invoke<InspectionOverview>("open_inspection", { id, path, fast, preview });
+/** With `fast`, stream a spectrogram during decoding if there are no saved views. */
+export const openInspection = <T>(
+  id: number,
+  path: string,
+  prefix: string,
+  fast: boolean,
+  preview: Channel<T>,
+) => invoke<OpenedInspection>("open_inspection", { id, path, prefix, fast, preview });
 export const closeInspection = (id: number) => invoke<void>("close_inspection", { id });
 export const inspectionSpectrum = (id: number, request: InspectionTransform) =>
   invoke<ArrayBuffer>("inspection_spectrum", { id, request });
@@ -289,8 +334,8 @@ export const inspectionWaveform = (id: number, start: number, end: number, chann
   invoke<InspectionEnvelope[]>("inspection_waveform", { id, start, end, channel, split });
 export const inspectionLoudness = (id: number) =>
   invoke<InspectionLoudnessPoint[]>("inspection_loudness", { id });
-export const inspectionVersions = (id: number, prefix: string) =>
-  invoke<string[]>("inspection_versions", { id, prefix });
+export const inspectionThumbnail = (path: string) =>
+  invoke<ArrayBuffer>("inspection_thumbnail", { path });
 export const inspectionImage = (id: number, prefix: string, name: string) =>
   invoke<ArrayBuffer>("inspection_image", { id, prefix, name });
 export const saveInspection = (id: number, stem: string, bytes: ArrayBuffer) =>

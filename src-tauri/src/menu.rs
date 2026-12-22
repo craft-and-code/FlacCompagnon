@@ -15,7 +15,7 @@
 
 mod spectrogram;
 
-use tauri::menu::{MenuBuilder, SubmenuBuilder, HELP_SUBMENU_ID};
+use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder, HELP_SUBMENU_ID};
 use tauri::Emitter;
 
 #[cfg(target_os = "macos")]
@@ -29,10 +29,14 @@ const APP_ACTIONS: &[&str] = &[
     "export_m3u_extended",
     "export_csv",
     "export_json",
+    "open_report",
     "measure_album_loudness",
     "reset",
+    "add_flac_md5",
+    "check_for_updates",
+    "preferences",
     "help_overview",
-    "help_verdicts",
+    "help_results",
     "help_columns",
     "help_inspector",
     "help_shortcuts",
@@ -55,6 +59,19 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
         .build()?;
     let spectrograms_menu = spectrogram::build(app)?;
 
+    // Actions that change files or reach the network, kept apart from the
+    // read-only analysis so neither is ever one stray click away.
+    let preferences = MenuItemBuilder::with_id("preferences", "Settings…")
+        .accelerator("CmdOrCtrl+,")
+        .build(handle)?;
+    let tools_menu = SubmenuBuilder::new(handle, "Tools")
+        .item(&preferences)
+        .separator()
+        .text("add_flac_md5", "Add Missing MD5 Signatures…")
+        .separator()
+        .text("check_for_updates", "Check for Updates…")
+        .build()?;
+
     // Quit lives in the macOS app menu below on that platform (the standard
     // place for it); everywhere else, without that menu, File is where it
     // has to be for the app to be quittable from the menu bar at all. The
@@ -62,6 +79,8 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
     // platform-dependent "does not need to be mutable" warning on macOS.
     #[allow(unused_mut)]
     let mut file_menu = SubmenuBuilder::new(handle, "File")
+        .text("open_report", "Open Report…")
+        .separator()
         .item(&export_menu)
         .separator()
         .text("reset", "Reset")
@@ -88,7 +107,7 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
     let help_menu = SubmenuBuilder::with_id(handle, HELP_SUBMENU_ID, "Help")
         .text("help_overview", "FlacCompagnon Help")
         .separator()
-        .text("help_verdicts", "Verdicts")
+        .text("help_results", "Reviewing results")
         .text("help_columns", "Columns and Measurements")
         .text("help_inspector", "Inspector and Spectrograms")
         .text("help_shortcuts", "Keyboard Shortcuts")
@@ -124,6 +143,7 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
         .item(&file_menu)
         .item(&analysis_menu)
         .item(&spectrograms_menu)
+        .item(&tools_menu)
         .item(&edit_menu)
         .item(&help_menu)
         .build()?;

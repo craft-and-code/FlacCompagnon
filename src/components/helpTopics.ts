@@ -1,9 +1,7 @@
 // The Help window's topics and their text. One long static list (AGENTS.md's
-// exception to the size rule). Verdicts and columns are not written here:
-// HelpModal builds them from verdict.ts and columnHelp.ts, so the help can
-// never describe a level or a column differently from the app itself.
+// exception to the size rule). HelpModal adds the column descriptions from columnHelp.ts.
 
-export type HelpTopicId = "overview" | "verdicts" | "columns" | "inspector" | "shortcuts";
+export type HelpTopicId = "overview" | "results" | "columns" | "inspector" | "shortcuts";
 
 export type HelpEntry = { term: string; text: string };
 export type HelpTopic = { id: HelpTopicId; title: string; intro: string; entries: HelpEntry[] };
@@ -23,15 +21,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     entries: [
       {
         term: "Analyze",
-        text: "Drop a folder or audio files on the window, or click the empty area to pick a folder. The analysis screen shows progress, stages and verdicts as files finish; the table replaces it at the end.",
+        text: "Drop a folder or audio files on the window, or click the empty area to pick a folder. The analysis screen shows progress, stages and findings as files finish; the table replaces it at the end. Drop an audio file on Preview one file or click the block to choose it. Spectrograms → Open File Spectrogram… also works from the results table. The viewer shows one file’s Fast spectrogram without analyzing it or adding it to the list, with a kHz scale and optional guides at 16, 20 and 22 kHz.",
       },
       {
         term: "Read the results",
-        text: "Start with the Verdict column, then hover any cell for its reason. Right-click the header to show or hide columns; hold a header and drag it to move it.",
+        text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. Right-click the header to show or hide columns; hold a header and drag it to move it. Drag a row by its handle to reorder the list in manual order. Drag past the window's edge to copy the files to Finder or another app, even with a column sort active.",
+      },
+      {
+        term: "Dock progress",
+        text: "On macOS, the bar inside the Dock icon follows the analysis window once progress advances. When a scan finishes in the background, the badge shows how many files were added. Settings › General controls these alerts.",
       },
       {
         term: "Inspect a track",
-        text: "Select a row to preview its verdict and spectrogram above the table; double-click it or choose Full analysis for the inspector with the graph, findings and playback.",
+        text: "Select a row to preview its analysis and spectrogram above the table; double-click it or choose Full analysis for the inspector with the graph, findings and playback.",
       },
       {
         term: "Tags",
@@ -42,17 +44,29 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Save… writes a CSV and a JSON report you can reload later. File › Export writes M3U playlists, CSV or JSON in the table’s order.",
       },
       {
+        term: "Tools",
+        text: "Settings… chooses the checks for the next analysis and groups the spectrogram, tag and update preferences. Add Missing MD5 Signatures… re-encodes unsigned FLAC files losslessly and verifies the new signature before replacing each file. Check for Updates… asks GitHub for the latest release and can download the installer for the version shown, checked against GitHub’s checksum.",
+      },
+      {
         term: "More",
         text: "The docs folder of the project has one article per measurement with its method and limits.",
       },
     ],
   },
   {
-    id: "verdicts",
-    title: "Verdicts",
+    id: "results",
+    title: "Reviewing results",
     intro:
-      "The Verdict column folds the detections and the FLAC MD5 check into one word per file. It adds no measurement of its own, so it never disagrees with the columns beside it. Sorting by Verdict brings the files that need attention first.",
-    entries: [],
+      "Open the funnel to the right of the three selection buttons. The table shows files that match any selected filter.",
+    entries: [
+      { term: "To review", text: "Show files with a finding or an analysis error." },
+      { term: "Checks without results", text: "Show files with a check that was skipped or gave no result." },
+      { term: "Missing files", text: "Show files the app could not find at the listed path." },
+      { term: "Clear filters", text: "Turn off the filters in this menu and keep the search text." },
+      { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file." },
+      { term: "Signal", text: "Enable this optional column to open the inspector on a reported signal event." },
+      { term: "Right-click a row", text: "Inspect, play or stop the active track, show in the file browser, copy paths, rename or remove from the list. With several rows selected, The file browser and Copy Paths actions cover the selection." },
+    ],
   },
   {
     id: "columns",
@@ -65,27 +79,31 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "inspector",
     title: "Inspector and spectrograms",
     intro:
-      "The inspector shows one track in depth. Neither spectrogram setting changes a verdict or a measurement: they only change how the picture is drawn and when.",
+      "The inspector shows one track in depth. Neither spectrogram setting changes a finding or a measurement: they only change how the picture is drawn and when.",
     entries: [
       {
-        term: "Quality: Normal",
+        term: "Inspector Quality: Normal",
         text: "The default. Waits for the decoded track, then draws an overlapping 4096-point FFT: slower, finer detail.",
       },
       {
-        term: "Quality: Fast",
+        term: "Inspector Quality: Fast",
         text: "Draws the whole track while it is decoded, one 2048-point FFT per step without overlap. The preview fills in from the left; a long Hi-Res track is ready in about half the time.",
       },
       {
-        term: "Loading: Automatically",
+        term: "Preview Loading: Automatically",
         text: "The default. Selecting a row loads its spectrogram once the selection settles.",
       },
       {
-        term: "Loading: On click",
+        term: "Preview Loading: On click",
         text: "Selecting a row waits for Load spectrogram, which saves decoding while you move through a long list. Full analysis always loads the track.",
       },
       {
+        term: "Imported reports",
+        text: "Preview Loading also applies to reopened reports. Automatic previews wait for the file presence check.",
+      },
+      {
         term: "Where to change them",
-        text: "On the inspector’s toolbar, or in Spectrograms › Inspector Quality and Inspector Loading in the menu bar. Both apply from the next track opened and are remembered.",
+        text: "Choose Inspector Quality or Preview Loading in the Spectrograms menu. Both choices are remembered. Quality applies when a spectrogram starts loading.",
       },
       {
         term: "Opening a track",
@@ -96,12 +114,16 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Choose Spectrogram or Waveform, click a finding to jump to it, drag to zoom and drag the Overview frame to pan. Markers and areas add notes; Save view stores a numbered PNG in spectrograms/ beside the audio.",
       },
       {
+        term: "Lines",
+        text: "In Advanced, toggle the 16, 20 and 22 kHz reference lines on the live spectrogram. The app remembers your choice. The lines are reading guides and stay out of saved PNGs.",
+      },
+      {
         term: "Full screen",
         text: "Full screen (F) shows the current spectrogram with only the data: black background, kHz and time axes, a dB scale and the file’s facts.",
       },
       {
         term: "PNG spectrograms",
-        text: "Generate spectrograms writes one PNG per track. Spectrograms › Size and Color choose the image size and palette.",
+        text: "Generate spectrograms writes one PNG per track. Spectrograms › Size sets the PNG size. Color sets the palette for previews, the inspector and PNG exports.",
       },
     ],
   },
@@ -114,11 +136,13 @@ export const HELP_TOPICS: HelpTopic[] = [
       { term: "Cmd/Ctrl + → / ←", text: "Next or previous track." },
       { term: "↑ / ↓", text: "Move the selection in the table." },
       { term: "Cmd/Ctrl + A", text: "Select every track shown." },
+      { term: "Shift + Cmd/Ctrl + R", text: "Show the selected files in Finder or Explorer (one window per folder, at most five)." },
+      { term: "Option/Alt + Cmd/Ctrl + C", text: "Copy the selected files’ paths, one per line." },
       { term: "Delete / Backspace", text: "Remove the selected rows from the list (never from disk)." },
       { term: "Enter / Escape", text: "Apply or cancel a rename in the File column." },
       { term: "F", text: "Spectrogram full screen in the inspector; F or Escape returns." },
       { term: "Escape", text: "Close a pop-in or go back from the inspector to the table." },
-      { term: "← / → on the panel edge", text: "Resize the tag panel; Shift moves further." },
+      { term: "← / → on a panel handle", text: "Resize the adjacent panel. Shift moves further, and Home resets the width." },
     ],
   },
 ];

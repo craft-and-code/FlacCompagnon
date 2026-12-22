@@ -6,16 +6,18 @@ import { lazy, Show } from "solid-js";
 import * as api from "../api";
 import "../App.css";
 import { commonDir } from "../format";
+import { dragFilesOut } from "./dragOut";
 import { ConfirmDialog } from "./ConfirmDialog";
 import type { createAppState } from "./createAppState";
+import { ConvertSidebar, TagSidebar } from "./AppSidebars";
 import { DeferredPanel } from "./DeferredPanel";
 import { Dropzone } from "./Dropzone";
+import { OneFileSpectrogram } from "../oneFile/OneFileSpectrogram";
 import { Footer } from "./Footer";
 import { AnalysisProgress } from "./AnalysisProgress";
 import { DropGuard } from "./Progress";
 import { ResultsSummary } from "./ResultsSummary";
 import { ResultsTable } from "./ResultsTable";
-import { MAX_SELECTED_ARTWORK } from "./useTagCache";
 import { SpectrogramReport } from "./SpectrogramReport";
 import { useTrackInspection } from "./useTrackInspection";
 import { TrackPreview } from "../inspection/TrackPreview";
@@ -23,10 +25,6 @@ import { TopBar } from "./TopBar";
 // These panels are absent from the initial screen; load their code and CSS
 // only when needed, without delaying window reveal or native event listeners.
 const TrackInspector = lazy(() => import("../inspection/TrackInspector"));
-const TagPanel = lazy(() => import("./TagPanel").then((m) => ({ default: m.TagPanel })));
-const ConvertPanel = lazy(() =>
-  import("./ConvertPanel").then((m) => ({ default: m.ConvertPanel })),
-);
 const PlaylistFormatModal = lazy(() =>
   import("./PlaylistFormatModal").then((m) => ({ default: m.PlaylistFormatModal })),
 );
@@ -41,6 +39,8 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         hasReport={props.app.hasResults()}
         selectionEnabled={props.app.canSelectResults()}
         searchQuery={props.app.searchQuery()}
+        resultFilters={props.app.resultFilters}
+        onClearResultFilters={props.app.clearResultFilters}
         onSearchChange={props.app.setSearchQuery}
         selectedCount={props.app.selection.selectedPaths.length}
         onSelectAll={props.app.guardedSelectAll}
@@ -59,6 +59,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
           )
         }
         onReset={props.app.menuActions().reset}
+        convertOpen={props.app.convert.open}
         onOpenConvert={props.app.convert.togglePanel}
         onRefreshPresence={() => void props.app.presence.refresh()}
         checkingPresence={props.app.presence.checking}
@@ -70,22 +71,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
 
       <div class="main-row">
         {inspection.showTags() && (
-          <DeferredPanel>
-            <TagPanel
-              handleRef={props.app.tagPanelRef}
-              selectedPaths={props.app.selection.selectedPaths}
-              tagSets={props.app.selectedTagSets()}
-              formats={props.app.selectedFormats()}
-              coverDragOver={props.app.drop.overCover}
-              discogsCredential={props.app.discogsCredential}
-              savingBlocked={props.app.appBusy()}
-              readingTags={props.app.cache.indexing() && props.app.selection.selectedPaths.length > 1}
-              limitedArtwork={props.app.cache.large() && props.app.selection.selectedPaths.length > MAX_SELECTED_ARTWORK}
-              onClose={inspection.closeTags}
-              onSaved={props.app.cache.invalidate}
-              onToast={props.app.toastState.showToast}
-            />
-          </DeferredPanel>
+          <TagSidebar app={props.app} onClose={inspection.closeTags} />
         )}
 
         <div class="main-col">
@@ -95,7 +81,18 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
             </p>
           )}
           {!props.app.hasResults() && !props.app.analysis.busy && (
-            <Dropzone dragOver={props.app.drop.overList} />
+            <div class="start-dropzones">
+              <Dropzone
+                kind="list"
+                dragOver={props.app.drop.overList}
+                onPick={() => void props.app.pickFolder()}
+              />
+              <Dropzone
+                kind="preview"
+                dragOver={props.app.drop.overPreview}
+                onPick={props.app.menuActions().openFileSpectrogram}
+              />
+            </div>
           )}
 
           {props.app.hasResults() &&
@@ -118,7 +115,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   scrollRef={props.app.resultsTableRef}
                   onRenderedPaths={props.app.setRenderedPaths}
                   indexingTags={props.app.cache.indexing() && !!props.app.searchQuery().trim()}
-                  filterKey={`${props.app.detectionFilter.value()}: ${props.app.searchQuery()}`}
+                  filterKey={`${props.app.detectionFilter.value()}:${props.app.resultFilters.map((filter) => filter.active()).join(",")}:${props.app.searchQuery()}`}
                   files={props.app.analysis.orderedFiles}
                   covers={props.app.cache.covers}
                   tags={props.app.cache.tags}
@@ -138,11 +135,18 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   onCancelRename={props.app.cancelRename}
                   onSubmitRename={props.app.submitRename}
                   onReorder={props.app.analysis.setDisplayOrder}
+                  onDragOut={(paths) =>
+                    dragFilesOut(paths).catch((e) =>
+                      props.app.toastState.showToast(String(e), "error"),
+                    )
+                  }
                   onReveal={(p) =>
                     api
                       .revealInFolder(p)
                       .catch((e) => props.app.toastState.showToast(String(e), "error"))
                   }
+                  onRevealPaths={props.app.revealPaths}
+                  onCopyPaths={props.app.copyPaths}
                   onTogglePlay={props.app.playback.togglePlay}
                   onDelete={props.app.deleteRow}
                 />
@@ -157,6 +161,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   muted={props.app.playback.muted}
                   canGoPrevious={props.app.playbackQueue.canGoPrevious}
                   canGoNext={props.app.playbackQueue.canGoNext}
+                  nextPlaybackPath={props.app.appBusy() ? undefined : props.app.playbackQueue.nextPath}
                   canStart={props.app.playbackQueue.canStart}
                   output={props.app.playbackOutput}
                   onPrevious={props.app.playbackQueue.onPrevious}
@@ -171,7 +176,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
 
           {props.app.analysis.busy && (
             <AnalysisProgress
-              analyzing={!props.app.analysis.keepResultsWhileBusy}
+              monitor={props.app.analysis.monitor}
               label={props.app.analysis.progressLabel}
               percent={props.app.analysis.progressPercent}
               measuringAlbum={props.app.analysis.measuringAlbum}
@@ -182,41 +187,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
           )}
         </div>
 
-        {props.app.convert.open && (
-          <DeferredPanel>
-            <ConvertPanel
-              targets={props.app.convert.targets}
-              selected={props.app.convert.selected}
-              format={props.app.convert.format}
-              bitrateKbps={props.app.convert.bitrateKbps}
-              flacEffort={props.app.convert.flacEffort}
-              preserveModtime={props.app.convert.preserveModtime}
-              copyOthers={props.app.convert.copyOthers}
-              importing={props.app.convert.importing}
-              busy={props.app.convert.busy}
-              canConvert={props.app.convert.canConvert}
-              cancelling={props.app.convert.cancelling}
-              progressLabel={props.app.convert.progressLabel}
-              issues={props.app.convert.issues}
-              dragOver={props.app.drop.overConvert}
-              mainSelectionCount={props.app.selection.selectedPaths.length}
-              onClose={props.app.convert.closePanel}
-              onSetFormat={props.app.convert.setFormat}
-              onSetBitrateKbps={props.app.convert.setBitrateKbps}
-              onSetFlacEffort={props.app.convert.setFlacEffort}
-              onSetPreserveModtime={props.app.convert.setPreserveModtime}
-              onSetCopyOthers={props.app.convert.setCopyOthers}
-              onRemoveTarget={props.app.convert.removeTarget}
-              onClearTargets={props.app.convert.clearTargets}
-              onToggleSelected={props.app.convert.toggleSelected}
-              onAddSelected={() =>
-                void props.app.convert.addTargets(props.app.selection.selectedPaths)
-              }
-              onConvert={() => void props.app.convert.convert()}
-              onCancel={() => void props.app.convert.cancel()}
-            />
-          </DeferredPanel>
-        )}
+        {props.app.convert.open && <ConvertSidebar app={props.app} />}
       </div>
 
       {/* Freezes the whole app while a conversion runs (an explicit request): one
@@ -265,12 +236,22 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         onCancel={props.app.renumberTracks.cancel}
       />
 
+      <ConfirmDialog
+        open={props.app.analysis.md5Signing.count > 0}
+        title="Add MD5 signatures?"
+        message={`Re-encodes ${props.app.analysis.md5Signing.count} FLAC ${props.app.analysis.md5Signing.count === 1 ? "file" : "files"} losslessly at the original bit depth and sample rate. Each verified result replaces its original file with the tags preserved. Damaged files are skipped.`}
+        confirmLabel="Add Signatures"
+        onConfirm={() => void props.app.analysis.md5Signing.confirm()}
+        onCancel={props.app.analysis.md5Signing.cancel}
+      />
+
       <Show when={inspection.path()}>
         <DeferredPanel>
           <TrackInspector
             app={props.app}
             audio={inspection.audio()}
             path={inspection.path()!}
+            initialFinding={inspection.initialFinding()}
             choose={inspection.choose}
             close={() => inspection.choose(undefined)}
           />
@@ -286,6 +267,11 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
           />
         )}
       </Show>
+      <OneFileSpectrogram
+        oneFile={props.app.oneFile}
+        analyzingDisabled={props.app.appBusy()}
+        onAnalyze={(path) => void props.app.analysis.analyze([path])}
+      />
 
       {props.app.toastState.toast && (
         <div class={`toast ${props.app.toastState.toast.kind}`}>

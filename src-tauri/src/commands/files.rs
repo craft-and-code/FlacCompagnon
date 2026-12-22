@@ -40,6 +40,80 @@ pub fn reveal_in_folder(path: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Folders one "Show in Finder" may open at once. A selection spread over a
+/// whole library would otherwise fill the screen with windows.
+const MAX_REVEAL_FOLDERS: usize = 5;
+
+/// Reveal several files, selecting all of them in one file-browser window per
+/// folder (on macOS; elsewhere the first file of each folder).
+///
+/// Missing files are skipped so one moved track does not block the rest; it
+/// is an error only when none of them exist.
+#[tauri::command]
+pub fn reveal_files(paths: Vec<String>) -> Result<(), String> {
+    let targets = reveal_targets(&paths);
+    if targets.is_empty() {
+        return Err(if paths.len() == 1 {
+            "File not found.".to_string()
+        } else {
+            "None of these files were found.".to_string()
+        });
+    }
+    reveal_all(&targets)
+}
+
+/// The existing files to reveal, in order, limited to the first
+/// [`MAX_REVEAL_FOLDERS`] distinct folders.
+fn reveal_targets(paths: &[String]) -> Vec<PathBuf> {
+    let mut folders: Vec<PathBuf> = Vec::new();
+    let mut targets: Vec<PathBuf> = Vec::new();
+    for path in paths {
+        let Ok(path) = browser_path(path, "File") else {
+            continue;
+        };
+        if !path.is_file() || targets.contains(&path) {
+            continue;
+        }
+        let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        if !folders.contains(&folder) {
+            if folders.len() == MAX_REVEAL_FOLDERS {
+                continue;
+            }
+            folders.push(folder);
+        }
+        targets.push(path);
+    }
+    targets
+}
+
+#[cfg(target_os = "macos")]
+fn reveal_all(targets: &[PathBuf]) -> Result<(), String> {
+    use objc2_app_kit::NSWorkspace;
+    use objc2_foundation::{NSArray, NSString, NSURL};
+    // Finder's own API: one window per folder with every file selected,
+    // which `open -R` cannot do for more than one file.
+    let urls: Vec<_> = targets
+        .iter()
+        .map(|path| NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy())))
+        .collect();
+    NSWorkspace::sharedWorkspace()
+        .activateFileViewerSelectingURLs(&NSArray::from_retained_slice(&urls));
+    Ok(())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn reveal_all(targets: &[PathBuf]) -> Result<(), String> {
+    let mut seen: Vec<&Path> = Vec::new();
+    for path in targets {
+        let folder = path.parent().unwrap_or(path);
+        if !seen.contains(&folder) {
+            seen.push(folder);
+            reveal_in_folder(path.to_string_lossy().into_owned())?;
+        }
+    }
+    Ok(())
+}
+
 /// Open a folder in the OS file browser, showing *its* contents — unlike
 /// [`reveal_in_folder`], which selects a file within its *parent*.
 #[tauri::command]

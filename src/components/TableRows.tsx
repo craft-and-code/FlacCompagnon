@@ -1,4 +1,4 @@
-import { For, createMemo } from "solid-js";
+import { For, Show, createMemo } from "solid-js";
 import { RENAME_CLICK_GAP_MS } from "./useTrackInspection";
 import { ResultRow } from "./ResultRow";
 import type { ResultsTableProps } from "./ResultsTable";
@@ -12,7 +12,6 @@ type Props = Pick<
   | "tags"
   | "nowPlaying"
   | "selectedPaths"
-  | "sort"
   | "editingPath"
   | "renameBusy"
   | "trackActionsDisabled"
@@ -32,7 +31,18 @@ type Props = Pick<
   columns: ColumnDef[];
   totalColumns: number;
   drag: ReturnType<typeof useRowDrag>;
+  onRowContextMenu: (path: string, event: MouseEvent) => void;
 };
+
+function TableRowSpacer(props: { height: number; columns: number }) {
+  return (
+    <Show when={props.height > 0}>
+      <tr class="table-spacer" aria-hidden="true">
+        <td colSpan={props.columns} style={{ height: `${props.height}px` }} />
+      </tr>
+    </Show>
+  );
+}
 
 /** Path-keyed rows preserve an active editor when selection, tags or the viewport change. */
 export function TableRows(props: Props) {
@@ -65,11 +75,7 @@ export function TableRows(props: Props) {
         };
         return (
           <>
-            {gap() > 0 && (
-              <tr class="table-spacer" aria-hidden="true">
-                <td colSpan={props.totalColumns} style={{ height: `${gap()}px` }} />
-              </tr>
-            )}
+            <TableRowSpacer height={gap()} columns={props.totalColumns} />
             <ResultRow
               file={file()}
               rowIndex={props.pageOffset + index() + 2}
@@ -101,13 +107,12 @@ export function TableRows(props: Props) {
               onDelete={() => props.onDelete(path, selected().has(path))}
               onCancelRename={props.onCancelRename}
               onSubmitRename={(name) => props.onSubmitRename(path, name)}
-              onMouseDown={(event) => {
-                if (!props.sort) props.drag.onRowMouseDown(path, event);
-              }}
-              onInspect={() => {
+              onMouseDown={(event) => props.drag.onRowMouseDown(path, event)}
+              onInspect={(finding) => {
                 lastNameClick = null;
-                if (!props.trackActionsDisabled && !props.editingPath) props.onInspect(path);
+                if (!props.trackActionsDisabled && !props.editingPath) props.onInspect(path, finding);
               }}
+              onContextMenu={(event) => props.onRowContextMenu(path, event)}
               onRowClick={(event) => {
                 if (props.drag.consumeClickSuppression()) return;
                 const clickedName = (event.target as HTMLElement).closest(".fname") != null;
@@ -138,9 +143,7 @@ export function TableRows(props: Props) {
   return (
     <>
       {rows}
-      <tr class="table-spacer" aria-hidden="true">
-        <td colSpan={props.totalColumns} style={{ height: `${trailingGap()}px` }} />
-      </tr>
+      <TableRowSpacer height={trailingGap()} columns={props.totalColumns} />
     </>
   );
 }

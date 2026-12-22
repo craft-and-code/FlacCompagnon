@@ -26,7 +26,7 @@ A cutoff near Nyquist says only that the measured spectrum has bins above the co
 
 The **Est. source** column reads the cutoff against reference encodes and gives an upper bound: `~192 kbps` means the bandwidth is typical of about 192 kbps **or less**. It is computed only where the references apply: stereo MP3 and AAC streams at 44.1 or 48 kHz, and lossless files at those rates in which the transcoding search found a lossy lattice. The search does not reliably tell MP3 from AAC, so such a file is shown as `MP3/AAC` and its bound must hold for both families. Everything else says **Not tested** (Opus, Vorbis, other rates) or a dash (no lossy source found). A file with no lowpass says **full band**: LAME V0 and AAC at 256 kbps keep the whole band, so the bandwidth says nothing about their bitrate.
 
-A lossy file is marked **⚠** when it declares at least 1.2 times the bound, for example a 320 kbps MP3 whose bandwidth is typical of 192 kbps. Its verdict becomes **Doubtful**. The declared figure is the average of the audio packets, not the file size, so cover art and tags cannot cause the mark.
+A lossy file is marked **⚠** when it declares at least 1.2 times the bound, for example a 320 kbps MP3 whose bandwidth is typical of 192 kbps. Its analysis then also reports an unusually narrow bandwidth for the bitrate. The declared figure is the average of the audio packets, not the file size, so cover art and tags cannot cause the mark.
 
 The references were measured by FlacCompagnon itself on the synthetic corpus built by `tools/test-corpus/make.sh` (pink noise, tones and a sweep, 44.1 kHz stereo), not taken from another tool:
 
