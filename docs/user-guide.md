@@ -46,7 +46,7 @@ Drag a row by its handle (the dots at the start of the row) to change the order 
 
 > **On-screen cue:** use the small magnifier on a row to reveal the file in Finder or Explorer. The nearby play button starts that track.
 
-Right-click a row for **Inspect**, **Play**, **Show in Finder** (⇧⌘R), **Copy Paths** (⌥⌘C), **Rename…** and **Remove from List**. **Play** changes to **Stop** on the active track. When the row is part of a selection, Show in Finder and Copy Paths cover every selected file: Finder opens one window per folder with the files selected, up to five folders, and the paths are copied one per line in table order. Remove from List never deletes files.
+Right-click a row for **Inspect**, **Play**, **Show in Finder** / **Show in File Explorer** / **Show in Folder**, **Copy Paths**, **Rename…** and **Remove from List**. **Play** changes to **Stop** on the active track. Use Shift+Cmd+R and Option+Cmd+C on macOS, or Ctrl+Shift+R and Ctrl+Alt+C on Windows and Linux. When the row is part of a selection, these actions act on the selected files. The file browser opens up to five folders, and the paths are copied one per line in table order. Remove from List never deletes files.
 
 To rename a track, select its row, then click its name again. **Enter** applies the new name while keeping the extension; **Escape** cancels. Renaming never replaces an existing destination. Audio measurements, including album loudness in exports, stay associated with the renamed track. Wait for the rename to finish before adding more files.
 
@@ -96,7 +96,7 @@ FlacCompagnon re-encodes each unsigned native FLAC losslessly into a temporary f
 
 ### Check for updates
 
-Choose **Tools → Check for Updates…** to ask GitHub for the latest release. The window shows your version, the latest one and its release notes. **Download** saves the installer for your computer in the Downloads folder and checks it against the SHA-256 checksum GitHub publishes for it; a file with a wrong checksum is deleted. **Open Installer** then opens the disk image on macOS or starts the setup program on Windows; on Linux it shows the downloaded file. Quit FlacCompagnon before installing. Nothing is installed without your action. When no installer fits your computer (an Intel Mac, for example), **Release Page** opens the release in your browser.
+Choose **Tools → Check for Updates…** to ask GitHub for the latest release. The window shows your version, the latest one and its release notes. **Download** saves the installer for your computer in the Downloads folder and checks it against the SHA-256 checksum GitHub publishes for it; a file with a wrong checksum is deleted. You can close the window while the download finishes in the background. **Open Installer** then opens the disk image on macOS or starts the setup program on Windows; on Linux it shows the downloaded file. Quit FlacCompagnon before installing. Nothing is installed without your action. When no installer fits your computer (an Intel Mac, for example), **Release Page** opens the release in your browser.
 
 Tick **Check when FlacCompagnon starts** in the same window to check once per launch; the window then opens only when a newer version exists. The box is off until you tick it. The check sends GitHub an ordinary web request with the app's name and version, and nothing about your files.
 

@@ -127,6 +127,82 @@ test("a file chosen while another is opening replaces it, and the late result is
   one.dispose();
 });
 
+const spectrumBytes = (power) => new Float32Array(1025).fill(power).buffer;
+
+test("a late transform from an earlier file cannot replace the current file's Mix", async () => {
+  const { promise: oldSpectrum, resolve } = Promise.withResolvers();
+  let firstSession;
+  tauri.answer = (cmd, args) => {
+    if (cmd === "open_inspection") {
+      if (args.path === "/first.flac") firstSession = args.id;
+      return opened(false);
+    }
+    if (cmd === "inspection_spectrum") {
+      if (args.id === firstSession) return oldSpectrum;
+      return spectrumBytes(args.request.channel === "mix" ? 2 : 3);
+    }
+  };
+  const one = hook();
+  try {
+    const first = one.show("/first.flac");
+    await called("inspection_spectrum");
+    await one.show("/second.flac");
+    resolve(spectrumBytes(1));
+    await first;
+    await one.chooseChannel("left");
+    await one.chooseChannel("mix");
+    assert.equal(one.view().spectrum.powers[0], 2);
+  } finally {
+    one.dispose();
+  }
+});
+
+test("finishing the Mix preview does not paint it over a selected side channel", async () => {
+  const { promise: leftSpectrum, resolve } = Promise.withResolvers();
+  tauri.answer = (cmd) => {
+    if (cmd === "open_inspection") return opened(true);
+    if (cmd === "inspection_spectrum") return leftSpectrum;
+  };
+  const one = hook();
+  try {
+    const opening = one.show("/track.flac");
+    await tick();
+    const left = one.chooseChannel("left");
+    const send = tauri.channels.at(-1).send;
+    send({ sampleRate: 44100, frames: 88200, width: 1, height: 1 });
+    send(columns(0, 1));
+    send({ ready: true });
+    await opening;
+    assert.equal(one.view().channel, "left");
+    assert.equal(one.view().spectrum, undefined);
+    resolve(spectrumBytes(2));
+    await left;
+    assert.equal(one.view().spectrum.powers[0], 2);
+  } finally {
+    one.dispose();
+  }
+});
+
+test("a side channel that is no longer selected cannot display its error", async () => {
+  const { promise: leftSpectrum, reject } = Promise.withResolvers();
+  tauri.answer = (cmd, args) => {
+    if (cmd === "open_inspection") return opened(false);
+    if (cmd === "inspection_spectrum")
+      return args.request.channel === "left" ? leftSpectrum : spectrumBytes(1);
+  };
+  const one = hook();
+  try {
+    await one.show("/track.flac");
+    const left = one.chooseChannel("left");
+    await one.chooseChannel("mix");
+    reject(new Error("Channel failed"));
+    await left;
+    assert.equal(one.view().error, undefined);
+  } finally {
+    one.dispose();
+  }
+});
+
 const marks = await import(
   `data:text/javascript;base64,${Buffer.from(
     (

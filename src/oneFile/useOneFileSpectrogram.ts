@@ -31,77 +31,87 @@ const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 export function useOneFileSpectrogram() {
   const [view, setView] = createSignal<OneFileView>();
   const [stream, setStream] = createSignal<ReturnType<typeof previewStream>>();
-  let id: number | undefined;
-  // A newer file, or closing the window, makes every older await a no-op.
-  let generation = 0;
-  const spectra = new Map<Channel, Spectrum>();
-  const patch = (mine: number, change: Partial<OneFileView>) => {
-    if (mine === generation) setView((v) => v && { ...v, ...change });
+  type Session = { id: number; spectra: Map<Channel, Promise<Spectrum>> };
+  let active: Session | undefined;
+
+  const patch = (session: Session, change: Partial<OneFileView>, channel?: Channel) => {
+    if (session !== active) return;
+    setView((v) => (v && (channel == null || v.channel === channel) ? { ...v, ...change } : v));
   };
 
   function close() {
-    generation++;
-    if (id != null) void api.closeInspection(id).catch(() => {});
-    id = undefined;
-    spectra.clear();
+    const session = active;
+    active = undefined;
+    if (session) void api.closeInspection(session.id).catch(() => {});
     setView(undefined);
     setStream(undefined);
   }
   onCleanup(close);
 
-  async function transform(session: number, duration: number, channel: Channel) {
-    const cached = spectra.get(channel);
-    if (cached) return cached;
+  async function transform(session: Session, duration: number, channel: Channel) {
     const request = { start: 0, end: duration, fft: FAST_FFT, window: "Hann", channel } as const;
-    const spectrum = unpack(await api.inspectionSpectrum(session, request), FAST_FFT);
-    spectra.set(channel, spectrum);
-    return spectrum;
+    return unpack(await api.inspectionSpectrum(session.id, request), FAST_FFT);
+  }
+
+  async function display(session: Session, channel: Channel, load: () => Promise<Spectrum>) {
+    // Switching channels can reuse a transform that's still in flight.
+    let pending = session.spectra.get(channel);
+    if (!pending) {
+      pending = load();
+      session.spectra.set(channel, pending);
+    }
+    try {
+      patch(session, { spectrum: await pending, error: undefined }, channel);
+    } catch (e) {
+      if (session.spectra.get(channel) === pending) session.spectra.delete(channel);
+      patch(session, { error: String(e) }, channel);
+    }
   }
 
   async function show(path: string) {
-    const session = crypto.getRandomValues(new Uint32Array(1))[0];
+    const session: Session = {
+      id: crypto.getRandomValues(new Uint32Array(1))[0],
+      spectra: new Map(),
+    };
     const name = fileName(path);
     const stream = previewStream();
-    const mine = batch(() => {
+    batch(() => {
       close();
-      id = session;
+      active = session;
       setStream(stream);
       setView({ path, name, channel: "mix" });
-      return generation;
     });
     try {
       // Fast is forced here whatever the inspector's quality setting says.
-      const info = await api.openInspection(session, path, prefix(name), true, stream.channel);
-      if (mine !== generation) return;
+      const info = await api.openInspection(session.id, path, prefix(name), true, stream.channel);
+      if (session !== active) return;
       const { sampleRate, numberOfChannels: channels, duration } = info;
-      patch(mine, { sampleRate, channels, duration });
-      let spectrum: Spectrum;
-      if (info.fastPreview) {
-        stream.opened();
-        // A preview that stopped short is computed again in one piece.
-        spectrum = await stream.complete.catch(() => transform(session, duration, "mix"));
-      } else {
-        // Saved views beside the file stop Rust from streaming; draw the same view.
-        spectrum = await transform(session, duration, "mix");
-      }
-      spectra.set("mix", spectrum);
-      patch(mine, { spectrum });
+      const mix = () => transform(session, duration, "mix");
+      // A stopped stream falls back to one complete transform. Saved views
+      // beside the file prevent streaming and use the same transform directly.
+      if (info.fastPreview) stream.opened();
+      const drawing = display(session, "mix", () =>
+        info.fastPreview
+          ? stream.complete.catch((error) => {
+              if (session !== active) throw error;
+              return mix();
+            })
+          : mix(),
+      );
+      patch(session, { sampleRate, channels, duration });
+      await drawing;
     } catch (e) {
-      patch(mine, { error: String(e) });
+      patch(session, { error: String(e) });
     }
   }
 
   async function chooseChannel(channel: Channel) {
     const current = view();
-    if (!current || current.duration == null || id == null || channel === current.channel) return;
-    const mine = generation;
-    patch(mine, { channel, spectrum: spectra.get(channel), error: undefined });
-    try {
-      const spectrum = await transform(id, current.duration, channel);
-      if (view()?.channel === channel) patch(mine, { spectrum });
-    } catch (e) {
-      patch(mine, { error: String(e) });
-    }
+    const session = active;
+    if (!current || current.duration == null || !session || channel === current.channel) return;
+    const duration = current.duration;
+    patch(session, { channel, spectrum: undefined, error: undefined });
+    await display(session, channel, () => transform(session, duration, channel));
   }
 
   async function pick() {

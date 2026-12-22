@@ -1846,6 +1846,34 @@ test("the row menu stops the clicked active track and offers Play for other trac
   }
 });
 
+test("the row menu names the platform file browser and shows its keyboard shortcuts", async (t) => {
+  const dispose = await appFixture();
+  try {
+    await drop(["/fixture"]);
+    const row = root.querySelector("tr[data-path]");
+    const menuItems = () => [...root.querySelectorAll(".row-menu [role=menuitem]")];
+    const platforms = [
+      ["Macintosh", "Show in Finder⇧⌘R", "⌥⌘C"],
+      ["Windows", "Show in File ExplorerCtrl+Shift+R", "Ctrl+Alt+C"],
+      ["Linux", "Show in FolderCtrl+Shift+R", "Ctrl+Alt+C"],
+    ];
+    for (const [agent, reveal, copy] of platforms) {
+      const ua = t.mock.getter(window.navigator, "userAgent", () => agent);
+      try {
+        row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+        assert.ok(menuItems().some((item) => item.textContent === reveal), reveal);
+        assert.ok(menuItems().some((item) => item.textContent.endsWith(copy)), copy);
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      } finally {
+        ua.mock.restore();
+      }
+    }
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("right-clicking a different track protects the open tag draft", async () => {
   const dispose = await appFixture({ fileCount: 2 });
   try {

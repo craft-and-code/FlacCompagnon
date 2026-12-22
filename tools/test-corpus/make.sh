@@ -75,11 +75,16 @@ for kbps in 128 256; do
   flac -s -f -o "$out/transcoded/aac-ffmpeg$kbps.flac" "$work/aac-$kbps.wav"
   note "$out/transcoded/aac-ffmpeg$kbps.flac" "FFmpeg AAC $kbps kbps -> FLAC" "Transcoded (AAC)"
 done
-if ffmpeg -hide_banner -encoders 2>/dev/null | grep -q aac_at; then
-  ff -i "$work/cd.wav" -c:a aac_at -b:a 256k "$work/aacat.m4a"
-  ff -i "$work/aacat.m4a" -c:a pcm_s16le "$work/aacat.wav"
-  flac -s -f -o "$out/transcoded/aac-apple256.flac" "$work/aacat.wav"
-  note "$out/transcoded/aac-apple256.flac" "Apple AAC 256 kbps -> FLAC" "Transcoded (AAC)"
+if ffmpeg -hide_banner -encoders 2>/dev/null | grep ' aac_at ' >/dev/null; then
+  # FFmpeg can list AudioToolbox even when the OS won't start the encoder.
+  if ff -i "$work/cd.wav" -c:a aac_at -b:a 256k "$work/aacat.m4a" 2>/dev/null &&
+    ff -i "$work/aacat.m4a" -c:a pcm_s16le "$work/aacat.wav" &&
+    flac -s -f -o "$work/aacat.flac" "$work/aacat.wav"; then
+    mv -f "$work/aacat.flac" "$out/transcoded/aac-apple256.flac"
+    note "$out/transcoded/aac-apple256.flac" "Apple AAC 256 kbps -> FLAC" "Transcoded (AAC)"
+  else
+    printf '%s\n' 'Skipping optional Apple AAC sample: could not prepare it.' >&2
+  fi
 fi
 ff -i "$work/cd.wav" -c:a libopus -b:a 128k "$work/opus.opus"
 ff -i "$work/opus.opus" -ar 44100 -c:a pcm_s16le "$work/opus.wav"
