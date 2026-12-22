@@ -34,6 +34,7 @@ const APP_ACTIONS: &[&str] = &[
     "reset",
     "add_flac_md5",
     "check_for_updates",
+    "compare",
     "preferences",
     "help_overview",
     "help_results",
@@ -66,6 +67,8 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
         .build(handle)?;
     let tools_menu = SubmenuBuilder::new(handle, "Tools")
         .item(&preferences)
+        .separator()
+        .text("compare", "Compare Two Selected Files…")
         .separator()
         .text("add_flac_md5", "Add Missing MD5 Signatures…")
         .separator()

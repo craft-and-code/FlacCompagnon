@@ -6,7 +6,7 @@ FlacCompagnon brings library analysis, listening, tag editing and conversion tog
 
 The **Help** menu opens a window with five topics: getting started, how to review results, what every table column measures, the inspector and spectrogram settings, and the keyboard shortcuts. Each menu item opens its own topic; the list on the left switches between them.
 
-The **Tools** menu holds **Settings…** (⌘, on macOS, Ctrl+, elsewhere) and the two commands that change something outside the list: **Add Missing MD5 Signatures…** and **Check for Updates…** (see below).
+The **Tools** menu holds **Settings…** (⌘, on macOS, Ctrl+, elsewhere), **Compare Two Selected Files…** (see below) and the two commands that change something outside the list: **Add Missing MD5 Signatures…** and **Check for Updates…** (see below).
 
 Changes in **Settings** apply immediately and are remembered. **Analysis** chooses the checks for the next scan. Use **Authenticity and integrity only** for a quick first pass. The **Checks** column and the advanced analysis report identify skipped checks and checks that gave no result. To complete a report, select the extra checks and add the same files again. Unchanged files are analyzed with the combined selection and the app refreshes the existing rows.
 
@@ -93,6 +93,12 @@ You can select tracks and inspect their tags during the measurement. **Cancel al
 Some encoders leave the FLAC MD5 signature empty, so the **MD5** column says **No signature** and the file cannot be checked later. Choose **Tools → Add Missing MD5 Signatures…** to write one. Selecting tracks limits the command to them; with no selection it covers every listed FLAC without a signature. A confirmation names the number of files first.
 
 FlacCompagnon re-encodes each unsigned native FLAC losslessly into a temporary file. The result retains the original PCM, tags and artwork. After verifying the new signature, the app replaces the source and updates the **MD5** column. It skips damaged files and reports them in the batch summary. Cancellation or a failed verification preserves the source.
+
+### Compare two tracks
+
+Select exactly two visible tracks. Choose **Compare Two Selected Files…** from the **Tools** menu or right-click either selected track to find the same command. The window identifies the tracks as **A** and **B**, shows their measurements and displays B − A in the last column. A **same** verdict means the two analysis labels match. **Swap A and B** exchanges the tracks.
+
+Use **Compare audio** to check whether the decoded samples match. Both tracks need the same sample rate and channel count. When both multichannel files identify their speakers, the layouts must also match. If matching audio starts up to two seconds apart, the check can skip the extra leading silence and report the time shift. When samples differ, it shows the share of differing samples, the peak sample difference and any extra audio at the end. The check compares decoded samples independently of tags and file format.
 
 ### Check for updates
 

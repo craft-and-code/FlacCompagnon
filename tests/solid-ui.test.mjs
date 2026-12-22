@@ -355,6 +355,61 @@ async function drop(paths, x = 30) {
   await tick();
 }
 
+test("compare uses only selected tracks visible in table order", async () => {
+  const dispose = await appFixture();
+  try {
+    files = files.map((file, index) =>
+      index < 2 ? { ...file, detections: { ...file.detections, lossy: true } } : file,
+    );
+    await drop(["/fixture"]);
+    const rows = () => [...root.querySelectorAll("tr[data-path] .fname")];
+    click(rows()[0]);
+    click(rows()[2], { ctrlKey: true });
+    click(button("Filter lossy tracks"));
+
+    menu("compare");
+    assert.equal(root.querySelector(".compare-actions"), null);
+    click(root.querySelector(".compare-inner .cover-modal-close"));
+    click(rows()[1], { ctrlKey: true });
+    menu("compare");
+    assert.deepEqual(
+      [...root.querySelectorAll(".compare-file strong")].map((name) => name.textContent),
+      [files[0].file_name, files[1].file_name],
+    );
+  } finally {
+    dispose();
+  }
+});
+
+test("an audio comparison cannot reopen its closed dialog", async () => {
+  const dispose = await appFixture();
+  const invoke = native.invoke;
+  let finish;
+  native.invoke = (command, args) =>
+    command === "compare_audio"
+      ? new Promise((resolve) => {
+          finish = resolve;
+        })
+      : invoke.call(native, command, args);
+  try {
+    await drop(["/music"]);
+    const rows = root.querySelectorAll("tr[data-path] .fname");
+    click(rows[0]);
+    click(rows[1], { ctrlKey: true });
+    menu("compare");
+    click(button("Compare audio"));
+    assert.equal(typeof finish, "function");
+    click(root.querySelector(".compare-inner .cover-modal-close"));
+    assert.equal(root.querySelector(".compare-inner"), null);
+    finish({ identical: true, offset_frames: 0, compared: 1000, sample_rate: 44100 });
+    await tick();
+    assert.equal(root.querySelector(".compare-inner"), null);
+  } finally {
+    native.invoke = invoke;
+    dispose();
+  }
+});
+
 async function inspectionFixture(options) {
   const dispose = await appFixture(options);
   const canvas = dom.window.HTMLCanvasElement.prototype;
@@ -1818,6 +1873,52 @@ test("playing a row outside a multi-selection can advance through the table", as
     }
     await tick();
     assert.deepEqual(plays(), [files[1].path, files[2].path]);
+  } finally {
+    dispose();
+  }
+});
+
+test("the row menu offers Compare only for two visible selected tracks", async () => {
+  const dispose = await appFixture();
+  try {
+    files = files.map((file, index) =>
+      index < 2 ? { ...file, detections: { ...file.detections, lossy: true } } : file,
+    );
+    await drop(["/fixture"]);
+    const rows = [...root.querySelectorAll("tr[data-path]")];
+    const open = (row) =>
+      row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    const close = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    const compare = () => button("Compare Two Selected Files…");
+
+    open(rows[1]);
+    assert.ok(root.querySelector(".row-menu"));
+    assert.equal(compare(), undefined);
+    close();
+
+    click(rows[0], { ctrlKey: true });
+    open(rows[1]);
+    click(compare());
+    assert.equal(root.querySelector(".row-menu"), null);
+    assert.deepEqual(
+      [...root.querySelectorAll(".compare-file strong")].map((name) => name.textContent),
+      [files[0].file_name, files[1].file_name],
+    );
+    close();
+
+    open(rows[2]);
+    assert.equal(compare(), undefined);
+    close();
+
+    click(rows[0], { ctrlKey: true });
+    click(rows[1], { ctrlKey: true });
+    open(rows[0]);
+    assert.equal(compare(), undefined);
+    close();
+
+    click(button("Filter lossy tracks"));
+    open(root.querySelector("tr[data-path]"));
+    assert.ok(compare());
   } finally {
     dispose();
   }

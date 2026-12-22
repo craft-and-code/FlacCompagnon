@@ -80,6 +80,7 @@
 
 pub mod album_loudness;
 pub mod analysis;
+pub mod compare;
 pub mod decode;
 pub mod dsd;
 pub mod eac;

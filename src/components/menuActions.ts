@@ -12,6 +12,7 @@ export interface MenuActions {
   openFileSpectrogram: () => void;
   measureAlbumLoudness: () => void;
   addMissingMd5: () => void;
+  compareSelectedFiles: () => void;
   reset: () => void;
   setSpectrogramSize: (size: SpectrogramSize) => void;
   setSpectrogramColor: (color: SpectrogramColor) => void;
@@ -60,6 +61,9 @@ export function dispatchMenuAction(action: string, actions: MenuActions, enabled
       break;
     case "add_flac_md5":
       actions.addMissingMd5();
+      break;
+    case "compare":
+      actions.compareSelectedFiles();
       break;
     case "reset":
       actions.reset();

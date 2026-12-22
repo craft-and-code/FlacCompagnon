@@ -16,6 +16,7 @@ type Props = Pick<
   | "files"
   | "missing"
   | "nowPlaying"
+  | "onCompareSelectedFiles"
   | "onCopyPaths"
   | "onDelete"
   | "onInspect"
@@ -55,6 +56,7 @@ export function useResultsRowMenu(props: Props) {
     const playing = props.nowPlaying?.path === path;
     const platform = desktopPlatform();
     const onMac = platform === "macos";
+    const compare = props.onCompareSelectedFiles;
     return [
       { label: "Inspect", disabled: unavailable, run: () => props.onInspect(path) },
       {
@@ -62,6 +64,15 @@ export function useResultsRowMenu(props: Props) {
         disabled: unavailable && !playing,
         run: () => props.onTogglePlay(path),
       },
+      ...(compare
+        ? [
+            {
+              label: "Compare Two Selected Files…",
+              disabled: props.trackActionsDisabled,
+              run: compare,
+            },
+          ]
+        : []),
       {
         label: revealLabels[platform],
         shortcut: onMac ? "⇧⌘R" : "Ctrl+Shift+R",
