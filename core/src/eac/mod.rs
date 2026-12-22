@@ -1,7 +1,8 @@
-//! Read-only EAC evidence and explicit checks of current library audio.
+//! Read-only rip-log evidence (EAC and XLD) and explicit checks of current library audio.
 //! Historical extraction declarations never certify the present file or the log's author.
 mod parse;
 mod verify;
+mod xld;
 pub use parse::{parse, recognizes};
 use serde::{Deserialize, Serialize};
 pub use verify::{verify, Candidate, FileCheck};
@@ -67,7 +68,7 @@ impl TocTrack {
 /// One extraction session; concatenated sessions remain separate.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Session {
-    /// Original EAC version header.
+    /// Original ripper version header.
     pub version: String,
     /// Whether the parser recognized the session's track grammar.
     pub supported_language: bool,
@@ -75,7 +76,7 @@ pub struct Session {
     pub complete: bool,
     /// Explicit overall extraction result, independent of database claims.
     pub extraction: Status,
-    /// Whether zero-valued 16-bit samples were included in the EAC CRC.
+    /// Whether zero-valued 16-bit samples were included in the recorded PCM CRC.
     pub include_null_samples: Option<bool>,
     /// A whole-image/range extraction cannot be matched to track files.
     pub range: bool,
@@ -95,11 +96,24 @@ pub struct Session {
     /// Session-level faults and parser limitations.
     pub warnings: Vec<String>,
 }
+/// The program that wrote a log.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ripper {
+    /// Exact Audio Copy.
+    #[default]
+    Eac,
+    /// X Lossless Decoder.
+    Xld,
+}
 /// Bounded parsed evidence retaining the complete decoded original text.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Log {
     /// Schema/parser revision for invalidating derived results.
     pub version: u32,
+    /// Which ripper's grammar was read. Reports from before XLD support omit it.
+    #[serde(default)]
+    pub ripper: Ripper,
     /// Detected text representation.
     pub encoding: String,
     /// Original decoded text for manual inspection.
