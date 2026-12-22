@@ -251,7 +251,7 @@ pub fn verify(
                     || !s.complete
                 {
                     check.reason =
-                        Some("Incomplete log, image selection or unknown EAC CRC settings".into());
+                        Some("Incomplete log, image selection or unknown CRC settings".into());
                 } else {
                     match audio(&c.path, s.include_null_samples == Some(true), cancelled) {
                         Ok((actual, frames, flac_md5)) => {

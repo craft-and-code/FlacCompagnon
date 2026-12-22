@@ -5,12 +5,12 @@ import type { AnalysisStatus } from "../types";
 import { AnalysisActivity } from "./AnalysisActivity";
 import { AnalysisLog } from "./AnalysisLog";
 import {
-  estimate,
   fmtElapsed,
   fmtFileRate,
   fmtFinishAt,
   fmtRate,
   fmtRemaining,
+  type Estimate,
   type LogLine,
 } from "./analysisStatusFormat";
 import type { Problem } from "./useAnalysisMonitor";
@@ -18,6 +18,7 @@ import "./AnalysisDashboard.css";
 
 export interface AnalysisDashboardProps {
   status: AnalysisStatus;
+  estimate: Estimate;
   reviewCount: number;
   checks: ReadonlyMap<string, number>;
   problems: readonly Problem[];
@@ -32,7 +33,7 @@ export interface AnalysisDashboardProps {
 /// how long is left, what each worker is doing and what has been found so far.
 export function AnalysisDashboard(props: AnalysisDashboardProps) {
   const s = () => props.status;
-  const est = () => estimate(s());
+  const est = () => props.estimate;
   const scanning = () => s().phase === "scanning";
   return (
     <section class="analysis-dashboard" aria-live="polite" aria-busy="true">

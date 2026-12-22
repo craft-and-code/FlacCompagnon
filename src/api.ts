@@ -1,5 +1,6 @@
 // Thin typed wrappers around the Tauri backend commands.
 
+import { startDrag } from "@crabnebula/tauri-plugin-drag";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { analysisWasRun } from "./format";
@@ -41,6 +42,16 @@ import type {
   TagWriteSummary,
   UpdateInfo,
 } from "./types";
+
+export const setDockStatus = (progress: number | null, failed: boolean, badge: number | null) =>
+  invoke<void>("set_dock_status", { progress, failed, badge });
+
+// The plugin's sendNotification returns void, so use its command to handle
+// delivery errors without interrupting the Dock alerts.
+export const sendScanNotification = (body: string) =>
+  invoke<void>("plugin:notification|notify", {
+    options: { title: "FlacCompagnon: analysis finished", body },
+  });
 
 const listedTrack = (file: FileAnalysis) => ({
   path: file.path,
@@ -98,8 +109,8 @@ export interface Comparison {
 // Tools → Compare: decodes both files and compares them sample by sample.
 export const compareAudio = (a: string, b: string) => invoke<Comparison>("compare_audio", { a, b });
 export const checkForUpdates = () => invoke<UpdateInfo>("check_for_updates");
-export const downloadUpdate = (onProgress: (progress: DownloadProgress) => void) =>
-  invoke<string>("download_update", { onProgress: new Channel(onProgress) });
+export const downloadUpdate = (version: string, onProgress: (progress: DownloadProgress) => void) =>
+  invoke<string>("download_update", { version, onProgress: new Channel(onProgress) });
 export const openUpdateInstaller = (path: string) =>
   invoke<void>("open_update_installer", { path });
 export const openReleasePage = (page: string) => invoke<void>("open_release_page", { page });
@@ -132,7 +143,14 @@ export const loadReport = (path: string) => invoke<FolderReport>("load_report", 
 
 export const cancelTask = () => invoke<void>("cancel_task");
 
+export const startFileDrag = (paths: string[], icon: string) =>
+  startDrag({ item: paths, icon, mode: "copy" });
+
 export const revealInFolder = (path: string) => invoke("reveal_in_folder", { path });
+
+// Selects several files at once: one file-browser window per folder (at most
+// five folders). Missing files are skipped; it fails only if none exist.
+export const revealFiles = (paths: string[]) => invoke("reveal_files", { paths });
 
 // Opens a folder's own contents in the OS file browser — unlike
 // `revealInFolder`, which selects a file within its *parent*. Backs the

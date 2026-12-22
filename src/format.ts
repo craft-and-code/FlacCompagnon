@@ -24,7 +24,7 @@ export function formatSampleRate(rate: number): string {
 /// file and used by [`isAudioPath`]. Mirrors `SUPPORTED_EXTENSIONS` in
 /// `core/src/scan.rs` — the backend decides what it can actually decode, this
 /// copy only exists so a drop can be refused without a round trip.
-const AUDIO_EXTS = [
+export const AUDIO_EXTS = [
   "flac",
   "wav",
   "wave",
@@ -67,8 +67,12 @@ function extOf(path: string): string | null {
 /// image on an audio target); deciding what's really decodable is the
 /// backend's job, from the file's magic bytes rather than its name.
 export function isAudioPath(path: string): boolean {
-  const ext = extOf(path);
-  return ext == null || AUDIO_EXTS.includes(ext);
+  return extOf(path) == null || isAudioFilePath(path);
+}
+
+/// Whether the path has a supported audio extension, as required by the one-file viewer.
+export function isAudioFilePath(path: string): boolean {
+  return AUDIO_EXTS.includes(extOf(path) ?? "");
 }
 
 /// Whether a dropped path looks like an image, for the cover drop target.
@@ -526,4 +530,10 @@ export function matchesSearch(fields: readonly string[], query: string): boolean
     "u",
   );
   return fields.some((field) => pattern.test(fold(field)));
+}
+
+/** Label the same start/stop action in the results row and its context menu. */
+export function playbackActionLabel(playing: boolean, requestId: number | null): string {
+  if (!playing) return "Play";
+  return requestId == null ? "Cancel opening" : "Stop";
 }

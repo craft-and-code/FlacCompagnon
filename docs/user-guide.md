@@ -10,13 +10,15 @@ The **Tools** menu holds **Settings…** (⌘, on macOS, Ctrl+, elsewhere), **Co
 
 Changes in **Settings** apply immediately and are remembered. **Analysis** chooses the checks for the next scan. Use **Authenticity and integrity only** for a quick first pass. The **Checks** column and the advanced analysis report identify skipped checks and checks that gave no result. To complete a report, select the extra checks and add the same files again. Unchanged files are analyzed with the combined selection and the app refreshes the existing rows.
 
-**Spectrograms** controls the color palette, PNG size, inspector quality and when the preview loads. **Tags and updates** controls whether the tag panel opens in Edit or View and whether the app checks for updates at startup.
+**Spectrograms** controls the color palette, PNG size, inspector quality and when the preview loads. **General** controls whether the tag panel opens in Edit or View, what the Dock icon does when a scan finishes in the background, and whether the app checks for updates at startup.
+
+On macOS, a small bar inside the Dock icon follows the analysis window once progress is above 0%. When a scan finishes in the background, the icon bounces once and shows the number of newly imported files. The badge clears when you return to the window. Either alert can be turned off in **General**. **General** can also send a system notification with the number of files to review. Notification delivery depends on your system settings. A failed scan leaves a red bar until you come back. A cancelled scan or one that ends while the window is in front shows nothing.
 
 The **Help** menu opens a window with five topics: getting started, what each verdict means, what every table column measures, the inspector and spectrogram settings, and the keyboard shortcuts. Each menu item opens its own topic; the list on the left switches between them.
 
 ## Before you start
 
-You can drop one audio file or a whole folder. Subfolders are scanned, and files already in the list are not added twice. Generated spectrogram subfolders are skipped within the folder you choose.
+You can drop one audio file or a whole folder. Subfolders are scanned, and files already in the list are not added twice. Generated spectrogram subfolders are skipped within the folder you choose. If it contains no supported audio, the app says so.
 
 Analysis never changes your files. Writing to disk always requires a clear action: saving tags or artwork, renaming or renumbering a track, converting, generating spectrograms or saving a report.
 
@@ -32,13 +34,19 @@ While the files are analyzed, the window shows what is happening instead of a ba
 
 The **Add titles…** button also opens a folder picker. Use it when you prefer a file dialog to drag and drop.
 
+To look at one file's spectrogram without analyzing it, drop an audio file on **Preview one file** on the start screen or click the block to choose it. **Spectrograms → Open File Spectrogram…** also works when the table already has results. After you choose a file, its whole-track spectrogram appears in Fast mode while the file is decoded. No check runs, there is no verdict, and the file is not added to the list. Switch between the **Mix**, **L** and **R** channels and a **Linear** or **Log** frequency scale. A kHz scale runs down the right side, and dashed **Lines** at 16, 20 and 22 kHz mark where a lossy encoder usually cuts (MP3 or AAC around 128 kbps, MP3 around 256–320 kbps, and the full CD band); they are landmarks, not a verdict, and the **Lines** switch hides them. **Open another file…** replaces it; **Analyze this file** closes the window and analyzes the file with the checks chosen in Settings.
+
 Select **Cancel** to stop a scan, even while the app is listing files. Any tracks that finished analysis are kept. Add the same folder again to analyze remaining, new or modified tracks. FlacCompagnon reuses results when the file size and full modification timestamp match. An older report that stores only whole seconds stays readable and its tracks are analyzed again when added. To force a fresh analysis, remove the track’s row before adding it again. If a file changes while it is being scanned, its row reports the change. Add the file again after the edit has finished.
 
 Each row represents one track. Visible columns can show the format, sample rate, bit depth, a detection and level measurements. A result calls attention to a measured property; it does not replace listening. **Folder** and **Path** show where each track lives, which helps when the list gathers several folders; hover either one for the full folder. To move a column, hold its header for a moment and drag it left or right; right-click the header row to show or hide columns.
 
+Drag a row by its handle (the dots at the start of the row) to change the order of the list. Keep dragging past the edge of the window to hand the files to another app instead: drop them on a Finder window, a tag editor or any app that accepts files. File copying also works while a column sort is active. When the row is part of a selection, the whole selection goes. Switching away before releasing the row cancels the drag. The files are always copied, never moved, and files missing from disk are left out.
+
 **To review** shows tracks with findings or an analysis error. **Checks without results** shows tracks for which a check gave no result. With both filters enabled, the table shows tracks that match either filter. Hover **Checks** for details. **MD5** shows **✓ OK** when the FLAC signature matches. Enable the optional **Signal** column to open the inspector on reported clipping, clicks or dropouts.
 
 > **On-screen cue:** use the small magnifier on a row to reveal the file in Finder or Explorer. The nearby play button starts that track.
+
+Right-click a row for **Inspect**, **Play**, **Show in Finder** / **Show in File Explorer** / **Show in Folder**, **Copy Paths**, **Rename…** and **Remove from List**. **Play** changes to **Stop** on the active track. Use Shift+Cmd+R and Option+Cmd+C on macOS, or Ctrl+Shift+R and Ctrl+Alt+C on Windows and Linux. When the row is part of a selection, these actions act on the selected files. The file browser opens up to five folders, and the paths are copied one per line in table order. Remove from List never deletes files.
 
 To rename a track, select its row, then click its name again. **Enter** applies the new name while keeping the extension; **Escape** cancels. Renaming never replaces an existing destination. Audio measurements, including album loudness in exports, stay associated with the renamed track. Wait for the rename to finish before adding more files.
 
@@ -59,6 +67,8 @@ While a track opens, the inspector lists each step as it happens: reading and fi
 Both views show the file quality, alerts and key measurements. **Advanced** adds the graph and its tools. Expand **Full analysis results** to see measurements even if their columns are hidden. If an explicit quality tag is present, FlacCompagnon compares it with the file specifications and the available checks. A missing recording leaves its report readable. If the file checksum has changed, analyze the track again before comparing it with the graph.
 
 Choose **Spectrogram** or **Waveform**. Click a finding to see the relevant view. Some findings describe a whole track. Only timed events have a location. Drag on the graph to zoom, then drag the frame in **Overview** to pan. A click on the playback bar moves the native player without changing its play or pause state. The channel setting changes the graph. Playback follows the configured output.
+
+In **Advanced → Spectrogram**, **Lines** toggles the 16, 20 and 22 kHz reference lines that fall within the visible frequency range. The app remembers your choice. The guides are drawn only on the live graph.
 
 **Spectrograms › Inspector Quality** sets how new tracks are drawn. **Normal** (default) waits for the decoded track, then uses an overlapping 4096-point FFT. **Fast** computes the whole-track spectrogram in the same pass that opens the file, with one 2048-point FFT per step and no overlap: the preview fills in from the left with a percentage, and a long Hi-Res track is ready in about half the time. Zooming and other settings still compute their own view. Neither mode changes a finding or measurement. The choice applies from the next track opened and survives restarts.
 
@@ -88,7 +98,7 @@ FlacCompagnon re-encodes each unsigned native FLAC losslessly into a temporary f
 
 Select exactly two rows and choose **Tools → Compare Two Selected Files…** to put them side by side: format, duration, integrated loudness, dynamics, true peak, clipped samples, cutoff and verdict, with B − A. **Swap A and B** exchanges them. **Test bit identity** decodes both files and compares the audio sample by sample after lining up their starts (up to 2 seconds apart), ignoring tags, container and compression: two rips of the same CD read "Audio identical", otherwise the window gives the share of differing samples, the largest difference and any length difference. Different masterings can never be identical; when loudness differs by more than 1 LU or dynamics by 2 dB or more, the window says so first, so a difference is not read as damage.
 
-Choose **Tools → Check for Updates…** to ask GitHub for the latest release. The window shows your version, the latest one and its release notes. **Download** saves the installer for your computer in the Downloads folder and checks it against the SHA-256 checksum GitHub publishes for it; a file with a wrong checksum is deleted. **Open Installer** then opens the disk image on macOS or starts the setup program on Windows; on Linux it shows the downloaded file. Quit FlacCompagnon before installing. Nothing is installed without your action. When no installer fits your computer (an Intel Mac, for example), **Release Page** opens the release in your browser.
+Choose **Tools → Check for Updates…** to ask GitHub for the latest release. The window shows your version, the latest one and its release notes. **Download** saves the installer for your computer in the Downloads folder and checks it against the SHA-256 checksum GitHub publishes for it; a file with a wrong checksum is deleted. You can close the window while the download finishes in the background. If the latest release changed since the check, use **Try Again** to review the current version before downloading. **Open Installer** then opens the disk image on macOS or starts the setup program on Windows; on Linux it shows the downloaded file. Quit FlacCompagnon before installing. Nothing is installed without your action. When no installer fits your computer (an Intel Mac, for example), **Release Page** opens the release in your browser.
 
 Tick **Check when FlacCompagnon starts** in the same window to check once per launch; the window then opens only when a newer version exists. The box is off until you tick it. The check sends GitHub an ordinary web request with the app's name and version, and nothing about your files.
 
@@ -170,7 +180,7 @@ Use **Save…** to save a CSV and a JSON report. Report updates and exports run 
 
 Extended M3U waits for pending tag reads, keeps tag labels on one line and uses the filename when the title tag is empty or unavailable. If a file path contains a line break, FlacCompagnon reports it and preserves any existing playlist at the destination.
 
-For automated use, see [Using the CLI](cli.md). It provides the same analyses from a terminal and can write the same JSON format.
+For automated use, see [Using the CLI](cli.md). It provides the same analyses from a terminal and can write the same JSON format. Check the exit code as well as the report when scripting an export.
 
 Reports record the decoder provenance used for their measurements. Older reports remain readable. When their audio files are added again, FlacCompagnon refreshes measurements made with an older decoder on affected floating-point WavPack, multichannel ALAC and DSD sources. A completed album loudness measurement stays in the list for the current session. Saving a report preserves the album measurement in JSON and adds an `album_integrated_lufs` column to CSV. Aède can use matching JSON measurements for normalized playback in Phémios. Adding tracks retires the previous measurements for affected albums. Analyzing a track again also retires any measurement that still includes it after relocation. Use **Measure Album Loudness** to refresh them.
 

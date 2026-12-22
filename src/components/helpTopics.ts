@@ -21,11 +21,15 @@ export const HELP_TOPICS: HelpTopic[] = [
     entries: [
       {
         term: "Analyze",
-        text: "Drop a folder or audio files on the window, or click the empty area to pick a folder. The analysis screen shows progress, stages and findings as files finish; the table replaces it at the end.",
+        text: "Drop a folder or audio files on the window, or click the empty area to pick a folder. The analysis screen shows progress, stages and findings as files finish; the table replaces it at the end. Drop an audio file on Preview one file or click the block to choose it. Spectrograms → Open File Spectrogram… also works from the results table. The viewer shows one file’s Fast spectrogram without analyzing it or adding it to the list, with a kHz scale and optional guides at 16, 20 and 22 kHz.",
       },
       {
         term: "Read the results",
-        text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. Right-click the header to show or hide columns; hold a header and drag it to move it.",
+        text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. Right-click the header to show or hide columns; hold a header and drag it to move it. Drag a row by its handle to reorder the list in manual order. Drag past the window's edge to copy the files to Finder or another app, even with a column sort active.",
+      },
+      {
+        term: "Dock progress",
+        text: "On macOS, the bar inside the Dock icon follows the analysis window once progress advances. When a scan finishes in the background, the badge shows how many files were added. Settings › General controls these alerts.",
       },
       {
         term: "Inspect a track",
@@ -41,7 +45,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Tools",
-        text: "Settings… chooses the checks for the next analysis and groups the spectrogram, tag and update preferences. Compare Two Selected Files… puts two selected rows side by side and can test whether their decoded audio is bit-identical. Add Missing MD5 Signatures… re-encodes unsigned FLAC files losslessly and verifies the new signature before replacing each file. Check for Updates… asks GitHub for the latest release and can download its installer, checked against GitHub’s checksum.",
+        text: "Settings… chooses the checks for the next analysis and groups the spectrogram, tag and update preferences. Compare Two Selected Files… puts two selected rows side by side and can test whether their decoded audio is bit-identical. Add Missing MD5 Signatures… re-encodes unsigned FLAC files losslessly and verifies the new signature before replacing each file. Check for Updates… asks GitHub for the latest release and can download the installer for the version shown, checked against GitHub’s checksum.",
       },
       {
         term: "More",
@@ -61,6 +65,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { term: "Clear filters", text: "Turn off the filters in this menu and keep the search text." },
       { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file." },
       { term: "Signal", text: "Enable this optional column to open the inspector on a reported signal event." },
+      { term: "Right-click a row", text: "Inspect, play or stop the active track, show in the file browser, copy paths, rename or remove from the list. With several rows selected, The file browser and Copy Paths actions cover the selection." },
     ],
   },
   {
@@ -109,6 +114,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Choose Spectrogram or Waveform, click a finding to jump to it, drag to zoom and drag the Overview frame to pan. Markers and areas add notes; Save view stores a numbered PNG in spectrograms/ beside the audio.",
       },
       {
+        term: "Lines",
+        text: "In Advanced, toggle the 16, 20 and 22 kHz reference lines on the live spectrogram. The app remembers your choice. The lines are reading guides and stay out of saved PNGs.",
+      },
+      {
         term: "Full screen",
         text: "Full screen (F) shows the current spectrogram with only the data: black background, kHz and time axes, a dB scale and the file’s facts.",
       },
@@ -127,6 +136,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       { term: "Cmd/Ctrl + → / ←", text: "Next or previous track." },
       { term: "↑ / ↓", text: "Move the selection in the table." },
       { term: "Cmd/Ctrl + A", text: "Select every track shown." },
+      { term: "Shift + Cmd/Ctrl + R", text: "Show the selected files in Finder or Explorer (one window per folder, at most five)." },
+      { term: "Option/Alt + Cmd/Ctrl + C", text: "Copy the selected files’ paths, one per line." },
       { term: "Delete / Backspace", text: "Remove the selected rows from the list (never from disk)." },
       { term: "Enter / Escape", text: "Apply or cancel a rename in the File column." },
       { term: "F", text: "Spectrogram full screen in the inspector; F or Escape returns." },

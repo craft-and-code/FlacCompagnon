@@ -6,11 +6,13 @@ import { lazy, Show } from "solid-js";
 import * as api from "../api";
 import "../App.css";
 import { commonDir } from "../format";
+import { dragFilesOut } from "./dragOut";
 import { ConfirmDialog } from "./ConfirmDialog";
 import type { createAppState } from "./createAppState";
 import { ConvertSidebar, TagSidebar } from "./AppSidebars";
 import { DeferredPanel } from "./DeferredPanel";
 import { Dropzone } from "./Dropzone";
+import { OneFileSpectrogram } from "../oneFile/OneFileSpectrogram";
 import { Footer } from "./Footer";
 import { AnalysisProgress } from "./AnalysisProgress";
 import { DropGuard } from "./Progress";
@@ -79,10 +81,18 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
             </p>
           )}
           {!props.app.hasResults() && !props.app.analysis.busy && (
-            <Dropzone
-              dragOver={props.app.drop.overList}
-              onPick={() => void props.app.pickFolder()}
-            />
+            <div class="start-dropzones">
+              <Dropzone
+                kind="list"
+                dragOver={props.app.drop.overList}
+                onPick={() => void props.app.pickFolder()}
+              />
+              <Dropzone
+                kind="preview"
+                dragOver={props.app.drop.overPreview}
+                onPick={props.app.menuActions().openFileSpectrogram}
+              />
+            </div>
           )}
 
           {props.app.hasResults() &&
@@ -125,11 +135,18 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   onCancelRename={props.app.cancelRename}
                   onSubmitRename={props.app.submitRename}
                   onReorder={props.app.analysis.setDisplayOrder}
+                  onDragOut={(paths) =>
+                    dragFilesOut(paths).catch((e) =>
+                      props.app.toastState.showToast(String(e), "error"),
+                    )
+                  }
                   onReveal={(p) =>
                     api
                       .revealInFolder(p)
                       .catch((e) => props.app.toastState.showToast(String(e), "error"))
                   }
+                  onRevealPaths={props.app.revealPaths}
+                  onCopyPaths={props.app.copyPaths}
                   onTogglePlay={props.app.playback.togglePlay}
                   onDelete={props.app.deleteRow}
                 />
@@ -159,7 +176,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
 
           {props.app.analysis.busy && (
             <AnalysisProgress
-              analyzing={!props.app.analysis.keepResultsWhileBusy}
+              monitor={props.app.analysis.monitor}
               label={props.app.analysis.progressLabel}
               percent={props.app.analysis.progressPercent}
               measuringAlbum={props.app.analysis.measuringAlbum}
@@ -250,6 +267,11 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
           />
         )}
       </Show>
+      <OneFileSpectrogram
+        oneFile={props.app.oneFile}
+        analyzingDisabled={props.app.appBusy()}
+        onAnalyze={(path) => void props.app.analysis.analyze([path])}
+      />
 
       {props.app.toastState.toast && (
         <div class={`toast ${props.app.toastState.toast.kind}`}>

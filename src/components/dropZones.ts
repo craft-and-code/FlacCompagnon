@@ -25,6 +25,8 @@ export type DropZoneKind =
   /// analyzed, the table itself afterwards. The only place a drop imports
   /// audio for analysis.
   | "list"
+  /// The start screen's one-file spectrogram target.
+  | "preview"
   /// The conversion panel's own drop target. Imports for conversion without
   /// touching the results table.
   | "convert";
@@ -45,7 +47,9 @@ export function dropZoneAt(cssX: number, cssY: number): DropZoneKind | null {
   const el = document.elementFromPoint(cssX, cssY);
   const zone = el?.closest(`[${ATTR}]`);
   const kind = zone?.getAttribute(ATTR);
-  return kind === "cover" || kind === "list" || kind === "convert" ? kind : null;
+  return kind === "cover" || kind === "list" || kind === "preview" || kind === "convert"
+    ? kind
+    : null;
 }
 /// Whether a point in CSS pixels is inside the webview at all. Used to work
 /// out which unit an incoming drop position is in — see `useNativeDrop`.

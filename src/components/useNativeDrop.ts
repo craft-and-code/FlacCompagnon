@@ -7,7 +7,7 @@ import type { MutableRef } from "../handles";
 // here (and why row reordering uses raw mouse events — see useRowDrag).
 //
 // Where a drop landed is resolved by `dropZones.ts` — see that file for why
-// the three targets declare themselves instead of being measured from here.
+// the targets declare themselves instead of being measured from here.
 //
 // What's left in this file is the one thing that can't be delegated: deciding
 // what unit an incoming position is in. Tauri *types* them as physical pixels,
@@ -27,7 +27,7 @@ import type { MutableRef } from "../handles";
 // compared against the *page*, not against each other.
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import * as api from "../api";
-import { IMAGE_EXT_LIST, isAudioPath, isImagePath } from "../format";
+import { IMAGE_EXT_LIST, isAudioFilePath, isAudioPath, isImagePath } from "../format";
 import { dropZoneAt, isInsideViewport, type DropZoneKind } from "./dropZones";
 import type { TagPanelHandle } from "./TagPanel";
 import { useLatest } from "./useLatest";
@@ -50,6 +50,7 @@ export interface UseNativeDropArgs {
   /// part in hit-testing (see dropZones.ts).
   tagPanelRef: MutableRef<TagPanelHandle | null>;
   onAnalyze: (paths: string[]) => void;
+  onPreviewFile: (path: string) => void;
   onLoadReport: (path: string) => void;
   /// Files/folders dropped on the conversion panel's own drop target — kept
   /// entirely separate from `onAnalyze`, since importing a track there never
@@ -61,6 +62,8 @@ export interface NativeDropState {
   /// Files are hovering over the results list / empty-state dropzone, the
   /// only place a drop imports them for analysis.
   overList: boolean;
+  /// ...over the one-file spectrogram target.
+  overPreview: boolean;
   /// ...over the tag panel's cover box.
   overCover: boolean;
   /// ...over the conversion panel's drop target.
@@ -69,12 +72,8 @@ export interface NativeDropState {
   blocked: boolean;
 }
 export function useNativeDrop(props: UseNativeDropArgs): NativeDropState {
-  const [state, setState] = createSignal<NativeDropState>({
-    overList: false,
-    overCover: false,
-    overConvert: false,
-    blocked: false,
-  });
+  const idle = { hover: null, blocked: false };
+  const [state, setState] = createSignal<{ hover: DropZoneKind | null; blocked: boolean }>(idle);
   // Everything the handler needs, read live — so this subscribes exactly once
   // for the lifetime of the app (see useLatest for why that matters).
   const latest = useLatest(() => ({
@@ -82,6 +81,7 @@ export function useNativeDrop(props: UseNativeDropArgs): NativeDropState {
     converting: props.converting,
     tagPanelRef: props.tagPanelRef,
     onAnalyze: props.onAnalyze,
+    onPreviewFile: props.onPreviewFile,
     onLoadReport: props.onLoadReport,
     onImportForConvert: props.onImportForConvert,
     onToast: props.onToast,
@@ -97,6 +97,7 @@ export function useNativeDrop(props: UseNativeDropArgs): NativeDropState {
             converting,
             tagPanelRef,
             onAnalyze,
+            onPreviewFile,
             onLoadReport,
             onImportForConvert,
             onToast,
@@ -105,30 +106,28 @@ export function useNativeDrop(props: UseNativeDropArgs): NativeDropState {
             // Dropping is refused while either batch runs; say so rather than
             // silently ignoring it.
             setState({
-              overList: false,
-              overCover: false,
-              overConvert: false,
+              hover: null,
               blocked: p.type === "enter" || p.type === "over",
             });
             return;
           }
           if (p.type === "enter" || p.type === "over") {
             const { x, y } = toCssPoint(p.position);
-            const zone: DropZoneKind | null = dropZoneAt(x, y);
-            setState({
-              overList: zone === "list",
-              overCover: zone === "cover",
-              overConvert: zone === "convert",
-              blocked: false,
-            });
+            setState({ hover: dropZoneAt(x, y), blocked: false });
             return;
           }
           if (p.type === "drop") {
             const { x, y } = toCssPoint(p.position);
             const zone = dropZoneAt(x, y);
-            setState({ overList: false, overCover: false, overConvert: false, blocked: false });
+            setState(idle);
             const paths = p.paths;
             if (paths.length === 0) return;
+            if (zone === "preview") {
+              const [path] = paths;
+              if (paths.length === 1 && isAudioFilePath(path)) onPreviewFile(path);
+              else onToast("Drop one audio file on Preview one file.", "error");
+              return;
+            }
             void (async () => {
               // The cover box takes exactly one image and nothing else. Anything
               // else dropped there is an error rather than a fall-through to
@@ -184,7 +183,7 @@ export function useNativeDrop(props: UseNativeDropArgs): NativeDropState {
             })();
             return;
           }
-          setState({ overList: false, overCover: false, overConvert: false, blocked: false });
+          setState(idle);
         });
         onCleanup(() => {
           void unlisten.then((f) => f());
@@ -194,13 +193,16 @@ export function useNativeDrop(props: UseNativeDropArgs): NativeDropState {
   );
   return {
     get overList() {
-      return state().overList;
+      return state().hover === "list";
+    },
+    get overPreview() {
+      return state().hover === "preview";
     },
     get overCover() {
-      return state().overCover;
+      return state().hover === "cover";
     },
     get overConvert() {
-      return state().overConvert;
+      return state().hover === "convert";
     },
     get blocked() {
       return state().blocked;

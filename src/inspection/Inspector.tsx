@@ -12,6 +12,7 @@ import { Findings } from "./Findings";
 import { InspectorPlayback } from "./InspectorPlayback";
 import { SignalPlot } from "./SignalPlot";
 import { RawSpectrogram, useRawShortcut } from "./RawSpectrogram";
+import { useSpectrogramGuides } from "./spectrogramPrefs";
 import type { Driver } from "./driver";
 import "./Inspector.css";
 export type Capture = { plot: HTMLCanvasElement; average: HTMLCanvasElement; finding?: string };
@@ -139,6 +140,7 @@ export function Inspector(props: {
     }
   }
   const spec = () => options().graph === "spectrum";
+  const [showGuides, toggleGuides] = useSpectrogramGuides("inspector");
   const [raw, setRaw] = createSignal(false);
   const fullscreen = () => (spec() && signal.image() ? () => setRaw(true) : undefined);
   useRawShortcut(() => fullscreen()?.());
@@ -181,6 +183,8 @@ export function Inspector(props: {
           width={width()}
           names={channelNames}
           fullscreen={fullscreen()}
+          showGuides={showGuides()}
+          toggleGuides={toggleGuides}
         />
         <Show when={raw()}>
           <RawSpectrogram
@@ -205,6 +209,7 @@ export function Inspector(props: {
           cursor={player.cursor()}
           rate={rate}
           image={signal.image()}
+          showGuides={showGuides()}
           waves={signal.waves()}
           draft={draft()?.note}
           events={events()}

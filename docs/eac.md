@@ -1,6 +1,6 @@
-# EAC extraction evidence and current files
+# EAC and XLD extraction evidence and current files
 
-`flaccompagnon_core::eac` owns the only EAC parser and current-audio comparison. Hosts admit source paths; historical Windows filenames remain inert matching labels. `parse` recognizes bounded English/French track blocks in UTF-8, BOM-marked UTF-16 and Windows-1252, retaining original text and separate concatenated sessions. Unknown grammar, missing end markers/CRC, duplicate track blocks, explicit read/sync/suspicious positions, aborted extraction and contradictory test/copy passes cannot become an unqualified success. Track-quality percentages are not audio-quality scores.
+`flaccompagnon_core::eac` owns the EAC and XLD parsers and current-audio comparison. Hosts admit source paths; historical Windows filenames remain inert matching labels. `parse` recognizes bounded English/French track blocks in UTF-8, BOM-marked UTF-16 and Windows-1252, retaining original text and separate concatenated sessions. Unknown grammar, missing end markers/CRC, duplicate track blocks, explicit read/sync/suspicious positions, aborted extraction and contradictory test/copy passes cannot become an unqualified success. Track-quality percentages are not audio-quality scores.
 
 The parser retains exact original TOC sector intervals, including tracks not extracted in a session. Contradictory duplicate boundaries invalidate the retained TOC; older serialized sessions without it remain readable. This geometry must not be reconstructed from rounded track durations.
 
@@ -12,6 +12,10 @@ Whole-file MD5, CRC32 and SHA-256 share one cancellable read. SHA-256 reuses the
 
 Cancellation, source replacement and edits reject publication. Tests use explicitly fictional English/French legacy/Unicode logs and independently computed zlib CRC vectors plus standard MD5/SHA-256 vectors. These fixtures do not establish universal EAC version/language support, log-signature validation or physical-disc/database verification.
 
-Discovery can probe the first 4 KiB with `recognizes` before reading a complete log. Recognized malformed journals remain explicit host errors, while large unrelated application logs are ignored. Matching duplicate basenames may use the original immediate disc-folder label as a disambiguator; uncertain matches remain unavailable. Range extractions retain their whole-file fingerprints without claiming per-track PCM coverage.
+## XLD logs
 
-Verification: the complete source-only gate passes, including 387 core unit tests (nine EAC cases), CLI/services/integration suites, 194 frontend/tooling cases, strict types, Clippy and Rustdoc. Tests use fictional logs and independently encoded WAV/FLAC data; no App is rebuilt.
+`parse` also reads X Lossless Decoder logs into the same `Log`, marked `ripper: "xld"` (older reports default to `"eac"`). XLD's plain "CRC32 hash" includes zero samples, so `verify` uses that variant. "CRC32 hash (test run)" records the test pass, and the lines beginning with "->" record the historical AccurateRip results. A consistent TOC supplies exact sector lengths. A filename under "All Tracks" identifies a whole image and disables automatic per-track PCM comparison.
+
+A track counts as copied when it has a CRC32 hash. A complete session requires the "End of status report" footer, which closes the extraction data. Non-zero read errors, skipped or damaged sectors, inconsistent error sectors, dropped or duplicated bytes, and file-write errors mark the extraction as failed. Retries and jitter reported as corrected remain informational. The parser reports an XLD signature block as present and unvalidated. Regression tests use independently generated PCM, and parsing was checked against [original XLD logs in the Logchecker corpus](https://github.com/OPSnet/Logchecker/tree/master/tests/logs/xld/originals). whipper and CUERipper are outside the current parser's scope.
+
+Discovery can probe the first 4 KiB with `recognizes` before reading a complete log. Recognized malformed journals remain explicit host errors, while large unrelated application logs are ignored. Matching duplicate basenames may use the original immediate disc-folder label as a disambiguator; uncertain matches remain unavailable. Range extractions retain their whole-file fingerprints without claiming per-track PCM coverage.

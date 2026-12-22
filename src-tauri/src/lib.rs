@@ -56,6 +56,8 @@ pub fn run() {
         .manage(credentials::CredentialStore::default())
         .manage(std::sync::Arc::new(waveform_cache::WaveformCache::default()))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_drag::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             // Playback owns a dedicated audio thread for the app's lifetime;
             // it has to be started before any `play_track` can arrive.
@@ -70,6 +72,7 @@ pub fn run() {
             commands::album_loudness::measure_album_loudness,
             commands::compare::compare_audio,
             commands::batch::cancel_task,
+            commands::dock::set_dock_status,
             commands::convert::convert_files,
             commands::convert::list_convert_sources,
             commands::spectrograms::generate_spectrograms,
@@ -88,6 +91,7 @@ pub fn run() {
             commands::files::missing_paths,
             commands::files::relocate_paths,
             commands::files::reveal_in_folder,
+            commands::files::reveal_files,
             commands::files::open_folder,
             commands::signature::add_flac_md5,
             commands::rename::rename_file,

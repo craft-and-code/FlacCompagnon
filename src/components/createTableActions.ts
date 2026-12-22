@@ -1,4 +1,6 @@
 import { batch, type Accessor } from "solid-js";
+import * as api from "../api";
+import { copyText } from "../clipboard";
 import type { MutableRef } from "../handles";
 import type { useAnalysis } from "./useAnalysis";
 import { useGlobalShortcut } from "./useGlobalShortcut";
@@ -10,6 +12,7 @@ interface ShortcutOptions {
   playback: ReturnType<typeof usePlayback>;
   selection: ReturnType<typeof useSelection>;
   displayedPaths: Accessor<string[]>;
+  filesInTableOrder: Accessor<readonly { path: string }[]>;
   busy: Accessor<boolean>;
   canSelect: Accessor<boolean>;
   resultsTableRef: MutableRef<TableScrollHandle | null>;
@@ -18,6 +21,7 @@ interface ShortcutOptions {
   guardedDeselectAll: () => void;
   guardTagDraft: (run: () => void, discards?: boolean) => void;
   resetSearch: () => void;
+  notify: (message: string, kind: "error" | "info") => void;
 }
 /** TableActions retains the existing native interaction contract. */
 export function createTableActions({
@@ -25,6 +29,7 @@ export function createTableActions({
   playback,
   selection,
   displayedPaths,
+  filesInTableOrder,
   busy,
   canSelect,
   resultsTableRef,
@@ -33,6 +38,7 @@ export function createTableActions({
   guardedDeselectAll,
   guardTagDraft,
   resetSearch,
+  notify,
 }: ShortcutOptions) {
   const removeTracks = (paths: string[], clearSelection: boolean) => {
     if (busy() || paths.length === 0) return;
@@ -129,5 +135,40 @@ export function createTableActions({
     },
     () => ({ enabled: canSelect() }),
   );
-  return { deleteRow, reset };
+  // File actions for one or several rows: the row menu and the shortcuts
+  // below. Paths stay in display order, so pasted paths read like the table.
+  const inTableOrder = (paths: string[]) => {
+    const selected = new Set(paths);
+    return filesInTableOrder()
+      .filter(({ path }) => selected.has(path))
+      .map(({ path }) => path);
+  };
+  const revealPaths = (paths: string[]) => {
+    if (paths.length === 0) return;
+    api.revealFiles(inTableOrder(paths)).catch((error) => notify(String(error), "error"));
+  };
+  const copyPaths = async (paths: string[]) => {
+    if (paths.length === 0) return;
+    if (await copyText(inTableOrder(paths).join("\n"))) {
+      notify(paths.length === 1 ? "Path copied." : `${paths.length} paths copied.`, "info");
+    } else {
+      notify("Could not copy paths.", "error");
+    }
+  };
+  // ⇧⌘R as in Music, ⌥⌘C as in Finder. `code`, not `key`: Option turns C
+  // into "ç" on macOS.
+  useGlobalShortcut(
+    () => (ev) => {
+      if (!(ev.metaKey || ev.ctrlKey) || selection.selectedPaths.length === 0) return;
+      if (ev.shiftKey && !ev.altKey && ev.code === "KeyR") {
+        ev.preventDefault();
+        revealPaths(selection.selectedPaths);
+      } else if (ev.altKey && !ev.shiftKey && ev.code === "KeyC") {
+        ev.preventDefault();
+        copyPaths(selection.selectedPaths);
+      }
+    },
+    () => ({ enabled: canSelect() }),
+  );
+  return { deleteRow, reset, revealPaths, copyPaths };
 }

@@ -12,6 +12,15 @@ import type { useTagPanelMode } from "../components/useTagPanelMode";
 import type { useUpdateCheck } from "../components/useUpdateCheck";
 import { ALL_CHECKS, type useAnalysisChecks } from "./analysisChecks";
 import { CHECK_GROUPS } from "./checkCatalog";
+import {
+  badgeWhenDone,
+  bounceWhenDone,
+  chooseNotifyWhenDone,
+  notifyWhenDone,
+  requestingNotificationPermission,
+  setBadgeWhenDone,
+  setBounceWhenDone,
+} from "./scanAlerts";
 
 const INTEGRITY_PRESET = ["authenticity", "spectrum", "bit-depth", "flac-md5"];
 
@@ -174,6 +183,28 @@ export function GeneralSection(props: {
             if (!props.tagModeLocked()) props.tags.choose(mode);
           }}
         />
+      </section>
+      <section class="preferences-card">
+        <h4>When a scan finishes in the background</h4>
+        <CheckboxRow
+          checked={bounceWhenDone()}
+          onChange={(ev) => setBounceWhenDone(ev.currentTarget.checked)}
+        >
+          Bounce the Dock icon once
+        </CheckboxRow>
+        <CheckboxRow
+          checked={badgeWhenDone()}
+          onChange={(ev) => setBadgeWhenDone(ev.currentTarget.checked)}
+        >
+          Show the number of newly imported files on the Dock icon
+        </CheckboxRow>
+        <CheckboxRow
+          checked={requestingNotificationPermission() || notifyWhenDone()}
+          disabled={requestingNotificationPermission()}
+          onChange={(ev) => void chooseNotifyWhenDone(ev.currentTarget.checked)}
+        >
+          Send a system notification
+        </CheckboxRow>
       </section>
       <section class="preferences-card">
         <h4>Updates</h4>

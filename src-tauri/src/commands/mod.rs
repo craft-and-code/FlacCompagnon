@@ -35,6 +35,7 @@ pub mod batch;
 pub mod compare;
 pub mod convert;
 pub mod credentials;
+pub mod dock;
 pub mod files;
 pub mod inspection;
 pub mod lookup;

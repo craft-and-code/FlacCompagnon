@@ -12,7 +12,6 @@ type Props = Pick<
   | "tags"
   | "nowPlaying"
   | "selectedPaths"
-  | "sort"
   | "editingPath"
   | "renameBusy"
   | "trackActionsDisabled"
@@ -32,6 +31,7 @@ type Props = Pick<
   columns: ColumnDef[];
   totalColumns: number;
   drag: ReturnType<typeof useRowDrag>;
+  onRowContextMenu: (path: string, event: MouseEvent) => void;
 };
 
 function TableRowSpacer(props: { height: number; columns: number }) {
@@ -107,13 +107,12 @@ export function TableRows(props: Props) {
               onDelete={() => props.onDelete(path, selected().has(path))}
               onCancelRename={props.onCancelRename}
               onSubmitRename={(name) => props.onSubmitRename(path, name)}
-              onMouseDown={(event) => {
-                if (!props.sort) props.drag.onRowMouseDown(path, event);
-              }}
+              onMouseDown={(event) => props.drag.onRowMouseDown(path, event)}
               onInspect={(finding) => {
                 lastNameClick = null;
                 if (!props.trackActionsDisabled && !props.editingPath) props.onInspect(path, finding);
               }}
+              onContextMenu={(event) => props.onRowContextMenu(path, event)}
               onRowClick={(event) => {
                 if (props.drag.consumeClickSuppression()) return;
                 const clickedName = (event.target as HTMLElement).closest(".fname") != null;

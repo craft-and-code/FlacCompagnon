@@ -22,6 +22,8 @@ tauri-build = { version = "2", features = [] }
 aede-autoeq = { workspace = true, features = ["network"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tauri-plugin-drag = "~2.1"
+tauri-plugin-notification = "~2.4"
 # OS media keys/Now Playing; zbus avoids an extra Linux libdbus build requirement.
 souvlaki = { version = "=0.8.3", default-features = false, features = ["use_zbus"] }
 serde = { version = "1", features = ["derive"] }
@@ -46,11 +48,14 @@ semver = "1"
 sha2 = "0.10"
 keyring = { version = "4.2", default-features = false, features = ["v1"] }
 
-[dev-dependencies]
-# Scratch folders for the target-expansion tests in commands/batch.rs, which
-# need real files on disk (`gather_targets` asks the filesystem what exists).
-# Same version core already uses, so this adds no new crate to the lockfile.
+# Stage downloads atomically using the same crate as the core and service writers.
 tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["block2", "NSApplication", "NSBezierPath", "NSColor", "NSDockTile", "NSImage", "NSImageView", "NSView", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSArray", "NSGeometry", "NSString", "NSURL"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 aede-audio = { workspace = true, features = ["dop-alsa"] }

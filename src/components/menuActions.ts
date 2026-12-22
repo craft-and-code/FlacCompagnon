@@ -9,6 +9,7 @@ export interface MenuActions {
   exportCsv: () => void;
   exportJson: () => void;
   openReport: () => void;
+  openFileSpectrogram: () => void;
   measureAlbumLoudness: () => void;
   addMissingMd5: () => void;
   reset: () => void;
@@ -50,6 +51,9 @@ export function dispatchMenuAction(action: string, actions: MenuActions, enabled
       break;
     case "open_report":
       actions.openReport();
+      break;
+    case "open_file_spectrogram":
+      actions.openFileSpectrogram();
       break;
     case "measure_album_loudness":
       actions.measureAlbumLoudness();

@@ -6,7 +6,7 @@ import { FilenameCell } from "./FilenameCell";
 // renders the same placeholder as "no cover at all" — so the row appears
 // immediately and fills in later without needing a distinct loading state.
 import { GripVertical, Music, Play, Search, Square, Trash2 } from "lucide-solid";
-import { coverDataUrl } from "../format";
+import { coverDataUrl, playbackActionLabel } from "../format";
 import type { Finding } from "../inspection/evidence";
 import type { CoverArt, FileAnalysis, TagSet } from "../types";
 import { IconButton } from "./IconButton";
@@ -55,7 +55,7 @@ export interface ResultRowProps {
   /// whatever was typed.
   onCancelRename: () => void;
   onSubmitRename: (newStem: string) => void;
-  /// Starts a manual reorder — wired only to the drag-handle cell (the dots
+  /// Starts a row drag — wired only to the drag-handle cell (the dots
   /// before the reveal button), not the row as a whole. Hovering *anywhere*
   /// on the row used to show a grab cursor, but a handful of cells
   /// (`.has-tip`, for the filename's full-path tooltip and several detection
@@ -67,6 +67,7 @@ export interface ResultRowProps {
   onMouseDown: (ev: MouseEvent) => void;
   onInspect: (finding?: Finding) => void;
   onRowClick: (ev: MouseEvent) => void;
+  onContextMenu: (ev: MouseEvent) => void;
 }
 /// Row buttons must not also start a drag or change the selection, so they
 /// swallow both events before they reach the row.
@@ -120,9 +121,7 @@ export function ResultRow(props: ResultRowProps) {
       <button
         class={props.playing ? "play-btn playing" : "play-btn"}
         disabled={props.trackActionsDisabled}
-        title={
-          props.playing ? (props.playingRequestId == null ? "Cancel opening" : "Stop") : "Play"
-        }
+        title={playbackActionLabel(props.playing, props.playingRequestId)}
         onMouseDown={stop}
         onClick={(ev) => {
           stop(ev);
@@ -186,6 +185,7 @@ export function ResultRow(props: ResultRowProps) {
       aria-rowindex={props.rowIndex}
       class={rowClass(props.selected, props.dragging, props.dropEdge)}
       onClick={props.onRowClick}
+      onContextMenu={props.onContextMenu}
       onDblClick={(event) => {
         if (event.button || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
           return;

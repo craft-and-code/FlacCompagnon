@@ -21,9 +21,11 @@
     "build:cli": "node scripts/audio-source.mjs --locked && cargo build --release --locked -p flaccompagnon-cli"
   },
   "dependencies": {
+    "@crabnebula/tauri-plugin-drag": "~2.1",
     "@phemios/ui": "file:vendor/phemios-ui",
     "@tauri-apps/api": "~2.12.1",
     "@tauri-apps/plugin-dialog": "^2",
+    "@tauri-apps/plugin-notification": "~2.4",
     "lucide-solid": "1.61.0",
     "solid-js": "1.9.17"
   },
@@ -38,5 +40,8 @@
     "typescript": "^5.6.0",
     "vite": "^6.4.6",
     "vite-plugin-solid": "2.11.14"
+  },
+  "overrides": {
+    "parse5": "8.1.1"
   }
 }

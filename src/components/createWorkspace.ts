@@ -9,6 +9,7 @@ import { english, missingChecks, trackWarnings } from "../inspection/coverage";
 import type { LossyFilter } from "../types";
 import { nextSort, sortFiles, type SortColumn, type SortState } from "./tableSort";
 import { useAnalysis } from "./useAnalysis";
+import { useDockStatus } from "./dockStatus";
 import { useMissingFiles } from "./useMissingFiles";
 import { useSelection } from "./useSelection";
 import { useTagCache } from "./useTagCache";
@@ -47,6 +48,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     },
     onFilesChanged,
     onFilesRefreshed: cache.invalidate,
+    onScanFinished: (outcome, imported) => dock.finished(outcome, imported),
   });
   const orderedPaths = createMemo(() => analysis.orderedFiles.map((f) => f.path));
   const albumLevels = createMemo(() => albumLoudnessByPath(analysis.report?.files ?? []));
@@ -84,6 +86,11 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
       if (missingChecks(f, english).length) paths.incomplete.add(f.path);
     }
     return paths;
+  });
+  const dock = useDockStatus({
+    busy: () => analysis.busy,
+    percent: () => analysis.progressPercent,
+    review: () => filterPaths().review.size,
   });
   const pathsForFilter = (key: ResultFilter) =>
     key === "missing" ? presence.missing : filterPaths()[key];

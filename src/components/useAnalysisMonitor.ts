@@ -1,9 +1,9 @@
 import { listen } from "@tauri-apps/api/event";
-import { batch, createEffect, createSignal, on, onCleanup, type Accessor } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, on, onCleanup, type Accessor } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import type { AnalysisFileDone, AnalysisStatus } from "../types";
 import { english, missingChecks, trackWarnings } from "../inspection/coverage";
-import { fileLine, scanLines, type LogLine } from "./analysisStatusFormat";
+import { estimate, fileLine, scanLines, type LogLine } from "./analysisStatusFormat";
 
 /// Most recent lines kept in the live log; older ones scroll away.
 export const LOG_LIMIT = 500;
@@ -21,6 +21,10 @@ export interface Problem {
 export function useAnalysisMonitor(running: Accessor<boolean>) {
   const [snapshot, setSnapshot] = createStore<{ value: AnalysisStatus | null }>({ value: null });
   const status = () => snapshot.value;
+  const dashboard = createMemo(() => {
+    const current = status();
+    return current && { status: current, estimate: estimate(current) };
+  });
   const [checks, setChecks] = createSignal<Map<string, number>>(new Map());
   const [reviewCount, setReviewCount] = createSignal(0);
   const [problems, setProblems] = createSignal<Problem[]>([]);
@@ -34,7 +38,6 @@ export function useAnalysisMonitor(running: Accessor<boolean>) {
 
   createEffect(
     on(running, (active) => {
-      if (!active) return;
       batch(() => {
         setSnapshot("value", null);
         setChecks(new Map());
@@ -43,6 +46,7 @@ export function useAnalysisMonitor(running: Accessor<boolean>) {
         setAudioSeconds(0);
         setLog([]);
       });
+      if (!active) return;
       const s = listen<AnalysisStatus>("analyze://status", (e) => {
         const prev = status();
         batch(() => {
@@ -85,5 +89,5 @@ export function useAnalysisMonitor(running: Accessor<boolean>) {
     }),
   );
 
-  return { status, checks, reviewCount, problems, audioSeconds, log };
+  return { dashboard, checks, reviewCount, problems, audioSeconds, log };
 }

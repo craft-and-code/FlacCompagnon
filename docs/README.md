@@ -59,4 +59,4 @@ The [0.9.6 measurement audit](release-0.9.6-analysis-audit.md) records the stand
 
 - [SolidJS interface and shared Phémios UI](shared-ui.md) — component ownership, source synchronization, appearance and verification boundaries.
 
-- [EAC extraction evidence and current-file checks](eac.md)
+- [EAC and XLD extraction evidence and current-file checks](eac.md)
