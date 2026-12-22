@@ -45,7 +45,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Tools",
-        text: "Settings… chooses the checks for the next analysis and groups the spectrogram, tag and update preferences. Add Missing MD5 Signatures… re-encodes unsigned FLAC files losslessly and verifies the new signature before replacing each file. Check for Updates… asks GitHub for the latest release and can download its installer, checked against GitHub’s checksum.",
+        text: "Settings… chooses the checks for the next analysis and groups the spectrogram, tag and update preferences. Add Missing MD5 Signatures… re-encodes unsigned FLAC files losslessly and verifies the new signature before replacing each file. Check for Updates… asks GitHub for the latest release and can download the installer for the version shown, checked against GitHub’s checksum.",
       },
       {
         term: "More",
@@ -65,7 +65,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { term: "Clear filters", text: "Turn off the filters in this menu and keep the search text." },
       { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file." },
       { term: "Signal", text: "Enable this optional column to open the inspector on a reported signal event." },
-      { term: "Right-click a row", text: "Inspect, play or stop the active track, show in Finder, copy paths, rename or remove from the list. With several rows selected, Show in Finder and Copy Paths cover all of them." },
+      { term: "Right-click a row", text: "Inspect, play or stop the active track, show in the file browser, copy paths, rename or remove from the list. With several rows selected, The file browser and Copy Paths actions cover the selection." },
     ],
   },
   {

@@ -7,7 +7,7 @@ tools/test-corpus/make.sh            # writes test-corpus/ (ignored by git)
 tools/test-corpus/make.sh /tmp/corp  # or any folder
 ```
 
-It needs `ffmpeg` (with libmp3lame, libopus and WavPack), `lame`, `flac` and `python3`; on macOS it also uses Apple's AAC encoder when FFmpeg offers `aac_at`. `CORPUS_SECONDS` sets the length (default 12 s); a full run takes a few seconds and about 40 MB.
+It needs `ffmpeg` (with libmp3lame, libopus and WavPack), `lame`, `flac` and `python3`; on macOS it also uses Apple's AAC encoder when FFmpeg can run `aac_at`. `CORPUS_SECONDS` sets the length (default 12 s); a full run takes a few seconds and about 40 MB.
 
 The audio is synthetic (pink noise, two tones and a sweep from FFmpeg's `lavfi`), so the files contain no recording and can be shared. `MANIFEST.tsv` lists each file's history and the expected result; it is the ground truth, not whatever the app currently reports. Encoder versions change cutoffs and lattice scores, so record them when a measurement from this corpus is quoted.
 

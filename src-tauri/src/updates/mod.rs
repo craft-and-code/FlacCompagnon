@@ -10,10 +10,11 @@
 
 mod release;
 
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
+use tempfile::NamedTempFile;
 
 use crate::lookup::http::{parse_json_response, user_agent};
 pub use release::{ReleaseAsset, UpdateInfo};
@@ -56,13 +57,26 @@ pub async fn check() -> Result<UpdateInfo, String> {
     release::parse_release(&json, env!("CARGO_PKG_VERSION"), suffix())
 }
 
-/// Download the latest installer for this computer into `folder`, verify it,
-/// and return its path. `progress` gets (bytes so far, total bytes).
-pub async fn download(folder: &Path, progress: impl Fn(u64, u64)) -> Result<PathBuf, String> {
-    let info = check().await?;
-    let asset = info
-        .asset
-        .ok_or("This release has no installer for this computer; use the release page.")?;
+fn download_asset(info: UpdateInfo, version: &str) -> Result<ReleaseAsset, String> {
+    if info.latest != version {
+        return Err(format!(
+            "The latest release is now {}. Check for updates again before downloading.",
+            info.latest
+        ));
+    }
+    info.asset.ok_or_else(|| {
+        "This release has no installer for this computer; use the release page.".into()
+    })
+}
+
+/// Download the selected release's installer into `folder`, verify it, and
+/// return its path. `progress` gets (bytes so far, total bytes).
+pub async fn download(
+    folder: &Path,
+    version: &str,
+    progress: impl Fn(u64, u64),
+) -> Result<PathBuf, String> {
+    let asset = download_asset(check().await?, version)?;
     let expected = asset
         .sha256
         .clone()
@@ -74,24 +88,31 @@ pub async fn download(folder: &Path, progress: impl Fn(u64, u64)) -> Result<Path
     if sha256_of(&existing).is_some_and(|digest| digest == expected) {
         return Ok(existing);
     }
-    let name = release::free_name(&asset.name, |n| folder.join(n).exists());
-    let destination = folder.join(name);
-    let partial = folder.join(format!(".{}.part", asset.name));
-    let result = fetch(&asset, &partial, &expected, &progress).await;
-    match result {
-        Ok(()) => std::fs::rename(&partial, &destination)
-            .map(|()| destination)
-            .map_err(|e| format!("Could not save the installer: {e}")),
-        Err(error) => {
-            let _ = std::fs::remove_file(&partial);
-            Err(error)
+    let mut partial = NamedTempFile::new_in(folder)
+        .map_err(|e| format!("Could not write to the Downloads folder: {e}"))?;
+    fetch(&asset, partial.as_file_mut(), &expected, &progress).await?;
+    save_installer(partial, folder, &asset.name)
+        .map_err(|e| format!("Could not save the installer: {e}"))
+}
+
+fn save_installer(mut partial: NamedTempFile, folder: &Path, name: &str) -> io::Result<PathBuf> {
+    loop {
+        let candidate = release::free_name(name, |n| folder.join(n).symlink_metadata().is_ok());
+        let destination = folder.join(candidate);
+        // Another download can take the name between lookup and publication.
+        match partial.persist_noclobber(&destination) {
+            Ok(_) => return Ok(destination),
+            Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => {
+                partial = error.file
+            }
+            Err(error) => return Err(error.error),
         }
     }
 }
 
 async fn fetch(
     asset: &ReleaseAsset,
-    partial: &Path,
+    file: &mut std::fs::File,
     expected: &str,
     progress: &impl Fn(u64, u64),
 ) -> Result<(), String> {
@@ -107,8 +128,6 @@ async fn fetch(
             resp.status()
         ));
     }
-    let mut file = std::fs::File::create(partial)
-        .map_err(|e| format!("Could not write to the Downloads folder: {e}"))?;
     let mut hasher = Sha256::new();
     let mut received = 0u64;
     while let Some(chunk) = resp
@@ -196,3 +215,7 @@ pub fn open_release_page(page: &str) -> Result<(), String> {
         .map(|_| ())
         .map_err(|e| format!("Could not open the browser: {e}"))
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/updates/download.rs"]
+mod tests;

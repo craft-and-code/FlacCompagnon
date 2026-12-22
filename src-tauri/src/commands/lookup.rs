@@ -71,14 +71,15 @@ fn downloads(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
         .map_err(|_| "This system has no Downloads folder.".to_string())
 }
 
-/// Download and verify the latest installer into the Downloads folder.
+/// Download and verify the installer shown in the update window.
 #[tauri::command]
 pub async fn download_update(
     app: tauri::AppHandle,
+    version: String,
     on_progress: tauri::ipc::Channel<DownloadProgress>,
 ) -> Result<String, String> {
     let folder = downloads(&app)?;
-    let path = crate::updates::download(&folder, |received, total| {
+    let path = crate::updates::download(&folder, &version, |received, total| {
         let _ = on_progress.send(DownloadProgress { received, total });
     })
     .await?;

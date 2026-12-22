@@ -29,6 +29,15 @@ function readStartupPreference() {
 export function useUpdateCheck() {
   const [state, setState] = createSignal<UpdateState>({ step: "closed" });
   const [atStartup, setAtStartupSignal] = createSignal(readStartupPreference());
+  // A result belongs to the window operation that started it.
+  let operation = 0;
+  const publish = (started: number, next: UpdateState) => {
+    if (started === operation) setState(next);
+  };
+  const close = () => {
+    operation++;
+    setState({ step: "closed" });
+  };
   const setAtStartup = (on: boolean) => {
     setAtStartupSignal(on);
     try {
@@ -38,19 +47,21 @@ export function useUpdateCheck() {
     }
   };
   const check = async () => {
+    const started = ++operation;
     setState({ step: "checking" });
     try {
-      setState({ step: "result", info: await api.checkForUpdates() });
+      publish(started, { step: "result", info: await api.checkForUpdates() });
     } catch (error) {
-      setState({ step: "failed", message: String(error) });
+      publish(started, { step: "failed", message: String(error) });
     }
   };
   /** Startup check: silent unless a newer version exists. */
   const checkQuietly = async () => {
     if (!atStartup()) return;
+    const started = operation;
     try {
       const info = await api.checkForUpdates();
-      if (info.newer && state().step === "closed") setState({ step: "result", info });
+      if (info.newer && state().step === "closed") publish(started, { step: "result", info });
     } catch {
       /* offline at startup is not worth a message */
     }
@@ -60,19 +71,22 @@ export function useUpdateCheck() {
     if (current.step !== "result" && current.step !== "failed") return;
     const info = current.info;
     if (!info) return;
+    const started = ++operation;
     setState({ step: "downloading", info, received: 0, total: info.asset?.size ?? 0 });
     try {
-      const path = await api.downloadUpdate(({ received, total }) => {
+      const path = await api.downloadUpdate(info.latest, ({ received, total }) => {
         if (state().step === "downloading")
-          setState({ step: "downloading", info, received, total });
+          publish(started, { step: "downloading", info, received, total });
       });
-      setState({ step: "downloaded", info, path });
+      publish(started, { step: "downloaded", info, path });
     } catch (error) {
-      setState({ step: "failed", message: String(error), info });
+      publish(started, { step: "failed", message: String(error), info });
     }
   };
-  const fail = (info: UpdateInfo) => (error: unknown) =>
-    setState({ step: "failed", message: String(error), info });
+  const fail =
+    (info: UpdateInfo, started = operation) =>
+    (error: unknown) =>
+      publish(started, { step: "failed", message: String(error), info });
   const openInstaller = () => {
     const current = state();
     if (current.step === "downloaded")
@@ -97,6 +111,6 @@ export function useUpdateCheck() {
     openInstaller,
     showInstaller,
     openReleasePage,
-    close: () => setState({ step: "closed" }),
+    close,
   };
 }

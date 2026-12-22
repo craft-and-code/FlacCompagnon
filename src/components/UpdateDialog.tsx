@@ -2,14 +2,13 @@ import { Button } from "@phemios/ui";
 import { listen } from "@tauri-apps/api/event";
 import { Match, Show, Switch, onCleanup, onMount } from "solid-js";
 import { fmtSize } from "../format";
+import { desktopPlatform } from "../platform";
 import { Modal } from "./Modal";
 import type { useUpdateCheck, UpdateState } from "./useUpdateCheck";
 import "./UpdateDialog.css";
 
-const isMac = navigator.userAgent.includes("Mac");
-
 function installHint() {
-  return isMac
+  return desktopPlatform() === "macos"
     ? "Quit FlacCompagnon, then drag the new version from the opened disk image to Applications."
     : "Quit FlacCompagnon before the installer replaces it.";
 }

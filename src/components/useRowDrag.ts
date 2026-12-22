@@ -135,9 +135,9 @@ export function useRowDrag(props: UseRowDragArgs) {
     on(
       () => [buildGhost, props.onReorder, props.onDragOut, props.tableRef],
       () => {
-        const onPress = () => {
-          // A native drop outside this window may leave no trailing DOM click.
-          // Suppression belongs to the old gesture, not a fresh mouse press.
+        const cancelDrag = () => {
+          // The drag may lose its final mouse event when focus leaves the window.
+          // Suppression belongs to that gesture.
           finish();
           suppressClick.current = false;
         };
@@ -207,11 +207,13 @@ export function useRowDrag(props: UseRowDragArgs) {
           const reordered = reorderPaths(s.order, s.paths, target);
           if (reordered) props.onReorder?.(reordered);
         };
-        document.addEventListener("mousedown", onPress, true);
+        document.addEventListener("mousedown", cancelDrag, true);
+        window.addEventListener("blur", cancelDrag);
         document.addEventListener("mousemove", onMove);
         document.addEventListener("mouseup", onUp);
         onCleanup(() => {
-          document.removeEventListener("mousedown", onPress, true);
+          document.removeEventListener("mousedown", cancelDrag, true);
+          window.removeEventListener("blur", cancelDrag);
           document.removeEventListener("mousemove", onMove);
           document.removeEventListener("mouseup", onUp);
           finish();

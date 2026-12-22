@@ -131,6 +131,42 @@ fn json_reports_missing_input_even_when_no_audio_can_be_analyzed() {
     assert!(!destination.exists());
 }
 
+#[cfg(unix)]
+#[test]
+fn an_unreadable_explicit_folder_fails_even_if_the_report_has_other_files() {
+    use std::fs::{self, Permissions};
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let unreadable = dir.path().join("unreadable-album");
+    fs::create_dir(&unreadable).unwrap();
+    silent_audio(&unreadable.join("hidden.wav"));
+    silent_audio(&dir.path().join("tone.wav"));
+    fs::set_permissions(&unreadable, Permissions::from_mode(0o000)).unwrap();
+
+    // A privileged test runner can list mode-000 directories.
+    if fs::read_dir(&unreadable).is_ok() {
+        fs::set_permissions(&unreadable, Permissions::from_mode(0o700)).unwrap();
+        return;
+    }
+    let result = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+        .current_dir(dir.path())
+        .args(["--json", "report.json", "tone.wav", "unreadable-album"])
+        .output();
+    fs::set_permissions(&unreadable, Permissions::from_mode(0o700)).unwrap();
+
+    let result = result.unwrap();
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert_eq!(result.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("unreadable-album: could not access input path"),
+        "{stderr}"
+    );
+    let parsed = report::read_json(&dir.path().join("report.json")).unwrap();
+    assert_eq!(parsed.files.len(), 1);
+    assert_eq!(parsed.files[0].file_name, "tone.wav");
+}
+
 #[test]
 fn directory_scans_keep_skipping_unusable_entries() {
     let dir = tempfile::tempdir().unwrap();

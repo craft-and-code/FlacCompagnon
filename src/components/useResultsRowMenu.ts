@@ -1,7 +1,14 @@
 import { createSignal } from "solid-js";
 import { playbackActionLabel } from "../format";
+import { desktopPlatform } from "../platform";
 import type { ResultsTableProps } from "./ResultsTable";
 import type { RowMenuItem } from "./RowMenu";
+
+const revealLabels = {
+  macos: "Show in Finder",
+  windows: "Show in File Explorer",
+  other: "Show in Folder",
+};
 
 type Props = Pick<
   ResultsTableProps,
@@ -46,6 +53,8 @@ export function useResultsRowMenu(props: Props) {
     const file = props.files.find((f) => f.path === path);
     const unavailable = props.trackActionsDisabled || props.missing.has(path) || !!file?.error;
     const playing = props.nowPlaying?.path === path;
+    const platform = desktopPlatform();
+    const onMac = platform === "macos";
     return [
       { label: "Inspect", disabled: unavailable, run: () => props.onInspect(path) },
       {
@@ -54,14 +63,14 @@ export function useResultsRowMenu(props: Props) {
         run: () => props.onTogglePlay(path),
       },
       {
-        label: "Show in Finder",
-        shortcut: "⇧⌘R",
+        label: revealLabels[platform],
+        shortcut: onMac ? "⇧⌘R" : "Ctrl+Shift+R",
         separated: true,
         run: () => props.onRevealPaths(targets),
       },
       {
         label: targets.length === 1 ? "Copy Path" : "Copy Paths",
-        shortcut: "⌥⌘C",
+        shortcut: onMac ? "⌥⌘C" : "Ctrl+Alt+C",
         run: () => props.onCopyPaths(targets),
       },
       {
