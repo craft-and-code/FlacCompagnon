@@ -35,6 +35,7 @@ fn sample_file() -> FileAnalysis {
         cutoff_ratio: Some(0.95),
         real_bit_depth: Some(16),
         bit_depth_evidence: None,
+        bit_depth_revision: None,
         lattice_score: None,
         fake_stereo: Some(false),
         phase_correlation: Some(0.8),
@@ -728,6 +729,27 @@ fn json_round_trips_the_full_report() {
     assert_eq!(parsed.files[0].clipping.true_peak_dbtp, -0.7);
     assert_eq!(parsed.files[0].flac_md5, Some(FlacMd5Status::Match));
     assert_eq!(parsed.files[0].size_bytes, 32_345_678);
+}
+
+#[test]
+fn legacy_silence_is_upgraded_only_with_explicit_evidence() {
+    let mut file = sample_file();
+    file.real_bit_depth = Some(1);
+    file.detections = Detections::from_findings(true, false, false, String::new());
+    let mut silent = file.clone();
+    silent.path = "/music/silent.flac".into();
+    silent.detections.detail = "Upscaling: digital silence in 16-bit PCM (all samples are zero; reported as 1 bit by convention)".into();
+    let report = FolderReport {
+        root: "/music".into(),
+        files: vec![file, silent],
+        has_flac: true,
+    };
+    let loaded = parse_json(&build_json(&report).expect("save")).expect("reload");
+    assert!(loaded.files[0].detections.upscaling);
+    assert_eq!(loaded.files[0].real_bit_depth, Some(1));
+    assert_eq!(loaded.files[1].detections.summary, "Digital silence");
+    assert!(!loaded.files[1].detections.upscaling);
+    assert_eq!(loaded.files[1].real_bit_depth, None);
 }
 
 #[test]

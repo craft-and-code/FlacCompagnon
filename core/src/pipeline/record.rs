@@ -66,6 +66,7 @@ pub(super) fn skeleton(
         cutoff_ratio: None,
         real_bit_depth: None,
         bit_depth_evidence: None,
+        bit_depth_revision: Some(crate::provenance::BIT_DEPTH_REVISION),
         lattice_score: None,
         fake_stereo: None,
         phase_correlation: None,

@@ -37,6 +37,35 @@ fn absent_measurements_are_never_shown_as_results() {
 }
 
 #[test]
+fn digital_silence_stays_visible_alongside_an_unrelated_warning() {
+    let mut file = empty();
+    file.detections.summary = flaccompagnon_core::Detections::DIGITAL_SILENCE.into();
+    file.declared_bits = Some(24);
+    file.flac_md5 = Some(FlacMd5Status::Mismatch);
+    let tables = tables(&file);
+    assert_eq!(value(&tables, "Bit depth").value, "24-bit");
+    let depth = value(&tables, "Effective bits");
+    assert_eq!(depth.value, format!("{MISSING} (Digital silence)"));
+    assert!(!depth.bad);
+    assert_eq!(value(&tables, "Upsampling").value, "Not checked");
+    assert!(value(&tables, "FLAC MD5").bad);
+}
+
+#[test]
+fn estimated_precision_is_marked_on_both_pdf_pages() {
+    use flaccompagnon_core::analysis::bitdepth::{BitDepthEvidence, BitDepthMethod};
+    let mut file = empty();
+    file.real_bit_depth = Some(16);
+    file.declared_bits = Some(24);
+    file.bit_depth_evidence = Some(BitDepthEvidence {
+        stored_bits: 24,
+        method: BitDepthMethod::NarrowGrid,
+    });
+    assert_eq!(bits(&file, "/"), "≈16/24");
+    assert_eq!(value(&tables(&file), "Effective bits").value, "≈16 of 24");
+}
+
+#[test]
 fn the_measurement_behind_a_warning_is_marked() {
     let mut file = empty();
     file.detections.transcoding = true;

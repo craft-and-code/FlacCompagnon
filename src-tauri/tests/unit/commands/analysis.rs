@@ -12,11 +12,27 @@ fn evidence(path: &Path, has_album_evidence: bool) -> ListedEvidence {
         codec: None,
         channels: 2,
         declared_bits: Some(24),
+        bit_depth_revision: Some(core::provenance::BIT_DEPTH_REVISION),
         decoder_provenance: None,
         lossy_bandwidth_checked: false,
         has_album_evidence,
         analyses_run: None,
     }
+}
+
+#[test]
+fn legacy_24_bit_rows_require_a_new_depth_check_on_the_next_audio_scan() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.flac");
+    std::fs::write(&track, []).unwrap();
+    let mut row = evidence(&track, false);
+    row.bit_depth_revision = None;
+    for kind in ["bit-depth", "authenticity"] {
+        assert!(!row.can_reuse_analysis(&track, AnalysisSelection::from_names([kind]).unwrap()));
+    }
+    assert!(row.can_reuse_analysis(&track, AnalysisSelection::from_names(["loudness"]).unwrap()));
+    row.declared_bits = Some(16);
+    assert!(row.can_reuse_analysis(&track, AnalysisSelection::all()));
 }
 
 #[test]

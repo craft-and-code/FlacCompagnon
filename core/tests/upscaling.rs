@@ -146,6 +146,25 @@ fn wav_padding_and_export_dither_retain_the_known_16_bit_source() {
 }
 
 #[test]
+fn shibata_grid_and_occupied_bits_agree_in_wav_and_flac() {
+    let noise = include_bytes!("fixtures/upscaling/shibata.i8");
+    let samples: Vec<_> = source_16()
+        .into_iter()
+        .cycle()
+        .zip(noise)
+        .map(|(sample, &residual)| (sample << 8) + i32::from(residual as i8))
+        .collect();
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let path = directory.path().join("shibata.flac");
+    write_flac(&path, &samples);
+    let (decoded, _) = decode_and_analyze_flac(&path, false).expect("decode FLAC fixture");
+    for summary in [wav_summary(24, 1, &samples), finish(decoded)] {
+        assert_depth(&summary, 16, 24, BitDepthMethod::NarrowGrid);
+        assert!(verdict(&summary, 24).upscaling);
+    }
+}
+
+#[test]
 fn shaped_export_residual_larger_than_eight_lsb_does_not_hide_upscaling() {
     let samples = export_24(true);
     let residual_max = samples
@@ -224,13 +243,57 @@ fn native_tail_vetoes_an_apparently_upscaled_file() {
 }
 
 #[test]
-fn decoded_digital_silence_keeps_the_one_bit_upscaling_verdict() {
-    let summary = wav_summary(16, 2, &vec![0; FRAMES * 2]);
-    assert_depth(&summary, 1, 1, BitDepthMethod::Stored);
-    let detection = verdict(&summary, 16);
-    assert!(detection.upscaling);
-    assert_eq!(detection.summary, "Flagged");
-    assert!(detection.detail.contains("digital silence"));
+fn digital_silence_has_its_own_verdict_without_a_depth_or_quality_claim() {
+    use flaccompagnon_core::{analyze_file, report, FolderReport};
+    let directory = tempfile::tempdir().expect("fixture directory");
+    let mut files = Vec::new();
+    for extension in ["wav", "flac"] {
+        let path = directory.path().join(format!("silent.{extension}"));
+        let silence = vec![0; FRAMES];
+        if extension == "wav" {
+            write_wav(&path, 24, 2, &silence);
+        } else {
+            write_flac(&path, &silence);
+        }
+        let file = analyze_file(&path, &ScanOptions::default());
+        assert!(file.error.is_none(), "{:?}", file.error);
+        assert_eq!(file.declared_bits, Some(24));
+        assert_eq!(file.real_bit_depth, None);
+        assert_eq!(file.bit_depth_evidence, None);
+        assert_eq!(file.badge, None);
+        assert!(!file.detections.upscaling);
+        assert_eq!(file.detections.summary, "Digital silence");
+        files.push(file);
+    }
+    let folder = FolderReport {
+        root: String::new(),
+        files,
+        has_flac: true,
+    };
+    let json = report::build_json(&folder).expect("save silence");
+    let loaded = report::parse_json(&json).expect("load silence");
+    assert!(loaded
+        .files
+        .iter()
+        .all(|f| f.detections.summary == "Digital silence"));
+    assert_eq!(
+        report::build_csv(&loaded)
+            .matches("Digital silence")
+            .count(),
+        2
+    );
+}
+
+#[test]
+fn one_nonzero_sample_at_the_end_of_one_channel_rules_out_silence() {
+    let mut samples = vec![0; FRAMES * 2 - 1];
+    samples.push(1);
+    let summary = wav_summary(24, 2, &samples);
+    assert_depth(&summary, 24, 24, BitDepthMethod::Stored);
+    assert_eq!(verdict(&summary, 24).summary, "Clean");
+    let one_bit = wav_summary(24, 2, &[0, -(1 << 23), 0, 0]);
+    assert_depth(&one_bit, 1, 1, BitDepthMethod::Stored);
+    assert!(verdict(&one_bit, 24).upscaling);
 }
 
 #[test]

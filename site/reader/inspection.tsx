@@ -4,6 +4,7 @@ import { createSignal, Show } from "solid-js";
 import { Button, IconButton } from "@phemios/ui";
 import { AudioLines, FileJson, FolderOpen, Upload, X } from "lucide-solid";
 import { Language } from "../../src/inspection/translation";
+import { DIGITAL_SILENCE } from "../../src/format";
 import type { Translator } from "../../src/inspection/model";
 import { useReader, type Host } from "./useReader";
 import { SelectField } from "../../src/inspection/SelectField";
@@ -201,7 +202,12 @@ function Reader(props: { host: Host; t: Translator }) {
         >
           {(f) => (
             <AnalysisResults track={f}>
-              <ReportDetails track={f} render={host.render} />
+              {/* The pinned renderer labels unknown verdicts as "Not analyzed".
+                  Use the desktop detail view for fully silent tracks. */}
+              <ReportDetails
+                track={f}
+                render={f.detections?.summary === DIGITAL_SILENCE ? undefined : host.render}
+              />
             </AnalysisResults>
           )}
         </Show>

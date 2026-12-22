@@ -275,6 +275,7 @@ fn hires_badge(result: &FileAnalysis, dsd_heritage: Option<f32>) -> Option<Strin
     if !hires_specs
         || lossy_codec
         || result.error.is_some()
+        || result.detections.is_digital_silence()
         || result.detections.upscaling
         || result.detections.upsampling
         || result.detections.transcoding

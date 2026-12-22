@@ -85,6 +85,8 @@ pub struct AnalysisSummary {
     pub dc_offset: Option<DcOffset>,
     /// Time-local correlation and frequency-band evidence for stereo streams.
     pub local_phase: Option<LocalPhase>,
+    /// Every sample of a nonempty PCM stream was exactly zero on every channel.
+    pub digital_silence: bool,
     /// The bit depth actually used by the samples, when it could be
     /// determined from an integer PCM source (`None` for float sources).
     pub real_bit_depth: Option<u32>,
@@ -162,6 +164,7 @@ pub struct StreamAnalyzer {
     stereo_valid: bool,
 
     // --- bit depth ---
+    all_zero: bool,
     bit_depth: Option<bitdepth::BitDepthAnalyzer>,
 
     upsampling: Option<UpsamplingMeter>,
@@ -233,6 +236,7 @@ impl StreamAnalyzer {
             identical_frames: 0,
             total_frames: 0,
             stereo_valid: true,
+            all_zero: true,
             bit_depth: selection
                 .bit_depth()
                 .then(|| bitdepth::BitDepthAnalyzer::new(channels.max(1))),
@@ -250,6 +254,14 @@ impl StreamAnalyzer {
     /// optionally accompanied by the raw integer sample values for the same
     /// frame (used for effective bit-depth estimation).
     pub fn push_frame(&mut self, samples: &[f32], int_samples: Option<&[i32]>) {
+        // Check the decoded stream directly, even when peak reporting is disabled.
+        if self.all_zero {
+            self.all_zero = samples.len() == self.channels
+                && samples.iter().all(|&sample| sample == 0.0)
+                && int_samples.is_none_or(|frame| {
+                    frame.len() == self.channels && frame.iter().all(|&sample| sample == 0)
+                });
+        }
         // A malformed tail invalidates whole-track channel evidence. Other
         // measurements handle missing samples independently.
         if (self.selection.stereo() || self.upsampling.is_some())
@@ -493,6 +505,7 @@ impl StreamAnalyzer {
             high_frequency_stereo,
             dc_offset: self.dc_offset.take().and_then(DcOffsetMeter::finish),
             local_phase: self.local_phase.take().and_then(LocalPhaseMeter::finish),
+            digital_silence: self.total_frames > 0 && self.all_zero,
             real_bit_depth,
             bit_depth_evidence,
             dr_db,

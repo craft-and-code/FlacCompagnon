@@ -42,6 +42,12 @@ Each row represents one track. Visible columns can show the format, sample rate,
 
 Drag a row by its handle (the dots at the start of the row) to change the order of the list. Keep dragging past the edge of the window to hand the files to another app instead: drop them on a Finder window, a tag editor or any app that accepts files. File copying also works while a column sort is active. When the row is part of a selection, the whole selection goes. Switching away before releasing the row cancels the drag. The files are always copied, never moved, and files missing from disk are left out.
 
+**Upscaled** can also appear on a 24-bit export with shaped dither. **≈16-bit** under **Real bits** means the samples cluster around a 16-bit grid even though the file may use all 24 bits. Keep the original file. Quiet content can resemble export noise and the estimate alone cannot establish that reducing the depth is lossless.
+
+**Digital silence** appears when every decoded sample on all channels is zero throughout the track. **Bits** keeps the declared depth and **Real bits** shows a dash. Click the badge to filter these tracks. A silent intro or a single silent channel still allows the rest of the track to establish the [effective depth](upscaling.md).
+
+Older reports remain readable. Run a bit-depth or authenticity scan on the audio files to refresh older 24-bit results. The [comparison with Lossless Audio Checker](upscaling.md#validation-study) describes the trials and limits.
+
 **Possible upsampling** indicates a persistent drop in bandwidth. Above 48 kHz, [the detector](upsampling.md) can compare both the shape of the drop and the noise floor above it across channels. Each active channel must confirm it in at least 70% of its own windows. A sharp filter in the original recording can produce the same finding.
 
 Click a badge in **Detections** or above the table to show only tracks with that finding. The funnel also lists each badge and the broader filters **To review**, **Checks without results** and **Missing files**. When several filters are checked, a track can match any of them. The number on the funnel counts the active filters. **Clear filters** resets those choices and keeps the search text. Hover **Checks** for details. **MD5** shows **✓ OK** when the FLAC signature matches. Enable the optional **Signal** column to open the inspector on reported clipping, clicks or dropouts.

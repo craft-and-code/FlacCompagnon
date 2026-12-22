@@ -67,6 +67,7 @@ const listedTrack = (file: FileAnalysis) => ({
   channels: file.channels,
   declared_bits: file.declared_bits,
   decoder_provenance: file.decoder_provenance ?? null,
+  bit_depth_revision: file.bit_depth_revision ?? null,
   lossy_bandwidth_checked:
     file.lossy_bandwidth_checked === true || file.lossy_bandwidth_hint != null,
   has_album_evidence: file.album_loudness != null,

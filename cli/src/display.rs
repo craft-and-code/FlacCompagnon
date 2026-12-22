@@ -26,8 +26,10 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
     }
     if args.selected("bit-depth") {
         println!(
-            "  Bit depth: declared {:?}, effective {:?}",
-            file.declared_bits, file.real_bit_depth
+            "  Bit depth: declared {}, effective {}",
+            file.declared_bits
+                .map_or_else(|| "—".into(), |bits| bits.to_string()),
+            file.effective_depth_label().as_deref().unwrap_or("—")
         );
     }
     if args.selected("spectrum") {

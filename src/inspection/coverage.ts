@@ -1,4 +1,4 @@
-import { analysisWasRun } from "../format";
+import { analysisWasRun, DIGITAL_SILENCE } from "../format";
 import { CHECK_GROUPS } from "../preferences/checkCatalog";
 import { findings, type Finding, type Track } from "./evidence";
 import { seconds } from "./geometry";
@@ -49,7 +49,11 @@ export function missingChecks(f: Track, t: Translator): MissingCheck[] {
         ),
         kind: "unavailable",
       });
-    } else if (f.lattice_score == null && !f.detections.transcoding) {
+    } else if (
+      f.detections.summary !== DIGITAL_SILENCE &&
+      f.lattice_score == null &&
+      !f.detections.transcoding
+    ) {
       const rate = f.sample_rate;
       checks.push(
         rate && !LATTICE_RATES.includes(rate)

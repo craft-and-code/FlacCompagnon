@@ -149,6 +149,9 @@ pub struct FileAnalysis {
 
     /// Estimated *effective* bit depth (integer sources only).
     pub real_bit_depth: Option<u32>,
+    /// Precision detector used for this row, including authenticity-only scans.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bit_depth_revision: Option<u32>,
     /// Supporting integer precision measurement; absent in older saved reports.
     #[serde(default)]
     pub bit_depth_evidence: Option<crate::analysis::bitdepth::BitDepthEvidence>,

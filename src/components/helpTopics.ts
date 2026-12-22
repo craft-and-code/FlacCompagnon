@@ -82,6 +82,14 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Turn off the filters in this menu and keep the search text.",
       },
       {
+        term: "Estimated bit depth",
+        text: "On a 24-bit export, ≈16-bit can indicate a 16-bit grid under shaped dither. Quiet audio can resemble export noise. Keep the original file even when the estimate is lower.",
+      },
+      {
+        term: "Digital silence",
+        text: "Every sample is zero on every channel for the entire track. Bits shows the declared depth. Real bits shows a dash because the original precision is unknown.",
+      },
+      {
         term: "Possible upsampling",
         text: "Above 48 kHz, the detector can compare both the shape of a spectral drop and the noise floor above it across channels. Each active channel still needs at least 70% agreement across its own windows. A sharp filter on the original can give the same result.",
       },

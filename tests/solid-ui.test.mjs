@@ -2549,7 +2549,7 @@ test("the advanced waveform clears its draft selection and Loop follows the play
 });
 
 test("detection badges and the funnel share exclusive and combined filters", async () => {
-  const dispose = await appFixture({ fileCount: 6 });
+  const dispose = await appFixture({ fileCount: 7 });
   try {
     files[1].detections.transcoding = true;
     files[1].detections.upscaling = true;
@@ -2558,6 +2558,7 @@ test("detection badges and the funnel share exclusive and combined filters", asy
     files[3].lossy_bandwidth_hint = { audio_bitrate_kbps: 320, cutoff_hz: 16000 };
     files[4].error = "Could not decode";
     files[5].detections.transcoding = true;
+    files[6].detections.summary = "Digital silence";
 
     await drop(["/fixture"]);
     const header = root.querySelector(".topbar");
@@ -2608,6 +2609,10 @@ test("detection badges and the funnel share exclusive and combined filters", asy
     click(button("Clear filters"));
     assert.equal(count(), undefined);
     assert.equal(shown().length, files.length);
+    click(row(6).querySelector('button[aria-label="Filter by digital silence"]'));
+    assert.deepEqual(shown(), [files[6].path]);
+    assert.equal(checkbox("Digital silence").checked, true);
+    click(button("Clear filters"));
     assert.equal(row(0).classList.contains("selected"), true);
     assert.equal(document.activeElement, funnel);
   } finally {

@@ -6,6 +6,9 @@
 //! bits (within the declared bit width) reveals how many low bits never carry
 //! information.
 
+mod residual;
+
+use residual::Residual;
 use serde::{Deserialize, Serialize};
 
 /// How the effective integer depth was obtained. Neither method reconstructs
@@ -27,6 +30,22 @@ pub struct BitDepthEvidence {
     pub method: BitDepthMethod,
 }
 
+impl crate::FileAnalysis {
+    /// Effective depth for human-readable reports. The numeric field stays
+    /// available separately for sorting and machine-readable exports.
+    pub fn effective_depth_label(&self) -> Option<String> {
+        let bits = self.real_bit_depth?;
+        let estimated = self
+            .bit_depth_evidence
+            .is_some_and(|e| e.method == BitDepthMethod::NarrowGrid);
+        Some(if estimated {
+            format!("≈{bits}")
+        } else {
+            bits.to_string()
+        })
+    }
+}
+
 // Conservative engineering guards, exercised by the ground-truth and adversarial
 // unit tests; these are not confidence probabilities. Three disjoint windows
 // must each span 64 grid steps and at least 32 different codes modulo 64.
@@ -34,12 +53,12 @@ const WINDOW_SAMPLES: u32 = 4096;
 const MIN_RICH_WINDOWS: u32 = 3;
 const MIN_CODE_SPAN: i64 = 64;
 const MIN_CODE_BINS: u32 = 32;
-// At most 1/16 of a grid step on either side. For 16 -> 24, this is +/-16
+// The narrow test uses 1/16 of a grid step. For 16 -> 24, this is +/-16
 // destination LSB: the supplied Audacity export reaches +/-10 across 16,558,080
 // samples. A smaller +/-8 limit misses 142 samples. See docs/upscaling.md.
-// A gap of at least six bits keeps the accepted region narrow enough to be
-// useful; dither obscuring more closely spaced grids is intentionally not inferred.
+// Only the 16-in-24 grid may use the additional shaped-noise checks.
 const MIN_GRID_SHIFT: u32 = 6;
+const BYTE_SHIFT: u32 = 8;
 const MAX_GRID_SHIFT: u32 = 24; // source >= 8 bits in a <= 32-bit container
 
 struct Grid {
@@ -63,17 +82,26 @@ impl Grid {
         }
     }
 
-    fn push(&mut self, sample: i32) -> bool {
+    fn push(&mut self, sample: i32, noise: &mut Residual) -> bool {
         // i64 also makes the rounding safe at both endpoints of signed 32-bit PCM.
         let step = 1i64 << self.shift;
         let code = (i64::from(sample) + step / 2) >> self.shift;
-        if (i64::from(sample) - code * step).unsigned_abs() > (step / 16) as u64 {
+        let residual = i64::from(sample) - code * step;
+        let in_band = residual.abs() <= step / 16;
+        if self.shift == BYTE_SHIFT {
+            if !noise.push(sample, residual as i32, self.count) {
+                return false;
+            }
+        } else if !in_band {
             return false;
         }
         self.count += 1;
-        self.min = self.min.min(code);
-        self.max = self.max.max(code);
-        self.bins |= 1u64 << (code & 63);
+        // Exceptions cannot establish the diversity required for a grid.
+        if in_band {
+            self.min = self.min.min(code);
+            self.max = self.max.max(code);
+            self.bins |= 1u64 << (code & 63);
+        }
         if self.count == WINDOW_SAMPLES {
             if self.max - self.min >= MIN_CODE_SPAN && self.bins.count_ones() >= MIN_CODE_BINS {
                 self.rich_windows = self.rich_windows.saturating_add(1);
@@ -90,12 +118,15 @@ impl Grid {
 struct Channel {
     or_mask: u32,
     grids: Vec<Grid>,
+    // Only the eight-bit gap is eligible, so share no state with other grids.
+    noise: Residual,
 }
 
 impl Channel {
     fn new() -> Self {
         Self {
             or_mask: 0,
+            noise: Residual::new(),
             grids: (MIN_GRID_SHIFT..=MAX_GRID_SHIFT).map(Grid::new).collect(),
         }
     }
@@ -107,9 +138,9 @@ impl Channel {
         if self.or_mask == 0 {
             return;
         }
-        // One outlier vetoes the candidate for the rest of the file. A padded
-        // intro, silent channel, or long silence must not hide native precision.
-        self.grids.retain_mut(|grid| grid.push(sample));
+        // Check the final partial window as well.
+        self.grids
+            .retain_mut(|grid| grid.push(sample, &mut self.noise));
     }
 
     fn depth(&self, declared: u32) -> u32 {
@@ -118,6 +149,9 @@ impl Channel {
             .iter()
             .filter_map(|grid| {
                 let bits = declared.checked_sub(grid.shift)?;
+                if grid.shift == BYTE_SHIFT && !self.noise.allows(declared, grid.rich_windows) {
+                    return None;
+                }
                 (bits >= 8 && bits < exact && grid.rich_windows >= MIN_RICH_WINDOWS).then_some(bits)
             })
             .min()
@@ -158,10 +192,12 @@ impl BitDepthAnalyzer {
             return None;
         }
         let mask = self.channels.iter().fold(0, |mask, ch| mask | ch.or_mask);
+        if mask == 0 {
+            return None;
+        }
         let stored_bits = effective_bits(mask, declared);
         // Taking the maximum prevents one low-depth channel from reducing the
-        // verdict for a different channel. An all-zero channel contributes 1,
-        // preserving the historical digital-silence convention.
+        // verdict for a different channel. A silent channel adds no precision.
         let bits = self.channels.iter().map(|ch| ch.depth(declared)).max()?;
         let method = if bits < stored_bits {
             BitDepthMethod::NarrowGrid
@@ -185,7 +221,8 @@ impl BitDepthAnalyzer {
 /// sign-extension of negative two's-complement samples does not inflate the
 /// result. `effective = declared_bits - trailing_zero_bits`.
 ///
-/// * All-zero input (pure digital silence) is reported as 1 bit.
+/// A zero mask returns the lower bound of 1 for channel comparisons.
+/// The track analyzer omits the measurement when all channels are silent.
 pub fn effective_bits(or_mask: u32, declared_bits: u32) -> u32 {
     let width = declared_bits.clamp(1, 32);
     let mask = if width >= 32 {
@@ -203,9 +240,9 @@ pub fn effective_bits(or_mask: u32, declared_bits: u32) -> u32 {
 
 /// Is a `declared`-bit file effectively 16-bit or less?
 pub fn is_fake_hires(declared: u32, or_mask: u32) -> bool {
-    declared >= 24 && effective_bits(or_mask, declared) <= 16
+    or_mask != 0 && declared >= 24 && effective_bits(or_mask, declared) <= 16
 }
 
 #[cfg(test)]
-#[path = "../../tests/unit/analysis/bitdepth.rs"]
+#[path = "../../../tests/unit/analysis/bitdepth.rs"]
 mod tests;

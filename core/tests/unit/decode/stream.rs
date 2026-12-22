@@ -69,9 +69,9 @@ fn low_amplitude_samples_still_use_the_full_integer_resolution() {
 }
 
 #[test]
-fn digital_silence_keeps_the_historical_one_bit_measurement() {
+fn digital_silence_has_no_measurable_depth() {
     for bits in [8, 16, 24, 32] {
-        assert_eq!(measure(bits, 1, &[0; 64]), Some(1));
+        assert_eq!(measure(bits, 1, &[0; 64]), None);
     }
 }
 

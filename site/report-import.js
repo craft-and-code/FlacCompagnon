@@ -2,7 +2,8 @@
 export const MAX_REPORT_BYTES = 16 * 1024 * 1024;
 
 function normalizeLegacyDetections(text) {
-  if (!/"transcoding"\s*:\s*"(?:none|detected|suspected)"/.test(text)) return text;
+  if (!/"transcoding"\s*:\s*"(?:none|detected|suspected)"|Upscaling: digital silence in /.test(text))
+    return text;
   let document;
   try {
     document = JSON.parse(text);
@@ -14,6 +15,28 @@ function normalizeLegacyDetections(text) {
   let changed = false;
   for (const file of files) {
     const detection = file?.detections;
+    // Match the explicit legacy explanation used by the desktop reader. A
+    // one-bit result alone is possible on non-silent audio.
+    if (
+      detection?.upscaling === true &&
+      typeof detection.detail === "string" &&
+      detection.detail.startsWith("Upscaling: digital silence in ") &&
+      detection.detail.includes("all samples are zero")
+    ) {
+      file.detections = {
+        summary: "Digital silence",
+        detail: "All samples are zero on every channel. Effective bit depth is unknown.",
+        upscaling: false,
+        upsampling: false,
+        transcoding: false,
+        lossy: false,
+      };
+      file.real_bit_depth = null;
+      file.bit_depth_evidence = null;
+      file.badge = null;
+      changed = true;
+      continue;
+    }
     switch (detection?.transcoding) {
       case "detected":
       case "none":

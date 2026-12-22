@@ -42,6 +42,28 @@ const {
 const render = (key, file, album) =>
   renderToStaticMarkup(ALL_COLUMNS.find((c) => c.key === key).render(file, null, album));
 
+test("the effective depth distinguishes a grid estimate from exact padding", () => {
+  const file = {
+    declared_bits: 24, real_bit_depth: 16, detections: { summary: "Flagged" },
+    bit_depth_evidence: { method: "NarrowGrid", stored_bits: 24 },
+  };
+  assert.match(render("realBits", file), /≈16-bit/);
+  file.bit_depth_evidence = { method: "Stored", stored_bits: 16 };
+  assert.doesNotMatch(render("realBits", file), /≈/);
+});
+
+test("digital silence keeps the declared depth and shows no effective bits", () => {
+  const file = {
+    declared_bits: 24,
+    real_bit_depth: null,
+    detections: { summary: "Digital silence", detail: "All samples are zero." },
+  };
+  assert.match(render("detections", file), /Digital silence/);
+  assert.match(render("bits", file), /24-bit/);
+  assert.match(render("realBits", file), />—</);
+  assert.doesNotMatch(render("detections", file), /Upscaled|Clean/);
+});
+
 test("partial reports show unrequested measurements as unavailable", () => {
   const file = {
     analyses_run: ["bit-depth"],

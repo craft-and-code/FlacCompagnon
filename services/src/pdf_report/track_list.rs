@@ -43,6 +43,13 @@ impl Entry {
         }
         details.extend(file.declared_bits.map(|bits| format!("{bits}-bit")));
         add(style(Weight::Regular, 7.3, SOFT), &details.join(", "), 1);
+        if file.detections.is_digital_silence() {
+            add(
+                style(Weight::Regular, 7.5, SOFT),
+                &file.detections.summary,
+                1,
+            );
+        }
         let red = style(Weight::Semibold, 7.5, RED);
         for warning in track.warnings {
             add(red, warning, 2);

@@ -36,8 +36,11 @@ fn sign_extended_negatives_do_not_inflate() {
 }
 
 #[test]
-fn silence_reports_one_bit() {
-    assert_eq!(effective_bits(0, 24), 1);
+fn silence_never_supports_a_fake_hires_claim() {
+    assert!(!is_fake_hires(24, 0));
+    let mut analyzer = BitDepthAnalyzer::new(2);
+    analyzer.push_frame(Some(&[0, 0]));
+    assert!(analyzer.finish(Some(24)).is_none());
 }
 
 fn measure(
@@ -58,8 +61,75 @@ fn source(n: i32) -> i32 {
     (n * 73 % 60_001) - 30_000
 }
 
+// Generated independently from stereo zeroes with SoX. See the fixture
+// directory for the command. No recording or decoder is needed for this test.
+const F_WEIGHTED: &[u8] = include_bytes!("../../fixtures/upscaling/f-weighted.i8");
+const SHIBATA: &[u8] = include_bytes!("../../fixtures/upscaling/shibata.i8");
+
+fn shaped(noise: &[u8], change: impl Fn(usize, i32) -> i32, bits: u32) -> u32 {
+    let frames = noise.iter().enumerate().map(|(n, &byte)| {
+        let value = (source(n as i32) << 8) + i32::from(byte as i8);
+        vec![value, change(n, value)]
+    });
+    measure(bits, frames, 2).0
+}
+
 #[test]
-fn exact_padding_keeps_arbitrary_widths_and_the_silence_convention() {
+fn shaped_exports_keep_the_16_bit_grid_only_in_a_24_bit_container() {
+    for noise in [F_WEIGHTED, SHIBATA] {
+        assert!(noise.iter().any(|&v| (v as i8).unsigned_abs() > 16));
+        assert_eq!(shaped(noise, |_, x| x, 24), 16);
+        assert_eq!(shaped(noise, |_, x| x, 32), 32);
+        assert_eq!(shaped(&noise[..noise.len() - 1], |_, x| x, 24), 24);
+    }
+}
+
+#[test]
+fn shaped_noise_must_not_hide_a_pulse_across_a_block_boundary() {
+    for noise in [F_WEIGHTED, SHIBATA] {
+        for width in [1.0, 10.0] {
+            let pulse = |n: usize, x: i32| {
+                let t = n as f64 - 32_768.0;
+                let envelope = (-0.5 * (t / width).powi(2)).exp();
+                let tone = (std::f64::consts::TAU * 3000.0 * t / 44_100.0).cos();
+                x + (19.0 * envelope * tone).round() as i32
+            };
+            assert_eq!(shaped(noise, pulse, 24), 24);
+        }
+    }
+}
+
+#[test]
+fn a_quiet_native_tail_in_one_channel_vetoes_shaped_noise() {
+    for noise in [F_WEIGHTED, SHIBATA] {
+        for peak in [1.0, 10.0] {
+            let tail = |n: usize, x: i32| {
+                if n < noise.len() - 64 {
+                    return x;
+                }
+                (peak * (std::f64::consts::TAU * 997.0 * n as f64 / 44_100.0).sin()).round() as i32
+            };
+            assert_eq!(shaped(noise, tail, 24), 24);
+        }
+    }
+}
+
+#[test]
+fn a_faint_persistent_tone_is_not_shaped_dither() {
+    for noise in [F_WEIGHTED, SHIBATA] {
+        for frequency in [12_000.0, 18_000.0, 21_000.0, 22_050.0] {
+            let add_tone = |n: usize, x: i32| {
+                x + (std::f64::consts::TAU * frequency * n as f64 / 44_100.0)
+                    .cos()
+                    .round() as i32
+            };
+            assert_eq!(shaped(noise, add_tone, 24), 24);
+        }
+    }
+}
+
+#[test]
+fn exact_padding_keeps_arbitrary_widths_with_a_silent_channel() {
     for declared in [8, 16, 24, 32] {
         for original in 1..=declared {
             let sample = -1i32 << (declared - original);
@@ -67,7 +137,6 @@ fn exact_padding_keeps_arbitrary_widths_and_the_silence_convention() {
             assert_eq!(bits, original);
             assert_eq!(e.method, BitDepthMethod::Stored);
         }
-        assert_eq!(measure(declared, [vec![0, 0]], 2).0, 1);
     }
 }
 

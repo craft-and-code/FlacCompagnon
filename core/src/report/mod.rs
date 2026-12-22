@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{FileAnalysis, FolderReport};
+use crate::{Detections, FileAnalysis, FolderReport};
 
 mod csv;
 mod file;
@@ -175,7 +175,7 @@ pub fn parse_json(text: &str) -> Result<FolderReport, String> {
     if wrapped.report.files.iter().any(|file| {
         !matches!(
             file.detections.summary.as_str(),
-            "Clean" | "Flagged" | "Not analyzed"
+            "Clean" | "Flagged" | "Not analyzed" | Detections::DIGITAL_SILENCE
         )
     }) {
         return Err(
@@ -184,6 +184,20 @@ pub fn parse_json(text: &str) -> Result<FolderReport, String> {
     }
     reconcile_repeated_paths(&mut wrapped.report.files)?;
     for file in &mut wrapped.report.files {
+        // Older reports identified silence in the explanation. A depth of 1
+        // alone could also describe a nonzero stream with only its sign bit set.
+        if file.detections.upscaling
+            && file
+                .detections
+                .detail
+                .starts_with("Upscaling: digital silence in ")
+            && file.detections.detail.contains("all samples are zero")
+        {
+            file.detections = Detections::digital_silence();
+            file.real_bit_depth = None;
+            file.bit_depth_evidence = None;
+            file.badge = None;
+        }
         file.mark_lossy_codec();
     }
     Ok(wrapped.report)

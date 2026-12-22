@@ -52,12 +52,27 @@ pub struct Detections {
     pub lossy: bool,
     /// One-line explanation of the flagged issues (or why the file looks clean).
     pub detail: String,
-    /// "Clean" for no findings, "Flagged" for any finding, or "Not analyzed"
-    /// for a placeholder. Missing checks remain explicit in `detail`.
+    /// "Clean", "Flagged", "Digital silence" or the placeholder "Not analyzed".
     pub summary: String,
 }
 
 impl Detections {
+    /// Neutral status for a track containing only zero samples.
+    pub const DIGITAL_SILENCE: &'static str = "Digital silence";
+
+    /// Whether the complete track was silent on every channel.
+    pub fn is_digital_silence(&self) -> bool {
+        self.summary == Self::DIGITAL_SILENCE
+    }
+
+    pub(crate) fn digital_silence() -> Self {
+        Self {
+            summary: Self::DIGITAL_SILENCE.into(),
+            detail: "All samples are zero on every channel. Effective bit depth is unknown.".into(),
+            ..Self::not_analyzed()
+        }
+    }
+
     /// Build a binary summary from findings, independently of check availability.
     pub fn from_findings(
         upscaling: bool,
@@ -152,6 +167,9 @@ pub fn classify(
     real_bit_depth: Option<u32>,
     transcode: LatticeResult,
 ) -> Detections {
+    if summary.digital_silence {
+        return Detections::digital_silence();
+    }
     let stft_khz = summary.cutoff_hz / 1000.0;
 
     // 1. Upscaling: exact unused bits, or a persistent lower-depth grid with
@@ -179,9 +197,6 @@ pub fn classify(
         reasons.push(match summary.bit_depth_evidence {
             Some(e) if e.method == BitDepthMethod::NarrowGrid => format!(
                 "Upscaling: estimated {real}-bit depth in {declared}-bit PCM from per-channel quantization grids with low-level residuals; stored samples occupy {} bits", e.stored_bits
-            ),
-            _ if summary.clipping.peak == 0.0 => format!(
-                "Upscaling: digital silence in {declared}-bit PCM (all samples are zero; reported as 1 bit by convention)"
             ),
             _ => format!("Upscaling: samples fit exactly in {real} bits within {declared}-bit PCM (zero low bits)"),
         });

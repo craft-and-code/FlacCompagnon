@@ -1,4 +1,4 @@
-import { detectionLabels } from "../format";
+import { detectionLabels, DIGITAL_SILENCE } from "../format";
 import { english, missingChecks, trackWarnings } from "../inspection/coverage";
 import type { FileAnalysis } from "../types";
 
@@ -11,6 +11,7 @@ export const resultFilterLabels = [
   "Upsampled",
   "Upscaled",
   "Lossy",
+  DIGITAL_SILENCE,
   "Bandwidth hint",
   "Error",
   "MD5 mismatch",

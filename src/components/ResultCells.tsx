@@ -3,6 +3,7 @@
 // readable and each cell's colour rules live next to the text that explains
 // them.
 import type { ClippingInfo, FileAnalysis, FlacMd5Status } from "./../types";
+import { DIGITAL_SILENCE, effectiveDepthLabel } from "../format";
 import "./ResultCells.css";
 /// A whole-file fingerprint, shown monospaced so digits line up between rows
 /// — the only way a column of hex is scannable at all.
@@ -93,14 +94,17 @@ export function RealBitsCell(props: { f: FileAnalysis }) {
     <>
       {(() => {
         const { f } = props;
+        if (f.detections.summary === DIGITAL_SILENCE)
+          return <td class="c-muted has-tip" title={f.detections.detail}>—</td>;
         if (f.real_bit_depth == null) return <td class="c-muted">—</td>;
+        const label = effectiveDepthLabel(f, "-bit");
         if (f.bit_depth_evidence?.method === "NarrowGrid") {
           return (
             <td
               class="c-bad has-tip"
               title={`Estimated ${f.real_bit_depth}-bit depth from quantization grids measured separately on every channel, with low-level residuals. Stored samples occupy ${f.bit_depth_evidence.stored_bits} bits; this estimate does not establish the recording history.`}
             >
-              ≈{f.real_bit_depth}-bit
+              {label}
             </td>
           );
         }
@@ -108,17 +112,13 @@ export function RealBitsCell(props: { f: FileAnalysis }) {
           return (
             <td
               class="c-bad has-tip"
-              title={
-                f.clipping.peak === 0
-                  ? "Digital silence: all samples are zero. Reported as 1 bit by convention."
-                  : `Samples fit exactly in ${f.real_bit_depth} of the declared ${f.declared_bits} bits: the remaining low bits are always zero.`
-              }
+              title={`Samples fit exactly in ${f.real_bit_depth} of the declared ${f.declared_bits} bits: the remaining low bits are always zero.`}
             >
-              {f.real_bit_depth}-bit
+              {label}
             </td>
           );
         }
-        return <td class="c-ok">{f.real_bit_depth}-bit</td>;
+        return <td class="c-ok">{label}</td>;
       })()}
     </>
   );

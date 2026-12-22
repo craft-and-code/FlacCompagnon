@@ -44,7 +44,7 @@ pub(super) fn format_name(file: &FileAnalysis) -> String {
 
 /// Effective against declared bits, for integer sources.
 pub(super) fn bits(file: &FileAnalysis, between: &str) -> String {
-    match (file.real_bit_depth, file.declared_bits) {
+    match (file.effective_depth_label(), file.declared_bits) {
         (Some(real), Some(declared)) => format!("{real}{between}{declared}"),
         _ => MISSING.into(),
     }
@@ -100,7 +100,13 @@ pub(super) fn file_table(file: &FileAnalysis) -> Table {
 
 fn authenticity(file: &FileAnalysis) -> Table {
     let found = &file.detections;
-    let checked = ran(file, "authenticity") && found.summary != "Not analyzed";
+    let checked =
+        ran(file, "authenticity") && found.summary != "Not analyzed" && !found.is_digital_silence();
+    let depth = if found.is_digital_silence() {
+        format!("{MISSING} ({})", found.display_status())
+    } else {
+        bits(file, " of ")
+    };
     let source = if found.transcoding {
         "Possible"
     } else if found.lossy {
@@ -150,7 +156,7 @@ fn authenticity(file: &FileAnalysis) -> Table {
                 found.transcoding,
             ),
             row("Upsampling", upsampling, found.upsampling),
-            row("Effective bits", bits(file, " of "), found.upscaling),
+            row("Effective bits", depth, found.upscaling),
             row(
                 "Cutoff",
                 measured(file.cutoff_hz.map(|hz| hz / 1e3), 1, "kHz"),

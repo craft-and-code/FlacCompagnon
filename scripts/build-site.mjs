@@ -15,7 +15,7 @@ await cp(resolve(root, "site"), output, {
   recursive: true,
   filter: (source) => source !== resolve(root, "site/reader"),
 });
-await cp(resolve(root, "docs/research/upsampling"), resolve(output, "docs/research/upsampling"), {
+await cp(resolve(root, "docs/research"), resolve(output, "docs/research"), {
   recursive: true,
 });
 // Bundle only the reader. The landing pages remain static and the pinned report export

@@ -20,6 +20,10 @@ test("the quality summary distinguishes CD, Hi-Res, lossy codecs and flagged con
   const hiRes = { ...cd, sample_rate: 96000, declared_bits: 24, badge: "Hi-Res" };
   assert.deepEqual(sourceQuality(cd), { quality: "cd", evidence: "consistent" });
   assert.deepEqual(sourceQuality(hiRes), { quality: "hires", evidence: "consistent" });
+  assert.deepEqual(sourceQuality({ ...hiRes, detections: { summary: "Digital silence" } }), {
+    quality: "unknown",
+    evidence: "unchecked",
+  });
   assert.equal(sourceQuality({ ...cd, channels: 1 }).quality, "other");
   assert.equal(sourceQuality({ ...hiRes, format: "MP4", codec: "AAC" }).quality, "lossy");
   assert.equal(sourceQuality({ ...hiRes, detections: { transcoding: true } }).evidence, "transcode");

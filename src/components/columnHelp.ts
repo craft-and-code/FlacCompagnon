@@ -17,13 +17,13 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   rate: "Declared sample rate in kHz. A high rate alone says nothing about the source: compare it with Cutoff.",
   bits: "Declared bit depth, or float for floating-point files.",
   realBits:
-    "Effective bit depth measured from the samples. Lower than the declared depth means padded low bits (upscaling); grid-based estimates are marked as such.",
+    "Effective bit depth measured from the samples. The ≈ symbol marks a grid estimate, including when shaped export noise occupies the low bits. Digital silence leaves the depth unknown (—).",
   bitrate: "Average bitrate of the whole file: size × 8 ÷ duration.",
   length: "Playing time.",
   modified: "The file’s modification date on disk.",
   size: "File size on disk in decimal units (1 kB = 1000 bytes); hover for the exact byte count.",
   detections:
-    "The three authenticity detections: Upscaling (unused precision), Upsampling (a persistent spectral drop on every active channel at a high sample rate) and Transcoding (a lossy codec’s quantization lattice inside a lossless file). Clean when none fires.",
+    "Checks for Upscaling (unused precision), Upsampling (a persistent spectral drop on every active channel at a high sample rate) and Transcoding (a lossy codec’s quantization lattice inside a lossless file). Digital silence means every sample on all channels is zero. Clean means the checks found no issues in the signal.",
   cutoff:
     "Highest frequency with appreciable content. A sharp cutoff near 16–20 kHz is typical of lossy sources, but a cutoff alone never names a codec.",
   channels: "Number of audio channels.",

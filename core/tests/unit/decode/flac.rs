@@ -19,12 +19,12 @@ fn independent_flac_encoder_preserves_zero_padding_and_low_bits() {
     let dir = tempfile::tempdir().expect("temporary directory");
     let path = dir.path().join("integer.flac");
     for (samples, expected) in [
-        ([123 << 8, -125 << 8, 0, 127 << 8].repeat(16), 16),
+        ([123 << 8, -125 << 8, 0, 127 << 8].repeat(16), Some(16)),
         (
             [0x40_0001, -0x40_0001, 0x20_0001, -0x20_0001].repeat(16),
-            24,
+            Some(24),
         ),
-        (vec![0; 64], 1),
+        (vec![0; 64], None),
     ] {
         std::fs::write(&path, encoded_flac(&samples, 2, 24)).expect("write FLAC");
         let (decoded, md5) = decode_and_analyze_flac(&path, true).expect("decode FLAC");
@@ -34,7 +34,7 @@ fn independent_flac_encoder_preserves_zero_padding_and_low_bits() {
                 .analyzer
                 .finish(decoded.sample_rate, decoded.declared_bits)
                 .real_bit_depth,
-            Some(expected)
+            expected
         );
     }
 }

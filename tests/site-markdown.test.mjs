@@ -2,6 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { renderMarkdown } from "../scripts/site/markdown.mjs";
 
+test("both language guides resolve the upscaling data and fixture recipe", () => {
+  for (const [language, prefix] of [
+    ["en", ""],
+    ["fr", "../"],
+  ]) {
+    const { html } = renderMarkdown(
+      `[Data](${prefix}research/upscaling/comparison/results.tsv) [Noise](${prefix}../core/tests/fixtures/upscaling/README.md)`,
+      language,
+    );
+    assert.ok(html.includes('href="../research/upscaling/comparison/results.tsv"'));
+    assert.ok(html.includes('/blob/main/core/tests/fixtures/upscaling/README.md"'));
+  }
+});
+
 test("opens Aede and Rustdoc links in a new tab", () => {
   const { html } = renderMarkdown(
     [

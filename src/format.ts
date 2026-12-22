@@ -394,7 +394,27 @@ export function playlistNameFrom(
 
 // --- Search filter (TopBar) --------------------------------------------------
 
-type DetectionLabel = "Lossy" | "Upscaled" | "Upsampled" | "Transcoded" | "Clean" | "—";
+export const DIGITAL_SILENCE = "Digital silence";
+
+/** Match the precision indicator in the table and the detailed analysis. */
+export function effectiveDepthLabel(
+  file: Partial<Pick<FileAnalysis, "real_bit_depth" | "bit_depth_evidence">>,
+  suffix: string,
+): string {
+  const bits = file.real_bit_depth;
+  if (typeof bits !== "number" || !Number.isFinite(bits)) return "—";
+  const prefix = file.bit_depth_evidence?.method === "NarrowGrid" ? "≈" : "";
+  return `${prefix}${bits}${suffix}`;
+}
+
+type DetectionLabel =
+  | "Lossy"
+  | "Upscaled"
+  | "Upsampled"
+  | "Transcoded"
+  | "Clean"
+  | typeof DIGITAL_SILENCE
+  | "—";
 
 /** Shared detection labels for the table, sorting and search. */
 export function detectionLabels(d: Detections): DetectionLabel[] {
@@ -403,7 +423,9 @@ export function detectionLabels(d: Detections): DetectionLabel[] {
   if (d.upscaling) tags.push("Upscaled");
   if (d.upsampling) tags.push("Upsampled");
   if (d.transcoding) tags.push("Transcoded");
-  if (tags.length === 0) tags.push(d.summary === "Clean" ? "Clean" : "—");
+  if (tags.length === 0) {
+    tags.push(d.summary === "Clean" || d.summary === DIGITAL_SILENCE ? d.summary : "—");
+  }
   return tags;
 }
 

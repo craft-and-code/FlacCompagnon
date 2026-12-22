@@ -4,6 +4,7 @@ import { For, Show } from "solid-js";
 // chip rather than a row of zeroes.
 import { Folder, PanelLeftOpen } from "lucide-solid";
 import * as api from "../api";
+import { DIGITAL_SILENCE } from "../format";
 import type { FolderReport } from "../types";
 import { ResultFilterBadge } from "./ResultFilterBadge";
 import type { ResultFilterOption } from "./ResultFilterMenu";
@@ -29,7 +30,7 @@ export interface ResultsSummaryProps {
 }
 const summaryFilters: readonly ResultFilter[] = [
   "Clean", "Error", "Upscaled", "Upsampled", "Transcoded", "Lossy", "Bandwidth hint",
-  "Missing files", "MD5 mismatch", "No MD5",
+  DIGITAL_SILENCE, "Missing files", "MD5 mismatch", "No MD5",
 ];
 
 function caption(filter: ResultFilter, count: number) {

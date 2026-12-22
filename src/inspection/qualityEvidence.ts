@@ -1,4 +1,4 @@
-import { analysisWasRun } from "../format";
+import { analysisWasRun, DIGITAL_SILENCE } from "../format";
 import type { TagSet } from "../types";
 import type { Track } from "./evidence";
 
@@ -16,7 +16,8 @@ const lossyFormats = /^(AAC(?:\/MP4)?|MP[123]|OPUS|VORBIS|SPEEX|MUSEPACK|ADPCM|A
 /** Present the format declared by the decoder separately from the evidence about its source. */
 export function sourceQuality(track: Track): { quality: Quality; evidence: Evidence } {
   const { detections, sample_rate: rate, declared_bits: bits } = track;
-  if (track.error) return { quality: "unknown", evidence: "unchecked" };
+  if (track.error || detections?.summary === DIGITAL_SILENCE)
+    return { quality: "unknown", evidence: "unchecked" };
   if (detections?.lossy || lossyFormats.test(track.codec ?? track.format))
     return { quality: "lossy", evidence: "consistent" };
 

@@ -46,6 +46,7 @@ fn summ(
         high_frequency_stereo: None,
         dc_offset: None,
         local_phase: None,
+        digital_silence: false,
         real_bit_depth: None,
         bit_depth_evidence: None,
         dr_db: None,
@@ -57,6 +58,24 @@ fn summ(
         mdct_dead_db: mdb,
         mdct_dead_fraction: frac,
         requant_rate: None,
+    }
+}
+
+#[test]
+fn silence_requires_nonempty_complete_frames_and_exact_zeros() {
+    use crate::analysis::analyzer::StreamAnalyzer;
+    for (samples, expected) in [
+        (&[][..], false),
+        (&[0.0][..], false),
+        (&[0.0, -0.0][..], true),
+        (&[0.0, f32::MIN_POSITIVE][..], false),
+        (&[0.0, f32::NAN][..], false),
+    ] {
+        let mut analyzer = StreamAnalyzer::new(2, 44_100);
+        analyzer.push_frame(samples, None);
+        let summary = analyzer.finish(44_100, None);
+        let detections = classify(&summary, 44_100, None, None, evidence(false));
+        assert_eq!(detections.is_digital_silence(), expected);
     }
 }
 

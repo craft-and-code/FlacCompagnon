@@ -1,6 +1,6 @@
 import { createMemo, For, Show, type JSX } from "solid-js";
 import { ChevronRight, CircleCheck, TriangleAlert, CircleHelp } from "lucide-solid";
-import { analysisWasRun } from "../format";
+import { analysisWasRun, DIGITAL_SILENCE, effectiveDepthLabel } from "../format";
 import type { TagSet } from "../types";
 import { fileWarnings, missingChecks, signalFindings, signalLabel, trackNotes, trackWarnings } from "./coverage";
 import type { Track } from "./evidence";
@@ -16,20 +16,20 @@ export function AnalysisMetrics(props: { track: Track; compact?: boolean }) {
   const t = useLanguage(),
     f = props.track;
   const checked = (name: string) => !f.error && analysisWasRun(f, name);
+  const source = () => {
+    if (!checked("authenticity")) return "—";
+    switch (f.detections?.summary) {
+      case "Clean": return t("No flags", "Sans alerte");
+      case DIGITAL_SILENCE: return t(DIGITAL_SILENCE, "Silence numérique");
+      case "Flagged": return t("Flagged", "À vérifier");
+      default: return "—";
+    }
+  };
   const metrics = [
-    [
-      t("Source", "Source"),
-      !checked("authenticity")
-        ? "—"
-        : f.detections?.summary === "Clean"
-          ? t("No flags", "Sans alerte")
-          : f.detections?.summary === "Flagged"
-            ? t("Flagged", "À vérifier")
-            : "—",
-    ],
+    [t("Source", "Source"), source()],
     [
       t("Effective depth", "Précision réelle"),
-      measurement(checked("bit-depth") && f.real_bit_depth, " bits", 0),
+      checked("bit-depth") ? effectiveDepthLabel(f, " bits") : "—",
     ],
     [
       t("Cutoff", "Coupure"),
@@ -185,7 +185,10 @@ export function AnalysisOverview(props: { track: Track }) {
   const compactSummary = () => {
     const checks = visibleChecks();
     const coverage = checks[0] ? withExtraCount(checks[0].label, checks.length) : undefined;
-    return [warnings()[0], coverage, notes()[0]].filter(Boolean).join(" · ") || empty;
+    const silence = props.track.detections?.summary === DIGITAL_SILENCE
+      ? t(DIGITAL_SILENCE, "Silence numérique")
+      : undefined;
+    return [silence, warnings()[0], coverage, notes()[0]].filter(Boolean).join(" · ") || empty;
   };
   const detail = () =>
     [...warnings(), ...visibleChecks().map((check) => check.detail), ...notes()].join("\n");
