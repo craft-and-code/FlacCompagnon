@@ -29,6 +29,7 @@ const APP_ACTIONS: &[&str] = &[
     "export_m3u_extended",
     "export_csv",
     "export_json",
+    "export_pdf",
     "open_report",
     "measure_album_loudness",
     "reset",
@@ -53,6 +54,7 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
         .separator()
         .text("export_csv", "CSV")
         .text("export_json", "JSON")
+        .text("export_pdf", "Generate PDF…")
         .build()?;
 
     let analysis_menu = SubmenuBuilder::new(handle, "Analysis")

@@ -120,7 +120,7 @@ To reload a saved analysis, **drop the `.json` file onto the window**, same gest
 
 #### A PDF to read, print or send
 
-Select tracks and click **Generate PDF** to save one document. It opens with a summary of the selection: totals, the findings and a table of every track with its bandwidth, whose rows link to the track's page. Each track then gets one page: its name and warnings, four tables of measurements, and its spectrogram, waveform and loudness over time. A single track gets its page alone. Fields shown in red are the measurements behind a warning.
+Select one or more tracks and click **Generate PDF** to save one document. The command is also available in **File → Export** and the selected tracks’ context menu. It opens with a summary of the selection: totals, the findings and a table of every track with its bandwidth, whose rows link to the track's page. Each track then gets one page: its name and warnings, four tables of measurements, and its spectrogram, waveform and loudness over time. A single track gets its page alone. Fields shown in red are the measurements behind a warning.
 
 Tracks follow the table's order. The tables use the analysis already in the list; the charts are measured from the audio files, which are only read. If a file is missing or cannot be decoded, its page keeps the tables and says why the charts are missing. Everything happens on your computer. The bundled font covers Latin, Greek and Cyrillic; other scripts in a file name appear as empty boxes.
 

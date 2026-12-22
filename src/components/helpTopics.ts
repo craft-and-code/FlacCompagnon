@@ -49,7 +49,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "PDF report",
-        text: "Select tracks, then Generate PDF. The document has a summary and one page per track with its measurements, spectrogram, waveform and loudness.",
+        text: "Select one or more tracks, then choose Generate PDF from the toolbar, File › Export or the context menu. Each track gets a page with measurements, spectrogram, waveform and loudness. Multiple tracks also get a linked summary.",
       },
       {
         term: "Tools",

@@ -19,6 +19,7 @@ type Props = Pick<
   | "onCompareSelectedFiles"
   | "onCopyPaths"
   | "onDelete"
+  | "onGeneratePdf"
   | "onInspect"
   | "onRevealPaths"
   | "onSelectRow"
@@ -57,6 +58,7 @@ export function useResultsRowMenu(props: Props) {
     const platform = desktopPlatform();
     const onMac = platform === "macos";
     const compare = props.onCompareSelectedFiles;
+    const generatePdf = props.onGeneratePdf;
     return [
       { label: "Inspect", disabled: unavailable, run: () => props.onInspect(path) },
       {
@@ -84,6 +86,15 @@ export function useResultsRowMenu(props: Props) {
         shortcut: onMac ? "⌥⌘C" : "Ctrl+Alt+C",
         run: () => props.onCopyPaths(targets),
       },
+      ...(generatePdf
+        ? [
+            {
+              label: "Generate PDF…",
+              disabled: props.trackActionsDisabled,
+              run: () => generatePdf(targets),
+            },
+          ]
+        : []),
       {
         label: "Rename…",
         separated: true,

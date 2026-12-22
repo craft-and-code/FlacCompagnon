@@ -158,7 +158,7 @@ Hardware media keys use the operating system’s media session, including while 
 
 ## Generate a PDF report
 
-Select the tracks to include, then choose **Generate PDF** and a destination. With several tracks, the PDF opens with a summary: totals, findings and a table of all tracks. Click a row to jump to that track. Each track has one page with its warnings, its measurements in four tables, and its spectrogram, waveform and loudness charts. A red field is the measurement behind a warning.
+Select one or more tracks, then choose **Generate PDF** in the toolbar or **Generate PDF…** in **File → Export** or the context menu. Choose a destination to save a single document. With several tracks, the PDF opens with a summary: totals, findings and a table of all tracks. Click a row to jump to that track. Each track has one page with its warnings, its measurements in four tables, and its spectrogram, waveform and loudness charts. A red field is the measurement behind a warning.
 
 Tracks follow the table’s order, including selected rows hidden by a filter. The tables come from the analysis in the list; the charts are measured again from the audio files, which stay unchanged. If a file is missing or cannot be decoded, its page keeps the tables and explains why there are no charts. You can cancel; an existing PDF at that destination is then left as it was. File names in scripts other than Latin, Greek and Cyrillic appear as empty boxes.
 

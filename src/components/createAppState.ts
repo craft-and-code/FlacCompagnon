@@ -229,8 +229,8 @@ export function createAppState() {
     resetSearch: () => setSearchQuery(""),
     notify: (message, kind) => toastState.showToast(message, kind),
   });
-  const generatePdf = () => {
-    const selected = new Set(selection.selectedPaths);
+  const generatePdf = (paths: readonly string[]) => {
+    const selected = new Set(paths);
     void analysis.savePdfReport(filesInTableOrder().filter((file) => selected.has(file.path)));
   };
   const menuActions = createMemo(() => ({
@@ -238,6 +238,7 @@ export function createAppState() {
     exportM3uExtended: () => void exports.exportPlaylist("Extended"),
     exportCsv: () => void exports.exportReport("csv"),
     exportJson: () => void exports.exportReport("json"),
+    exportPdf: () => generatePdf(selection.selectedPaths),
     openReport: () => void pickReport(),
     openFileSpectrogram: () => void oneFile.pick(),
     measureAlbumLoudness: () => void analysis.measureAlbumLoudness(selection.selectedPaths),
