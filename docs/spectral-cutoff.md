@@ -18,7 +18,7 @@ Short files still receive a spectrum: the final partial input is zero-padded to 
 
 ## Interpretation
 
-The result reports the averaged response of the decoded material. It can help direct visual inspection in the spectrogram and explain a bandwidth observation. FlacCompagnon keeps it separate from `Transcoded`; transcoding uses codec re-quantization evidence instead. Upsampling uses a separate time-local MDCT dead-zone test; see [Upsampling](upsampling.md).
+The result reports the averaged response of the decoded material. It can help direct visual inspection in the spectrogram and explain a bandwidth observation. FlacCompagnon keeps it separate from `Transcoded`; transcoding uses codec re-quantization evidence instead. The [upsampling check](upsampling.md) measures the stability of the spectral transition and residual power on each channel.
 
 A cutoff near Nyquist says only that the measured spectrum has bins above the content floor. A cutoff well below Nyquist says only that the averaged spectrum did not. Neither statement proves how a file was recorded, converted or encoded.
 

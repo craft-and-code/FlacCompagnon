@@ -71,6 +71,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       { term: "Checks without results", text: "Show files with a check that was skipped or gave no result." },
       { term: "Missing files", text: "Show files the app could not find at the listed path." },
       { term: "Clear filters", text: "Turn off the filters in this menu and keep the search text." },
+      {
+        term: "Possible upsampling",
+        text: "Above 48 kHz, the detector can compare both the shape of a spectral drop and the noise floor above it across channels. Each active channel still needs at least 70% agreement across its own windows. A sharp filter on the original can give the same result.",
+      },
       { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file." },
       { term: "Signal", text: "Enable this optional column to open the inspector on a reported signal event." },
       { term: "Right-click a row", text: "Inspect, play or stop the active track, show in the file browser, copy paths, rename or remove from the list. With several rows selected, The file browser and Copy Paths actions cover the selection." },

@@ -1,10 +1,8 @@
 //! Modified Discrete Cosine Transform (MDCT) with a sine (Princen–Bradley)
 //! window — the transform AAC uses for its "long" blocks.
 //!
-//! This is used by the AAC-SIN transcoding detector: an AAC encoder quantizes
-//! and zeroes MDCT coefficients (whole scale-factor bands, high frequencies),
-//! leaving a flat, sharply-bounded high-frequency "dead zone" that survives the
-//! decode to PCM. Recomputing the MDCT with AAC's sine window exposes it.
+//! Used by the PCM upsampling check to measure how often a channel has a
+//! persistent high-frequency transition. Lossy-codec detection uses its own transform.
 //!
 //! The transform is implemented directly from its definition (O(N²) per frame).
 //! That is trivially correct — no FFT-twiddle subtleties to get wrong — and the
@@ -37,14 +35,16 @@ impl Mdct {
         let window: Vec<f32> = (0..len)
             .map(|t| ((std::f32::consts::PI / len as f32) * (t as f32 + 0.5)).sin())
             .collect();
-        let n0 = n as f32 / 2.0 + 0.5;
+        // Large f32 phase arguments add a spurious floor in the upper
+        // bands. Compute the basis in f64 once, keep the hot loop in f32.
+        let n0 = n as f64 / 2.0 + 0.5;
         let mut cos = vec![0.0f32; n * len];
-        let scale = std::f32::consts::PI / n as f32;
+        let scale = std::f64::consts::PI / n as f64;
         for k in 0..n {
             let base = k * len;
-            let kf = k as f32 + 0.5;
+            let kf = k as f64 + 0.5;
             for t in 0..len {
-                cos[base + t] = (scale * (t as f32 + n0) * kf).cos();
+                cos[base + t] = (scale * (t as f64 + n0) * kf).cos() as f32;
             }
         }
         Self { n, window, cos }

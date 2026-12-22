@@ -28,6 +28,8 @@ Chaque ligne représente une piste. Les colonnes visibles décrivent par exemple
 
 Faites glisser une ligne par sa poignée (les points au début de la ligne) pour changer l’ordre de la liste. Continuez au-delà du bord de la fenêtre pour confier les fichiers à une autre application : déposez-les sur une fenêtre du Finder, un éditeur de tags ou toute application qui accepte des fichiers. La copie vers une autre application fonctionne aussi avec un tri par colonne. Si la ligne fait partie d’une sélection, toute la sélection part. Changer de fenêtre avant de relâcher la ligne annule le glissement. Les fichiers sont toujours copiés, jamais déplacés, et ceux absents du disque sont ignorés.
 
+**Possible upsampling** indique une chute persistante de l’énergie spectrale. Au-delà de 48 kHz, [le détecteur](upsampling.md) peut comparer entre les canaux la forme de la coupure et le bruit de fond au-delà de celle-ci. Chaque canal actif doit la confirmer sur au moins 70 % de ses propres fenêtres. Un filtre abrupt sur l’enregistrement original peut produire le même résultat.
+
 **To review** affiche les pistes avec une observation ou une erreur d’analyse. **Checks without results** affiche celles pour lesquelles un contrôle n’a donné aucun résultat. Avec les deux filtres actifs, le tableau affiche les pistes qui répondent à au moins un des deux critères. Survolez **Checks** pour lire le détail. **MD5** affiche **✓ OK** quand la signature FLAC concorde. Activez la colonne facultative **Signal** pour ouvrir l’inspecteur sur un écrêtage, un clic ou une coupure signalée.
 
 > **Repère à l’écran :** utilisez la petite loupe d’une ligne pour retrouver le fichier dans le Finder ou l’Explorateur. Le bouton de lecture voisin lance directement cette piste.

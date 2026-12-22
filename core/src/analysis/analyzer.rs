@@ -5,6 +5,7 @@
 //! metric is accumulated incrementally:
 //!
 //! * spectrum      -> Hann-windowed FFT of a mono downmix, averaged over windows
+//! * upsampling    -> per-channel average FFT and local MDCT bandwidth evidence
 //! * clipping      -> full-scale sample counting with run detection
 //! * stereo        -> L-R difference, L/R correlation and mono cancellation
 //! * loudness      -> K-weighted integrated LUFS and loudness range
@@ -17,8 +18,8 @@
 //!
 //! Over AGENTS.md's 300-line ceiling, deliberately. Each metric already lives
 //! in its own module ([`spectrum`], [`clipping`], [`stereo`](super::stereo),
-//! [`bitdepth`], [`loudness`](super::loudness), [`mdct`](super::mdct)); what is left here is the single hot
-//! loop that feeds them all from one pass over the samples,
+//! [`bitdepth`], [`loudness`](super::loudness), `upsampling`). This module
+//! owns the single hot loop that feeds them all from one pass over the samples,
 //! plus the state that loop carries. That single pass *is* the design — the
 //! whole reason this type exists rather than five independent analyzers is
 //! that an album must be read once, not five times. Splitting the loop would
@@ -34,8 +35,8 @@ use super::discontinuities::{DiscontinuityAnalysis, DiscontinuityDetector};
 use super::intensity_stereo::{HighFrequencyStereo, HighFrequencyStereoMeter};
 use super::local_phase::{LocalPhase, LocalPhaseMeter};
 use super::loudness_peaks::LoudnessPeaks;
-use super::mdct::{Mdct, AAC_N};
 use super::truepeak::TruePeak;
+use super::upsampling::UpsamplingMeter;
 use super::{bitdepth, clipping, loudness::LoudnessMeter, spectrum};
 use crate::{AnalysisKind as Kind, AnalysisSelection, ClippingInfo};
 
@@ -44,15 +45,6 @@ use crate::{AnalysisKind as Kind, AnalysisSelection, ClippingInfo};
 pub(crate) const CLIP_THRESHOLD: f32 = 0.9997;
 /// FFT window size. 8192 gives ~5.4 Hz resolution at 44.1 kHz.
 const FFT_SIZE: usize = 8192;
-
-// --- MDCT (AAC-SIN transcode detector) -------------------------------------
-/// Analyze one in every `MDCT_STRIDE` overlapping MDCT hops, so the transform
-/// samples the whole track without processing every frame (O(N²) per frame).
-const MDCT_STRIDE: u64 = 4;
-/// Cap on analyzed MDCT frames — keeps a long album fast.
-const MDCT_MAX_FRAMES: u32 = 240;
-/// A dead zone only "exists" if the per-frame cutoff is below this fraction of N.
-const MDCT_DEAD_TOP_RATIO: f32 = 0.92;
 
 // --- Dynamics (DR) ----------------------------------------------------------
 /// Frames per RMS block (~3 s at 44.1 kHz). The exact wall-clock length is not
@@ -113,12 +105,12 @@ pub struct AnalysisSummary {
     /// Suspected short pulses and digital dropouts; absent if unmeasurable.
     pub discontinuities: Option<DiscontinuityAnalysis>,
 
-    // --- MDCT (AAC-SIN) transcode evidence ---
-    /// Mean per-frame MDCT cutoff as a fraction of Nyquist (dead-zone frames).
+    /// Highest active-channel spectral edge as a fraction of Nyquist.
+    /// The three mdct_* field names predate the averaged FFT measurement.
     pub mdct_cutoff_ratio: Option<f64>,
-    /// Mean level (dB rel. frame peak) of the MDCT dead zone above the cutoff.
+    /// Loudest channel residual in dB relative to the local passband.
     pub mdct_dead_db: Option<f32>,
-    /// Fraction of analyzed MDCT frames that showed a high-frequency dead zone.
+    /// Lowest fraction of active windows supporting a persistent edge per channel.
     pub mdct_dead_fraction: Option<f32>,
 
     /// Legacy detector result, retained for API compatibility. Always `None`;
@@ -172,17 +164,7 @@ pub struct StreamAnalyzer {
     // --- bit depth ---
     bit_depth: Option<bitdepth::BitDepthAnalyzer>,
 
-    // --- MDCT (AAC-SIN) ---
-    mdct: Option<&'static Mdct>,
-    mdct_prev: Vec<f32>, // previous hop (N mono samples)
-    mdct_fill: Vec<f32>, // current hop being filled
-    mdct_have_prev: bool,
-    mdct_hop: u64,
-    mdct_scratch: Vec<f32>, // N coefficients
-    mdct_frames: u32,
-    mdct_dead_frames: u32,
-    mdct_cutoff_ratio_sum: f64,
-    mdct_dead_db_sum: f64,
+    upsampling: Option<UpsamplingMeter>,
 
     // --- dynamics (DR) ---
     dyn_block_sumsq: f64, // running sum of per-frame mean squares
@@ -254,20 +236,10 @@ impl StreamAnalyzer {
             bit_depth: selection
                 .bit_depth()
                 .then(|| bitdepth::BitDepthAnalyzer::new(channels.max(1))),
-            mdct: selection.enabled(Kind::Authenticity).then(Mdct::shared),
-            mdct_prev: Vec::with_capacity(AAC_N),
-            mdct_fill: Vec::with_capacity(AAC_N),
-            mdct_have_prev: false,
-            mdct_hop: 0,
-            mdct_scratch: if selection.enabled(Kind::Authenticity) {
-                vec![0.0; AAC_N]
-            } else {
-                Vec::new()
-            },
-            mdct_frames: 0,
-            mdct_dead_frames: 0,
-            mdct_cutoff_ratio_sum: 0.0,
-            mdct_dead_db_sum: 0.0,
+            upsampling: (selection.enabled(Kind::Authenticity)
+                && sample_rate > super::detections::HIRES_RATE
+                && channels > 0)
+                .then(|| UpsamplingMeter::new(channels)),
             dyn_block_sumsq: 0.0,
             dyn_block_frames: 0,
             dyn_blocks: Vec::new(),
@@ -278,12 +250,13 @@ impl StreamAnalyzer {
     /// optionally accompanied by the raw integer sample values for the same
     /// frame (used for effective bit-depth estimation).
     pub fn push_frame(&mut self, samples: &[f32], int_samples: Option<&[i32]>) {
-        // A malformed tail must not turn prefix energies into a whole-file
-        // channel relationship. Keep other measurement paths independent.
-        if self.selection.stereo()
+        // A malformed tail invalidates whole-track channel evidence. Other
+        // measurements handle missing samples independently.
+        if (self.selection.stereo() || self.upsampling.is_some())
             && (samples.len() != self.channels || samples.iter().any(|s| !s.is_finite()))
         {
             self.stereo_valid = false;
+            self.upsampling = None;
         }
         if let Some(loudness) = &mut self.loudness {
             loudness.push_frame(samples);
@@ -293,6 +266,9 @@ impl StreamAnalyzer {
         }
         if let Some(dc_offset) = &mut self.dc_offset {
             dc_offset.push_frame(samples);
+        }
+        if let Some(meter) = &mut self.upsampling {
+            meter.push_frame(samples);
         }
         if samples.is_empty() {
             return;
@@ -354,7 +330,7 @@ impl StreamAnalyzer {
         if let Some(depth) = &mut self.bit_depth {
             depth.push_frame(int_samples);
         }
-        if !self.selection.spectrum() && self.mdct.is_none() {
+        if !self.selection.spectrum() {
             return;
         }
 
@@ -364,85 +340,10 @@ impl StreamAnalyzer {
             mono += s;
         }
         mono /= samples.len().max(1) as f32;
-        if self.selection.spectrum() {
-            self.frame_buf.push(mono);
-        }
+        self.frame_buf.push(mono);
         if self.frame_buf.len() == FFT_SIZE {
             self.process_window();
             self.frame_buf.clear();
-        }
-
-        // Feed the same mono sample to the MDCT pipeline (frame = 2N, hop = N).
-        if self.mdct.is_none() {
-            return;
-        }
-        self.mdct_fill.push(mono);
-        if self.mdct_fill.len() == AAC_N {
-            self.mdct_hop += 1;
-            if self.mdct_have_prev
-                && self.mdct_frames < MDCT_MAX_FRAMES
-                && self.mdct_hop.is_multiple_of(MDCT_STRIDE)
-            {
-                self.process_mdct();
-            }
-            std::mem::swap(&mut self.mdct_prev, &mut self.mdct_fill);
-            self.mdct_fill.clear();
-            self.mdct_have_prev = true;
-        }
-    }
-
-    /// Analyze one overlapping MDCT frame (previous hop + current hop) for the
-    /// AAC-SIN transcode signature: a flat, sharply-bounded high-frequency dead
-    /// zone in the sine-window MDCT domain.
-    fn process_mdct(&mut self) {
-        let n = AAC_N;
-        let mut frame = Vec::with_capacity(2 * n);
-        frame.extend_from_slice(&self.mdct_prev);
-        frame.extend_from_slice(&self.mdct_fill);
-
-        let Some(m) = self.mdct else {
-            return;
-        };
-        m.forward(&frame, &mut self.mdct_scratch);
-
-        let mut peak = 0.0f32;
-        for &c in &self.mdct_scratch {
-            let a = c.abs();
-            if a > peak {
-                peak = a;
-            }
-        }
-        self.mdct_frames += 1;
-        if peak < 1e-7 {
-            return; // silent frame
-        }
-
-        let thr = peak * 1e-4; // -80 dB relative to the frame peak
-        let mut cutoff = 0usize;
-        for k in (0..n).rev() {
-            if self.mdct_scratch[k].abs() > thr {
-                cutoff = k;
-                break;
-            }
-        }
-
-        let top = (MDCT_DEAD_TOP_RATIO * n as f32) as usize;
-        if cutoff < top {
-            let start = (cutoff + 8).min(n);
-            if start < n {
-                let mut sum = 0.0f64;
-                let mut cnt = 0u32;
-                for &coefficient in &self.mdct_scratch[start..n] {
-                    let d = 20.0 * (coefficient.abs() / peak).max(1e-12).log10();
-                    sum += d as f64;
-                    cnt += 1;
-                }
-                if cnt > 0 {
-                    self.mdct_dead_db_sum += sum / cnt as f64;
-                    self.mdct_cutoff_ratio_sum += cutoff as f64 / n as f64;
-                    self.mdct_dead_frames += 1;
-                }
-            }
         }
     }
 
@@ -554,20 +455,10 @@ impl StreamAnalyzer {
         let real_bit_depth = measured_depth.map(|(bits, _)| bits);
         let bit_depth_evidence = measured_depth.map(|(_, evidence)| evidence);
 
-        let (mdct_cutoff_ratio, mdct_dead_db, mdct_dead_fraction) = if self.mdct_frames > 0 {
-            let frac = self.mdct_dead_frames as f32 / self.mdct_frames as f32;
-            if self.mdct_dead_frames > 0 {
-                (
-                    Some(self.mdct_cutoff_ratio_sum / self.mdct_dead_frames as f64),
-                    Some((self.mdct_dead_db_sum / self.mdct_dead_frames as f64) as f32),
-                    Some(frac),
-                )
-            } else {
-                (None, None, Some(frac))
-            }
-        } else {
-            (None, None, None)
-        };
+        let bandwidth = self
+            .upsampling
+            .map(UpsamplingMeter::finish)
+            .unwrap_or_default();
 
         // Capture programme loudness and M/S maxima before LRA appends 1.5 s of
         // analysis-only silence for its centred 3 s tail windows.
@@ -612,9 +503,9 @@ impl StreamAnalyzer {
                 .discontinuities
                 .take()
                 .and_then(DiscontinuityDetector::finish),
-            mdct_cutoff_ratio,
-            mdct_dead_db,
-            mdct_dead_fraction,
+            mdct_cutoff_ratio: bandwidth.cutoff_ratio,
+            mdct_dead_db: bandwidth.dead_db,
+            mdct_dead_fraction: bandwidth.dead_fraction,
             requant_rate: None,
         }
     }
