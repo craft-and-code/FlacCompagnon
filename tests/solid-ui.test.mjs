@@ -1875,6 +1875,52 @@ test("playing a row outside a multi-selection can advance through the table", as
   }
 });
 
+test("the row menu offers Compare only for two visible selected tracks", async () => {
+  const dispose = await appFixture();
+  try {
+    files = files.map((file, index) =>
+      index < 2 ? { ...file, detections: { ...file.detections, lossy: true } } : file,
+    );
+    await drop(["/fixture"]);
+    const rows = [...root.querySelectorAll("tr[data-path]")];
+    const open = (row) =>
+      row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    const close = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    const compare = () => button("Compare Two Selected Files…");
+
+    open(rows[1]);
+    assert.ok(root.querySelector(".row-menu"));
+    assert.equal(compare(), undefined);
+    close();
+
+    click(rows[0], { ctrlKey: true });
+    open(rows[1]);
+    click(compare());
+    assert.equal(root.querySelector(".row-menu"), null);
+    assert.deepEqual(
+      [...root.querySelectorAll(".compare-file strong")].map((name) => name.textContent),
+      [files[0].file_name, files[1].file_name],
+    );
+    close();
+
+    open(rows[2]);
+    assert.equal(compare(), undefined);
+    close();
+
+    click(rows[0], { ctrlKey: true });
+    click(rows[1], { ctrlKey: true });
+    open(rows[0]);
+    assert.equal(compare(), undefined);
+    close();
+
+    click(button("Filter lossy tracks"));
+    open(root.querySelector("tr[data-path]"));
+    assert.ok(compare());
+  } finally {
+    dispose();
+  }
+});
+
 test("the row menu stops the clicked active track and offers Play for other tracks", async () => {
   const dispose = await appFixture({ fileCount: 2 });
   try {

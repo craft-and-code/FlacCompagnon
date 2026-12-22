@@ -88,7 +88,7 @@ FlacCompagnon réencode sans perte chaque FLAC natif sans signature dans un fich
 
 ### Comparer deux pistes
 
-Sélectionnez exactement deux pistes visibles et choisissez **Tools → Compare Two Selected Files…**. La fenêtre identifie les pistes **A** et **B** et affiche leurs mesures, avec B − A dans la dernière colonne. Un verdict **same** indique que les deux libellés d’analyse sont identiques. **Swap A and B** échange les pistes.
+Sélectionnez exactement deux pistes visibles. Choisissez **Compare Two Selected Files…** dans **Tools** ou faites un clic droit sur l’une des deux pistes pour retrouver la même commande. La fenêtre identifie les pistes **A** et **B** et affiche leurs mesures, avec B − A dans la dernière colonne. Un verdict **same** indique que les deux libellés d’analyse sont identiques. **Swap A and B** échange les pistes.
 
 Utilisez **Compare audio** pour vérifier si les échantillons décodés sont identiques. Les pistes doivent avoir la même fréquence d’échantillonnage et le même nombre de canaux. Si les deux fichiers multicanaux indiquent la disposition des enceintes, celle-ci doit aussi correspondre. Si le même son commence avec un décalage d’au plus deux secondes, le test peut ignorer le silence supplémentaire au début et indiquer le décalage. En cas d’écart, il affiche la part d’échantillons différents, leur écart maximal et la durée supplémentaire en fin de piste. Le test compare les échantillons décodés indépendamment des tags et du format de fichier.
 

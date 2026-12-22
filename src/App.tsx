@@ -17,12 +17,7 @@ export function App() {
         <AppView app={app} />
       </PreferredPalette.Provider>
       <HelpCenter />
-      <CompareWindow
-        selected={() => {
-          const chosen = new Set(app.selection.selectedPaths);
-          return app.displayedFiles().filter((file) => chosen.has(file.path));
-        }}
-      />
+      <CompareWindow files={app.comparisonFiles} onClose={app.closeComparison} />
       <UpdateCenter updates={updates} />
       <PreferencesWindow
         spectrogram={app.spectrogram}

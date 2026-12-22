@@ -1,6 +1,6 @@
 import { batch, createMemo, createSignal } from "solid-js";
 import { useOneFileSpectrogram } from "../oneFile/useOneFileSpectrogram";
-import type { PlaylistFormat } from "../types";
+import type { FileAnalysis, PlaylistFormat } from "../types";
 import { createConversionSession } from "./createConversionSession";
 import { createPlaybackSession } from "./createPlaybackSession";
 import { createReportActions } from "./createReportActions";
@@ -60,6 +60,7 @@ export function createAppState() {
     current: TableScrollHandle | null;
   };
   const [playlistModalOpen, setPlaylistModalOpen] = createSignal(false);
+  const [comparisonFiles, setComparisonFiles] = createSignal<FileAnalysis[] | null>(null);
   // Track the row currently being renamed inline.
   const [editingPath, setEditingPath] = createSignal<string | null>(null);
   const spectrogram = useSpectrogramSettings();
@@ -237,6 +238,12 @@ export function createAppState() {
     openFileSpectrogram: () => void oneFile.pick(),
     measureAlbumLoudness: () => void analysis.measureAlbumLoudness(selection.selectedPaths),
     addMissingMd5: () => analysis.md5Signing.open(selection.selectedPaths),
+    compareSelectedFiles: () => {
+      const paths = visibleSelectedPaths();
+      setComparisonFiles(
+        paths.length === 2 ? displayedFiles().filter((file) => paths.includes(file.path)) : [],
+      );
+    },
     reset,
     setSpectrogramSize: spectrogram.setSize,
     setSpectrogramColor: spectrogram.setColor,
@@ -294,6 +301,8 @@ export function createAppState() {
     spectrogram,
     oneFile,
     menuActions,
+    comparisonFiles,
+    closeComparison: () => setComparisonFiles(null),
     convert,
     presence,
     relocateMissing,

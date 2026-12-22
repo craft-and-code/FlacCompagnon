@@ -45,7 +45,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Tools",
-        text: "Settings… chooses the checks for the next analysis and groups the spectrogram, tag and update preferences. Compare Two Selected Files… shows two tracks side by side, with Compare audio to check whether their decoded samples match. Add Missing MD5 Signatures… re-encodes unsigned FLAC files losslessly and verifies the new signature before replacing each file. Check for Updates… asks GitHub for the latest release and can download the installer for the version shown, checked against GitHub’s checksum.",
+        text: "Settings… chooses the checks for the next analysis and groups the spectrogram, tag and update preferences. Compare Two Selected Files… shows two tracks side by side, with Compare audio to check whether their decoded samples match. It is also available when you right-click either of two selected tracks. Add Missing MD5 Signatures… re-encodes unsigned FLAC files losslessly and verifies the new signature before replacing each file. Check for Updates… asks GitHub for the latest release and can download the installer for the version shown, checked against GitHub’s checksum.",
       },
       {
         term: "More",

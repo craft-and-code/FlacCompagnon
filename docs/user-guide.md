@@ -96,7 +96,7 @@ FlacCompagnon re-encodes each unsigned native FLAC losslessly into a temporary f
 
 ### Compare two tracks
 
-Select exactly two visible tracks and choose **Tools → Compare Two Selected Files…**. The window identifies the tracks as **A** and **B**, shows their measurements and displays B − A in the last column. A **same** verdict means the two analysis labels match. **Swap A and B** exchanges the tracks.
+Select exactly two visible tracks. Choose **Compare Two Selected Files…** from the **Tools** menu or right-click either selected track to find the same command. The window identifies the tracks as **A** and **B**, shows their measurements and displays B − A in the last column. A **same** verdict means the two analysis labels match. **Swap A and B** exchanges the tracks.
 
 Use **Compare audio** to check whether the decoded samples match. Both tracks need the same sample rate and channel count. When both multichannel files identify their speakers, the layouts must also match. If matching audio starts up to two seconds apart, the check can skip the extra leading silence and report the time shift. When samples differ, it shows the share of differing samples, the peak sample difference and any extra audio at the end. The check compares decoded samples independently of tags and file format.
 

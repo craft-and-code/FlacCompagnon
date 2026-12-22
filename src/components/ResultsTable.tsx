@@ -66,6 +66,7 @@ export interface ResultsTableProps {
   /// selected row, well after the click that selected it (see
   /// `RENAME_CLICK_GAP_MS`).
   onInspect: (path: string, finding?: Finding) => void;
+  onCompareSelectedFiles?: () => void;
   onStartRename: (path: string) => void;
   onCancelRename: () => void;
   onSubmitRename: (path: string, newStem: string) => void;

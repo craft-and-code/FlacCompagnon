@@ -131,6 +131,11 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   missing={props.app.presence.missing}
                   onSelectRow={inspection.select}
                   onInspect={inspection.open}
+                  onCompareSelectedFiles={
+                    props.app.visibleSelectedPaths().length === 2
+                      ? props.app.menuActions().compareSelectedFiles
+                      : undefined
+                  }
                   onStartRename={props.app.guardedStartRename}
                   onCancelRename={props.app.cancelRename}
                   onSubmitRename={props.app.submitRename}

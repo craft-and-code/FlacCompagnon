@@ -1,7 +1,6 @@
 import { Button } from "@phemios/ui";
-import { listen } from "@tauri-apps/api/event";
 import { ArrowLeftRight, AudioLines } from "lucide-solid";
-import { For, Match, Show, Switch, createSignal, onCleanup } from "solid-js";
+import { For, Match, Show, Switch, createEffect, createSignal, on } from "solid-js";
 import { compareAudio } from "../api";
 import { Modal } from "../components/Modal";
 import type { Comparison, FileAnalysis } from "../types";
@@ -20,15 +19,19 @@ type Step =
     };
 
 /** Side-by-side analysis measurements and on-demand comparison of decoded audio. */
-export function CompareWindow(props: { selected: () => FileAnalysis[] }) {
+export function CompareWindow(props: { files: () => FileAnalysis[] | null; onClose: () => void }) {
   const [state, setState] = createSignal<Step>({ step: "closed" });
   const [busy, setBusy] = createSignal(false);
-  const unlisten = listen<string>("menu://action", (e) => {
-    if (e.payload !== "compare") return;
-    const [a, b, ...rest] = props.selected();
-    setState(a && b && rest.length === 0 ? { step: "ready", a, b } : { step: "pick" });
-  });
-  onCleanup(() => void unlisten.then((f) => f()));
+  createEffect(
+    on(props.files, (files) => {
+      if (!files) {
+        setState({ step: "closed" });
+        return;
+      }
+      const [a, b] = files;
+      setState(a && b && files.length === 2 ? { step: "ready", a, b } : { step: "pick" });
+    }),
+  );
   const ready = () => {
     const s = state();
     return s.step === "ready" ? s : undefined;
@@ -55,7 +58,7 @@ export function CompareWindow(props: { selected: () => FileAnalysis[] }) {
   return (
     <Modal
       open={state().step !== "closed"}
-      onClose={() => setState({ step: "closed" })}
+      onClose={props.onClose}
       innerClassName="modal-card compare-inner"
       title="Compare tracks"
     >
