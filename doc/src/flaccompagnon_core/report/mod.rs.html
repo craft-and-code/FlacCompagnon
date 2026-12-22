@@ -7,7 +7,7 @@
 <a href=#7 id=7 data-nosnippet>7</a>
 <a href=#8 id=8 data-nosnippet>8</a><span class="kw">use </span>serde::{Deserialize, Serialize};
 <a href=#9 id=9 data-nosnippet>9</a>
-<a href=#10 id=10 data-nosnippet>10</a><span class="kw">use crate</span>::{FileAnalysis, FolderReport};
+<a href=#10 id=10 data-nosnippet>10</a><span class="kw">use crate</span>::{Detections, FileAnalysis, FolderReport};
 <a href=#11 id=11 data-nosnippet>11</a>
 <a href=#12 id=12 data-nosnippet>12</a><span class="kw">mod </span>csv;
 <a href=#13 id=13 data-nosnippet>13</a><span class="kw">mod </span>file;
@@ -175,8 +175,8 @@
 <a href=#175 id=175 data-nosnippet>175</a>    <span class="kw">if </span>wrapped.report.files.iter().any(|file| {
 <a href=#176 id=176 data-nosnippet>176</a>        !<span class="macro">matches!</span>(
 <a href=#177 id=177 data-nosnippet>177</a>            file.detections.summary.as_str(),
-<a href=#178 id=178 data-nosnippet>178</a>            <span class="string">"Clean" </span>| <span class="string">"Flagged" </span>| <span class="string">"Not analyzed"
-<a href=#179 id=179 data-nosnippet>179</a>        </span>)
+<a href=#178 id=178 data-nosnippet>178</a>            <span class="string">"Clean" </span>| <span class="string">"Flagged" </span>| <span class="string">"Not analyzed" </span>| Detections::DIGITAL_SILENCE
+<a href=#179 id=179 data-nosnippet>179</a>        )
 <a href=#180 id=180 data-nosnippet>180</a>    }) {
 <a href=#181 id=181 data-nosnippet>181</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(
 <a href=#182 id=182 data-nosnippet>182</a>            <span class="string">"This report uses an unsupported detection status. Reanalyze the audio files."</span>.into(),
@@ -184,43 +184,57 @@
 <a href=#184 id=184 data-nosnippet>184</a>    }
 <a href=#185 id=185 data-nosnippet>185</a>    reconcile_repeated_paths(<span class="kw-2">&amp;mut </span>wrapped.report.files)<span class="question-mark">?</span>;
 <a href=#186 id=186 data-nosnippet>186</a>    <span class="kw">for </span>file <span class="kw">in </span><span class="kw-2">&amp;mut </span>wrapped.report.files {
-<a href=#187 id=187 data-nosnippet>187</a>        file.mark_lossy_codec();
-<a href=#188 id=188 data-nosnippet>188</a>    }
-<a href=#189 id=189 data-nosnippet>189</a>    <span class="prelude-val">Ok</span>(wrapped.report)
-<a href=#190 id=190 data-nosnippet>190</a>}
-<a href=#191 id=191 data-nosnippet>191</a>
-<a href=#192 id=192 data-nosnippet>192</a><span class="comment">// Earlier exports could repeat an identical row. Recover its original order
-<a href=#193 id=193 data-nosnippet>193</a>// without picking a measurement arbitrarily if two rows disagree.
-<a href=#194 id=194 data-nosnippet>194</a></span><span class="kw">fn </span>reconcile_repeated_paths(files: <span class="kw-2">&amp;mut </span>Vec&lt;FileAnalysis&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;(), String&gt; {
-<a href=#195 id=195 data-nosnippet>195</a>    <span class="kw">let </span><span class="kw-2">mut </span>first_by_path = HashMap::new();
-<a href=#196 id=196 data-nosnippet>196</a>    <span class="kw">let </span><span class="kw-2">mut </span>duplicates = HashSet::new();
-<a href=#197 id=197 data-nosnippet>197</a>    <span class="kw">for </span>(index, file) <span class="kw">in </span>files.iter().enumerate() {
-<a href=#198 id=198 data-nosnippet>198</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(first) = first_by_path.get(file.path.as_str()) <span class="kw">else </span>{
-<a href=#199 id=199 data-nosnippet>199</a>            first_by_path.insert(file.path.as_str(), file);
-<a href=#200 id=200 data-nosnippet>200</a>            <span class="kw">continue</span>;
-<a href=#201 id=201 data-nosnippet>201</a>        };
-<a href=#202 id=202 data-nosnippet>202</a>        <span class="kw">let </span>as_value =
-<a href=#203 id=203 data-nosnippet>203</a>            |row: <span class="kw-2">&amp;</span>FileAnalysis| serde_json::to_value(row).map_err(|error| error.to_string());
-<a href=#204 id=204 data-nosnippet>204</a>        <span class="kw">if </span>as_value(file)<span class="question-mark">? </span>!= as_value(first)<span class="question-mark">? </span>{
-<a href=#205 id=205 data-nosnippet>205</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="macro">format!</span>(
-<a href=#206 id=206 data-nosnippet>206</a>                <span class="string">"This report contains conflicting analysis rows for {:?}."</span>,
-<a href=#207 id=207 data-nosnippet>207</a>                file.path
-<a href=#208 id=208 data-nosnippet>208</a>            ));
-<a href=#209 id=209 data-nosnippet>209</a>        }
-<a href=#210 id=210 data-nosnippet>210</a>        duplicates.insert(index);
-<a href=#211 id=211 data-nosnippet>211</a>    }
-<a href=#212 id=212 data-nosnippet>212</a>    <span class="kw">if </span>!duplicates.is_empty() {
-<a href=#213 id=213 data-nosnippet>213</a>        <span class="kw">let </span><span class="kw-2">mut </span>index = <span class="number">0</span>;
-<a href=#214 id=214 data-nosnippet>214</a>        files.retain(|<span class="kw">_</span>| {
-<a href=#215 id=215 data-nosnippet>215</a>            <span class="kw">let </span>keep = !duplicates.contains(<span class="kw-2">&amp;</span>index);
-<a href=#216 id=216 data-nosnippet>216</a>            index += <span class="number">1</span>;
-<a href=#217 id=217 data-nosnippet>217</a>            keep
-<a href=#218 id=218 data-nosnippet>218</a>        });
-<a href=#219 id=219 data-nosnippet>219</a>    }
-<a href=#220 id=220 data-nosnippet>220</a>    <span class="prelude-val">Ok</span>(())
-<a href=#221 id=221 data-nosnippet>221</a>}
-<a href=#222 id=222 data-nosnippet>222</a>
-<a href=#223 id=223 data-nosnippet>223</a><span class="attr">#[cfg(test)]
-<a href=#224 id=224 data-nosnippet>224</a>#[path = <span class="string">"../../tests/unit/report.rs"</span>]
-<a href=#225 id=225 data-nosnippet>225</a></span><span class="kw">mod </span>tests;
+<a href=#187 id=187 data-nosnippet>187</a>        <span class="comment">// Older reports identified silence in the explanation. A depth of 1
+<a href=#188 id=188 data-nosnippet>188</a>        // alone could also describe a nonzero stream with only its sign bit set.
+<a href=#189 id=189 data-nosnippet>189</a>        </span><span class="kw">if </span>file.detections.upscaling
+<a href=#190 id=190 data-nosnippet>190</a>            &amp;&amp; file
+<a href=#191 id=191 data-nosnippet>191</a>                .detections
+<a href=#192 id=192 data-nosnippet>192</a>                .detail
+<a href=#193 id=193 data-nosnippet>193</a>                .starts_with(<span class="string">"Upscaling: digital silence in "</span>)
+<a href=#194 id=194 data-nosnippet>194</a>            &amp;&amp; file.detections.detail.contains(<span class="string">"all samples are zero"</span>)
+<a href=#195 id=195 data-nosnippet>195</a>        {
+<a href=#196 id=196 data-nosnippet>196</a>            file.detections = Detections::digital_silence();
+<a href=#197 id=197 data-nosnippet>197</a>            file.real_bit_depth = <span class="prelude-val">None</span>;
+<a href=#198 id=198 data-nosnippet>198</a>            file.bit_depth_evidence = <span class="prelude-val">None</span>;
+<a href=#199 id=199 data-nosnippet>199</a>            file.badge = <span class="prelude-val">None</span>;
+<a href=#200 id=200 data-nosnippet>200</a>        }
+<a href=#201 id=201 data-nosnippet>201</a>        file.mark_lossy_codec();
+<a href=#202 id=202 data-nosnippet>202</a>    }
+<a href=#203 id=203 data-nosnippet>203</a>    <span class="prelude-val">Ok</span>(wrapped.report)
+<a href=#204 id=204 data-nosnippet>204</a>}
+<a href=#205 id=205 data-nosnippet>205</a>
+<a href=#206 id=206 data-nosnippet>206</a><span class="comment">// Earlier exports could repeat an identical row. Recover its original order
+<a href=#207 id=207 data-nosnippet>207</a>// without picking a measurement arbitrarily if two rows disagree.
+<a href=#208 id=208 data-nosnippet>208</a></span><span class="kw">fn </span>reconcile_repeated_paths(files: <span class="kw-2">&amp;mut </span>Vec&lt;FileAnalysis&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;(), String&gt; {
+<a href=#209 id=209 data-nosnippet>209</a>    <span class="kw">let </span><span class="kw-2">mut </span>first_by_path = HashMap::new();
+<a href=#210 id=210 data-nosnippet>210</a>    <span class="kw">let </span><span class="kw-2">mut </span>duplicates = HashSet::new();
+<a href=#211 id=211 data-nosnippet>211</a>    <span class="kw">for </span>(index, file) <span class="kw">in </span>files.iter().enumerate() {
+<a href=#212 id=212 data-nosnippet>212</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(first) = first_by_path.get(file.path.as_str()) <span class="kw">else </span>{
+<a href=#213 id=213 data-nosnippet>213</a>            first_by_path.insert(file.path.as_str(), file);
+<a href=#214 id=214 data-nosnippet>214</a>            <span class="kw">continue</span>;
+<a href=#215 id=215 data-nosnippet>215</a>        };
+<a href=#216 id=216 data-nosnippet>216</a>        <span class="kw">let </span>as_value =
+<a href=#217 id=217 data-nosnippet>217</a>            |row: <span class="kw-2">&amp;</span>FileAnalysis| serde_json::to_value(row).map_err(|error| error.to_string());
+<a href=#218 id=218 data-nosnippet>218</a>        <span class="kw">if </span>as_value(file)<span class="question-mark">? </span>!= as_value(first)<span class="question-mark">? </span>{
+<a href=#219 id=219 data-nosnippet>219</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="macro">format!</span>(
+<a href=#220 id=220 data-nosnippet>220</a>                <span class="string">"This report contains conflicting analysis rows for {:?}."</span>,
+<a href=#221 id=221 data-nosnippet>221</a>                file.path
+<a href=#222 id=222 data-nosnippet>222</a>            ));
+<a href=#223 id=223 data-nosnippet>223</a>        }
+<a href=#224 id=224 data-nosnippet>224</a>        duplicates.insert(index);
+<a href=#225 id=225 data-nosnippet>225</a>    }
+<a href=#226 id=226 data-nosnippet>226</a>    <span class="kw">if </span>!duplicates.is_empty() {
+<a href=#227 id=227 data-nosnippet>227</a>        <span class="kw">let </span><span class="kw-2">mut </span>index = <span class="number">0</span>;
+<a href=#228 id=228 data-nosnippet>228</a>        files.retain(|<span class="kw">_</span>| {
+<a href=#229 id=229 data-nosnippet>229</a>            <span class="kw">let </span>keep = !duplicates.contains(<span class="kw-2">&amp;</span>index);
+<a href=#230 id=230 data-nosnippet>230</a>            index += <span class="number">1</span>;
+<a href=#231 id=231 data-nosnippet>231</a>            keep
+<a href=#232 id=232 data-nosnippet>232</a>        });
+<a href=#233 id=233 data-nosnippet>233</a>    }
+<a href=#234 id=234 data-nosnippet>234</a>    <span class="prelude-val">Ok</span>(())
+<a href=#235 id=235 data-nosnippet>235</a>}
+<a href=#236 id=236 data-nosnippet>236</a>
+<a href=#237 id=237 data-nosnippet>237</a><span class="attr">#[cfg(test)]
+<a href=#238 id=238 data-nosnippet>238</a>#[path = <span class="string">"../../tests/unit/report.rs"</span>]
+<a href=#239 id=239 data-nosnippet>239</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>
