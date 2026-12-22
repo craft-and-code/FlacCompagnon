@@ -36,6 +36,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Select a row to preview its analysis and spectrogram above the table. Double-click it or choose Full analysis to open the inspector. Expand Full analysis results for the report. Use the Inspect panel beside the graph to jump to a finding.",
       },
       {
+        term: "Playback position",
+        text: "Drag the playback slider in Advanced or in the results footer to preview a position. Release it to move there while preserving playback or pause. Dragging on the signal graph in Advanced uses the active graph tool.",
+      },
+      {
         term: "Tags",
         text: "Selecting rows opens the tag panel. View shows every tag the files carry; Edit changes them and writes on Save. Drag the panel’s right edge to resize it.",
       },

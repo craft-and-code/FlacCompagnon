@@ -35,8 +35,8 @@ pub fn resume_playback(request_id: u64) -> Result<(), String> {
 }
 /// Queue a bounded seek for the exact displayed request.
 #[tauri::command]
-pub fn seek_playback(request_id: u64, seconds: f64) -> Result<(), String> {
-    playback::request_seek(request_id, seconds)
+pub fn seek_playback(request_id: u64, seconds: f64, seek_revision: u32) -> Result<(), String> {
+    playback::request_seek(request_id, seconds, seek_revision)
 }
 /// Read the source envelope outside the transport thread for its current request.
 #[tauri::command]
