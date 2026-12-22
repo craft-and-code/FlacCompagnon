@@ -54,6 +54,7 @@ fn write_pdf(
             Some(error) => Err(error.clone()),
             None => pdf_report::measure_charts(
                 Path::new(&file.path),
+                file.file_crc32.as_deref(),
                 crate::ffmpeg::resolve_ffmpeg,
                 cancelled,
             ),

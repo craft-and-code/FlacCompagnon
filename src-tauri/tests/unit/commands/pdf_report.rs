@@ -81,3 +81,23 @@ fn an_unwritable_destination_fails_before_any_measuring() {
     assert!(result.unwrap_err().contains("PDF report"));
     assert!(!started.get());
 }
+
+#[test]
+fn a_replaced_track_keeps_its_measurements_but_does_not_get_new_charts() {
+    let folder = tempfile::tempdir().unwrap();
+    let source = folder.path().join("track.wav");
+    wav(&source);
+    let tracks = [track(&source)];
+    assert!(tracks[0].file.file_crc32.is_some());
+
+    // A replacement may have the same valid format and length.
+    let mut bytes = std::fs::read(&source).unwrap();
+    bytes[44] ^= 0x80;
+    std::fs::write(&source, &bytes).unwrap();
+
+    let dest = folder.path().join("report.pdf");
+    let summary = write_pdf(&dest, &tracks, "", &|| false, |_| {}).unwrap();
+    assert_eq!(summary.without_charts, ["track.wav"]);
+    assert!(!summary.cancelled && summary.tracks == 1);
+    assert!(std::fs::read(&dest).unwrap().starts_with(b"%PDF-"));
+}

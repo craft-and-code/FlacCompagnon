@@ -33,7 +33,7 @@ fn measure() -> (FileAnalysis, Charts) {
     }
     writer.finalize().unwrap();
     let analysis = analyze_file(&path, &ScanOptions::default());
-    let charts = measure_charts(&path, || None, &|| false).unwrap();
+    let charts = measure_charts(&path, analysis.file_crc32.as_deref(), || None, &|| false).unwrap();
     (analysis, charts)
 }
 

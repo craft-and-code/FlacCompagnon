@@ -46,6 +46,11 @@ impl Overview {
         self.sample_rate
     }
 
+    /// CRC32 of the file that supplied the decoded signal.
+    pub fn file_crc32(&self) -> &str {
+        &self.crc
+    }
+
     /// The whole track's waveform envelope.
     pub fn waveform(&self) -> &Envelope {
         &self.overview

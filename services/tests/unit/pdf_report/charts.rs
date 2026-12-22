@@ -28,6 +28,6 @@ fn joining_slices_keeps_the_extremes() {
 
 #[test]
 fn a_missing_file_is_an_error() {
-    let missing = measure_charts(Path::new("/no/such/file.flac"), || None, &|| false);
+    let missing = measure_charts(Path::new("/no/such/file.flac"), None, || None, &|| false);
     assert!(missing.is_err());
 }

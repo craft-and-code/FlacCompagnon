@@ -39,9 +39,11 @@ pub struct Charts {
 }
 
 /// Decode a track once and measure its spectrogram, waveform and loudness.
+/// If an analysis checksum is available, omit charts for a different file revision.
 /// `ffmpeg` is only used for DSD rates the built-in decoder does not cover.
 pub fn measure_charts(
     path: &Path,
+    expected_crc32: Option<&str>,
     ffmpeg: impl FnOnce() -> Option<String>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Charts, String> {
@@ -54,6 +56,13 @@ pub fn measure_charts(
     let (source, overview, spectrogram) =
         Source::open_with_preview(path, decoder, Some((&options, &|_| {})), &|_| {}, cancelled)
             .map_err(|error| error.to_string())?;
+    if expected_crc32.is_some_and(|expected| {
+        !expected.is_empty() && !expected.eq_ignore_ascii_case(overview.file_crc32())
+    }) {
+        return Err(
+            "The file has changed since analysis. Analyze it again to include charts.".into(),
+        );
+    }
     let spectrogram = spectrogram.ok_or("The spectrogram could not be measured.")?;
     let loudness = source
         .loudness(cancelled)
