@@ -257,7 +257,7 @@
           <article class="card det">
             <span class="tag t-upscaled">Upscaled</span>
             <h3 data-i18n="d1t">Upscaling — fake resolution</h3>
-            <p data-i18n="d1p">The meter looks for consistently unused bits, then for a lower-depth grid beneath small residuals. Exact depth is distinguished from an estimate, marked with ≈.</p>
+            <p data-i18n="d1p">The meter detects unused bits and can identify a 16-bit grid under the noise of a 24-bit export. The ≈ symbol marks an estimate. Digital silence leaves the effective depth unknown.</p>
             <canvas id="gUp" class="det-canvas" aria-hidden="true"></canvas>
             <p class="cap" data-i18n="d1cap">Declared 24-bit — the 8 low bits are empty</p>
           </article>

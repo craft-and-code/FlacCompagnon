@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "project": "FlacCompagnon",
-  "generated_at": "2026-12-22T21:02:36+00:00",
-  "revision": "7c804df1c64c89fc5d1462af2c351b83f98668e4",
-  "commits_reachable_from_head": 364,
+  "generated_at": "2026-12-22T23:04:26+00:00",
+  "revision": "d590a3de783cceff6ee6214bfe1e5333bcd83ec1",
+  "commits_reachable_from_head": 366,
   "source_roots": [
     "core",
     "services",
@@ -17,15 +17,15 @@
     "tests"
   ],
   "source": {
-    "files": 725,
-    "physical_lines": 97488,
-    "nonblank_lines": 92724
+    "files": 729,
+    "physical_lines": 98295,
+    "nonblank_lines": 93479
   },
   "by_language": {
     "CSS": {
-      "files": 86,
-      "physical_lines": 6612,
-      "nonblank_lines": 6461
+      "files": 87,
+      "physical_lines": 6595,
+      "nonblank_lines": 6444
     },
     "HTML": {
       "files": 1,
@@ -34,8 +34,8 @@
     },
     "JavaScript": {
       "files": 67,
-      "physical_lines": 14107,
-      "nonblank_lines": 13389
+      "physical_lines": 14318,
+      "nonblank_lines": 13590
     },
     "Python": {
       "files": 7,
@@ -43,9 +43,9 @@
       "nonblank_lines": 517
     },
     "Rust": {
-      "files": 335,
-      "physical_lines": 51141,
-      "nonblank_lines": 47972
+      "files": 336,
+      "physical_lines": 51673,
+      "nonblank_lines": 48474
     },
     "Shell": {
       "files": 4,
@@ -53,29 +53,29 @@
       "nonblank_lines": 222
     },
     "TypeScript": {
-      "files": 225,
-      "physical_lines": 24230,
-      "nonblank_lines": 23611
+      "files": 227,
+      "physical_lines": 24311,
+      "nonblank_lines": 23680
     }
   },
-  "source_fingerprint": "244d06505e0a0e5378c329a959fd909f4cfaf8fd1634a73629c1c78327cb79d2",
+  "source_fingerprint": "32bc2feaa6576cb37b4366117a9e9757a2695c61ac213e1229e45fc6ad4569ea",
   "line_definition": "Physical source lines, including blank lines and comments; not semantic statements.",
   "scope_note": "Authored working-tree source, including local edits; HEAD commit count excludes uncommitted changes. Dependencies, generated output, hidden files, Markdown, JSON, manifests, lockfiles and binary assets are excluded. No test execution count is inferred from source lines.",
   "documentation": {
-    "markdown_files": 65,
+    "markdown_files": 67,
     "published_pages_per_language": 28
   },
   "by_crate": {
     "flaccompagnon": {
       "production": {
         "files": 46,
-        "physical_lines": 6433,
-        "nonblank_lines": 6028
+        "physical_lines": 6458,
+        "nonblank_lines": 6052
       },
       "tests": {
         "files": 28,
-        "physical_lines": 3044,
-        "nonblank_lines": 2827
+        "physical_lines": 3060,
+        "nonblank_lines": 2842
       },
       "examples": {
         "files": 0,
@@ -86,13 +86,13 @@
     "flaccompagnon-cli": {
       "production": {
         "files": 6,
-        "physical_lines": 768,
-        "nonblank_lines": 720
+        "physical_lines": 773,
+        "nonblank_lines": 725
       },
       "tests": {
         "files": 7,
-        "physical_lines": 1175,
-        "nonblank_lines": 1102
+        "physical_lines": 1200,
+        "nonblank_lines": 1126
       },
       "examples": {
         "files": 0,
@@ -102,14 +102,14 @@
     },
     "flaccompagnon-core": {
       "production": {
-        "files": 86,
-        "physical_lines": 15524,
-        "nonblank_lines": 14576
+        "files": 87,
+        "physical_lines": 15769,
+        "nonblank_lines": 14806
       },
       "tests": {
         "files": 83,
-        "physical_lines": 13211,
-        "nonblank_lines": 12467
+        "physical_lines": 13385,
+        "nonblank_lines": 12631
       },
       "examples": {
         "files": 4,
@@ -120,13 +120,13 @@
     "flaccompagnon-services": {
       "production": {
         "files": 38,
-        "physical_lines": 5090,
-        "nonblank_lines": 4722
+        "physical_lines": 5103,
+        "nonblank_lines": 4735
       },
       "tests": {
         "files": 24,
-        "physical_lines": 3649,
-        "nonblank_lines": 3392
+        "physical_lines": 3678,
+        "nonblank_lines": 3419
       },
       "examples": {
         "files": 1,
@@ -156,9 +156,9 @@
     "by_crate": {
       "flaccompagnon": {
         "unit": {
-          "active": 155,
+          "active": 156,
           "ignored": 1,
-          "registered": 156
+          "registered": 157
         },
         "integration": {
           "active": 0,
@@ -173,9 +173,9 @@
       },
       "flaccompagnon-cli": {
         "unit": {
-          "active": 17,
+          "active": 18,
           "ignored": 0,
-          "registered": 17
+          "registered": 18
         },
         "integration": {
           "active": 32,
@@ -190,14 +190,14 @@
       },
       "flaccompagnon-core": {
         "unit": {
-          "active": 478,
+          "active": 484,
           "ignored": 0,
-          "registered": 478
+          "registered": 484
         },
         "integration": {
-          "active": 107,
+          "active": 109,
           "ignored": 2,
-          "registered": 109
+          "registered": 111
         },
         "documentation": {
           "active": 7,
@@ -207,9 +207,9 @@
       },
       "flaccompagnon-services": {
         "unit": {
-          "active": 151,
+          "active": 153,
           "ignored": 0,
-          "registered": 151
+          "registered": 153
         },
         "integration": {
           "active": 5,
