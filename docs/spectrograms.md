@@ -39,7 +39,7 @@ track in `spectrograms/` or the older `spectres/` folder. Use **Compute spectrog
 Advanced → Saved images**, select a thumbnail to view a saved spectrum or
 waveform at a larger size, including versions with notes. The inspector opens on the interactive spectrogram. With multiple saved images, the viewer shows the current position and total. Use the side buttons or arrow keys to move between images. **Save view** exports a spectrogram and the waveform of the same time range in one PNG.
 
-Switch to **Waveform** to read the RMS level and crest factor for the visible interval. Each sample has equal weight regardless of the display resolution. The [whole-track levels](dynamic-range.md) in the report stay fixed while you zoom or select a channel.
+Switch to **Waveform** to read the sample peak, RMS level and crest factor for the visible interval. Each sample has equal weight regardless of the display resolution. The [whole-track levels](dynamic-range.md) in the report stay fixed while you zoom or select a channel.
 
 ## Size and color
 

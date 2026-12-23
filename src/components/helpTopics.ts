@@ -153,7 +153,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Waveform levels",
-        text: "Below Waveform, RMS is in dBFS and Crest factor is in dB. These values follow zoom and pan. Full analysis results → Levels & dynamics shows Track RMS and Crest factor for the entire track. Right-click a table header to show either column. JSON, CSV and each PDF track page include both measurements.",
+        text: "Below Waveform, Peak and RMS are in dBFS and Crest factor is in dB. These values follow zoom and pan. Full analysis results → Levels & dynamics shows Track RMS and Crest factor for the entire track. Right-click a table header to show either column. JSON, CSV and each PDF track page include both measurements.",
       },
       {
         term: "Saved images",

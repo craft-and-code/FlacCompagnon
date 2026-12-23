@@ -1013,12 +1013,12 @@ test("the waveform readout follows the visible interval when zooming and panning
     click(button("Waveform"));
     await settle();
     assert.deepEqual(intervals[0], [0, 180]);
-    assert.equal(readout(), "RMS -6.02 dBFS · Crest factor 6.02 dB");
+    assert.equal(readout(), "Peak 0.00 dBFS · RMS -6.02 dBFS · Crest factor 6.02 dB");
 
     click(button("Zoom in"));
     await settle();
     assert.equal(intervals[1][1] - intervals[1][0], 90);
-    assert.equal(readout(), "RMS -12.04 dBFS · Crest factor 6.02 dB");
+    assert.equal(readout(), "Peak -6.02 dBFS · RMS -12.04 dBFS · Crest factor 6.02 dB");
 
     root.querySelector(".inspect-overview button").dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
@@ -1026,7 +1026,7 @@ test("the waveform readout follows the visible interval when zooming and panning
     await settle();
     assert.ok(intervals[2][0] > intervals[1][0]);
     assert.equal(intervals[2][1] - intervals[2][0], 90);
-    assert.equal(readout(), "RMS -18.06 dBFS · Crest factor 6.02 dB");
+    assert.equal(readout(), "Peak -12.04 dBFS · RMS -18.06 dBFS · Crest factor 6.02 dB");
     for (const selector of [".track-inspector .inspect-metrics", ".track-groups"]) {
       const text = root.querySelector(selector).textContent;
       assert.match(text, /Track RMS-16\.25 dBFS/);

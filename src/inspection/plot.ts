@@ -234,7 +234,7 @@ export function drawWave(frame: Frame, lanes: Summary[], o: Options) {
     ctx.restore();
   });
   const rms = Math.sqrt(sum / lanes.length);
-  return { rms, crest: rms ? peak / rms : 0 };
+  return { peak, rms, crest: rms ? peak / rms : 0 };
 }
 
 export function timeTicks(view: Snapshot, width: number) {

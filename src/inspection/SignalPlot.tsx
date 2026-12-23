@@ -60,13 +60,10 @@ export function SignalPlot(props: {
       drawMean(profile, props.image, view, props.rate, props.cutoff);
     } else {
       if (!props.waves) return;
-      const { rms, crest } = drawWave(frame, props.waves, view.options);
+      const { peak, rms, crest } = drawWave(frame, props.waves, view.options);
       setMetrics(
-        "RMS " +
-          db(rms) +
-          " dBFS · " +
-          t("Crest factor ", "Facteur de crête ") +
-          (crest ? db(crest) + " dB" : "—"),
+        `${t("Peak", "Crête")} ${db(peak)} dBFS · RMS ${db(rms)} dBFS · ` +
+          `${t("Crest factor", "Facteur de crête")} ${crest ? db(crest) + " dB" : "—"}`,
       );
     }
     drawEvents(frame, span(), props.events, opts().channel);
@@ -251,7 +248,7 @@ export function SignalPlot(props: {
       </div>
       <div class="inspect-line inspect-readout">
         <span>{readout() || t("Move over the signal", "Survolez le signal")}</span>
-        <span>{spec() ? opts().floor + " … " + opts().ceiling + " dBFS" : metrics()}</span>
+        <span>{spec() ? opts().floor + " … " + opts().ceiling + " dBFS" : props.waves && metrics()}</span>
       </div>
       <Show when={props.loudness} keyed>
         {(load) => (

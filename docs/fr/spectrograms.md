@@ -43,7 +43,7 @@ Cliquez sur **Compute spectrogram** en haut à droite de cette image pour calcul
 Dans **Full analysis → Advanced → Saved images**, cliquez sur une miniature
 pour agrandir un spectre ou une forme d’onde, y compris les versions avec notes. L’inspecteur s’ouvre sur le spectrogramme interactif. Si plusieurs images sont disponibles, la visionneuse indique la position et le total. Les boutons latéraux et les touches fléchées permettent de passer d’une image à l’autre. **Save view** enregistre le spectrogramme et la forme d’onde du même passage dans un seul PNG.
 
-Passez à **Waveform** pour lire le niveau RMS et le facteur de crête du passage affiché. Chaque échantillon a le même poids, quelle que soit la résolution du graphique. Les [niveaux de la piste entière](dynamic-range.md) dans le rapport restent fixes quand vous zoomez ou sélectionnez un canal.
+Passez à **Waveform** pour lire la crête échantillon, le niveau RMS et le facteur de crête du passage affiché. Chaque échantillon a le même poids, quelle que soit la résolution du graphique. Les [niveaux de la piste entière](dynamic-range.md) dans le rapport restent fixes quand vous zoomez ou sélectionnez un canal.
 
 ## Taille et couleur
 
