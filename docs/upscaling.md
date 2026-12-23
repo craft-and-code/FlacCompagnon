@@ -125,6 +125,23 @@ We separately tested three all-zero WAVs at 16, 24 and 32 bits. LAC and the prev
 
 [Development notes](research/upscaling/development/README.md) · [Procedure and limits](research/upscaling/comparison/README.md) · [388 results and fingerprints](research/upscaling/comparison/results.tsv) · [Group totals](research/upscaling/comparison/groups.tsv) · [Digital silence](research/upscaling/comparison/silence.tsv)
 
+### Analysis time
+
+On the 388 Upscaling WAVs, the authenticity scan took **2 min 01.8 s with LAC** and **26 min 46.7 s with FlacCompagnon**. Both tools analyzed the same files, up to six in parallel. The [comparison across both corpora](upsampling.md#analysis-time-by-corpus) also gives the Upsampling times and the total for 892 WAVs. [Per-group timings](research/upscaling/comparison/timings.tsv)
+
+#### With and without MP3 and AAC signature searches
+
+A WAV or FLAC file can come from an MP3 or AAC source. FlacCompagnon looks for statistical traces of the rounding these codecs leave in the signal. This search informs the transcoding verdict and runs alongside the sample-rate and effective-depth checks. [Transcoding detection](transcoding.md)
+
+| Upscaling corpus timing                                            |    LAC 2.0.5 | FlacCompagnon 0.12.1 |
+| ------------------------------------------------------------------ | -----------: | -------------------: |
+| Standard authenticity scan, 388 WAVs                               | 2 min 01.8 s |        26 min 46.7 s |
+| Second run, 388 WAVs, MP3 and AAC search disabled in FlacCompagnon | 1 min 54.3 s |           **26.9 s** |
+
+The variant was built specifically for the benchmark. It skips only the MP3 and AAC search and its second audio read. The upsampling and bit-depth checks still run and produce their normal findings. LAC ran its standard command in both passes. Its executable shows only `LAC WaveFile` as usage and can still return a _Transcoded_ verdict. The second row therefore measures the cost of the search in FlacCompagnon and compares tools running different sets of checks.
+
+On **280 byte-identical WAVs** in the same 47 groups, FlacCompagnon went from **20 min 34.2 s to 18.8 s**, using **98.5% less time**. The other groups include 62 WAVs recreated with a fresh draw of dither. Both tools still received identical inputs during the second run. Cross-checks on 18 WAVs with the same test executable confirmed the rate and bit-depth findings in both modes. [Timing without codec search](research/upscaling/comparison/timings-without-codec.tsv) · [WAV fingerprints](research/upscaling/comparison/timed-wavs-without-codec.tsv) · [Protocol](research/upscaling/comparison/README.md)
+
 ## Appendix – Recordings tested
 
 The [84-source catalogue](research/upscaling/comparison/sources.tsv) lists declared bit depth, sample rate and SHA-256 for each input. For the 16 concert recordings, the first column links to the recording notes and the second to the tested FLAC.

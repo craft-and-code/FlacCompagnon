@@ -128,6 +128,23 @@ Nous avons testé séparément trois WAV entièrement nuls en 16, 24 et 32 bits.
 
 [Étapes de développement](../research/upscaling/development/README.md) · [Protocole et limites](../research/upscaling/comparison/README.md) · [388 résultats et empreintes](../research/upscaling/comparison/results.tsv) · [Totaux par groupe](../research/upscaling/comparison/groups.tsv) · [Silence numérique](../research/upscaling/comparison/silence.tsv)
 
+### Temps de traitement
+
+Sur les 388 WAV du corpus Upscaling, l’analyse d’authenticité a pris **2 min 01,8 s avec LAC** et **26 min 46,7 s avec FlacCompagnon**. Les deux outils ont analysé les mêmes fichiers jusqu’à six en parallèle. Le [tableau des deux corpus](upsampling.md#temps-de-traitement-par-corpus) donne aussi les durées sur le corpus Upsampling et le total sur 892 WAV. [Durées par groupe](../research/upscaling/comparison/timings.tsv)
+
+#### Avec et sans recherche de signatures MP3 et AAC
+
+Un fichier WAV ou FLAC peut provenir d’un MP3 ou d’un AAC. FlacCompagnon recherche des traces statistiques des arrondis que ces codecs laissent dans le signal. Cette recherche contribue au verdict de transcodage et s’ajoute aux contrôles de fréquence d’échantillonnage et de profondeur effective. [Détection du transcodage](transcoding.md)
+
+| Mesure sur le corpus Upscaling                                              |    LAC 2.0.5 | FlacCompagnon 0.12.1 |
+| --------------------------------------------------------------------------- | -----------: | -------------------: |
+| Détection d’authenticité standard, 388 WAV                                  | 2 min 01,8 s |        26 min 46,7 s |
+| Second passage, 388 WAV, recherche MP3 et AAC désactivée dans FlacCompagnon | 1 min 54,3 s |           **26,9 s** |
+
+La variante a été compilée pour ce test. Elle désactive uniquement la recherche MP3 et AAC et la seconde lecture audio associée. Les vérifications de suréchantillonnage et de profondeur et leur classification restent actives. LAC a exécuté sa commande habituelle dans les deux passages. Son exécutable indique uniquement `LAC WaveFile` et peut toujours renvoyer le verdict _Transcoded_. La seconde ligne compare donc deux périmètres différents et sert à mesurer le poids de cette recherche dans FlacCompagnon.
+
+Sur **280 WAV strictement identiques d’un passage à l’autre**, regroupés dans les mêmes 47 groupes, FlacCompagnon passe de **20 min 34,2 s à 18,8 s**, soit **98,5 % de temps en moins**. Les autres groupes contiennent les 62 WAV recréés avec un nouveau tirage de dither. Dans le second passage, les deux outils reçoivent toujours les mêmes fichiers. Les contrôles croisés sur 18 WAV avec le même exécutable de test confirment les verdicts de fréquence et de profondeur dans les deux modes. [Chronométrage sans recherche de signatures](../research/upscaling/comparison/timings-without-codec.tsv) · [Empreintes des WAV](../research/upscaling/comparison/timed-wavs-without-codec.tsv) · [Protocole](../research/upscaling/comparison/README.md)
+
 ## Annexe – Enregistrements testés
 
 Le [catalogue des 84 sources](../research/upscaling/comparison/sources.tsv) indique la profondeur déclarée, la fréquence et l’empreinte SHA-256 de chaque fichier. Pour les 16 concerts, la première colonne renvoie à la fiche de la captation et la seconde au FLAC testé.

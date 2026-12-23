@@ -134,6 +134,24 @@ The 123 comparable controls address two questions. An alert is expected on conve
 
 **For the 15 native controls**, the origin is known. Both tools flagged the three signals with steep native filters. LAC flagged eight more. In these tests, FlacCompagnon detected more conversions and raised fewer false alerts on the native controls. [Group breakdown](research/upsampling/comparison/groups.tsv)
 
+### Analysis time by corpus
+
+| Corpus     |    WAVs |        LAC 2.0.5 | FlacCompagnon 0.12.1 | Time difference relative to LAC |
+| ---------- | ------: | ---------------: | -------------------: | ------------------------------: |
+| Upsampling |     504 |     3 min 34.9 s |         3 min 22.2 s |                           −5.9% |
+| Upscaling  |     388 |     2 min 01.8 s |        26 min 46.7 s |                        +1219.5% |
+| **Total**  | **892** | **5 min 36.7 s** |    **30 min 08.9 s** |                     **+437.3%** |
+
+The timer covers the **authenticity scan**, using the same command for both corpora. It includes process startup and WAV reads. Both tools received the same files and analyzed up to six WAVs in parallel. The total is the sum of the two runs on the same M2 Pro Mac with the same binaries, x86-64 LAC under Rosetta 2 and the native arm64 build of FlacCompagnon at `c07b88db`. [Upsampling protocol](research/upsampling/comparison/README.md) · [Upscaling protocol](research/upscaling/comparison/README.md)
+
+On the **Upsampling** corpus, FlacCompagnon finished 12.7 seconds sooner, using 5.9% less time. The 504 WAVs range from 88.2 to 384 kHz and mainly exercise the rate and bit-depth checks. The replay of 72 WAVs in the opposite order took 33.9 s for LAC and 31.6 s for FlacCompagnon. [Per-group timings](research/upsampling/comparison/timings.tsv)
+
+On the **Upscaling** corpus, FlacCompagnon took 13.2 times as long as LAC. The corpus includes 343 WAVs at 44.1 or 48 kHz. These rates also allow FlacCompagnon to search for MP3 and AAC signatures. Of the 388 WAVs, 326 match the original study by checksum. The other 62 follow the same recipe with a fresh draw of dither, shared by both tools. The replay of 60 WAVs in the opposite order took 19.0 s for LAC and 4 min 10.9 s for FlacCompagnon. [Per-group timings](research/upscaling/comparison/timings.tsv) · [Timed WAV fingerprints](research/upscaling/comparison/timed-wavs.tsv)
+
+The Upscaling corpus also has a [comparison with and without MP3 and AAC signature searches](upscaling.md#with-and-without-mp3-and-aac-signature-searches). The total in the table uses the standard Authenticity scan for both corpora.
+
+FlacCompagnon’s **full analysis** also covers loudness, dynamics, true peak, stereo phase, suspected clicks and dropouts, and MD5 integrity for FLAC files containing a signature. The table shows Authenticity mode timings. [Analysis modes](cli.md#choose-the-analyses-to-run)
+
 ## Appendix — recording sources
 
 The 84 entries below link to the exact audio files used and to the Internet Archive pages that document their provenance. The [source manifest](research/upsampling/comparison/sources.tsv) records the source files and their checksums.
