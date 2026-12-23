@@ -85,6 +85,8 @@ Open **Full analysis results** to expand the report. Use the **Inspect** panel b
 
 The **Waveform** readout shows the sample peak, RMS level and crest factor for the visible interval. All three follow zoom and pan.
 
+Drag the centre of the **Overview** frame to move along the track. Drag either edge to adjust the visible interval while keeping the opposite edge fixed.
+
 Choose **Spectrograms → Generate Spectrograms** to render a lossless PNG per track entirely in Rust. **Spectrograms → Size** offers a **1200 × 627** standard plot (default) or **1800 × 940**; margins hold the time/frequency axes, level color bar, title/artist, audio properties and FlacCompagnon signature. **Spectrograms → Color** sets the palette for previews, the inspector and PNG exports. **Blue** is the default. The app remembers your choice across restarts. Images are written atomically in `spectrograms/` beside the audio. The reusable `flaccompagnon-spectrogram` crate owns computation and rendering; there is no Python, system-font or FFmpeg renderer. Admitted DSF/DFF, DST and SACD ISO programmes use the shared native wideband decoder. Optional FFmpeg remains only for existing out-of-profile uncompressed DSD. See the [spectrogram guide](docs/spectrograms.md) and [reusable crate API](spectrogram/README.md).
 
 To look at one file without analyzing it, drop an audio file on **Preview one file**, click the block to choose a file, or use **Spectrograms → Open File Spectrogram…**. This opens that file's Fast spectrogram alone, like a standalone spectrum viewer: no checks, no verdict, and the file is not added to the list.

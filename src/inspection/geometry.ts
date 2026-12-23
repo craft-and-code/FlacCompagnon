@@ -1,6 +1,8 @@
 export type Span = { start: number; end: number };
+export type SpanEdge = keyof Span;
 export type Band = { low: number; high: number };
 export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+export const MIN_VIEW_SECONDS = 0.004;
 
 export function timeFraction(time: number, span: Span) {
   return (time - span.start) / (span.end - span.start);
@@ -21,7 +23,7 @@ export function visibleEvent(span: Span, time?: number, length = 0) {
 
 /** Keep the same duration even if the pointer leaves either edge. */
 export function windowAt(center: number, width: number, duration: number): Span {
-  const size = clamp(width, Math.min(0.004, duration), duration);
+  const size = clamp(width, Math.min(MIN_VIEW_SECONDS, duration), duration);
   const start = clamp(center - size / 2, 0, duration - size);
   return { start, end: start + size };
 }
@@ -33,6 +35,17 @@ export function pan(initial: Span, anchor: number, current: number, duration: nu
     initial.end - initial.start,
     duration,
   );
+}
+
+/** Keep the opposite edge fixed and enforce the same minimum as zooming. */
+export function resizeSpan(initial: Span, edge: SpanEdge, delta: number, duration: number): Span {
+  const minimum = Math.min(MIN_VIEW_SECONDS, duration);
+  return edge === "start"
+    ? { start: clamp(initial.start + delta, 0, Math.max(0, initial.end - minimum)), end: initial.end }
+    : {
+        start: initial.start,
+        end: clamp(initial.end + delta, Math.min(initial.start + minimum, duration), duration),
+      };
 }
 
 // Offset log scale so DC stays selectable when switching from linear.

@@ -82,6 +82,8 @@ In **Advanced → Spectrogram**, **Lines** toggles the 16, 20 and 22 kHz referen
 
 Open **Settings → FFT size** on the live spectrogram to use **256** or **512** samples for short transients. The readout shows the frequency bin spacing and window duration for the track’s sample rate. Larger sizes give finer frequency detail.
 
+Once zoomed in, drag the left or right edge of the **Overview** frame to change the interval while keeping the opposite edge fixed. For keyboard control, press **Tab** to focus either edge and use the arrow keys. The centre of the frame still pans the view.
+
 **Spectrograms › Inspector Quality** sets how new tracks are drawn. **Normal** (default) waits for the decoded track, then uses an overlapping 4096-point FFT. **Fast** computes the whole-track spectrogram in the same pass that opens the file, with one 2048-point FFT per step and no overlap: the preview fills in from the left with a percentage, and a long Hi-Res track is ready in about half the time. Zooming and other settings still compute their own view. Neither mode changes a finding or measurement. The choice applies from the next track opened and survives restarts.
 
 **Spectrograms › Color** sets the palette for live previews, the inspector and PNG exports. Changing it updates the live display immediately, including in full screen. A palette chosen in the inspector’s **Settings** applies only to that view. Saved images and restored views keep their original colors.

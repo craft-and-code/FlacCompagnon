@@ -12,6 +12,7 @@ import {
   ZoomOut,
 } from "lucide-solid";
 import { createSignal, Show } from "solid-js";
+import { MIN_VIEW_SECONDS } from "./geometry";
 import { channels, type Options, type Tool, type Channel, type AudioSource } from "./model";
 import { useLanguage } from "./translation";
 import { SelectField } from "./SelectField";
@@ -153,7 +154,7 @@ export function PlotToolbar(props: {
           <IconButton
             label={t("Zoom in", "Zoomer")}
             icon={<ZoomIn size={18} />}
-            disabled={props.width <= 0.00401}
+            disabled={props.width <= MIN_VIEW_SECONDS + 0.00001}
             onClick={() => props.zoom(2)}
           />
         </div>

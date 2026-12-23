@@ -28,28 +28,70 @@
   width: 100%;
   height: 100%;
 }
-.inspect-track button {
+.inspect-window {
   position: absolute;
   inset-block: 0;
   min-width: 2px;
+  pointer-events: none;
+}
+.inspect-window button {
+  position: absolute;
+  inset-block: 0;
   box-sizing: border-box;
   padding: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+.inspect-window-pan {
+  inset-inline: 0;
   border: 1px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 15%, transparent);
   box-shadow: 0 0 0 100vw var(--image-veil);
   cursor: grab;
-  touch-action: none;
 }
-.inspect-track button:disabled {
-  visibility: hidden;
+.inspect-window-edge {
+  --edge-reach: 8px;
+  width: calc(var(--edge-reach) + min(var(--edge-reach), 30%));
+  background: transparent;
+  border: 0;
+  cursor: ew-resize;
 }
-.inspect-track button:focus-visible {
+.inspect-window-edge[data-edge="start"] {
+  left: calc(-1 * var(--edge-reach));
+}
+.inspect-window-edge[data-edge="end"] {
+  right: calc(-1 * var(--edge-reach));
+}
+.inspect-window-edge::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-xs);
+  background: var(--accent);
+}
+.inspect-window-edge[data-edge="start"]::after {
+  left: var(--edge-reach);
+}
+.inspect-window-edge[data-edge="end"]::after {
+  left: calc(100% - var(--edge-reach));
+}
+.inspect-window-edge:is(:hover, :focus-visible)::after {
+  background: var(--text);
+}
+.inspect-window button:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: -3px;
 }
-.inspect-track[data-dragging="true"],
-.inspect-track[data-dragging="true"] button {
+.inspect-track[data-dragging="pan"],
+.inspect-track[data-dragging="pan"] button {
   cursor: grabbing;
+}
+.inspect-track:is([data-dragging="start"], [data-dragging="end"]),
+.inspect-track:is([data-dragging="start"], [data-dragging="end"]) button {
+  cursor: ew-resize;
 }
 .inspect-overview .inspect-line:last-child {
   flex-wrap: nowrap;

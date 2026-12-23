@@ -90,6 +90,8 @@ and do not appear in saved PNGs.
 
 In **Advanced → Settings**, **FFT size** ranges from **256** to **16384** samples in powers of two. At 44.1 kHz, **256** spans about 5.8 ms with 172 Hz between frequency bins. **512** spans about 11.6 ms with 86 Hz between bins. Short windows localize fast attacks more closely. Longer windows distinguish nearby frequencies.
 
+Use the left and right grips on the **Overview** waveform to adjust the time range of the spectrogram or waveform. Each grip moves one edge. Drag the middle of the frame to move the same interval along the track.
+
 ## Reuse and verification
 
 `flaccompagnon-spectrogram` has no app, Tauri, decoder or filesystem dependency.

@@ -989,6 +989,55 @@ test("legacy spectres previews and annotated gallery images leave the advanced s
   }
 });
 
+test("the overview resizes either edge independently and still pans from the centre", async () => {
+  const dispose = await inspectionFixture();
+  try {
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    click(button("Waveform"));
+    click(button("Zoom in"));
+    const track = root.querySelector(".inspect-track");
+    const frame = track.querySelector(".inspect-window-pan");
+    const left = track.querySelector('[data-edge="start"]');
+    const right = track.querySelector('[data-edge="end"]');
+    const slider = root.querySelector('.inspect-player input[type="range"]');
+    const range = () => [Number(slider.min), Number(slider.max)];
+    track.setPointerCapture = () => {};
+    track.getBoundingClientRect = () => ({ left: 0, width: 360 });
+    const pointer = (target, type, clientX) => target.dispatchEvent(
+      new dom.window.PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 1, clientX }),
+    );
+    const drag = (target, start, end) => {
+      pointer(target, "pointerdown", start);
+      pointer(track, "pointermove", end);
+      pointer(track, "pointerup", end);
+    };
+
+    assert.deepEqual(range(), [45, 135]);
+    drag(left, 90, 60);
+    assert.deepEqual(range(), [30, 135]);
+    drag(right, 270, 300);
+    assert.deepEqual(range(), [30, 150]);
+    drag(frame, 180, 200);
+    assert.deepEqual(range(), [40, 160]);
+    right.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    assert.deepEqual(range(), [40, 148]);
+
+    drag(left, 80, 0);
+    assert.deepEqual(range(), [0, 148]);
+    pointer(right, "pointerdown", 296);
+    pointer(track, "pointermove", 370);
+    assert.deepEqual(range(), [0, 180]);
+    pointer(track, "pointermove", 260);
+    pointer(track, "pointerup", 260);
+    assert.deepEqual(range(), [0, 130]);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("the waveform readout follows the visible interval when zooming and panning", async (t) => {
   const dispose = await inspectionFixture();
   const intervals = [];

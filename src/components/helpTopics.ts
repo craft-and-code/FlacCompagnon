@@ -156,6 +156,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Open Settings on the Advanced spectrogram. Choose 256 or 512 samples for short transients, or use a larger size to separate nearby frequencies.",
       },
       {
+        term: "Resize the zoomed interval",
+        text: "Drag either edge of the Overview frame to change the visible time range. You can also tab to an edge and use the arrow keys.",
+      },
+      {
         term: "Waveform levels",
         text: "Below Waveform, Peak and RMS are in dBFS and Crest factor is in dB. These values follow zoom and pan. Full analysis results → Levels & dynamics shows Track RMS and Crest factor for the entire track. Right-click a table header to show either column. JSON, CSV and each PDF track page include both measurements.",
       },

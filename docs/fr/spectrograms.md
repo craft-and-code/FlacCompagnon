@@ -94,6 +94,8 @@ aident à lire le graphique et ne figurent pas dans les PNG enregistrés.
 
 Dans **Advanced → Settings**, **FFT size** va de **256** à **16384** échantillons par puissances de deux. À 44,1 kHz, **256** couvre environ 5,8 ms avec un espacement de 172 Hz entre les cases du spectre. **512** couvre environ 11,6 ms avec un espacement de 86 Hz. Une fenêtre courte situe mieux les attaques rapides. Une fenêtre longue sépare mieux les fréquences proches.
 
+Dans **Overview**, les poignées de chaque côté du cadre règlent la plage temporelle du spectrogramme ou de la forme d’onde. Chaque poignée déplace un seul bord. Glissez le milieu du cadre pour déplacer le même intervalle le long de la piste.
+
 ## Réutilisation et vérification
 
 `flaccompagnon-spectrogram` ne dépend ni de Tauri, ni d’une application, ni d’un

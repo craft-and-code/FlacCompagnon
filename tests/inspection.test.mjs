@@ -4,7 +4,7 @@ import { loadSolid } from "./solid-build.mjs";
 import { JSDOM } from "jsdom";
 import { loadTypeScript } from "./load-typescript.mjs";
 
-const { pan, windowAt, position, frequency, timeAt, timeFraction, visibleEvent } = await loadTypeScript(
+const { pan, resizeSpan, windowAt, position, frequency, timeAt, timeFraction, visibleEvent } = await loadTypeScript(
   new URL("../src/inspection/geometry.ts", import.meta.url),
 );
 
@@ -59,6 +59,17 @@ test("an off-centre grab keeps the original zoom and anchor, even after reaching
   assert.deepEqual(windowAt(100, 20, 100), move(150));
 });
 
+test("resizing either edge keeps the other fixed within the track and minimum zoom", () => {
+  const view = { start: 20, end: 40 };
+  assert.deepEqual(resizeSpan(view, "start", -50, 100), { start: 0, end: 40 });
+  assert.deepEqual(resizeSpan(view, "end", 90, 100), { start: 20, end: 100 });
+  assert.deepEqual(resizeSpan(view, "start", 50, 100), { start: 39.996, end: 40 });
+  assert.deepEqual(resizeSpan(view, "end", -50, 100), { start: 20, end: 20.004 });
+  const short = { start: 0, end: 0.001 };
+  assert.deepEqual(resizeSpan(short, "end", -1, 0.001), short);
+  const saved = { start: 99.999, end: 100 };
+  assert.deepEqual(resizeSpan(saved, "end", 1, 100), saved);
+});
 test("a marker stays at its frequency when switching scales and zoom", () => {
   for (const log of [true, false]) {
     const band = { low: 0, high: 22050 };
@@ -241,8 +252,8 @@ test("the overview separates playhead taps from dragging and keyboard panning", 
     "dom",
   );
   const { dispose, span, cursor, move } = mount(document.getElementById("root"));
-  const button = document.querySelector("button"),
-    track = button.parentElement;
+  const track = document.querySelector(".inspect-track");
+  const button = track.querySelector(".inspect-window-pan");
   track.getBoundingClientRect = () => ({ left: 10, width: 100 });
   let captured;
   track.setPointerCapture = (id) => {
@@ -251,7 +262,7 @@ test("the overview separates playhead taps from dragging and keyboard panning", 
   const pointer = (type, x) => {
     const event = new window.Event(type, { bubbles: true });
     Object.assign(event, { isPrimary: true, pointerId: 6, button: 0, clientX: x + 10 });
-    button.dispatchEvent(event);
+    track.dispatchEvent(event);
   };
   pointer("pointerdown", 36);
   assert.equal(captured, 6);
