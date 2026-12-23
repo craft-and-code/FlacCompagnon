@@ -4467,6 +4467,8 @@ test("ten thousand path-keyed rows stay bounded and keep an editor through cache
     await tick();
     const editor = root.querySelector(".fname-input");
     assert.ok(editor);
+    assert.equal(document.activeElement, editor);
+    assert.deepEqual([editor.selectionStart, editor.selectionEnd], [0, editor.value.length]);
     input(editor, "Kept draft");
     fixture.update({ tags: new Map([[path, tag]]), covers: new Map() });
     await tick();
@@ -4598,15 +4600,21 @@ test("a pending rename protects the list from an import using the old path", asy
   try {
     await drop(["/fixture"]);
     const name = root.querySelector("tr[data-path] .fname");
-    for (const time of [1000, 2000]) {
+    for (const [target, time] of [[name.closest("tr"), 1000], [name, 2000]]) {
       const event = new MouseEvent("click", { bubbles: true });
       Object.defineProperty(event, "timeStamp", { value: time });
-      name.dispatchEvent(event);
+      target.dispatchEvent(event);
       await tick();
     }
     const editor = root.querySelector(".fname-input");
     assert.ok(editor);
     input(editor, "Renamed");
+    for (const key of ["Enter", "Escape"]) {
+      editor.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, isComposing: true }));
+      await tick();
+      assert.equal(root.querySelector(".fname-input"), editor);
+      assert.ok(!calls.some(([command]) => command === "rename_file"));
+    }
     editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await tick();
     assert.ok(calls.some(([command]) => command === "rename_file"));

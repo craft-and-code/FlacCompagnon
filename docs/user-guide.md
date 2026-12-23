@@ -58,7 +58,7 @@ Click a badge in **Detections** or above the table to show only tracks with that
 
 Right-click a row for **Inspect**, **Play**, **Show in Finder** / **Show in File Explorer** / **Show in Folder**, **Copy Paths**, **Rename…** and **Remove from List**. **Play** changes to **Stop** on the active track. Use Shift+Cmd+R and Option+Cmd+C on macOS, or Ctrl+Shift+R and Ctrl+Alt+C on Windows and Linux. When the row is part of a selection, these actions act on the selected files. The file browser opens up to five folders, and the paths are copied one per line in table order. Remove from List never deletes files.
 
-To rename a track, select its row, then click its name again. **Enter** applies the new name while keeping the extension; **Escape** cancels. Renaming never replaces an existing destination. Audio measurements, including album loudness in exports, stay associated with the renamed track. Wait for the rename to finish before adding more files.
+To rename a track, select its row by itself. The text cursor over the filename indicates that you can click to edit it. Leave a short pause after the selection click. **Enter** applies the new name while keeping the extension; **Escape** cancels. Renaming never replaces an existing destination. Audio measurements, including album loudness in exports, stay associated with the renamed track. Wait for the rename to finish before adding more files.
 
 The toolbar trash button removes the selected tracks from the list and clears the selection. With nothing selected, it clears the whole list. After removing a selection, another click clears the remaining list. These actions never delete the audio files from disk. FlacCompagnon asks before discarding unsaved tags when you remove selected rows or replace the report.
 

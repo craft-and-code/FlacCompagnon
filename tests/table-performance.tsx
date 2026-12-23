@@ -29,6 +29,7 @@ function Fixture() {
   const [editing, setEditing] = createSignal<string | null>(null);
   const [metrics, setMetrics] = createSignal("Ready");
   const [layout, setLayout] = createSignal("");
+  const [renameLayout, setRenameLayout] = createSignal("");
   const tableRef: { current: TableScrollHandle | null } = { current: null };
   const empty = new Map(),
     missing = new Set<string>();
@@ -40,6 +41,31 @@ function Fixture() {
   const displayed = createMemo(() => query().trim()
     ? ordered().filter((file) => matchesSearch(fileSearchFields(file), query()))
     : ordered());
+  function startRename(path: string) {
+    if (!params.has("renameLayout")) return setEditing(path);
+    const row = document.querySelector(`tr[data-path="${CSS.escape(path)}"]`)!;
+    const table = row.closest(".table-wrap")!;
+    const name = row.querySelector(".fname")!;
+    const before = row.getBoundingClientRect();
+    const beforeCell = name.getBoundingClientRect();
+    const scrollTop = table.scrollTop;
+    setEditing(path);
+    requestAnimationFrame(() => {
+      const after = row.getBoundingClientRect();
+      const cell = name.getBoundingClientRect();
+      const input = row.querySelector(".fname-input")!.getBoundingClientRect();
+      const center = (rect: DOMRect) => rect.top + rect.height / 2;
+      const stable =
+        Math.abs(after.top - before.top) < 1 &&
+        Math.abs(after.height - before.height) < 1 &&
+        Math.abs(cell.left - beforeCell.left) < 1 &&
+        Math.abs(cell.top - beforeCell.top) < 1 &&
+        Math.abs(cell.height - beforeCell.height) < 1 &&
+        Math.abs(center(cell) - center(input)) < 1 &&
+        table.scrollTop === scrollTop;
+      setRenameLayout(stable ? "Rename layout stable" : "Rename layout shifted");
+    });
+  }
   createEffect(
     on(
       () => [files(), query(), sort()],
@@ -108,6 +134,7 @@ function Fixture() {
       />
       <div class="muted">
         {metrics()} · {layout()} · {selected().length} selected
+        {renameLayout() && ` · ${renameLayout()}`}
       </div>
       <div>
         <button onClick={() => tableRef.current?.scrollToPath(files().at(-1)!.path)}>
@@ -143,7 +170,7 @@ function Fixture() {
               onSelectRow={(path, event) =>
                 setSelected(event.metaKey || event.ctrlKey ? [...selected(), path] : [path])
               }
-              onStartRename={setEditing}
+              onStartRename={startRename}
               onCancelRename={() => setEditing(null)}
               onSubmitRename={(path, stem) => {
                 setFiles((previous) =>

@@ -49,6 +49,11 @@ using synthetic files without reading audio or invoking the Tauri backend.
   scrolling to the final error row.
 - Click a selected filename again after half a second to rename it. Scroll
   away while editing: the editor must remain mounted with its draft intact.
+- Open `/?count=150&renameLayout&width=1680`, then repeat with
+  `width=950&sidebar`. Scroll the results and click a selected filename to
+  edit it. The fixture must report `Rename layout stable`. The input and
+  extension should be vertically centred and Escape should leave the row in
+  place.
 - Check drag reordering in natural order and column visibility/reordering.
 
 Toolbar wrapping regression (issue #2): open `/?count=2&width=1680&extraTools`,

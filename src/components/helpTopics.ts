@@ -98,6 +98,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         term: "Signal",
         text: "Enable this optional column to open the inspector on a reported signal event.",
       },
+      { term: "Rename a file", text: "Select one row. The text cursor over the filename indicates that you can click to edit it after a short pause." },
       { term: "Right-click a row", text: "Inspect, play or stop the active track, show in the file browser, copy paths, rename or remove from the list. With several rows selected, The file browser and Copy Paths actions cover the selection." },
     ],
   },

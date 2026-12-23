@@ -17,3 +17,49 @@
   color: var(--bad);
   text-decoration: none;
 }
+
+.fname.fname-renamable {
+  cursor: text;
+}
+
+/* Keep the label in the table layout so editing cannot resize the cell or
+   change the row heights used by the virtual window. */
+.fname-editing {
+  position: relative;
+}
+.fname-editing > .fname-label {
+  visibility: hidden;
+}
+.fname-editor {
+  position: absolute;
+  inset: 0 5px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.fname-input {
+  min-width: 0;
+  flex: 1;
+  max-width: 260px;
+  background: var(--bg-elev2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 3px 6px;
+  font: inherit;
+  color: var(--text);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.fname-input:focus-visible {
+  outline-offset: 0;
+}
+.fname-input[readonly] {
+  opacity: 0.6;
+}
+.fname-ext {
+  flex: none;
+  max-width: 50%;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

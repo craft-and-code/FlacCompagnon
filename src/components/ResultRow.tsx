@@ -47,6 +47,7 @@ export interface ResultRowProps {
   /// read-only (not `disabled`: a disabled input forces a blur in most
   /// browsers, which would fire `onCancelRename` mid-request).
   renameBusy: boolean;
+  canRename: boolean;
   trackActionsDisabled: boolean;
   /// The file is no longer at `file.path`. Frontend-only, never part of the
   /// analysis or of any export — see useMissingFiles.ts.
@@ -203,6 +204,7 @@ export function ResultRow(props: ResultRowProps) {
       <FilenameCell
         file={props.file}
         editing={props.editing}
+        canRename={props.canRename}
         busy={props.renameBusy}
         missing={props.missing}
         onCancel={props.onCancelRename}

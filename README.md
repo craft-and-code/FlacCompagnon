@@ -41,7 +41,7 @@ A **search field** above the table filters which rows are shown — type a forma
 
 **Drag rows out of the window** to hand the files to another app. Inside the table, dragging a row by its handle reorders the list; keep going past the window's edge and the row's file (or the whole selection) becomes an ordinary file drag that Finder, a tag editor or any app accepting files can take. Files are always copied, never moved, and files missing from disk are left out. A column sort still allows file copying outside the window. The native drag comes from CrabNebula's [tauri-plugin-drag](https://github.com/crabnebula-dev/drag-rs).
 
-The **File** column supports Mp3tag/Finder-style inline renaming: click a row to select it, then click its name again (not a double-click) to edit it. Only the file's stem is editable — the extension is fixed and shown next to it as plain text, so a rename can never accidentally turn a `.flac` into a `.mp3` without actually transcoding it. **Enter** renames the file on disk; **Escape**, or clicking anywhere else, discards the edit and leaves the file untouched.
+The **File** column supports Mp3tag/Finder-style inline renaming: select a single row, then hover over its filename to see the text cursor. Click the name to edit it, leaving a short pause after the selection click. Only the file's stem is editable — the extension is fixed and shown next to it as plain text, so a rename can never accidentally turn a `.flac` into a `.mp3` without actually transcoding it. **Enter** renames the file on disk; **Escape**, or clicking anywhere else, discards the edit and leaves the file untouched.
 
 Renaming never replaces an existing destination, including when two requests choose the same name at the same time.
 
