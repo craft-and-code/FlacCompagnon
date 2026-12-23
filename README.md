@@ -298,7 +298,7 @@ Use `--png PATH.png` for one audio file or `--spectrograms` for one image per tr
 
 [Audio Inspector](https://github.com/rpmn0ise/audio-inspector) (MIT) inspired the option to request a PNG and JSON report in a single command. FlacCompagnon uses its own Rust renderer and report format.
 
-If an explicitly named file or folder is missing or inaccessible, the CLI prints its path on stderr and exits with status 1 after processing the available inputs. A JSON report may still be written from the available files.
+If an explicitly named path is missing, inaccessible or an unsupported file, the CLI prints its path on stderr and exits with status 1 after processing the available inputs. A JSON report may still be written from the available files.
 
 The installed executable is named `flaccompagnon`. `--analysis` runs only the selected measurements and their necessary dependencies when no JSON output is requested. Combine names with commas or repeat the option. A scan without `--analysis` runs every check unless only images are requested. JSON exports always contain every measurement; combining `--analysis` with `--json` or `--json-layout` is rejected before scanning. Use `--show-results` to display the complete analysis while exporting JSON. The standalone `-a flac-md5` check uses the shared Rust verifier for native and Ogg FLAC. Use `flaccompagnon --help` for the available names and scan options.
 

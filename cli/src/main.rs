@@ -10,7 +10,7 @@ mod reports;
 mod spectrograms;
 
 use args::{help, Args, PngTarget};
-use flaccompagnon_core::{self as core, ScanOptions};
+use flaccompagnon_core::{self as core, is_supported_audio, ScanOptions};
 
 fn ffmpeg_on_path() -> Option<String> {
     if let Ok(explicit) = std::env::var("FLACCOMPAGNON_FFMPEG") {
@@ -42,6 +42,11 @@ fn run(mut args: Args) -> Result<(), String> {
             if metadata.is_dir() {
                 // A directory's metadata can be readable when its contents are not.
                 std::fs::read_dir(path)?;
+            } else if !metadata.is_file() || !is_supported_audio(path) {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "expected a supported audio file or folder",
+                ));
             }
             Ok(())
         });
@@ -52,12 +57,12 @@ fn run(mut args: Args) -> Result<(), String> {
         true
     });
     if args.targets.is_empty() {
-        return Err("no accessible input paths".into());
+        return Err("no usable input paths".into());
     }
     let unavailable = args.targets.len() < requested;
     analyze(args)?;
     if unavailable {
-        return Err("one or more input paths could not be accessed".into());
+        return Err("one or more input paths could not be used".into());
     }
     Ok(())
 }

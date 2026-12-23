@@ -163,7 +163,7 @@ flaccompagnon [OPTIONS] <FILE|FOLDER>...
 | `1`  | Échec d’accès, d’analyse audio ou d’export du rapport ou du PNG |
 | `2`  | Arguments de commande invalides                                 |
 
-Si un fichier ou un dossier passé en argument est introuvable ou inaccessible, la CLI affiche son chemin sur la sortie d’erreur et renvoie le code 1 après avoir traité les entrées disponibles. Un rapport JSON peut tout de même contenir leurs résultats. Le parcours des dossiers continue d’ignorer les fichiers de formats non pris en charge et les liens cassés qu’il y découvre.
+Un chemin passé en argument provoque le code 1 s’il est introuvable, inaccessible ou s’il désigne un fichier non pris en charge. La CLI l’indique sur la sortie d’erreur et traite les entrées disponibles. Un rapport JSON peut tout de même contenir leurs résultats. Le parcours des dossiers continue d’ignorer les fichiers de formats non pris en charge et les liens cassés qu’il y découvre.
 
 Une détection d’authenticité ou un événement de clipping ne provoque **pas** le code 1. Un script doit consulter les résultats JSON pour réagir à ces observations. Un rapport peut être écrit avant une sortie avec le code 1. Une erreur de contrôle d’intégrité FLAC renvoie ce code même quand les autres mesures ont abouti.
 
@@ -186,7 +186,7 @@ flaccompagnon "Musique/Groupe" --json-layout artist
 flaccompagnon "Musique/Album" --json "Musique/Album/rapport.json"
 ```
 
-`album` enregistre `<album>.json` dans chaque dossier d’album. `artist` enregistre ces fichiers séparés dans leur dossier parent, celui du groupe. Le regroupement repose sur les dossiers audio ; les sous-dossiers numérotés `CD`, `Disc` et `Disk` sont regroupés dans leur album parent. Il ne repose pas sur les tags. `--json-layout` active l’enregistrement et ne se combine pas avec `--analysis` ni avec `--json PATH`, qui produit un rapport unique. Le dossier de destination doit exister. Les JSON complets peuvent être réimportés dans l’application ou Aède.
+`album` enregistre `<album>.json` dans chaque dossier d’album. `artist` enregistre ces fichiers séparés dans leur dossier parent, celui du groupe. Le regroupement repose sur les dossiers audio ; les sous-dossiers numérotés `CD`, `Disc` et `Disk` sont regroupés dans leur album parent. La CLI résout les chemins équivalents avant de regrouper les pistes. Un même album ne produit ainsi qu’un rapport. `--json-layout` active l’enregistrement et ne se combine pas avec `--analysis` ni avec `--json PATH`, qui produit un rapport unique. Le dossier de destination doit exister. Les JSON complets peuvent être réimportés dans l’application ou Aède.
 
 ## Réutiliser ou refaire une analyse
 

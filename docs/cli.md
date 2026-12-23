@@ -159,7 +159,7 @@ flaccompagnon [OPTIONS] <FILE|FOLDER>...
 | `1`  | An input path, audio analysis, report or PNG export failed |
 | `2`  | Invalid command-line arguments                             |
 
-If an explicitly named file or folder is missing or inaccessible, the CLI prints its path on stderr and exits with code 1 after processing the available inputs. A JSON report may still contain the results for those inputs. Directory scans continue to skip unsupported files and broken links discovered inside the folder.
+An explicitly named path that is missing, inaccessible or an unsupported file causes exit code 1. The CLI reports the path on stderr and processes the available inputs. A JSON report may still contain the results for those inputs. Directory scans continue to skip unsupported files and broken links discovered inside the folder.
 
 An authenticity finding or a clipping event does **not** cause exit code 1. Inspect the JSON results if a script needs to react to those findings. A report may contain error entries and still be written before the process exits with code 1. This includes a FLAC integrity check error even if the remaining measurements succeeded. Do not treat its existence alone as success.
 
@@ -183,7 +183,7 @@ flaccompagnon "Music/Artist" --json-layout album --force
 flaccompagnon "Music/Album" --show-results
 ```
 
-`album` saves `<album>.json` inside each album folder; `artist` saves the same separate album reports in their parent folder. Audio files are grouped by directory; numbered `CD`, `Disc` and `Disk` subfolders share their parent album. This filesystem grouping does not use tags. `--json-layout` enables saving and cannot be combined with `--json PATH` or `--analysis`.
+`album` saves `<album>.json` inside each album folder; `artist` saves the same separate album reports in their parent folder. Audio files are grouped by directory; numbered `CD`, `Disc` and `Disk` subfolders share their parent album. The CLI resolves directory aliases before grouping audio, so different paths to the same album produce one report. This filesystem grouping does not use tags. `--json-layout` enables saving and cannot be combined with `--json PATH` or `--analysis`.
 
 Even without saving, existing FlacCompagnon reports beside albums or in their parent folders can supply successful results. Files absent from reports, changed files and previous errors are analyzed. Cached measurements require a matching path, size and full modification timestamp. Reports that store only whole seconds stay readable and are refreshed when their tracks are analyzed. Use `--force` if the metadata stayed unchanged despite an audio edit or to recompute with a newer engine. `--analysis` also enables terminal results and filters their fields.
 
