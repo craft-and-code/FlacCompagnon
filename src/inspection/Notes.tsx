@@ -129,10 +129,10 @@ export function Notes(props: {
             <span role="alert">{t("Check the bounds.", "Vérifiez les bornes.")}</span>
           </Show>
           <div class="inspect-actions">
+            <Button onClick={() => props.change()}>{t("Cancel", "Annuler")}</Button>
             <Button type="submit" tone="primary" disabled={!valid()}>
               {t("Apply", "Valider")}
             </Button>
-            <Button onClick={() => props.change()}>{t("Cancel", "Annuler")}</Button>
           </div>
         </form>
       </Show>

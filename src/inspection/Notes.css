@@ -13,6 +13,9 @@
   padding-bottom: 14px;
   border-bottom: 1px solid var(--border);
 }
+.inspect-editor > .inspect-actions {
+  justify-content: flex-end;
+}
 .inspect-editor label:not(.inspect-inline) {
   display: grid;
   gap: 4px;
