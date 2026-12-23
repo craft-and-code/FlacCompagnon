@@ -825,6 +825,43 @@ test("a batch PNG stays in the table while full analysis opens the live signal",
   }
 });
 
+test("the saved preview can switch to a computed spectrogram without opening the inspector", async () => {
+  const dispose = await inspectionFixture();
+  const sent = (command) => calls.filter(([name]) => name === command);
+  const plot = () => root.querySelector(".track-preview-plot");
+  try {
+    files[0].path = "/fixture/Track 0.flac";
+    savedInspectionImages.set("Track 0.png", savedSpectrogramPng);
+    menu("spectrogram_load_click");
+    await drop(["/fixture"]);
+    click(button("Load spectrogram"));
+    await tick();
+    assert.ok(plot().querySelector("img"));
+    assert.equal(sent("open_inspection").length, 0);
+
+    const compute = button("Compute spectrogram");
+    assert.ok(compute);
+    assert.equal(compute.closest(".track-preview-plot"), null);
+    click(compute);
+    await tick();
+    assert.equal(root.querySelector(".track-inspector"), null);
+    assert.equal(plot().querySelector("img"), null);
+    assert.ok(plot().querySelector("canvas"));
+    assert.equal(sent("open_inspection").length, 1);
+    assert.equal(sent("inspection_spectrum").length, 1);
+
+    click(plot());
+    await tick();
+    assert.ok(root.querySelector(".track-inspector"));
+    assert.equal(sent("open_inspection").length, 1);
+    assert.equal(sent("inspection_spectrum").length, 1);
+  } finally {
+    menu("spectrogram_load_auto");
+    dispose();
+    await tick();
+  }
+});
+
 test("a broken compact PNG falls back to the live spectrum", async () => {
   const dispose = await inspectionFixture();
   try {

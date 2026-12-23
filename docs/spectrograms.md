@@ -35,7 +35,7 @@ Drop one audio file on **Preview one file** on the start screen or click the blo
 ## Browse saved images
 
 When you select a result, the compact preview can reuse a PNG named after the
-track in `spectrograms/` or the older `spectres/` folder. In **Full analysis →
+track in `spectrograms/` or the older `spectres/` folder. Use **Compute spectrogram** in the top-right corner of that image to calculate the live preview. In **Full analysis →
 Advanced → Saved images**, select a thumbnail to view a saved spectrum or
 waveform at a larger size, including versions with notes. The inspector opens on the interactive spectrogram. With multiple saved images, the viewer shows the current position and total. Use the side buttons or arrow keys to move between images. **Save view** exports a spectrogram and the waveform of the same time range in one PNG.
 

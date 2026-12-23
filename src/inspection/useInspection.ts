@@ -181,5 +181,5 @@ export function useInspection(
     closed = true;
     if (decoding) void api.closeInspection(id).catch(() => {});
   });
-  return { session, error, start, started, savedPreview, rejectPreview, savedRevision, growing: stream.growing, step, since, fast };
+  return { session, error, start, started, inspectSignal, savedPreview, rejectPreview, savedRevision, growing: stream.growing, step, since, fast };
 }

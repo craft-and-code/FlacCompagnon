@@ -132,6 +132,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Selecting a row waits for Load spectrogram, which saves decoding while you move through a long list. Full analysis always loads the track.",
       },
       {
+        term: "Saved spectrogram preview",
+        text: "When the preview shows a saved image, use Compute spectrogram in its top-right corner to calculate the preview from the audio.",
+      },
+      {
         term: "Imported reports",
         text: "Preview Loading also applies to reopened reports. Automatic previews wait for the file presence check.",
       },

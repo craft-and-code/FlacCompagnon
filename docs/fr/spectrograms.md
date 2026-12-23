@@ -39,6 +39,7 @@ Déposez un fichier audio sur **Preview one file** à l’accueil ou cliquez sur
 
 Quand vous sélectionnez un résultat, l’aperçu peut réutiliser un PNG portant le
 nom de la piste dans `spectrograms/` ou dans l’ancien dossier `spectres/`.
+Cliquez sur **Compute spectrogram** en haut à droite de cette image pour calculer l’aperçu à partir de l’audio.
 Dans **Full analysis → Advanced → Saved images**, cliquez sur une miniature
 pour agrandir un spectre ou une forme d’onde, y compris les versions avec notes. L’inspecteur s’ouvre sur le spectrogramme interactif. Si plusieurs images sont disponibles, la visionneuse indique la position et le total. Les boutons latéraux et les touches fléchées permettent de passer d’une image à l’autre. **Save view** enregistre le spectrogramme et la forme d’onde du même passage dans un seul PNG.
 
