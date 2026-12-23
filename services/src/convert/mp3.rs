@@ -22,7 +22,7 @@
 use std::path::Path;
 use std::{borrow::Cow, mem::MaybeUninit};
 
-use mp3lame_encoder::{Bitrate, Builder, FlushNoGap, InterleavedPcm};
+use mp3lame_encoder::{Bitrate, Builder, FlushNoGap, InterleavedPcm, MonoPcm};
 
 use super::ConvertError;
 use crate::decode::PcmAudio;
@@ -73,14 +73,10 @@ pub(super) fn encode(pcm: &PcmAudio, dest: &Path, bitrate_kbps: u32) -> Result<(
         .build()
         .map_err(|e| ConvertError::Encode(name(), format!("{e:?}")))?;
 
-    // `InterleavedPcm<f32>` is fed our normalized `[-1.0, 1.0]` samples
-    // as-is, on the assumption that LAME's `ieee_float` input path expects
-    // that range (matching every other float-PCM API this app already
-    // touches) rather than a 16-bit-full-scale float — unverified without
-    // compiling and actually listening to the output, since the crate's own
-    // docs don't state the convention explicitly. Worth a listening check
-    // before shipping: a scale mismatch here would produce either near-silent
-    // or heavily clipped MP3s, not a build failure.
+    // LAME's `ieee_float` input takes our normalized `[-1.0, 1.0]` samples
+    // as-is. The crate's docs don't state the range, so the conversion tests
+    // check the decoded level: a scale mismatch would produce near-silent or
+    // heavily clipped MP3s, not a build failure.
     let frames = resampled.len() / pcm.channels.max(1);
     let mut out = Vec::with_capacity(mp3lame_encoder::max_required_buffer_size(frames));
 
@@ -89,9 +85,16 @@ pub(super) fn encode(pcm: &PcmAudio, dest: &Path, bitrate_kbps: u32) -> Result<(
     // `set_len` below only ever grows the vec by that reported count, never
     // past what was just written — the same contract the crate's own
     // documented example relies on.
-    let written = encoder
-        .encode(InterleavedPcm(&resampled), spare_capacity(&mut out))
-        .map_err(|e| ConvertError::Encode(name(), format!("{e:?}")))?;
+    //
+    // `InterleavedPcm` always means left/right pairs, whatever channel count
+    // the encoder was built with: mono through it comes out half as long and
+    // an octave too high.
+    let written = if pcm.channels == 1 {
+        encoder.encode(MonoPcm(&resampled), spare_capacity(&mut out))
+    } else {
+        encoder.encode(InterleavedPcm(&resampled), spare_capacity(&mut out))
+    }
+    .map_err(|e| ConvertError::Encode(name(), format!("{e:?}")))?;
     unsafe {
         out.set_len(out.len() + written);
     }

@@ -165,3 +165,78 @@ fn tagged_opus_export_keeps_stereo_duration_and_cancellation_discards_staging() 
     assert_eq!(std::fs::read(&source).unwrap(), original);
     assert_eq!(std::fs::read_dir(folder.path()).unwrap().count(), 2);
 }
+
+/// Mono MP3 exports once came out half as long, twice as fast and an octave
+/// too high, because the samples were handed to LAME as left/right pairs.
+/// The odd frame count matters: it cannot be split into such pairs at all.
+#[test]
+fn a_mono_file_does_not_convert_to_half_its_length_an_octave_too_high() {
+    const TONE_HZ: f64 = 1000.0;
+    const LEVEL: f64 = 0.3;
+    let folder = tempfile::tempdir().unwrap();
+    for source_rate in [44_100u32, 96_000] {
+        for channels in [1u16, 2] {
+            let source = folder.path().join(format!("{source_rate}-{channels}.wav"));
+            let mut wave = hound::WavWriter::create(
+                &source,
+                hound::WavSpec {
+                    channels,
+                    sample_rate: source_rate,
+                    bits_per_sample: 16,
+                    sample_format: hound::SampleFormat::Int,
+                },
+            )
+            .unwrap();
+            let source_frames = 4 * source_rate + 1;
+            for frame in 0..source_frames {
+                let phase =
+                    std::f64::consts::TAU * TONE_HZ * f64::from(frame) / f64::from(source_rate);
+                for _ in 0..channels {
+                    wave.write_sample((phase.sin() * LEVEL * 32_767.0) as i16)
+                        .unwrap();
+                }
+            }
+            wave.finalize().unwrap();
+
+            for format in [ConvertFormat::Mp3, ConvertFormat::Opus] {
+                let case = format!("{format:?}, {source_rate} Hz, {channels} channel(s)");
+                let destination = source.with_extension(format.extension());
+                let settings = ConvertSettings {
+                    format,
+                    bitrate_kbps: Some(192),
+                    flac_effort: FlacEffort::default(),
+                    preserve_modtime: false,
+                };
+                convert_file(&source, &destination, &settings, &|| false).unwrap();
+                let decoded = decode::decode_to_pcm(&destination).unwrap();
+                assert_eq!(decoded.channels, usize::from(channels), "{case}");
+
+                let rate = f64::from(decoded.sample_rate);
+                let left: Vec<f64> = decoded
+                    .samples
+                    .iter()
+                    .step_by(decoded.channels)
+                    .map(|&sample| f64::from(sample))
+                    .collect();
+                // MP3 may add encoder delay and frame padding: under four
+                // 1152-sample frames, about 0.1 s.
+                let seconds = left.len() as f64 / rate;
+                assert!((seconds - 4.0).abs() < 0.1, "{case}: {seconds} s");
+
+                // Skip the codec's ramps at both ends, then count rising zero
+                // crossings (pitch) and compare RMS with a sine's (level).
+                let edge = decoded.sample_rate as usize / 2;
+                let steady = &left[edge..left.len() - edge];
+                let rises = steady
+                    .windows(2)
+                    .filter(|pair| pair[0] < 0.0 && pair[1] >= 0.0)
+                    .count();
+                let pitch = rises as f64 * rate / steady.len() as f64;
+                assert!((pitch - TONE_HZ).abs() < 2.0, "{case}: {pitch} Hz");
+                let power = steady.iter().map(|s| s * s).sum::<f64>() / steady.len() as f64;
+                let level = (2.0 * power).sqrt();
+                assert!((level - LEVEL).abs() < 0.01, "{case}: level {level}");
+            }
+        }
+    }
+}
