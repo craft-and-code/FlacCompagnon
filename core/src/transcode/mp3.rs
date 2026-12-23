@@ -16,8 +16,7 @@
 //! | top long band | skipped | **measured** |
 //!
 //! None of those are free choices. The bias and the matrix come from the
-//! standards; the δ range and the significance threshold were tuned by the
-//! author for this codec; and the last long band is measured here because
+//! standards; the δ range was tuned by the author for this codec; and the last long band is measured here because
 //! MP3's band table already stops well below the full spectrum — there is no
 //! wide empty remainder at the top to skip, unlike AAC's.
 //!
@@ -36,6 +35,7 @@
 //! [`super::mp3_tables`] with the other constants of the standard, and the
 //! filterbank in [`super::pqmf`].
 
+use super::alignment::{self, Tally, MIN_CONTRAST};
 use super::criterion::{scalefactor_grid, subband_thresholds, PreparedSubband, TARGET_PROBABILITY};
 // No `mean_energy_db` here, unlike the AAC path: that one compares the two
 // signals of each stereo pair and sweeps only the louder. This one sweeps all
@@ -54,7 +54,12 @@ const STEPS: usize = 2 * GRANULE_SIZE;
 /// Coefficients each short transform produces.
 const SHORT_OUT: usize = N_SHORT / 2;
 
-/// Search settings, defaulting to the author's own for this codec.
+/// Search settings. The δ range is the author's own for this codec.
+///
+/// The reference searches 8 frames × 8 scalefactors, which makes the score so
+/// coarse that chance hides the faint grid of a high-bitrate file. On decoded
+/// 320 kbps pads, 64 × 32 raised the contrast from 4–6 to 7–19 for about 1.5 s
+/// more per file.
 #[derive(Debug, Clone, Copy)]
 pub struct Mp3Params {
     /// `Nf` — high-energy frames to measure.
@@ -65,15 +70,9 @@ pub struct Mp3Params {
     pub delta_min: f64,
     /// Upper relative scalefactor bound.
     pub delta_max: f64,
-    /// `λ` — the likelihood above which the verdict is "transcoded". Pairs
-    /// with `frames`/`scalefactors` and cannot be moved independently of them.
-    ///
-    /// The MATLAB MP3 reference uses 0.025. This port retains its provisional
-    /// 0.031 setting until a broader MP3 calibration is available. The
-    /// 0.025–0.032 range in the JAES article concerns AAC, not MP3; it does
-    /// not validate this choice. Raising the threshold trades sensitivity
-    /// for fewer positives, and the dead-zone guard needs validation too.
-    pub significance: f64,
+    /// Contrast from which the verdict is "transcoded"; see [`MIN_CONTRAST`].
+    /// It replaces the reference's score threshold (0.025 for 8×8).
+    pub min_contrast: f64,
     /// Sample alignments to try. Always [`GRANULE_LEN`] in production; a
     /// field only so tests can run without the full sweep.
     pub alignments: usize,
@@ -82,11 +81,11 @@ pub struct Mp3Params {
 impl Default for Mp3Params {
     fn default() -> Self {
         Self {
-            frames: 8,
-            scalefactors: 8,
+            frames: 64,
+            scalefactors: 32,
             delta_min: 0.5,
             delta_max: 0.7,
-            significance: 0.031,
+            min_contrast: MIN_CONTRAST,
             alignments: GRANULE_LEN,
         }
     }
@@ -109,30 +108,20 @@ pub fn detect(
     let bands = BandSet::new(rate_khz, params)?;
     let first = channels.first()?;
 
-    let mut best = TranscodeEvidence {
-        likelihood: 0.0,
-        offset: 0,
-        detected: false,
-    };
-
     if channels.len() == 1 {
         let picked = select_frames(first, GRANULE_LEN, 3, params.frames)?;
-        best = sweep(first, &picked, &bands, params, cancelled)?;
-    } else {
-        let left = first.as_slice();
-        let right = channels[1].as_slice();
-        // Layer III's matrix is halved: M = ½(L + R), S = ½(L − R).
-        let (mid, side) = mid_side(left, right, 0.5);
-        let picked = select_frames(&mid, GRANULE_LEN, 3, params.frames)?;
-        for signal in [left, right, mid.as_slice(), side.as_slice()] {
-            let evidence = sweep(signal, &picked, &bands, params, cancelled)?;
-            if evidence.likelihood > best.likelihood {
-                best = evidence;
-            }
-        }
+        return sweep(first, &picked, &bands, params, cancelled);
     }
 
-    best.detected = best.likelihood > params.significance;
+    let left = first.as_slice();
+    let right = channels[1].as_slice();
+    // Layer III's matrix is halved: M = ½(L + R), S = ½(L − R).
+    let (mid, side) = mid_side(left, right, 0.5);
+    let picked = select_frames(&mid, GRANULE_LEN, 3, params.frames)?;
+    let mut best = TranscodeEvidence::NONE;
+    for signal in [left, right, mid.as_slice(), side.as_slice()] {
+        best = best.stronger(sweep(signal, &picked, &bands, params, cancelled)?);
+    }
     Some(best)
 }
 
@@ -387,83 +376,28 @@ fn sweep(
     if picked.len() != params.frames || picked.is_empty() || bands.deltas.is_empty() {
         return None;
     }
-
-    let alignments = params.alignments.clamp(1, GRANULE_LEN);
-    let threads = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(1)
-        .min(alignments);
-    let per = alignments.div_ceil(threads);
-
-    let results: Vec<Option<(f64, usize)>> = std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..threads)
-            .map(|t| {
-                let lo = t * per;
-                let hi = ((t + 1) * per).min(alignments);
-                scope.spawn(move || {
-                    let windows = Windows::new();
-                    let mut worker = Worker::new();
-                    let mut best = (0.0f64, lo);
-                    for offset in lo..hi {
-                        if cancelled() {
-                            return None;
-                        }
-                        let mut hits = 0usize;
-                        let mut trials = 0usize;
-                        for &f in picked {
-                            let at = f * GRANULE_LEN + offset;
-                            let three = signal.get(at..at + 3 * GRANULE_LEN)?;
-                            let (h, t) = worker.measure(
-                                &three[..GRANULE_LEN],
-                                &three[GRANULE_LEN..2 * GRANULE_LEN],
-                                &three[2 * GRANULE_LEN..],
-                                bands,
-                                &windows,
-                            );
-                            hits += h;
-                            trials += t;
-                        }
-                        let ratio = if trials == 0 {
-                            0.0
-                        } else {
-                            hits as f64 / trials as f64
-                        };
-                        if ratio > best.0 {
-                            best = (ratio, offset);
-                        }
-                    }
-                    Some(best)
-                })
-            })
-            .collect();
-        handles
-            .into_iter()
-            .map(|h| match h.join() {
-                Ok(v) => v,
-                // A worker panicked. `.ok()` used to turn that into `None`,
-                // which the caller reads as "no answer" and the UI as
-                // **clean** — a crash silently rebranded as a verdict, with
-                // nothing printed anywhere. Re-raising it makes the bug
-                // impossible to miss instead of impossible to see. This is a
-                // programming fault by construction: every index in the sweep
-                // is derived from constants, never from the file.
-                Err(payload) => std::panic::resume_unwind(payload),
-            })
-            .collect()
-    });
-
-    let mut best = (0.0f64, 0usize);
-    for result in results {
-        let (ratio, offset) = result?;
-        if ratio > best.0 {
-            best = (ratio, offset);
-        }
-    }
-    Some(TranscodeEvidence {
-        likelihood: best.0,
-        offset: best.1,
-        detected: best.0 > params.significance,
-    })
+    let windows = Windows::new();
+    alignment::sweep(
+        params.alignments.clamp(1, GRANULE_LEN),
+        params.min_contrast,
+        cancelled,
+        Worker::new,
+        |worker, offset| {
+            let mut tally = Tally::default();
+            for &f in picked {
+                let at = f * GRANULE_LEN + offset;
+                let three = signal.get(at..at + 3 * GRANULE_LEN)?;
+                tally.add(worker.measure(
+                    &three[..GRANULE_LEN],
+                    &three[GRANULE_LEN..2 * GRANULE_LEN],
+                    &three[2 * GRANULE_LEN..],
+                    bands,
+                    &windows,
+                ));
+            }
+            Some(tally)
+        },
+    )
 }
 
 #[cfg(test)]

@@ -13,6 +13,24 @@ pub fn depth_is_current(
     declared_bits != Some(24) || !selection.bit_depth() || revision == Some(BIT_DEPTH_REVISION)
 }
 
+/// Transcoding detector that judges a peak against the file's other alignments
+/// and searches both AAC window families. Rows without it used a fixed score
+/// threshold, which flagged some tonal lossless audio and missed KBD-coded AAC.
+pub const TRANSCODE_REVISION: u32 = 2;
+
+/// Older rows remain readable, but their lattice verdict can't answer a fresh
+/// authenticity request. Rows the search never covered (lossy files, high
+/// sample rates) carry no lattice score and have nothing to refresh.
+pub fn transcode_is_current(
+    lattice_searched: bool,
+    revision: Option<u32>,
+    selection: crate::AnalysisSelection,
+) -> bool {
+    !lattice_searched
+        || !selection.enabled(crate::AnalysisKind::Authenticity)
+        || revision == Some(TRANSCODE_REVISION)
+}
+
 /// Revision of the corrected floating-point WavPack scale and ALAC channel order.
 /// This identifies software measurement provenance, not source integrity or DAC output.
 pub const DECODER_PROVENANCE: &str = "wavpack-float-v2-alac-order-v2";

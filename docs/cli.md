@@ -169,6 +169,6 @@ flaccompagnon "Music/Album" --show-results
 
 Even without saving, existing FlacCompagnon reports beside albums or in their parent folders can supply successful results. Files absent from reports, changed files and previous errors are analyzed. Cached measurements require a matching path, size and full modification timestamp. Reports that store only whole seconds stay readable and are refreshed when their tracks are analyzed. Use `--force` if the metadata stayed unchanged despite an audio edit or to recompute with a newer engine. `--analysis` also enables terminal results and filters their fields.
 
-Older reports remain readable. A bit-depth or authenticity scan refreshes 24-bit rows with a missing or outdated `bit_depth_revision`. The terminal shows an estimate as `≈16` and an unknown depth as `—`.
+Older reports remain readable. A bit-depth or authenticity scan refreshes 24-bit rows with a missing or outdated `bit_depth_revision`. An authenticity scan also refreshes rows that hold a lattice score from an older transcoding detector (missing or outdated `transcode_revision`). The terminal shows an estimate as `≈16` and an unknown depth as `—`.
 
 Aède accepts the same `--force`, `--show-results` and `--json-layout album|artist` options for `aede analyze`; `--json` retains its default album placement.

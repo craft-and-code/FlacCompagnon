@@ -1,14 +1,6 @@
 use super::*;
 
 #[test]
-fn bessel_matches_reference() {
-    // I0(0)=1; I0(1)≈1.2660658; I0(12.566)≈ large — check monotonicity too.
-    assert!((bessel_i0(0.0) - 1.0).abs() < 1e-15);
-    assert!((bessel_i0(1.0) - 1.2660658777520084).abs() < 1e-12);
-    assert!(bessel_i0(4.0 * std::f64::consts::PI) > bessel_i0(10.0));
-}
-
-#[test]
 fn windows_have_expected_shape() {
     let s = sine_window();
     let k = kbd_window();

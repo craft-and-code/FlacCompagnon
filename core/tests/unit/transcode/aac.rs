@@ -1,28 +1,14 @@
 use super::*;
 
-/// A reduced search, sized to run inside `cargo test`.
+/// A reduced search, for checks on plumbing rather than on the verdict.
 ///
-/// `frames`, `scalefactors` and `significance` are changed **together**,
-/// to the 8×8 pairing the reference documents. They are not independent
-/// knobs: a shorter search accumulates fewer chance hits, so it needs a
-/// *higher* threshold, and 8×8 comes with 0.031 rather than 64×64's
-/// 0.0125.
-///
-/// Written the wrong way round the first time — 2 frames and 4
-/// scalefactors judged against 64×64's 0.0125 — which flagged clean white
-/// noise at 0.0164 and looked exactly like a detector bug. It was not: it
-/// was the same mistake this port already had to flag in the author's own
-/// `main.m`, which runs 64×64 against the threshold for 8×8. Worth
-/// recording, because it is evidently easy to make twice.
-///
-/// `alignments` is the one parameter reduced on its own, and it is safe
-/// to reduce alone: fewer alignments can only *lower* the score, never
-/// raise it, so a clean verdict stays clean.
+/// Sixteen alignments are too few to describe a background, so this search
+/// scores but never detects anything. Verdicts are tested with a full sweep,
+/// here and in `core/tests/transcoding.rs`.
 fn params_fast() -> AacParams {
     AacParams {
         frames: 8,
         scalefactors: 8,
-        significance: 0.031,
         alignments: 16,
         ..AacParams::default()
     }
@@ -82,34 +68,21 @@ fn cancellation_stops_the_sweep() {
     assert!(detect(&ch, 44_100, &params_fast(), &|| true).is_none());
 }
 
-/// Genuine, lattice-free audio must score below the significance
-/// threshold. This is the false-positive direction, and it is the one
-/// that matters most: calling a real lossless file a fake is the error a
-/// user cannot forgive.
+/// Genuine, lattice-free audio must not produce a peak. This is the
+/// false-positive direction, and it is the one that matters most: calling a
+/// real lossless file a fake is the error a user cannot forgive.
 #[test]
 fn lattice_free_audio_is_not_flagged() {
     let ch = vec![noise(10 * LONG_LEN)];
-    let e = detect(&ch, 44_100, &params_fast(), &|| false).expect("should run");
-    assert!(
-        !e.detected,
-        "noise scored {} against λ={}",
-        e.likelihood,
-        params_fast().significance
-    );
+    let params = AacParams {
+        alignments: LONG_LEN,
+        ..params_fast()
+    };
+    let e = detect(&ch, 44_100, &params, &|| false).expect("should run");
     assert!((0.0..=1.0).contains(&e.likelihood), "{}", e.likelihood);
-    // A margin, not just the verdict: a score creeping up towards the
-    // threshold is the early warning that something has drifted, and it
-    // would otherwise stay invisible until the day it crosses.
-    // 0.75 and not 0.5: broadband noise measures around 0.015 at this
-    // search size against a 0.031 threshold, so half would leave three
-    // ten-thousandths of slack and fail on a rounding difference rather
-    // than on a regression.
-    assert!(
-        e.likelihood < 0.75 * params_fast().significance,
-        "no margin left: {} against λ={}",
-        e.likelihood,
-        params_fast().significance
-    );
+    // A margin, not just the verdict: a contrast creeping up towards the
+    // threshold is the early warning that something has drifted.
+    assert!(!e.detected && e.contrast < 0.8 * MIN_CONTRAST, "{e:?}");
 }
 
 /// Stereo must be accepted and must not depend on channel order for its

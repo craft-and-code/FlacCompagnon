@@ -37,8 +37,8 @@
 /// 0.01, from the paper's §1.3 ("Here, we set P = 0.01"). This is not the
 /// false-positive rate of the detector: a single subband dipping below τ
 /// proves nothing, and the verdict comes from the rate across many subbands,
-/// frames and scalefactors compared against a separate significance
-/// threshold.
+/// frames and scalefactors at one alignment, compared with the same rate at
+/// every other alignment ([`super::alignment`]).
 pub const TARGET_PROBABILITY: f64 = 0.01;
 
 /// Per-subband decision thresholds `τ(s)`, one per entry of `widths`.

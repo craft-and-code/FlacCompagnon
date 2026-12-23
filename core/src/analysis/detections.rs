@@ -215,8 +215,9 @@ pub fn classify(
     }
     if transcoding {
         reasons.push(format!(
-            "Transcoding: statistical evidence of a codec quantization lattice (score {:.4}); this score is not a probability or proof of origin",
-            transcode.as_ref().map(|e| e.likelihood).unwrap_or(0.0)
+            "Transcoding: statistical evidence of a codec quantization lattice at one frame alignment (score {:.4}, contrast {:.1}); neither figure is a probability or proof of origin",
+            transcode.as_ref().map_or(0.0, |e| e.likelihood),
+            transcode.as_ref().map_or(0.0, |e| e.contrast)
         ));
     }
 
@@ -229,8 +230,8 @@ pub fn classify(
     let lattice = match (&transcode, applies) {
         _ if transcoding => String::new(),
         (Ok(e), true) => format!(
-            " No significant codec lattice evidence (score {:.4}).",
-            e.likelihood
+            " No significant codec lattice evidence (score {:.4}, contrast {:.1}).",
+            e.likelihood, e.contrast
         ),
         (_, false) => format!(
             " Lattice search not applicable at {:.1} kHz; a lossy source cannot be ruled out.",

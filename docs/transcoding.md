@@ -14,9 +14,15 @@ The tooltip shows the audio bitrate and the effective cutoff. The hint looks for
 
 Lossy transform codecs quantize transform coefficients. Decoding produces PCM, but recomputing the codec analysis transform at the encoder's alignment can reveal that the coefficients remain unusually close to permitted quantization steps. The detector tests that proximity statistically over selected energetic frames and reports a lattice likelihood. The score is evidence for the tested model, not a probability that the file is lossy and not proof of origin.
 
-AAC is tested from PCM with the codec's 2048-sample long windows and 256-sample short windows. The search considers the four AAC window shapes and all 1024 sample alignments, because a one-sample alignment error destroys the effect. MP3 needs its hybrid analysis chain: a 512-tap polyphase filterbank, 32 subbands, 18-point MDCTs and alias-reduction butterflies. It searches the 576 granule alignments. Stereo material is also examined in left/right and mid/side representations so ordinary joint stereo does not hide evidence.
+AAC is tested from PCM with the codec's 2048-sample long windows and 256-sample short windows. The search considers the four AAC window shapes and all 1024 sample alignments, because a one-sample alignment error destroys the effect. It repeats this for both AAC window families, sine and Kaiser-Bessel-derived (KBD), because the encoder chooses one and the grid is only visible through the same one. Apple's encoder mostly uses sine windows and FFmpeg's uses KBD. MP3 needs its hybrid analysis chain: a 512-tap polyphase filterbank, 32 subbands, 18-point MDCTs and alias-reduction butterflies. It searches the 576 granule alignments. Stereo material is also examined in left/right and mid/side representations so ordinary joint stereo does not hide evidence.
 
 The transform band layouts and windows come from the relevant codec standards. The implementation is written independently from those specifications and evaluates only the decoded samples supplied by FlacCompagnon.
+
+### Judging the score by its contrast
+
+A high score is not enough. Tonal, dark or very quiet lossless audio has bands that hold one partial, or nothing but noise, and those round well at **every** alignment. A codec grid exists at **one** alignment, the encoder's own frame boundary, and vanishes a sample or two away.
+
+The verdict therefore uses the **contrast**: the distance between the best alignment's score and the median of the others, divided by their standard deviation. Each file supplies its own reference, so a pad and a drum loop don't have to share one fixed score threshold. A contrast of 8 or more creates the finding. Samples next to the best alignment are left out of the reference, and the spread never goes below what chance alone would cause.
 
 ## Result and applicability
 
@@ -26,9 +32,22 @@ The authenticity summary becomes `Flagged` if this or either independent authent
 
 ## Limits
 
-The statistic assumes that, after the appropriate transform and scaling, uncompressed material does not concentrate on a codec grid as strongly as a matching transcode. Tonal, very quiet, processed or unusual signals can violate that model. Encoding, resampling, mixing, gain changes and re-encoding can weaken or erase a lattice. A codec or configuration outside the implemented analysis can also be missed.
+The statistic assumes that, after the appropriate transform and scaling, uncompressed material does not concentrate on a codec grid as strongly as a matching transcode. Tonal, very quiet, processed or unusual signals can violate that model; the contrast is there to keep them from being flagged. Encoding, resampling, mixing, gain changes and re-encoding can weaken or erase a lattice. A codec or configuration outside the implemented analysis can also be missed.
 
-Calibration remains preliminary: a pure lossless 24-bit sine can still cross the AAC threshold.
+### Calibration
+
+The contrast threshold was set in December 2026 on 12 lossless synthesizer pads (16-bit, 44.1 kHz, one per key), synthetic signals and lossy versions made from six of the pads with LAME, FFmpeg AAC and Apple AAC. “Before” is the previous rule: a fixed score threshold, sine windows only and a smaller MP3 search.
+
+| Set                                                    | Files | Flagged before | Flagged now | Contrast now          |
+| ------------------------------------------------------ | ----: | -------------: | ----------: | --------------------- |
+| Lossless: one-minute pad excerpts                      |   108 |             42 |           0 | up to 5.8             |
+| Lossless: synthetic tones, chords, saws, noise, pulses |    40 |             27 |           0 | up to 6.6             |
+| MP3 128, 192, 256 and V0, decoded                      |    24 |             22 |          24 | 19 to 76              |
+| MP3 320, decoded                                       |     6 |              2 |           5 | 9 to 19, one at 6.2   |
+| FFmpeg AAC 128 to 320, decoded                         |    24 |             15 |          24 | 14 to 218             |
+| Apple AAC 128 to 320, decoded                          |    18 |             18 |          16 | 8 to 267, two below 8 |
+
+The three lossy files no longer flagged come from pads whose lossless originals the previous rule flagged as well. These pads have little content above 8 to 10 kHz, which makes them a hard case. Calibration remains preliminary: the set holds no broad selection of commercial music.
 
 The score must therefore be read with the reported applicability and any skip reason. It should not be converted into a percentage or used alone to make a provenance claim.
 

@@ -155,16 +155,16 @@ pub struct FileAnalysis {
     /// Supporting integer precision measurement; absent in older saved reports.
     #[serde(default)]
     pub bit_depth_evidence: Option<crate::analysis::bitdepth::BitDepthEvidence>,
+    /// Transcoding detector used for this row; absent in older saved reports.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transcode_revision: Option<u32>,
     /// How strongly the audio sits on a lossy codec's quantization lattice,
-    /// in `0..1` — the criterion `L` of [`crate::transcode`], maximised over
-    /// every alignment, frame, window shape and stereo mode tried, and over
-    /// both codecs.
+    /// in `0..1` — the criterion `L` of [`crate::transcode`] at the alignment
+    /// that stands out most, over every signal, window family and codec tried.
     ///
-    /// This is the *evidence*, where `Detections::transcoding` is only the
-    /// verdict. Shown as its own column because the two answer different
-    /// questions: "is this file transcoded" and "how sure are we". A file at
-    /// 0.19 against a 0.031 threshold and one at 0.032 are both "Transcoded",
-    /// and they do not deserve the same confidence.
+    /// It does not give the verdict on its own: tonal lossless audio can score
+    /// high at every alignment. `Detections::transcoding` rests on the contrast
+    /// between alignments, which `Detections::detail` states next to this score.
     ///
     /// `None` means the search did not run — an untabulated sample rate, a
     /// file too short, or a decode that failed. **Not** the same as a low

@@ -185,21 +185,6 @@ const COARSE_FRAMES: [usize; 6] = [3, 5, 8, 13, 20, 27];
 /// Coarse candidates retained per window shape.
 const TOP_CANDIDATES: usize = 4;
 
-/// Modified zeroth-order Bessel function of the first kind (series expansion).
-fn bessel_i0(x: f64) -> f64 {
-    let q = x * x / 4.0;
-    let mut term = 1.0f64;
-    let mut sum = 1.0f64;
-    for k in 1..64 {
-        term *= q / ((k * k) as f64);
-        sum += term;
-        if term < sum * 1e-17 {
-            break;
-        }
-    }
-    sum
-}
-
 /// AAC sine window of length `l` (2× the MDCT half-length).
 fn sine_window_of(l: usize) -> Vec<f64> {
     (0..l)
@@ -209,25 +194,7 @@ fn sine_window_of(l: usize) -> Vec<f64> {
 
 /// AAC Kaiser–Bessel-derived window (α = 4) of length `2·half`.
 fn kbd_window_of(half: usize) -> Vec<f64> {
-    let a = 4.0 * std::f64::consts::PI;
-    let m = half as f64;
-    let kernel: Vec<f64> = (0..=half)
-        .map(|j| {
-            let t = (j as f64 - m / 2.0) / (m / 2.0);
-            bessel_i0(a * (1.0 - t * t).max(0.0).sqrt())
-        })
-        .collect();
-    let mut cum = Vec::with_capacity(half + 1);
-    let mut acc = 0.0;
-    for w in &kernel {
-        acc += w;
-        cum.push(acc);
-    }
-    let total = cum[half];
-    let first: Vec<f64> = (0..half).map(|j| (cum[j] / total).sqrt()).collect();
-    let mut win = first.clone();
-    win.extend(first.iter().rev());
-    win
+    crate::transcode::aac_tables::kbd_window(2 * half, 4.0)
 }
 
 /// AAC sine window, length 2N (long blocks).

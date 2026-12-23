@@ -43,10 +43,10 @@ const MAX_CHANNELS: usize = 2;
 ///
 /// Both detectors run, and both must: they look in different transforms, so a
 /// file the AAC sweep calls clean can still be an MP3 transcode, and vice
-/// versa. Measured on a real 128 kbps MP3 re-wrapped as FLAC, the MP3 sweep
-/// scored 0.184 against its threshold while the AAC sweep scored 0.011 against
-/// its own 0.0125 — the AAC detector would have declared that file genuine on
-/// its own.
+/// versa. Measured on synthesizer pads decoded from 128 kbps MP3, the MP3 sweep
+/// found contrasts of 50 to 76 while the AAC sweep stayed at 4, no different
+/// from the lossless originals: the AAC detector alone would have declared
+/// those files genuine.
 ///
 /// Doubling the sweep doubles the cost, which is the most expensive step in
 /// the app. It is not optional all the same: half a detector is a detector
@@ -94,8 +94,8 @@ pub fn detect(
     combine(
         found_aac,
         found_mp3,
-        aac_params.significance,
-        mp3_params.significance,
+        aac_params.min_contrast,
+        mp3_params.min_contrast,
     )
 }
 
@@ -105,18 +105,16 @@ fn combine(
     aac_threshold: f64,
     mp3_threshold: f64,
 ) -> LatticeResult {
-    // A positive from either codec wins outright — the likelihoods are *not*
-    // comparable across detectors, since each is a fraction measured against
-    // its own threshold, and the two thresholds differ. Comparing the raw
-    // numbers would let a near-miss on one codec outrank a clear hit on the
-    // other.
+    // A positive from either codec wins outright. The likelihoods are *not*
+    // comparable across detectors, because each searches its own bands and
+    // scalefactors; the contrast against the detector's own threshold is.
     match (found_aac, found_mp3) {
         (Some(a), Some(m)) => Ok(match (a.detected, m.detected) {
             (true, false) => a,
             (false, true) => m,
             // Both agree: report whichever is further past its own threshold.
             _ => {
-                let margin = |e: &TranscodeEvidence, lambda: f64| e.likelihood / lambda;
+                let margin = |e: &TranscodeEvidence, threshold: f64| e.contrast / threshold;
                 if margin(&m, mp3_threshold) > margin(&a, aac_threshold) {
                     m
                 } else {

@@ -18,8 +18,10 @@
 //! are *already* on the grid.
 //!
 //! This is statistical evidence, not proof of provenance. The uniform-error
-//! model can fail on tonal or almost-silent bands. Admissibility guards avoid
-//! known false positives, but their sensitivity needs broader validation.
+//! model fails on tonal or almost-silent bands, which round well at every
+//! alignment. The verdict therefore rests on how far the best alignment stands
+//! out from all the others in the same file, not on its score; see
+//! [`alignment`].
 //!
 //! # Why one detector per codec
 //!
@@ -58,6 +60,7 @@
 
 pub mod aac;
 pub mod aac_tables;
+pub mod alignment;
 pub mod criterion;
 pub mod frames;
 pub mod mdct;
@@ -94,16 +97,40 @@ pub struct TranscodeEvidence {
     /// The detection criterion `L` from the paper's §1.4: the fraction of
     /// (subband, scalefactor) trials whose rounding error fell below its
     /// threshold. The best shape's counts are pooled across frames, then
-    /// maximized over alignments and selected channel signals. In `0..=1`,
-    /// but NOT a calibrated probability of having a lossy source.
+    /// maximized over alignments. In `0..=1`, but NOT a calibrated
+    /// probability of having a lossy source: tonal lossless audio can score
+    /// high at every alignment. See [`Self::contrast`].
     pub likelihood: f64,
     /// The sample alignment that produced [`Self::likelihood`]. Meaningful
     /// as a diagnostic only: even genuine lossless audio has a winning
     /// offset, so this value alone does not establish synchronization.
     pub offset: usize,
-    /// Whether [`Self::likelihood`] cleared the codec's significance
-    /// threshold — the actual verdict.
+    /// How far [`Self::likelihood`] rises above the other alignments, in units
+    /// of their spread. This is what the verdict is made from, and what ranks
+    /// the channel signals and window families against each other.
+    pub contrast: f64,
+    /// Whether [`Self::contrast`] reached the detector's threshold — the
+    /// actual verdict.
     pub detected: bool,
+}
+
+impl TranscodeEvidence {
+    /// The result before any signal has been measured.
+    const NONE: Self = Self {
+        likelihood: 0.0,
+        offset: 0,
+        contrast: 0.0,
+        detected: false,
+    };
+
+    /// Keep whichever result stands out more clearly from its own background.
+    fn stronger(self, other: Self) -> Self {
+        if other.contrast > self.contrast || self == Self::NONE {
+            other
+        } else {
+            self
+        }
+    }
 }
 
 /// Why the lattice search produced no verdict.
