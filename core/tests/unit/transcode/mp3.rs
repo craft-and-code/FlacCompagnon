@@ -1,12 +1,12 @@
 use super::*;
 
 fn params_fast() -> Mp3Params {
-    // `alignments` is the one parameter safe to reduce alone: fewer
-    // alignments can only lower the score, never raise it, so a clean
-    // verdict stays clean. `frames`/`scalefactors`/`significance` are left
-    // at the 8×8 pairing, with this port's own 0.031 threshold — see
-    // `Mp3Params::significance` for why it is not the reference's 0.025.
+    // The reference's 8 × 8 search. Twelve alignments are too few to describe
+    // a background, so this scores but never detects anything; verdicts are
+    // tested with a full sweep, here and in `core/tests/transcoding.rs`.
     Mp3Params {
+        frames: 8,
+        scalefactors: 8,
         alignments: 12,
         ..Mp3Params::default()
     }
@@ -110,11 +110,7 @@ fn cancellation_stops_the_sweep() {
 #[test]
 fn the_whole_chain_reproduces_an_independently_computed_value() {
     let ch = vec![noise(GRANULE_LEN * 16)];
-    let params = Mp3Params {
-        alignments: 12,
-        ..Mp3Params::default()
-    };
-    let e = detect(&ch, 44_100, &params, &|| false).expect("should run");
+    let e = detect(&ch, 44_100, &params_fast(), &|| false).expect("should run");
     assert!(
         (e.likelihood - 0.020_270).abs() < 5e-5,
         "expected 0.020270, got {:.6} — the chain has drifted",
@@ -126,14 +122,13 @@ fn the_whole_chain_reproduces_an_independently_computed_value() {
 #[test]
 fn lattice_free_audio_is_not_flagged() {
     let ch = vec![noise(GRANULE_LEN * 16)];
-    let e = detect(&ch, 44_100, &params_fast(), &|| false).expect("should run");
-    assert!(
-        !e.detected,
-        "noise scored {} against λ={}",
-        e.likelihood,
-        params_fast().significance
-    );
+    let params = Mp3Params {
+        alignments: GRANULE_LEN,
+        ..params_fast()
+    };
+    let e = detect(&ch, 44_100, &params, &|| false).expect("should run");
     assert!((0.0..=1.0).contains(&e.likelihood));
+    assert!(!e.detected && e.contrast < 0.8 * MIN_CONTRAST, "{e:?}");
 }
 
 #[test]

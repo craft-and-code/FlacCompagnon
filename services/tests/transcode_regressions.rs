@@ -49,7 +49,7 @@ fn an_actual_mp3_encoder_still_leaves_detectable_evidence() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("control.wav");
     let encoded = dir.path().join("encoded.mp3");
-    let signal = noise(66 * 1024, 0x2545_F491);
+    let signal = noise(132 * 1024, 0x2545_F491);
     write_pcm(&source, &signal);
     let params = Mp3Params::default();
     assert!(
@@ -100,7 +100,7 @@ fn write_pcm_at_rate(path: &std::path::Path, signal: &[f64], sample_rate: u32) {
 fn an_incomplete_codec_search_keeps_its_reason_without_a_third_verdict() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("short.wav");
-    // Enough for all MP3 frames, but not the AAC population.
+    // Too short for the 64 frames either codec search needs.
     write_pcm(&source, &noise(8 * 1024, 0x2545_F491));
     let result = flaccompagnon_core::analyze_file(&source, &Default::default());
     assert!(result.error.is_none(), "{:?}", result.error);

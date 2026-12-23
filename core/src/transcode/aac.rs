@@ -8,14 +8,16 @@
 //! | Parameter to infer | Search strategy |
 //! |---|---|
 //! | where the encoder's frames began | try all 1024 sample alignments |
+//! | which window family it used | sweep sine and KBD separately |
 //! | which window shape each frame used | try all four, keep the best |
 //! | what scalefactor each band carried | try a grid of them |
 //! | which stereo mode was coded | try L/R and M/S, keep the best |
 //!
-//! The best shape's counts are pooled across frames; the final score is
-//! maximized over alignments and the selected stereo signals. This follows
-//! the MATLAB aggregation, whose relation to the paper's pseudocode still
-//! needs author confirmation. A maximum does not rule out false positives.
+//! The best shape's counts are pooled across frames, following the MATLAB
+//! aggregation, whose relation to the paper's pseudocode still needs author
+//! confirmation. The verdict departs from both: instead of comparing the best
+//! score with a fixed threshold, [`super::alignment`] compares it with the
+//! other alignments of the same audio.
 //!
 //! This file is one algorithm read top to bottom — the sweep, the per-frame
 //! measurement it drives, and the buffers both need. Splitting it would put
@@ -23,8 +25,10 @@
 //! split by layer, not by responsibility.
 
 use crate::transcode::aac_tables::{
-    long_bands, short_bands, Windows, LONG_LEN, SF_BIAS, SHORT_COUNT, SHORT_LEN, SHORT_OFFSET,
+    long_bands, short_bands, WindowFamily, Windows, LONG_LEN, SF_BIAS, SHORT_COUNT, SHORT_LEN,
+    SHORT_OFFSET,
 };
+use crate::transcode::alignment::{self, Tally, MIN_CONTRAST};
 use crate::transcode::criterion::{
     scalefactor_grid, subband_thresholds, PreparedSubband, TARGET_PROBABILITY,
 };
@@ -34,8 +38,9 @@ use crate::transcode::{supported_rate_khz, Band, TranscodeEvidence};
 
 /// Search settings.
 ///
-/// The defaults are the paper's own: `δ ∈ [0.3, 0.7]` from §2, and 64 frames
-/// by 64 scalefactors, the most thorough setting it evaluates.
+/// `δ ∈ [0.3, 0.7]` and 64 frames are the paper's own (§2). It evaluates up to
+/// 64 scalefactors; 32 lose almost nothing (contrast 8.2 against 8.8 on the
+/// weakest Apple AAC samples tried) and pay for the second window family.
 #[derive(Debug, Clone, Copy)]
 pub struct AacParams {
     /// `Nf` — how many high-energy frames to measure.
@@ -46,14 +51,12 @@ pub struct AacParams {
     pub delta_min: f64,
     /// Upper relative scalefactor bound `δmax`.
     pub delta_max: f64,
-    /// `λ` — the likelihood above which the verdict is "transcoded".
+    /// Contrast from which the verdict is "transcoded"; see [`MIN_CONTRAST`].
     ///
-    /// This pairs with `frames`/`scalefactors` and cannot be moved
-    /// independently of them. These thresholds were calibrated empirically
-    /// for each complete configuration. The author's
-    /// reference lists 0.031 for 8×8, 0.019 for 16×16, 0.0145 for 32×32 and
-    /// 0.0125 for 64×64.
-    pub significance: f64,
+    /// It replaces the reference's score threshold (0.0125 for 64×64), which
+    /// depended on `frames` and `scalefactors` and which tonal lossless audio
+    /// could cross.
+    pub min_contrast: f64,
     /// How many sample alignments to try, from 0 upwards.
     ///
     /// Always [`LONG_LEN`] in production — the encoder's frame boundary can
@@ -68,10 +71,10 @@ impl Default for AacParams {
     fn default() -> Self {
         Self {
             frames: 64,
-            scalefactors: 64,
+            scalefactors: 32,
             delta_min: 0.3,
             delta_max: 0.7,
-            significance: 0.0125,
+            min_contrast: MIN_CONTRAST,
             alignments: LONG_LEN,
         }
     }
@@ -80,7 +83,7 @@ impl Default for AacParams {
 /// Run the detector over one file's decoded channels.
 ///
 /// `channels` holds one slice per channel. Mono is analyzed directly; stereo
-/// is analyzed as L/R and as M/S and the higher score wins, because an
+/// is analyzed as L/R and as M/S and the clearer peak wins, because an
 /// encoder chooses between those two modes per frame and nothing in the
 /// decoded signal records which it picked. More than two channels: the first
 /// two are used, which is where a stereo master's content lives.
@@ -98,50 +101,57 @@ pub fn detect(
     let bands = BandSet::new(rate_khz, params)?;
     let first = channels.first()?;
 
-    let mut best = TranscodeEvidence {
-        likelihood: 0.0,
-        offset: 0,
-        detected: false,
-    };
-
     if channels.len() == 1 {
         let picked = select_frames(first, LONG_LEN, 2, params.frames)?;
-        best = sweep(first, &picked, &bands, params, cancelled)?;
-    } else {
-        let left = first.as_slice();
-        let right = channels[1].as_slice();
-        // AAC's stereo matrix is unscaled: M = L + R, S = L − R.
-        let (mid, side) = mid_side(left, right, 1.0);
-
-        // Frames are chosen on the mid channel and then reused to compare the
-        // four signals, so all four are judged over the same stretches of
-        // music rather than each over its own loudest moments.
-        let picked = select_frames(&mid, LONG_LEN, 2, params.frames)?;
-        let mean_of = |x: &[f64]| mean_energy_db(&frame_energies_db(x, LONG_LEN), &picked);
-
-        // Only the louder of each pair is swept: the quieter one carries the
-        // same lattice more faintly, so it costs a full sweep to learn
-        // nothing new.
-        let lr: &[f64] = if mean_of(left) >= mean_of(right) {
-            left
-        } else {
-            right
-        };
-        let ms: &[f64] = if mean_of(&mid) >= mean_of(&side) {
-            &mid
-        } else {
-            &side
-        };
-
-        for signal in [lr, ms] {
-            let evidence = sweep(signal, &picked, &bands, params, cancelled)?;
-            if evidence.likelihood > best.likelihood {
-                best = evidence;
-            }
-        }
+        return strongest(&[first.as_slice()], &picked, &bands, params, cancelled);
     }
 
-    best.detected = best.likelihood > params.significance;
+    let left = first.as_slice();
+    let right = channels[1].as_slice();
+    // AAC's stereo matrix is unscaled: M = L + R, S = L − R.
+    let (mid, side) = mid_side(left, right, 1.0);
+
+    // Frames are chosen on the mid channel and then reused to compare the
+    // four signals, so all four are judged over the same stretches of
+    // music rather than each over its own loudest moments.
+    let picked = select_frames(&mid, LONG_LEN, 2, params.frames)?;
+    let mean_of = |x: &[f64]| mean_energy_db(&frame_energies_db(x, LONG_LEN), &picked);
+
+    // Only the louder of each pair is swept: the quieter one carries the
+    // same lattice more faintly, so it costs a full sweep to learn
+    // nothing new.
+    let lr = if mean_of(left) >= mean_of(right) {
+        left
+    } else {
+        right
+    };
+    let ms = if mean_of(&mid) >= mean_of(&side) {
+        mid.as_slice()
+    } else {
+        side.as_slice()
+    };
+    strongest(&[lr, ms], &picked, &bands, params, cancelled)
+}
+
+/// Sweep each signal under both window families and keep the clearest peak.
+///
+/// The families are separate sweeps rather than extra shapes in one: an encoder
+/// keeps to one family for most of a file, and offering every frame twice as
+/// many shapes would raise the background that a peak has to clear.
+fn strongest(
+    signals: &[&[f64]],
+    picked: &[usize],
+    bands: &BandSet,
+    params: &AacParams,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Option<TranscodeEvidence> {
+    let mut best = TranscodeEvidence::NONE;
+    for family in [WindowFamily::Sine, WindowFamily::KaiserBessel] {
+        let windows = Windows::new(family);
+        for signal in signals {
+            best = best.stronger(sweep(signal, picked, bands, &windows, params, cancelled)?);
+        }
+    }
     Some(best)
 }
 
@@ -368,94 +378,33 @@ impl Worker {
     }
 }
 
-/// Sweep every alignment of one signal, returning the best likelihood found.
-///
-/// Alignments are split across threads because they are perfectly
-/// independent — each one re-measures the same frames from a different
-/// starting sample and shares nothing with its neighbours. `std::thread`
-/// rather than a work-stealing pool: the work is uniform, so a fixed split is
-/// as good as any, and it keeps the crate free of a parallelism dependency.
+/// Sweep every alignment of one signal under one window family.
 fn sweep(
     signal: &[f64],
     picked: &[usize],
     bands: &BandSet,
+    windows: &Windows,
     params: &AacParams,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Option<TranscodeEvidence> {
     if picked.len() != params.frames || picked.is_empty() || bands.deltas.is_empty() {
         return None;
     }
-
-    let alignments = params.alignments.clamp(1, LONG_LEN);
-    let threads = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(1)
-        .min(alignments);
-    let per = alignments.div_ceil(threads);
-
-    let results: Vec<Option<(f64, usize)>> = std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..threads)
-            .map(|t| {
-                let lo = t * per;
-                let hi = ((t + 1) * per).min(alignments);
-                scope.spawn(move || {
-                    let windows = Windows::new();
-                    let mut worker = Worker::new();
-                    let mut best = (0.0f64, lo);
-                    for offset in lo..hi {
-                        if cancelled() {
-                            return None;
-                        }
-                        let mut hits = 0usize;
-                        let mut trials = 0usize;
-                        for &f in picked {
-                            let start = f * LONG_LEN + offset;
-                            let win = signal.get(start..start + 2 * LONG_LEN)?;
-                            let (h, t) = worker.measure_frame(win, bands, &windows);
-                            hits += h;
-                            trials += t;
-                        }
-                        let ratio = if trials == 0 {
-                            0.0
-                        } else {
-                            hits as f64 / trials as f64
-                        };
-                        if ratio > best.0 {
-                            best = (ratio, offset);
-                        }
-                    }
-                    Some(best)
-                })
-            })
-            .collect();
-        handles
-            .into_iter()
-            .map(|h| match h.join() {
-                Ok(v) => v,
-                // A worker panicked. `.ok()` used to turn that into `None`,
-                // which the caller reads as "no answer" and the UI as
-                // **clean** — a crash silently rebranded as a verdict, with
-                // nothing printed anywhere. Re-raising it makes the bug
-                // impossible to miss instead of impossible to see. This is a
-                // programming fault by construction: every index in the sweep
-                // is derived from constants, never from the file.
-                Err(payload) => std::panic::resume_unwind(payload),
-            })
-            .collect()
-    });
-
-    let mut best = (0.0f64, 0usize);
-    for result in results {
-        let (ratio, offset) = result?;
-        if ratio > best.0 {
-            best = (ratio, offset);
-        }
-    }
-    Some(TranscodeEvidence {
-        likelihood: best.0,
-        offset: best.1,
-        detected: best.0 > params.significance,
-    })
+    alignment::sweep(
+        params.alignments.clamp(1, LONG_LEN),
+        params.min_contrast,
+        cancelled,
+        Worker::new,
+        |worker, offset| {
+            let mut tally = Tally::default();
+            for &f in picked {
+                let start = f * LONG_LEN + offset;
+                let win = signal.get(start..start + 2 * LONG_LEN)?;
+                tally.add(worker.measure_frame(win, bands, windows));
+            }
+            Some(tally)
+        },
+    )
 }
 
 #[cfg(test)]

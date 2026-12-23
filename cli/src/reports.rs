@@ -80,6 +80,13 @@ pub(crate) fn matches_requested(file: &FileAnalysis, path: &Path, args: &Args) -
     if !core::provenance::depth_is_current(file.declared_bits, file.bit_depth_revision, selection) {
         return false;
     }
+    if !core::provenance::transcode_is_current(
+        file.lattice_score.is_some(),
+        file.transcode_revision,
+        selection,
+    ) {
+        return false;
+    }
     if selection.enabled(core::AnalysisKind::Spectrum)
         && supports_bandwidth_check(file.codec.as_deref())
         && !file.lossy_bandwidth_checked

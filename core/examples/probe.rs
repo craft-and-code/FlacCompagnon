@@ -9,7 +9,8 @@
 //! cargo run --release -p flaccompagnon-core --example probe -- "/path/to/track.flac"
 //! ```
 //!
-//! It prints the raw likelihood, the winning alignment and the verdict for
+//! It prints the raw likelihood, its contrast against the other alignments,
+//! the winning alignment and the verdict for
 //! **both** codecs, which is what you want when the app's Detection column
 //! says something surprising: it runs the same detector code without going
 //! through the Tauri binary, so it separates "the algorithm is wrong" from
@@ -77,8 +78,9 @@ fn main() {
         let one = vec![ch.clone()];
         match mp3::detect(&one, pcm.sample_rate, &mp3_params, &never) {
             Some(e) => println!(
-                "MP3 channel {i}: L = {:.4}  offset = {:4}  -> {}",
+                "MP3 channel {i}: L = {:.4}  contrast = {:6.1}  offset = {:4}  -> {}",
                 e.likelihood,
+                e.contrast,
                 e.offset,
                 if e.detected { "TRANSCODED" } else { "clean" }
             ),
@@ -97,12 +99,13 @@ fn main() {
 
     let show = |name: &str,
                 e: Option<flaccompagnon_core::transcode::TranscodeEvidence>,
-                lambda: f64,
+                threshold: f64,
                 secs: f64| {
         match e {
             Some(e) => println!(
-                "{name:4}: L = {:.4}  (λ = {lambda})  offset = {:4}  ->  {}   [{secs:.1} s]",
+                "{name:4}: L = {:.4}  contrast = {:6.1} (threshold {threshold})  offset = {:4}  ->  {}   [{secs:.1} s]",
                 e.likelihood,
+                e.contrast,
                 e.offset,
                 if e.detected { "TRANSCODED" } else { "clean" },
             ),
@@ -113,7 +116,7 @@ fn main() {
             }
         }
     };
-    show("AAC", a, aac_params.significance, aac_secs);
-    show("MP3", m, mp3_params.significance, mp3_secs);
+    show("AAC", a, aac_params.min_contrast, aac_secs);
+    show("MP3", m, mp3_params.min_contrast, mp3_secs);
     println!();
 }

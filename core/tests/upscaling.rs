@@ -117,6 +117,7 @@ fn verdict(summary: &AnalysisSummary, declared: u32) -> Detections {
         Ok(TranscodeEvidence {
             likelihood: 0.0,
             offset: 0,
+            contrast: 0.0,
             detected: false,
         }),
     )

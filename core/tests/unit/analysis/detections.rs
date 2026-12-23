@@ -8,6 +8,7 @@ fn evidence(detected: bool) -> LatticeResult {
     Ok(TranscodeEvidence {
         likelihood: if detected { 0.184 } else { 0.008 },
         offset: 289,
+        contrast: if detected { 36.6 } else { 3.9 },
         detected,
     })
 }

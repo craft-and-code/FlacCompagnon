@@ -68,18 +68,26 @@ fn thirty_two_khz_has_its_own_layout() {
 #[test]
 fn window_halves_satisfy_the_perfect_reconstruction_condition() {
     for len in [2 * SHORT_LEN, 2 * LONG_LEN] {
-        let w = sine_window(len);
-        let half = len / 2;
-        for n in 0..half {
-            let sum = w[n] * w[n] + w[n + half] * w[n + half];
-            assert!((sum - 1.0).abs() < 1e-12, "len={len} n={n}: {sum}");
+        for w in [sine_window(len), kbd_window(len, 4.0), kbd_window(len, 6.0)] {
+            assert_eq!(w.len(), len);
+            let half = len / 2;
+            for n in 0..half {
+                let sum = w[n] * w[n] + w[n + half] * w[n + half];
+                assert!((sum - 1.0).abs() < 1e-12, "len={len} n={n}: {sum}");
+                assert!((w[n] - w[len - 1 - n]).abs() < 1e-12, "asymmetric at {n}");
+            }
         }
     }
 }
 
 #[test]
 fn the_four_shapes_have_the_right_lengths_and_edges() {
-    let w = Windows::new();
+    for family in [WindowFamily::Sine, WindowFamily::KaiserBessel] {
+        check_shapes(&Windows::new(family));
+    }
+}
+
+fn check_shapes(w: &Windows) {
     assert_eq!(w.long.len(), 2 * LONG_LEN);
     assert_eq!(w.start.len(), 2 * LONG_LEN);
     assert_eq!(w.stop.len(), 2 * LONG_LEN);
@@ -115,4 +123,12 @@ fn the_four_shapes_have_the_right_lengths_and_edges() {
             "{name} leaves [0,1]"
         );
     }
+}
+
+#[test]
+fn bessel_matches_reference() {
+    // I0(0)=1; I0(1)≈1.2660658; I0(12.566)≈ large — check monotonicity too.
+    assert!((bessel_i0(0.0) - 1.0).abs() < 1e-15);
+    assert!((bessel_i0(1.0) - 1.2660658777520084).abs() < 1e-12);
+    assert!(bessel_i0(4.0 * std::f64::consts::PI) > bessel_i0(10.0));
 }

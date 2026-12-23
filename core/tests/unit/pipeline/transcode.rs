@@ -5,18 +5,19 @@ fn a_missing_codec_cannot_be_cleared_by_the_other_codecs_negative() {
     let negative = || TranscodeEvidence {
         likelihood: 0.01,
         offset: 0,
+        contrast: 4.0,
         detected: false,
     };
     assert!(matches!(
-        combine(None, Some(negative()), 0.0125, 0.031),
+        combine(None, Some(negative()), 8.0, 8.0),
         Err(LatticeSkip::TooShort)
     ));
     assert!(matches!(
-        combine(Some(negative()), None, 0.0125, 0.031),
+        combine(Some(negative()), None, 8.0, 8.0),
         Err(LatticeSkip::TooShort)
     ));
     assert!(
-        !combine(Some(negative()), Some(negative()), 0.0125, 0.031)
+        !combine(Some(negative()), Some(negative()), 8.0, 8.0)
             .unwrap()
             .detected
     );
@@ -27,18 +28,11 @@ fn a_positive_remains_useful_when_the_other_codec_cannot_run() {
     let positive = || TranscodeEvidence {
         likelihood: 0.1,
         offset: 7,
+        contrast: 40.0,
         detected: true,
     };
-    assert!(
-        combine(None, Some(positive()), 0.0125, 0.031)
-            .unwrap()
-            .detected
-    );
-    assert!(
-        combine(Some(positive()), None, 0.0125, 0.031)
-            .unwrap()
-            .detected
-    );
+    assert!(combine(None, Some(positive()), 8.0, 8.0).unwrap().detected);
+    assert!(combine(Some(positive()), None, 8.0, 8.0).unwrap().detected);
 }
 
 #[test]

@@ -16,10 +16,15 @@
 //! # Window shapes
 //!
 //! AAC switches between one long transform and eight short ones, with two
-//! transition shapes bridging them. All four are built from the same sine
-//! window, and only sine windows are implemented: the paper checked that
-//! Kaiser-Bessel-derived windows "does not alter the detection performance in
-//! a significant way" (§1.2), and sine is what common AAC encoders emit.
+//! transition shapes bridging them. All four are built from one of two window
+//! families, sine or Kaiser-Bessel-derived (KBD), and the encoder chooses.
+//!
+//! The detector has to use the encoder's family. The paper found that the
+//! choice "does not alter the detection performance in a significant way"
+//! (§1.2), but that compares matched windows. Analysing KBD-coded audio with a
+//! sine window blurs the grid away: on decoded FFmpeg AAC, which uses KBD, the
+//! contrast was about 4 with sine and 17 to 218 with KBD, at 128 to 320 kbps.
+//! Apple's encoder is the opposite case.
 
 /// Coefficients in one long transform.
 pub const LONG_LEN: usize = 1024;
@@ -87,12 +92,60 @@ pub fn short_bands(rate_khz: u32) -> Option<Vec<Band>> {
 
 /// A symmetric sine window of `len` samples: `w[n] = sin(π(n + ½)/len)`.
 ///
-/// This is the window MPEG defines for both transform sizes; the four shapes
-/// below are all assembled from two of these.
+/// One of the two window families MPEG defines for both transform sizes.
 fn sine_window(len: usize) -> Vec<f64> {
     (0..len)
         .map(|n| (std::f64::consts::PI * (n as f64 + 0.5) / len as f64).sin())
         .collect()
+}
+
+/// Modified zeroth-order Bessel function of the first kind (series expansion).
+fn bessel_i0(x: f64) -> f64 {
+    let q = x * x / 4.0;
+    let mut term = 1.0f64;
+    let mut sum = 1.0f64;
+    for k in 1..64 {
+        term *= q / ((k * k) as f64);
+        sum += term;
+        if term < sum * 1e-17 {
+            break;
+        }
+    }
+    sum
+}
+
+/// A Kaiser-Bessel-derived window of `len` samples (ISO/IEC 14496-3,
+/// "Windowing and block switching"): each half is the square root of a
+/// normalized running sum over a Kaiser kernel of parameter `alpha`.
+pub(crate) fn kbd_window(len: usize, alpha: f64) -> Vec<f64> {
+    let half = len / 2;
+    let kernel: Vec<f64> = (0..=half)
+        .map(|n| {
+            let t = 2.0 * n as f64 / half as f64 - 1.0;
+            bessel_i0(std::f64::consts::PI * alpha * (1.0 - t * t).max(0.0).sqrt())
+        })
+        .collect();
+    let total: f64 = kernel.iter().sum();
+    let mut running = 0.0;
+    let mut window: Vec<f64> = kernel[..half]
+        .iter()
+        .map(|w| {
+            running += w;
+            (running / total).sqrt()
+        })
+        .collect();
+    window.extend_from_within(..);
+    window[half..].reverse();
+    window
+}
+
+/// Which window family an encoder built its shapes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowFamily {
+    /// Sine windows.
+    Sine,
+    /// KBD windows, with the standard's α = 4 (long) and α = 6 (short).
+    KaiserBessel,
 }
 
 /// The four window shapes AAC can apply to one long frame.
@@ -116,10 +169,15 @@ pub struct Windows {
 
 impl Windows {
     /// Build the four shapes. Deterministic and cheap; built once per
-    /// analysis.
-    pub fn new() -> Self {
-        let long_full = sine_window(2 * LONG_LEN);
-        let short_full = sine_window(2 * SHORT_LEN);
+    /// analysis and family.
+    pub fn new(family: WindowFamily) -> Self {
+        let (long_full, short_full) = match family {
+            WindowFamily::Sine => (sine_window(2 * LONG_LEN), sine_window(2 * SHORT_LEN)),
+            WindowFamily::KaiserBessel => (
+                kbd_window(2 * LONG_LEN, 4.0),
+                kbd_window(2 * SHORT_LEN, 6.0),
+            ),
+        };
         let (long_rise, long_fall) = long_full.split_at(LONG_LEN);
         let (short_rise, short_fall) = short_full.split_at(SHORT_LEN);
 
@@ -145,12 +203,6 @@ impl Windows {
             stop,
             short: short_full,
         }
-    }
-}
-
-impl Default for Windows {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

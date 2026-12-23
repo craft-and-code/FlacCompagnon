@@ -37,6 +37,7 @@ fn hires_pcm(codec: Option<&str>) -> FileAnalysis {
         real_bit_depth: Some(24),
         bit_depth_evidence: None,
         bit_depth_revision: None,
+        transcode_revision: None,
         lattice_score: None,
         fake_stereo: Some(false),
         phase_correlation: Some(0.8),

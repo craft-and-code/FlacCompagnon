@@ -30,13 +30,17 @@ Measured on macOS with FlacCompagnon 0.12.1, LAME 4.0, FFmpeg 9.1, the [lossyWAV
 
 | File                         | Authenticity                                                           | Cutoff    |
 | ---------------------------- | ---------------------------------------------------------------------- | --------- |
-| `enhanced-from-mp3-128.flac` | Flagged for transcoding, lattice score 0.122                           | ~16.9 kHz |
+| `enhanced-from-mp3-128.flac` | Clean, lattice score 0.122, contrast 5.5 (missed)                      | ~16.9 kHz |
 | `fake320-from-256.mp3`       | Lossy (MP3)                                                            | ~19.6 kHz |
-| `mp3-320-fullband.flac`      | Flagged for transcoding, lattice score 0.273                           | Full band |
-| `dark-analog-master.flac`    | Clean, lattice score 0.009                                             | Full band |
+| `mp3-320-fullband.flac`      | Flagged for transcoding, lattice score 0.374, contrast 76              | Full band |
+| `dark-analog-master.flac`    | Clean, lattice score 0.010, contrast 3.0                               | Full band |
 | `lossywav-standard.flac`     | Flagged for upscaling (11 occupied bits in 16-bit samples in this run) | Full band |
 | `wavpack-hybrid-320.wv`      | Authenticity verdict unavailable; decoded successfully                 | Full band |
 | `wavpack-hybrid-320.flac`    | Clean, lattice score 0.009                                             | Full band |
+
+`enhanced-from-mp3-128.flac` was flagged before the verdict moved from the score to its [contrast](../../docs/transcoding.md#judging-the-score-by-its-contrast), but not because its codec grid survived: the earlier rule also flagged this corpus's genuine source after a plain 16.8 kHz low-pass, with no codec involved. The equalizer, compressor and limiter bring the contrast from 346 (the same MP3 without them) down to 5.5, so this file is a known false negative.
+
+The transcoding rows were measured again with that change; the lossyWAV and WavPack rows date from the previous detector.
 
 The WavPack tool confirmed hybrid lossy mode for the `.wv` file, with no correction file. PCM comparison confirmed that both tools modified the original audio, and that each FLAC preserved the PCM it received. The hybrid FLAC is a known false negative of the current detector. The lossyWAV finding describes the observed reduction in effective bit depth. A second generation reproduced all seven verdicts, with 12 occupied bits in the lossyWAV sample.
 

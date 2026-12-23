@@ -60,6 +60,27 @@ fn old_24_bit_json_is_readable_but_cannot_mask_a_new_precision_check() {
 }
 
 #[test]
+fn a_report_from_the_old_transcoding_threshold_cannot_mask_a_new_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("track.wav");
+    std::fs::write(&path, []).unwrap();
+    let mut file = core::analyze_file(&path, &core::ScanOptions::default());
+    file.error = None;
+    file.lattice_score = Some(0.0173);
+    assert!(matches_requested(&file, &path, &Args::default()));
+    file.transcode_revision = None;
+    let old = core::folder_report(dir.path(), vec![file]);
+    let loaded = core::report::parse_json(&core::report::build_json(&old).unwrap()).unwrap();
+    for (name, reused) in [("authenticity", false), ("loudness", true)] {
+        let args = Args {
+            analyses: vec![name.into()],
+            ..Args::default()
+        };
+        assert_eq!(matches_requested(&loaded.files[0], &path, &args), reused);
+    }
+}
+
+#[test]
 fn a_seconds_only_report_cannot_supply_a_cached_cli_analysis() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../core/tests/fixtures/lossy-bandwidth/full-320.mp3");

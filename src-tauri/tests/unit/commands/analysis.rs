@@ -13,6 +13,8 @@ fn evidence(path: &Path, has_album_evidence: bool) -> ListedEvidence {
         channels: 2,
         declared_bits: Some(24),
         bit_depth_revision: Some(core::provenance::BIT_DEPTH_REVISION),
+        lattice_searched: true,
+        transcode_revision: Some(core::provenance::TRANSCODE_REVISION),
         decoder_provenance: None,
         lossy_bandwidth_checked: false,
         has_album_evidence,
@@ -33,6 +35,21 @@ fn legacy_24_bit_rows_require_a_new_depth_check_on_the_next_audio_scan() {
     assert!(row.can_reuse_analysis(&track, AnalysisSelection::from_names(["loudness"]).unwrap()));
     row.declared_bits = Some(16);
     assert!(row.can_reuse_analysis(&track, AnalysisSelection::all()));
+}
+
+#[test]
+fn rows_from_the_old_transcoding_threshold_are_measured_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.flac");
+    std::fs::write(&track, []).unwrap();
+    let mut row = evidence(&track, false);
+    assert!(row.can_reuse_analysis(&track, AnalysisSelection::all()));
+    row.transcode_revision = None;
+    let only = |kind| AnalysisSelection::from_names([kind]).unwrap();
+    assert!(!row.can_reuse_analysis(&track, only("authenticity")));
+    assert!(row.can_reuse_analysis(&track, only("loudness")));
+    row.lattice_searched = false;
+    assert!(row.can_reuse_analysis(&track, only("authenticity")));
 }
 
 #[test]
