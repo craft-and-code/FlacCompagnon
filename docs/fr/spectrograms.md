@@ -96,6 +96,8 @@ Dans **Advanced → Settings**, **FFT size** va de **256** à **16384** échanti
 
 Dans **Overview**, les poignées de chaque côté du cadre règlent la plage temporelle du spectrogramme ou de la forme d’onde. Chaque poignée déplace un seul bord. Glissez le milieu du cadre pour déplacer le même intervalle le long de la piste.
 
+Le temps affiché entre le curseur de lecture et **Loop** indique la fin du passage visible.
+
 ## Réutilisation et vérification
 
 `flaccompagnon-spectrogram` ne dépend ni de Tauri, ni d’une application, ni d’un

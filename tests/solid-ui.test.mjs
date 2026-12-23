@@ -2880,7 +2880,7 @@ test("timed analysis labels are static and the Inspect panel can still open thei
   }
 });
 
-test("the advanced waveform clears its draft selection and Loop follows the playback slider", async (t) => {
+test("the advanced waveform shows the visible end before Loop and can clear the zoom", async (t) => {
   t.mock.method(ResizeObserver.prototype, "observe", function (element) {
     if (!element.matches(".inspect-plot canvas")) return;
     Object.defineProperties(element, {
@@ -2901,7 +2901,10 @@ test("the advanced waveform clears its draft selection and Loop follows the play
     const clear = button("Clear selection");
     assert.equal(clear.disabled, true);
     const loop = button("Loop");
-    assert.equal(slider.nextElementSibling, loop);
+    const endTime = player.querySelector("time");
+    assert.equal(slider.nextElementSibling, endTime);
+    assert.equal(endTime.nextElementSibling, loop);
+    assert.equal(endTime.textContent, "3:00.000");
     assert.ok(loop.classList.contains("phemios-icon-row"));
     click(loop);
     assert.equal(loop.getAttribute("aria-pressed"), "true");
@@ -2932,14 +2935,17 @@ test("the advanced waveform clears its draft selection and Loop follows the play
     pointer("pointermove", 175);
     pointer("pointerup", 175);
     assert.ok(Number(slider.min) > Number(start));
+    assert.equal(endTime.textContent, "1:18.750");
     const zoomStart = slider.min;
     root.querySelector(".inspect-overview button").dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
     );
     assert.ok(Number(slider.min) > Number(zoomStart));
+    assert.equal(endTime.textContent, "1:24.375");
     assert.equal(clear.disabled, false);
     click(clear);
     assert.deepEqual([slider.min, slider.max], [start, end]);
+    assert.equal(endTime.textContent, "3:00.000");
     assert.equal(document.activeElement, button("Zoom"));
     assert.equal(button("Clear selection"), clear);
     assert.equal(clear.disabled, true);

@@ -81,7 +81,7 @@ In the spectrogram’s **Settings**, choose an **FFT size** of **256** or **512*
 
 Use **Saved images** in **Advanced** to view the track’s saved spectra and waveforms, including annotated versions. **Save view** adds the waveform of the same passage to a saved spectrogram. The compact preview can display an existing spectrogram from `spectrograms/` or `spectres/`. Use **Compute spectrogram** in the top-right corner of the saved image to calculate the live preview from the audio.
 
-Open **Full analysis results** to expand the report. Use the **Inspect** panel beside the graph to jump to a finding. **Loop** sits to the right of the playback slider. Use **Clear selection** beside **Area** to discard an unsaved area or undo a zoom made by dragging on the graph.
+Open **Full analysis results** to expand the report. Use the **Inspect** panel beside the graph to jump to a finding. The readout to the right of the playback slider shows the end of the visible interval, followed by **Loop**. Use **Clear selection** beside **Area** to discard an unsaved area or undo a zoom made by dragging on the graph.
 
 The **Waveform** readout shows the sample peak, RMS level and crest factor for the visible interval. All three follow zoom and pan.
 

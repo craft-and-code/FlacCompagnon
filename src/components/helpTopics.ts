@@ -149,7 +149,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Graph tools",
-        text: "Choose Spectrogram or Waveform. Drag to zoom and drag the Overview frame to pan. Marker and Area add notes. Use Clear selection beside Area to discard an unsaved area or restore the view from before a drag zoom. Loop, to the right of the playback slider, repeats the passage. Save view stores a numbered PNG in spectrograms/ beside the audio. A saved spectrogram also shows the waveform of the same passage.",
+        text: "Choose Spectrogram or Waveform. Drag to zoom and drag the Overview frame to pan. Marker and Area add notes. Use Clear selection beside Area to discard an unsaved area or restore the view from before a drag zoom. The timestamp to the right of the playback slider marks the end of the visible passage. Loop follows it and repeats the passage. Save view stores a numbered PNG in spectrograms/ beside the audio. A saved spectrogram also shows the waveform of the same passage.",
       },
       {
         term: "FFT size",

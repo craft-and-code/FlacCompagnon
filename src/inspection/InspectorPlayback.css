@@ -4,7 +4,13 @@
 }
 .inspect-player output {
   margin-inline-start: var(--control-gap);
+}
+.inspect-player :is(output, .inspect-playback-end) {
   font: 12px var(--mono);
+  white-space: nowrap;
+}
+.inspect-player .inspect-playback-end {
+  color: var(--muted);
 }
 .inspect-player .inspect-loop[aria-pressed="true"] {
   color: var(--accent);

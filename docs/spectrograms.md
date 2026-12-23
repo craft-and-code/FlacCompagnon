@@ -92,6 +92,8 @@ In **Advanced → Settings**, **FFT size** ranges from **256** to **16384** samp
 
 Use the left and right grips on the **Overview** waveform to adjust the time range of the spectrogram or waveform. Each grip moves one edge. Drag the middle of the frame to move the same interval along the track.
 
+The timestamp between the playback slider and **Loop** shows where the visible interval ends.
+
 ## Reuse and verification
 
 `flaccompagnon-spectrogram` has no app, Tauri, decoder or filesystem dependency.

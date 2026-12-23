@@ -34,6 +34,13 @@ export function InspectorPlayback(props: {
           value={props.slider.position()}
           {...props.slider.events}
         />
+        <time
+          class="inspect-playback-end"
+          dateTime={`PT${props.span.end.toFixed(3)}S`}
+          title={t("End of the visible interval", "Fin du passage affiché")}
+        >
+          {seconds(props.span.end)}
+        </time>
         <IconButton
           class="inspect-loop"
           size="row"
