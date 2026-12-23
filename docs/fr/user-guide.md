@@ -64,6 +64,8 @@ Choisissez **Spectrogram** ou **Waveform**. Cliquez sur une alerte dans le panne
 
 Dans **Advanced → Spectrogram**, **Lines** affiche ou masque les repères de 16, 20 et 22 kHz compris dans la plage visible. L’application mémorise ce choix. Les repères apparaissent uniquement sur le graphique interactif.
 
+Dans **Settings → FFT size**, choisissez **256** ou **512** échantillons pour examiner des transitoires courts. L’inspecteur indique l’espacement des fréquences calculées et la durée de la fenêtre pour la fréquence d’échantillonnage de la piste. Les tailles supérieures donnent plus de détail en fréquence.
+
 **Spectrograms › Inspector Quality** règle le dessin des nouvelles pistes. **Normal** (par défaut) attend la piste décodée puis utilise une FFT de 4096 points avec chevauchement. **Fast** calcule le spectrogramme de toute la piste pendant le passage qui ouvre le fichier, avec une FFT de 2048 points par pas, sans chevauchement : l’aperçu se remplit depuis la gauche avec un pourcentage, et une longue piste Hi-Res est prête environ deux fois plus vite. Le zoom et les autres réglages calculent toujours leur propre vue. Aucun mode ne modifie une observation ou une mesure. Le choix s’applique à la piste ouverte suivante et reste mémorisé.
 
 **Spectrograms › Color** définit la palette des aperçus à la volée, de l’inspecteur et des exports PNG. Le changement s’affiche immédiatement, y compris en plein écran. Une palette choisie dans **Settings** de l’inspecteur s’applique uniquement à la vue en cours. Les images enregistrées et les vues restaurées conservent leurs couleurs d’origine.

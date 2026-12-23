@@ -77,6 +77,8 @@ On macOS, the bar inside the Dock icon follows the progress shown in the analysi
 
 In **Full analysis → Advanced**, use **Lines** to show or hide the 16, 20 and 22 kHz reference lines on the live spectrogram.
 
+In the spectrogram’s **Settings**, choose an **FFT size** of **256** or **512** to inspect short transients. Larger windows separate nearby frequencies more clearly.
+
 Use **Saved images** in **Advanced** to view the track’s saved spectra and waveforms, including annotated versions. **Save view** adds the waveform of the same passage to a saved spectrogram. The compact preview can display an existing spectrogram from `spectrograms/` or `spectres/`. Use **Compute spectrogram** in the top-right corner of the saved image to calculate the live preview from the audio.
 
 Open **Full analysis results** to expand the report. Use the **Inspect** panel beside the graph to jump to a finding. **Loop** sits to the right of the playback slider. Use **Clear selection** beside **Area** to discard an unsaved area or undo a zoom made by dragging on the graph.

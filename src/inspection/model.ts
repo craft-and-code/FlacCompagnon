@@ -4,7 +4,7 @@ import { DEFAULT_SPECTROGRAM_COLOR, SPECTROGRAM_COLORS } from "../spectrogramCol
 export const palettes = [...SPECTROGRAM_COLORS, "mono"] as const;
 export const inks = ["mint", "gold", "pink", "blue"] as const;
 export const windows = ["Hann", "Hamming", "Blackman-Harris"] as const;
-export const fftSizes = [1024, 2048, 4096, 8192, 16384] as const;
+export const fftSizes = [256, 512, 1024, 2048, 4096, 8192, 16384] as const;
 export const channels = ["mix", "left", "right"] as const;
 export type Channel = (typeof channels)[number];
 export type Options = {

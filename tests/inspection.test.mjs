@@ -80,7 +80,7 @@ const { spectrum, locate, envelope } = await loadTypeScript(
   new URL("../src/inspection/signal.ts", import.meta.url),
 );
 test("window normalization preserves a known sinusoid and antiphase stereo power at all FFT sizes", () => {
-  for (const fft of [1024, 4096, 8192, 16384]) {
+  for (const fft of [256, 512, 1024, 2048, 4096, 8192, 16384]) {
     const left = Float32Array.from(
       { length: fft },
       (_, i) => 0.5 * Math.sin((2 * Math.PI * 121 * i) / fft),
@@ -168,11 +168,16 @@ test("PNG metadata links an editable view to the exact audio and rejects invalid
   const version = await lib.readVersion(await encode(snapshot), source);
   assert.deepEqual(version.view, snapshot);
   assert.match(name, /fft4096_hann.*clipping.*echo_v01.png/);
+  for (const fft of [256, 512]) {
+    const view = { ...snapshot, options: { ...snapshot.options, fft } };
+    assert.deepEqual((await lib.readVersion(await encode(view), source)).view, view);
+  }
   assert.equal(
     await lib.readVersion(await encode(snapshot), { ...source, digest: "different" }),
     undefined,
   );
   for (const corrupt of [
+    { options: { ...lib.defaults, fft: 384 } },
     { options: { ...lib.defaults, fft: 2 ** 30 } },
     { notes: [{ ...snapshot.notes[0], waveY: -1 }] },
     { span: { start: 0, end: 8 } },

@@ -88,6 +88,8 @@ On the live **Advanced** spectrogram, **Lines** toggles fixed reference lines at
 16, 20 and 22 kHz within the visible frequency range. They help read the graph
 and do not appear in saved PNGs.
 
+In **Advanced → Settings**, **FFT size** ranges from **256** to **16384** samples in powers of two. At 44.1 kHz, **256** spans about 5.8 ms with 172 Hz between frequency bins. **512** spans about 11.6 ms with 86 Hz between bins. Short windows localize fast attacks more closely. Longer windows distinguish nearby frequencies.
+
 ## Reuse and verification
 
 `flaccompagnon-spectrogram` has no app, Tauri, decoder or filesystem dependency.

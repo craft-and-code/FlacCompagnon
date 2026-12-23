@@ -1177,6 +1177,34 @@ test("switching tracks ignores late thumbnail reads and errors", async () => {
   }
 });
 
+test("the Advanced spectrogram renders with 256- and 512-point FFTs", async () => {
+  const dispose = await inspectionFixture();
+  try {
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    click(button("Settings"));
+    const sizes = root.querySelector('.inspect-settings select:has(option[value="16384"])');
+    assert.equal(sizes.value, "4096");
+    for (const [fft, resolution] of [
+      [256, "Δf 172.27 Hz · 5.8 ms"],
+      [512, "Δf 86.13 Hz · 11.6 ms"],
+    ]) {
+      sizes.value = String(fft);
+      assert.equal(sizes.value, String(fft));
+      sizes.dispatchEvent(new Event("change", { bubbles: true }));
+      assert.equal(root.querySelector(".inspect-settings small").textContent, resolution);
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const request = calls.filter(([name]) => name === "inspection_spectrum").at(-1)?.[1].request;
+      assert.equal(request?.fft, fft);
+      assert.equal(button("Save view").disabled, false);
+    }
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("Advanced toggles the spectrogram reference lines without recomputing the signal", async () => {
   const dispose = await inspectionFixture();
   const guides = () => [...root.querySelectorAll(".inspect-plot .frequency-guide")];
