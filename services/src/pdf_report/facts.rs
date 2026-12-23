@@ -202,6 +202,16 @@ fn loudness(file: &FileAnalysis) -> Table {
                 false,
             ),
             row(
+                "Track RMS",
+                measured(file.rms_dbfs.map(f64::from), 2, "dBFS"),
+                false,
+            ),
+            row(
+                "Crest factor",
+                measured(file.crest_factor_db.map(f64::from), 2, "dB"),
+                false,
+            ),
+            row(
                 "True peak",
                 measured(Some(f64::from(clipping.true_peak_dbtp)), 1, "dBTP"),
                 false,

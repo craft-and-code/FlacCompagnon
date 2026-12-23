@@ -49,6 +49,8 @@ fn summ(
         digital_silence: false,
         real_bit_depth: None,
         bit_depth_evidence: None,
+        rms_dbfs: None,
+        crest_factor_db: None,
         dr_db: None,
         integrated_lufs: None,
         loudness_peaks: None,

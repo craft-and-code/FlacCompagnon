@@ -147,6 +147,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Choose Spectrogram or Waveform. Drag to zoom and drag the Overview frame to pan. Marker and Area add notes. Use Clear selection beside Area to discard an unsaved area or restore the view from before a drag zoom. Loop, to the right of the playback slider, repeats the passage. Save view stores a numbered PNG in spectrograms/ beside the audio. A saved spectrogram also shows the waveform of the same passage.",
       },
       {
+        term: "Waveform levels",
+        text: "Below Waveform, RMS is in dBFS and Crest factor is in dB. These values follow zoom and pan. Full analysis results → Levels & dynamics shows Track RMS and Crest factor for the entire track. Right-click a table header to show either column. JSON, CSV and each PDF track page include both measurements.",
+      },
+      {
         term: "Saved images",
         text: "The preview and inspector show the track’s quality and detection badges. A PNG matching the track name in spectrograms/ or spectres/ can fill the preview. Advanced opens on the live signal. Open Saved images to browse spectrograms, waveforms and versions with notes. Click a thumbnail to enlarge it. With several images, the viewer shows the current position and total. Use the side buttons or arrow keys to browse adjacent images.",
       },

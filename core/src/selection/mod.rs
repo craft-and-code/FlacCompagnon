@@ -39,7 +39,7 @@ pub enum AnalysisKind {
     Clipping,
     /// Integrated loudness, peaks and range.
     Loudness,
-    /// Dynamic range.
+    /// Dynamic range, whole-track RMS and crest factor.
     Dynamics,
     /// Suspected clicks.
     Clicks,

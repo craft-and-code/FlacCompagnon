@@ -7,13 +7,15 @@ export function envelope(
   end: number,
   width: number,
 ): Summary {
+  end = Math.min(end, audio[0]?.length ?? 0);
+  width = Math.min(width, Math.max(0, end - start));
+  let energy = 0;
   const min = new Float32Array(width),
     max = new Float32Array(width),
     rms = new Float32Array(width);
-  const step = (end - start) / width;
   for (let x = 0; x < width; x++) {
-    const from = Math.floor(start + x * step),
-      to = Math.max(from + 1, Math.floor(start + (x + 1) * step));
+    const from = start + Math.floor((x * (end - start)) / width),
+      to = start + Math.floor(((x + 1) * (end - start)) / width);
     let lo = Infinity,
       hi = -Infinity,
       squares = 0;
@@ -27,9 +29,10 @@ export function envelope(
     }
     min[x] = lo;
     max[x] = hi;
+    energy += squares;
     rms[x] = Math.sqrt(squares / ((to - from) * audio.length));
   }
-  return { min, max, rms };
+  return { min, max, rms, meanSquare: energy / Math.max(1, (end - start) * audio.length) };
 }
 
 /** Same 4× Blackman-windowed sinc as core/src/analysis/truepeak.rs, normalized per phase. */

@@ -512,3 +512,12 @@ test("a partial analysis names the checks that gave no result", async () => {
   assert.match(missingChecks({ ...clean, clipping: undefined }, t)[0].detail, /older version/);
 
 });
+
+test("waveform level weights the original samples even at high zoom", () => {
+  for (const width of [2, 2048]) {
+    const signal = Float32Array.of(0, 0, 1);
+    const silence = Float32Array.of(0, 0, 0);
+    const wave = envelope([signal, silence], 0, 3, width);
+    assert.equal(wave.meanSquare, 1 / 6);
+  }
+});

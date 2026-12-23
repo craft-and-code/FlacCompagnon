@@ -64,7 +64,7 @@ flaccompagnon "Music/Album" -a clipping,clicks,dropouts
 | `hf-stereo`    | High-frequency stereo measurement                           |
 | `clipping`     | Clip events, sample peak and true peak                      |
 | `loudness`     | Integrated LUFS, M/S maxima and LRA                         |
-| `dynamics`     | DR estimate                                                 |
+| `dynamics`     | DR, whole-track RMS (dBFS) and crest factor (dB)            |
 | `clicks`       | Suspected impulse count (the app column is called Impulses) |
 | `dropouts`     | Suspected dropout count                                     |
 | `dc-offset`    | Channel DC offsets                                          |
@@ -170,5 +170,7 @@ flaccompagnon "Music/Album" --show-results
 Even without saving, existing FlacCompagnon reports beside albums or in their parent folders can supply successful results. Files absent from reports, changed files and previous errors are analyzed. Cached measurements require a matching path, size and full modification timestamp. Reports that store only whole seconds stay readable and are refreshed when their tracks are analyzed. Use `--force` if the metadata stayed unchanged despite an audio edit or to recompute with a newer engine. `--analysis` also enables terminal results and filters their fields.
 
 Older reports remain readable. A bit-depth or authenticity scan refreshes 24-bit rows with a missing or outdated `bit_depth_revision`. The terminal shows an estimate as `≈16` and an unknown depth as `—`.
+
+The `dynamics` check includes `rms_dbfs` and `crest_factor_db`. A new scan refreshes rows with an older or missing `signal_revision` when you request dynamics or a multichannel spectrum, including its use in authenticity checks. Opening a saved JSON alone preserves its original measurements.
 
 Aède accepts the same `--force`, `--show-results` and `--json-layout album|artist` options for `aede analyze`; `--json` retains its default album placement.

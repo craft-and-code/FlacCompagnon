@@ -1,6 +1,6 @@
 // Types mirroring the Rust `serde` payloads exchanged with the Tauri backend.
 
-export type InspectionEnvelope = { min: number[]; max: number[]; rms: number[] };
+export type InspectionEnvelope = { min: number[]; max: number[]; rms: number[]; mean_square: number };
 export type InspectionLoudnessPoint = {
   time: number;
   momentary: number | null;
@@ -190,6 +190,7 @@ export interface FileAnalysis {
   cutoff_ratio: number | null;
   real_bit_depth: number | null;
   bit_depth_revision?: number | null;
+  signal_revision?: number | null;
   // Exact occupied bits can include low-level noise around an inferred grid.
   bit_depth_evidence?: { stored_bits: number; method: "Stored" | "NarrowGrid" } | null;
   // The transcoding evidence, 0..1 — see Rust's `FileAnalysis::lattice_score`.
@@ -206,7 +207,9 @@ export interface FileAnalysis {
   badge: string | null;
   clipping: ClippingInfo;
   dr_db: number | null;
-  // Older JSON reports omit this measurement.
+  // Whole-track levels, absent in older JSON reports.
+  rms_dbfs?: number | null;
+  crest_factor_db?: number | null;
   integrated_lufs?: number | null;
   loudness_peaks?: LoudnessPeaks | null;
   loudness_range_lu?: number | null;

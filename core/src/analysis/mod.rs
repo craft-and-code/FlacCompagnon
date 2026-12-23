@@ -39,6 +39,7 @@ mod compensated_sum;
 pub mod dc_offset;
 pub mod detections;
 pub mod discontinuities;
+mod dynamics;
 pub mod intensity_stereo;
 pub mod local_phase;
 pub mod lossy;

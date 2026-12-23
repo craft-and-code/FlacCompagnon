@@ -35,7 +35,7 @@ pub fn build_csv(report: &FolderReport) -> String {
     out.push_str(
         "file,format,codec,badge,bitrate_kbps,sample_rate,declared_bits,real_bit_depth,\
          duration_s,size_bytes,status,upscaling,upsampling,transcoding,lattice_score,cutoff_hz,\
-         cutoff_ratio,channels,fake_stereo,phase_correlation,phase_inverted,clipped,clip_events,peak_dbfs,true_peak_dbtp,integrated_lufs,max_momentary_lufs,momentary_max_start_s,max_short_term_lufs,short_term_max_start_s,loudness_range_lu,dr_db,\
+         cutoff_ratio,channels,fake_stereo,phase_correlation,phase_inverted,clipped,clip_events,peak_dbfs,true_peak_dbtp,integrated_lufs,max_momentary_lufs,momentary_max_start_s,max_short_term_lufs,short_term_max_start_s,loudness_range_lu,dr_db,rms_dbfs,crest_factor_db,\
          md5,bit_depth_method,stored_bits,balance_right_minus_left_db,balance_silent_channel,hf_side_to_mid_db,hf_reference_side_to_mid_db,hf_narrowed_block_fraction,hf_stereo_narrowed,suspected_clicks,suspected_dropouts,click_locations,dropout_locations,modified_unix,dc_offset_max_abs,dc_offset_channel_means,",
     );
     out.push_str(&phase::headers().join(","));
@@ -133,6 +133,10 @@ pub fn build_csv(report: &FolderReport) -> String {
                 .map(|v| format!("{v:.1}"))
                 .unwrap_or_default(),
             f.dr_db.map(|v| format!("{v:.1}")).unwrap_or_default(),
+            f.rms_dbfs.map(|v| format!("{v:.2}")).unwrap_or_default(),
+            f.crest_factor_db
+                .map(|v| format!("{v:.2}"))
+                .unwrap_or_default(),
             md5.to_string(),
             f.bit_depth_evidence
                 .map(|e| match e.method {

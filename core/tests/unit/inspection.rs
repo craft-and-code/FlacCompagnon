@@ -154,3 +154,18 @@ fn revisiting_an_inspected_file_reuses_its_overview_only_while_the_source_matche
     std::fs::write(&path, b"replacement").unwrap();
     assert!(recent.verify_current(&|| false).is_err());
 }
+
+#[test]
+fn waveform_level_weights_each_sample_equally_across_uneven_buckets() {
+    // One two-frame bucket and 2047 single-frame buckets. Moving the impulse
+    // between them must leave the level identical, including the silent channel.
+    for pulse in [0, 2048] {
+        let mut envelope = envelope::Envelope::new(2049);
+        for n in 0..2049 {
+            envelope.push(n, &[if n == pulse { 1.0 } else { 0.0 }, 0.0]);
+        }
+        envelope.finish();
+        let data = serde_json::to_value(envelope).unwrap();
+        assert_eq!(data["mean_square"], 1.0 / (2049.0 * 2.0));
+    }
+}

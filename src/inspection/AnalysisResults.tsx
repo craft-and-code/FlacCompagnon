@@ -1,6 +1,6 @@
 import { createMemo, For, Show, type JSX } from "solid-js";
 import { ChevronRight, CircleCheck, TriangleAlert, CircleHelp } from "lucide-solid";
-import { analysisWasRun, DIGITAL_SILENCE, effectiveDepthLabel } from "../format";
+import { analysisWasRun, DIGITAL_SILENCE, effectiveDepthLabel, fmtTrackLevel } from "../format";
 import type { TagSet } from "../types";
 import { fileWarnings, missingChecks, signalFindings, signalLabel, trackNotes, trackWarnings } from "./coverage";
 import type { Track } from "./evidence";
@@ -45,6 +45,8 @@ export function AnalysisMetrics(props: { track: Track; compact?: boolean }) {
       t("True peak", "Crête vraie"),
       measurement(checked("clipping") && f.clipping?.true_peak_dbtp, " dBTP", 2),
     ],
+    [t("Track RMS", "RMS de la piste"), fmtTrackLevel(f, "rms_dbfs")],
+    [t("Crest factor", "Facteur de crête"), fmtTrackLevel(f, "crest_factor_db")],
     [
       t("Clip events", "Écrêtages"),
       measurement(checked("clipping") && f.clipping?.clip_events, "", 0),

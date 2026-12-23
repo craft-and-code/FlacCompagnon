@@ -77,7 +77,9 @@ pub(crate) fn matches_requested(file: &FileAnalysis, path: &Path, args: &Args) -
     if !matches(file, path) || !file.decoder_is_current() || !file.covers_selection(selection) {
         return false;
     }
-    if !core::provenance::depth_is_current(file.declared_bits, file.bit_depth_revision, selection) {
+    if !core::provenance::depth_is_current(file.declared_bits, file.bit_depth_revision, selection)
+        || !core::provenance::signal_is_current(file.channels, file.signal_revision, selection)
+    {
         return false;
     }
     if selection.enabled(core::AnalysisKind::Spectrum)

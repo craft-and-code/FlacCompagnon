@@ -17,6 +17,7 @@ import {
   loudnessPeakValue,
   parentDir,
   stereoLabel,
+  trackLevel,
 } from "../format";
 import type { FileAnalysis } from "../types";
 export type SortColumn =
@@ -49,6 +50,8 @@ export type SortColumn =
   | "fileMd5"
   | "fileCrc32"
   | "dynamics"
+  | "trackRms"
+  | "crestFactor"
   | "loudness"
   | "albumLoudness"
   | "momentary"
@@ -173,6 +176,10 @@ function sortValue(
       return Number.isFinite(f.clipping.true_peak_dbtp) ? f.clipping.true_peak_dbtp : null;
     case "dynamics":
       return f.dr_db;
+    case "trackRms":
+      return trackLevel(f, "rms_dbfs");
+    case "crestFactor":
+      return trackLevel(f, "crest_factor_db");
     case "loudness":
       return f.integrated_lufs ?? null;
     case "albumLoudness":

@@ -4,9 +4,9 @@ Le cutoff décrit la plus haute fréquence portant encore une énergie apprécia
 
 ## Calcul
 
-Les trames décodées sont mélangées en mono. Une FFT de 8192 points, avec fenêtre de Hann, accumule la puissance par case puis convertit le spectre moyen en décibels relatifs à sa case la plus forte. À 44,1 kHz, l’espacement nominal des cases est d’environ 5,4 Hz.
+L’analyse applique une FFT de 8192 points avec fenêtre de Hann à chaque canal séparément. Elle calcule ensuite la puissance moyenne de chaque case sur tous les canaux et toutes les fenêtres complètes, puis convertit le résultat en décibels par rapport à la case la plus forte. Inverser la polarité d’un canal conserve sa puissance. Même des aigus qui disparaîtraient dans un mélange mono contribuent ainsi à la coupure. À 44,1 kHz, l’espacement nominal des cases est d’environ 5,4 Hz.
 
-Une moyenne mobile de cinq cases réduit l’effet des valeurs isolées. La coupure est la case lissée la plus haute dépassant −90 dB par rapport à la crête spectrale. Environ 3 kHz de part et d’autre servent aux mesures complémentaires :
+Une moyenne mobile inclut jusqu’à cinq cases voisines de chaque côté pour réduire l’effet des valeurs isolées. La coupure est la case lissée la plus haute dépassant −90 dB par rapport à la crête spectrale. Environ 3 kHz de part et d’autre servent aux mesures complémentaires :
 
 | Valeur | Signification                                                               |
 | ------ | --------------------------------------------------------------------------- |
@@ -14,7 +14,7 @@ Une moyenne mobile de cinq cases réduit l’effet des valeurs isolées. La coup
 | Cliff  | Niveau moyen sous la coupure moins celui au-dessus ; positif pour une chute |
 | Above  | Niveau moyen au-dessus, relatif à la crête spectrale                        |
 
-Les entrées partielles sont complétées par des zéros pour produire un spectre des fichiers courts. La précision fréquentielle reste limitée par la durée réellement observée.
+Si la piste est plus courte qu’une fenêtre, le calcul complète chaque canal par des zéros. La précision fréquentielle reste limitée par la durée réellement observée.
 
 ## Interprétation et limites
 
@@ -22,12 +22,15 @@ La mesure décrit une réponse moyenne et oriente l’inspection du spectrogramm
 
 Une coupure près de Nyquist indique seulement des cases au-dessus du plancher. Une coupure basse indique leur absence dans le spectre moyen. Ni l’une ni l’autre ne prouve la façon dont le son a été enregistré ou encodé.
 
-Le seuil relatif permet à un faible bruit aigu de prolonger la coupure. Un enregistrement natif sombre peut au contraire la réduire. Le mélange mono peut annuler une partie du contenu stéréo ; le spectre moyen ne localise pas les changements de fréquence dans le temps.
+Le seuil relatif permet à un faible bruit aigu de prolonger la coupure. Un enregistrement natif sombre peut au contraire la réduire. Le spectre moyen ne localise pas les changements de fréquence dans le temps. La coupure peut dépasser la fréquence d’un son pur en raison de l’étalement de son énergie sur les cases voisines.
 
 ## Vérification et exemple visuel
 
+Les tests comparent des canaux identiques puis inversés, des aigus en opposition sur une basse commune et un troisième canal plus faible.
+
 ```sh
 cargo test -p flaccompagnon-core analysis::spectrum
+cargo test -p flaccompagnon-core analysis::analyzer
 ffmpeg -n -f lavfi -i 'anoisesrc=color=white:amplitude=0.2:sample_rate=48000:duration=10:seed=42' -c:a pcm_s24le broadband-fixture.wav
 ffmpeg -n -i broadband-fixture.wav -af 'lowpass=f=8000' -c:a pcm_s24le lowpass-fixture.wav
 ```

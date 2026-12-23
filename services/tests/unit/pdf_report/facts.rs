@@ -27,6 +27,8 @@ fn absent_measurements_are_never_shown_as_results() {
     for label in [
         "Cutoff",
         "Integrated",
+        "Track RMS",
+        "Crest factor",
         "True peak",
         "Clipped samples",
         "Possible clicks",
@@ -94,4 +96,14 @@ fn a_codec_is_named_only_when_the_container_leaves_it_open() {
     file.format = "WAV".into();
     file.codec = Some("PCM".into());
     assert_eq!(format_name(&file), "WAV");
+}
+
+#[test]
+fn whole_track_levels_keep_units_and_zero_crest_on_the_track_page() {
+    let mut file = empty();
+    file.rms_dbfs = Some(-6.02);
+    file.crest_factor_db = Some(0.0);
+    let tables = tables(&file);
+    assert_eq!(value(&tables, "Track RMS").value, "−6.02 dBFS");
+    assert_eq!(value(&tables, "Crest factor").value, "0.00 dB");
 }

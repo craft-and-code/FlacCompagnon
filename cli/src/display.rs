@@ -70,7 +70,16 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
         );
     }
     if args.selected("dynamics") {
-        println!("  Dynamic range: {:?} dB", file.dr_db);
+        for (label, value, unit) in [
+            ("Dynamic range", file.dr_db, "dB"),
+            ("Track RMS", file.rms_dbfs, "dBFS"),
+            ("Crest factor", file.crest_factor_db, "dB"),
+        ] {
+            match value {
+                Some(db) => println!("  {label}: {db:.2} {unit}"),
+                None => println!("  {label}: —"),
+            }
+        }
     }
     if args.selected("clicks") {
         println!(

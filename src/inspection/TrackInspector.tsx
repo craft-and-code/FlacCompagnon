@@ -219,6 +219,8 @@ const groups = [
     "clipping",
     "truePeak",
     "dynamics",
+    "trackRms",
+    "crestFactor",
     "loudness",
     "albumLoudness",
     "momentary",

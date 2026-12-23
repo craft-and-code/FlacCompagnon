@@ -22,6 +22,7 @@ Streaming measurements share decoded frames, while codec-lattice searches can re
 | Level                  | Mean displacement from zero   | DC (%)                                        | [DC offset](dc-offset.md)                         |
 | Level                  | Full-scale clipping           | Clip events and clipped samples               | [Clipping](clipping.md)                           |
 | Level                  | Inter-sample peak             | True peak in dBTP                             | [True peak](true-peak.md)                         |
+| Level                  | Whole-track sample levels     | Track RMS in dBFS, Crest factor in dB         | [Track levels](dynamic-range.md)                  |
 | Dynamics               | Loud-passage crest factor     | DR                                            | [Dynamic range](dynamic-range.md)                 |
 | Loudness               | Programme loudness            | Integrated LUFS                               | [Integrated loudness](integrated-loudness.md)     |
 | Loudness               | Maximum momentary loudness    | LUFS-M max                                    | [Momentary loudness](momentary-loudness.md)       |

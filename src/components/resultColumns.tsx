@@ -29,10 +29,12 @@ import {
   fmtDuration,
   fmtModified,
   fmtSize,
+  fmtTrackLevel,
   folderName,
   parentDir,
 } from "../format";
 import type { FileAnalysis, TagSet } from "../types";
+import { COLUMN_HELP } from "./columnHelp";
 import { DcOffsetCell } from "./DcOffsetCell";
 import { DiscontinuityCell } from "./DiscontinuityCell";
 import { HighFrequencyStereoCell } from "./HighFrequencyStereoCell";
@@ -84,6 +86,8 @@ export type ColumnKey =
   | "fileMd5"
   | "fileCrc32"
   | "dynamics"
+  | "trackRms"
+  | "crestFactor"
   | "loudness"
   | "albumLoudness"
   | "momentary"
@@ -131,6 +135,25 @@ export interface ColumnDef {
 function tagCell(value: string | null | undefined): JSX.Element {
   return <td class={value ? undefined : "c-muted"}>{value || "—"}</td>;
 }
+function trackLevelColumn(
+  key: "trackRms" | "crestFactor",
+  label: string,
+  initialAfter: ColumnKey,
+): ColumnDef {
+  const field = key === "trackRms" ? "rms_dbfs" : "crest_factor_db";
+  return {
+    key,
+    label,
+    sort: key,
+    defaultVisible: false,
+    initialAfter,
+    render: (file) => {
+      const value = fmtTrackLevel(file, field);
+      return <td class={value === "—" ? "c-muted" : "has-tip"} title={COLUMN_HELP[key]}>{value}</td>;
+    },
+  };
+}
+
 const columns: ColumnDef[] = [
   {
     key: "format",
@@ -375,6 +398,8 @@ const columns: ColumnDef[] = [
     defaultVisible: true,
     render: (f) => <DynamicRangeCell dr={f.dr_db} />,
   },
+  trackLevelColumn("trackRms", "Track RMS", "dynamics"),
+  trackLevelColumn("crestFactor", "Crest factor", "trackRms"),
   {
     key: "artist",
     label: "Artist",
@@ -485,6 +510,8 @@ const measurementNames: Partial<Record<ColumnKey, string>> = {
   clipping: "clipping",
   truePeak: "clipping",
   dynamics: "dynamics",
+  trackRms: "dynamics",
+  crestFactor: "dynamics",
   loudness: "loudness",
   momentary: "loudness",
   shortTerm: "loudness",

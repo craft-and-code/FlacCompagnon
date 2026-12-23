@@ -4,7 +4,8 @@
 //! channel). Storing an entire album in memory would be wasteful, so every
 //! metric is accumulated incrementally:
 //!
-//! * spectrum      -> Hann-windowed FFT of a mono downmix, averaged over windows
+//! * spectrum      -> Hann-windowed FFT power averaged over channels and windows
+//! * dynamics      -> whole-track RMS, crest factor and loud-passage DR
 //! * upsampling    -> per-channel average FFT and local MDCT bandwidth evidence
 //! * clipping      -> full-scale sample counting with run detection
 //! * stereo        -> L-R difference, L/R correlation and mono cancellation
@@ -26,15 +27,13 @@
 //! hide exactly the thing a reviewer needs to see whole, and any split would
 //! be by metric, which is the axis already covered by those modules.
 
-use std::sync::Arc;
-
-use rustfft::{num_complex::Complex, Fft, FftPlanner};
-
 use super::dc_offset::{DcOffset, DcOffsetMeter};
 use super::discontinuities::{DiscontinuityAnalysis, DiscontinuityDetector};
+use super::dynamics::DynamicsMeter;
 use super::intensity_stereo::{HighFrequencyStereo, HighFrequencyStereoMeter};
 use super::local_phase::{LocalPhase, LocalPhaseMeter};
 use super::loudness_peaks::LoudnessPeaks;
+use super::spectrum::{SpectrumMeter, FFT_SIZE};
 use super::truepeak::TruePeak;
 use super::upsampling::UpsamplingMeter;
 use super::{bitdepth, clipping, loudness::LoudnessMeter, spectrum};
@@ -43,17 +42,6 @@ use crate::{AnalysisKind as Kind, AnalysisSelection, ClippingInfo};
 /// Full-scale detection threshold (normalized). Samples with |value| at or
 /// above this are treated as clipped.
 pub(crate) const CLIP_THRESHOLD: f32 = 0.9997;
-/// FFT window size. 8192 gives ~5.4 Hz resolution at 44.1 kHz.
-const FFT_SIZE: usize = 8192;
-
-// --- Dynamics (DR) ----------------------------------------------------------
-/// Frames per RMS block (~3 s at 44.1 kHz). The exact wall-clock length is not
-/// critical: the DR estimate averages the loudest blocks, so the granularity
-/// only needs to be long enough to smooth individual drum hits.
-const DYN_BLOCK_FRAMES: u64 = 131_072;
-/// Fraction of the loudest blocks that defines the "loud passages" RMS,
-/// mirroring the classic DR-meter approach (peak vs loudest-20% RMS).
-const DYN_TOP_FRACTION: f64 = 0.2;
 
 /// Aggregated results produced by [`StreamAnalyzer::finish`].
 #[derive(Debug, Clone)]
@@ -93,6 +81,10 @@ pub struct AnalysisSummary {
     /// Exact occupied depth and whether the effective depth is a grid estimate.
     pub bit_depth_evidence: Option<bitdepth::BitDepthEvidence>,
 
+    /// Unweighted whole-track RMS across all channels, in dBFS.
+    pub rms_dbfs: Option<f32>,
+    /// Unclamped sample peak relative to whole-track RMS, in dB.
+    pub crest_factor_db: Option<f32>,
     /// Dynamic-range estimate in dB: peak level vs the RMS of the loudest 20%
     /// of ~3 s blocks (crest factor of the loud passages, DR-meter style).
     /// High values (>= 12 dB) indicate a dynamic master; low values (< 8 dB)
@@ -138,12 +130,8 @@ pub struct StreamAnalyzer {
     channels: usize,
     selection: AnalysisSelection,
 
-    // --- spectrum ---
-    fft: Option<Arc<dyn Fft<f32>>>,
-    hann: Vec<f32>,
-    frame_buf: Vec<f32>, // mono accumulation buffer, length grows to FFT_SIZE
-    power_acc: Vec<f64>, // accumulated |X|^2 per bin, length FFT_SIZE/2 + 1
-    window_count: u64,
+    spectrum: Option<SpectrumMeter>,
+    dynamics: Option<DynamicsMeter>,
 
     // --- clipping ---
     clip_state: clipping::ClipState,
@@ -168,11 +156,6 @@ pub struct StreamAnalyzer {
     bit_depth: Option<bitdepth::BitDepthAnalyzer>,
 
     upsampling: Option<UpsamplingMeter>,
-
-    // --- dynamics (DR) ---
-    dyn_block_sumsq: f64, // running sum of per-frame mean squares
-    dyn_block_frames: u64,
-    dyn_blocks: Vec<f64>, // mean square of each completed block
 }
 
 impl StreamAnalyzer {
@@ -183,28 +166,15 @@ impl StreamAnalyzer {
 
     /// Build only the meters needed by the selection and its dependencies.
     pub fn new_selected(channels: usize, sample_rate: u32, selection: AnalysisSelection) -> Self {
-        let mut planner = FftPlanner::<f32>::new();
-        let fft = selection
-            .spectrum()
-            .then(|| planner.plan_fft_forward(FFT_SIZE));
-        let hann: Vec<f32> = (0..if selection.spectrum() { FFT_SIZE } else { 0 })
-            .map(|n| {
-                let x = std::f32::consts::PI * n as f32 / (FFT_SIZE as f32 - 1.0);
-                x.sin().powi(2) // Hann window == sin^2
-            })
-            .collect();
         Self {
             channels: channels.max(1),
             selection,
-            fft,
-            hann,
-            frame_buf: Vec::with_capacity(FFT_SIZE),
-            power_acc: if selection.spectrum() {
-                vec![0.0; FFT_SIZE / 2 + 1]
-            } else {
-                Vec::new()
-            },
-            window_count: 0,
+            spectrum: selection
+                .spectrum()
+                .then(|| SpectrumMeter::new(channels.max(1))),
+            dynamics: selection
+                .enabled(Kind::Dynamics)
+                .then(DynamicsMeter::default),
             clip_state: clipping::ClipState::new(CLIP_THRESHOLD),
             true_peak: (selection.enabled(Kind::Clipping)).then(|| TruePeak::new(channels.max(1))),
             loudness: (selection.enabled(Kind::Loudness))
@@ -244,9 +214,6 @@ impl StreamAnalyzer {
                 && sample_rate > super::detections::HIRES_RATE
                 && channels > 0)
                 .then(|| UpsamplingMeter::new(channels)),
-            dyn_block_sumsq: 0.0,
-            dyn_block_frames: 0,
-            dyn_blocks: Vec::new(),
         }
     }
 
@@ -264,11 +231,13 @@ impl StreamAnalyzer {
         }
         // A malformed tail invalidates whole-track channel evidence. Other
         // measurements handle missing samples independently.
-        if (self.selection.stereo() || self.upsampling.is_some())
+        if (self.selection.stereo() || self.spectrum.is_some() || self.dynamics.is_some())
             && (samples.len() != self.channels || samples.iter().any(|s| !s.is_finite()))
         {
             self.stereo_valid = false;
             self.upsampling = None;
+            self.spectrum = None;
+            self.dynamics = None;
         }
         if let Some(loudness) = &mut self.loudness {
             loudness.push_frame(samples);
@@ -287,23 +256,15 @@ impl StreamAnalyzer {
         }
         self.total_frames += 1;
 
-        // Clipping + peak (per channel), and the frame's mean square for the
-        // dynamics blocks.
         if self.selection.enabled(Kind::Clipping) {
             self.clip_state.push_frame(samples);
-        }
-        let mut frame_sumsq = 0.0f64;
-        for &s in samples {
-            if !self.selection.enabled(Kind::Clipping) && self.selection.sample_peak() {
-                self.clip_state.push_peak(s);
-            }
-            if self.selection.enabled(Kind::Dynamics) {
-                frame_sumsq += (s as f64) * (s as f64);
+        } else if self.selection.sample_peak() {
+            for &sample in samples {
+                self.clip_state.push_peak(sample);
             }
         }
-        if self.selection.enabled(Kind::Dynamics) {
-            self.dyn_block_sumsq += frame_sumsq / samples.len() as f64;
-            self.dyn_block_frames += 1;
+        if let Some(meter) = &mut self.dynamics {
+            meter.push_frame(samples);
         }
         if let Some(true_peak) = &mut self.true_peak {
             true_peak.push_frame(samples);
@@ -313,12 +274,6 @@ impl StreamAnalyzer {
         }
         if let Some(high_frequency_stereo) = &mut self.high_frequency_stereo {
             high_frequency_stereo.push_frame(samples);
-        }
-        if self.dyn_block_frames == DYN_BLOCK_FRAMES {
-            self.dyn_blocks
-                .push(self.dyn_block_sumsq / self.dyn_block_frames as f64);
-            self.dyn_block_sumsq = 0.0;
-            self.dyn_block_frames = 0;
         }
 
         // Stereo difference energy (first two channels).
@@ -342,56 +297,17 @@ impl StreamAnalyzer {
         if let Some(depth) = &mut self.bit_depth {
             depth.push_frame(int_samples);
         }
-        if !self.selection.spectrum() {
-            return;
+        if let Some(meter) = &mut self.spectrum {
+            meter.push_frame(samples);
         }
-
-        // Mono downmix into the FFT buffer.
-        let mut mono = 0.0f32;
-        for &s in samples {
-            mono += s;
-        }
-        mono /= samples.len().max(1) as f32;
-        self.frame_buf.push(mono);
-        if self.frame_buf.len() == FFT_SIZE {
-            self.process_window();
-            self.frame_buf.clear();
-        }
-    }
-
-    fn process_window(&mut self) {
-        let mut buf: Vec<Complex<f32>> = self
-            .frame_buf
-            .iter()
-            .zip(self.hann.iter())
-            .map(|(&s, &w)| Complex { re: s * w, im: 0.0 })
-            .collect();
-        if let Some(fft) = &self.fft {
-            fft.process(&mut buf);
-        }
-        for (bin, c) in buf.iter().take(self.power_acc.len()).enumerate() {
-            self.power_acc[bin] += (c.re as f64).powi(2) + (c.im as f64).powi(2);
-        }
-        self.window_count += 1;
     }
 
     /// Finalize and compute all summary metrics for a stream at `sample_rate`.
     /// `declared_bits` is the container's stated integer bit depth (if any) and
     /// is used to bound the effective bit-depth estimate.
     pub fn finish(mut self, sample_rate: u32, declared_bits: Option<u32>) -> AnalysisSummary {
-        // Flush a trailing partial window (zero padded) so short files still
-        // produce a spectrum.
-        if self.window_count == 0 && !self.frame_buf.is_empty() {
-            self.frame_buf.resize(FFT_SIZE, 0.0);
-            self.process_window();
-        }
-
-        let spectrum_db = if self.selection.spectrum() {
-            spectrum::average_to_db(&self.power_acc, self.window_count)
-        } else {
-            Vec::new()
-        };
-        let (cutoff_hz, cutoff_ratio, cliff_db, above_db) = if self.selection.spectrum() {
+        let spectrum_db = self.spectrum.map(SpectrumMeter::finish).unwrap_or_default();
+        let (cutoff_hz, cutoff_ratio, cliff_db, above_db) = if !spectrum_db.is_empty() {
             let (hz, ratio) = spectrum::detect_cutoff(&spectrum_db, sample_rate, FFT_SIZE);
             let (cliff, above) = spectrum::cutoff_context(&spectrum_db, sample_rate, FFT_SIZE, hz);
             (hz, ratio, cliff, above)
@@ -399,13 +315,10 @@ impl StreamAnalyzer {
             (0.0, 0.0, 0.0, 0.0)
         };
 
-        // Dynamics: flush a meaningful trailing partial block (>= 1/4 length),
-        // then compare the peak with the RMS of the loudest 20% of blocks.
-        if self.dyn_block_frames >= DYN_BLOCK_FRAMES / 4 {
-            self.dyn_blocks
-                .push(self.dyn_block_sumsq / self.dyn_block_frames as f64);
-        }
-        let dynamics_peak = self.clip_state.unclamped_peak();
+        let dynamics = self
+            .dynamics
+            .map(|meter| meter.finish(self.clip_state.unclamped_peak(), self.total_frames))
+            .unwrap_or_default();
         let mut clipping = if self.selection.sample_peak() {
             self.clip_state.finish(self.channels, self.total_frames)
         } else {
@@ -419,30 +332,6 @@ impl StreamAnalyzer {
             clipping.true_peak = true_peak.peak();
             clipping.true_peak_dbtp = true_peak.peak_dbtp();
         }
-        let dr_db = if self.selection.enabled(Kind::Dynamics) {
-            self.dyn_blocks
-                .sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
-            let top = ((self.dyn_blocks.len() as f64 * DYN_TOP_FRACTION).ceil() as usize).max(1);
-            let (sum, count) = self
-                .dyn_blocks
-                .iter()
-                .take(top)
-                .fold((0.0, 0usize), |(sum, count), power| {
-                    (sum + power, count + 1)
-                });
-            if count == 0 {
-                None
-            } else {
-                let rms = (sum / count as f64).sqrt();
-                if rms > 1e-9 && dynamics_peak > 0.0 {
-                    Some((20.0 * (dynamics_peak as f64 / rms).log10()) as f32)
-                } else {
-                    None
-                }
-            }
-        } else {
-            None
-        };
 
         let fake_stereo =
             if self.stereo_valid && self.selection.enabled(Kind::Stereo) && self.channels >= 2 {
@@ -508,7 +397,9 @@ impl StreamAnalyzer {
             digital_silence: self.total_frames > 0 && self.all_zero,
             real_bit_depth,
             bit_depth_evidence,
-            dr_db,
+            dr_db: dynamics.dr_db,
+            rms_dbfs: dynamics.rms_dbfs,
+            crest_factor_db: dynamics.crest_factor_db,
             integrated_lufs,
             loudness_peaks,
             loudness_range_lu,

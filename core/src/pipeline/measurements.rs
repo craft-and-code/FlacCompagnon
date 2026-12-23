@@ -23,8 +23,7 @@ pub(super) fn apply_outcome(
         .analyzer
         .finish(outcome.sample_rate, outcome.declared_bits);
 
-    result.cutoff_hz = Some(summary.cutoff_hz);
-    result.cutoff_ratio = Some(summary.cutoff_ratio);
+    apply_signal(result, &summary);
     let audio_duration = packets.untrimmed_frames as f64 / f64::from(outcome.sample_rate);
     let audio_bitrate = super::record::bitrate_kbps(packets.audio_bytes, audio_duration);
     result.lossy_bandwidth_checked = lossy::supports_bandwidth_check(result.codec.as_deref());
@@ -38,28 +37,11 @@ pub(super) fn apply_outcome(
         .as_ref()
         .and_then(|r| r.as_ref().ok())
         .map(|e| e.likelihood as f32);
-    result.clipping = summary.clipping.clone();
-    result.dr_db = summary.dr_db;
-    result.integrated_lufs = summary.integrated_lufs;
-    result.loudness_peaks = summary.loudness_peaks;
-    result.loudness_range_lu = summary.loudness_range_lu;
     // Bounded event lists are cheap to copy; classification still borrows
     // the complete summary below.
     result.discontinuities = summary.discontinuities.clone();
-    result.stereo_balance = summary.stereo_balance;
-    result.high_frequency_stereo = summary.high_frequency_stereo;
-    // At most 32 means; retain the summary for classification below.
-    result.dc_offset = summary.dc_offset.clone();
-    result.local_phase = summary.local_phase;
     result.bit_depth_evidence = summary.bit_depth_evidence;
 
-    if outcome.channels >= 2 {
-        result.fake_stereo = Some(summary.fake_stereo);
-    }
-    if outcome.channels == 2 {
-        result.phase_correlation = summary.phase_correlation;
-        result.phase_inverted = summary.phase_correlation.map(|_| summary.phase_inverted);
-    }
     let real_bits = match (outcome.declared_bits, summary.real_bit_depth) {
         (Some(_), Some(real)) => {
             result.real_bit_depth = Some(real);
@@ -85,4 +67,34 @@ pub(super) fn apply_outcome(
         outcome.sample_rate,
         summary.fft_size(),
     )
+}
+
+/// Both PCM and decoded DSD report levels and channel evidence on decoded frames.
+pub(super) fn apply_signal(
+    result: &mut FileAnalysis,
+    summary: &crate::analysis::analyzer::AnalysisSummary,
+) {
+    if !summary.spectrum_db.is_empty() {
+        result.cutoff_hz = Some(summary.cutoff_hz);
+        result.cutoff_ratio = Some(summary.cutoff_ratio);
+    }
+    result.rms_dbfs = summary.rms_dbfs;
+    result.crest_factor_db = summary.crest_factor_db;
+    result.clipping = summary.clipping.clone();
+    result.dr_db = summary.dr_db;
+    result.integrated_lufs = summary.integrated_lufs;
+    result.loudness_peaks = summary.loudness_peaks;
+    result.loudness_range_lu = summary.loudness_range_lu;
+    result.stereo_balance = summary.stereo_balance;
+    result.high_frequency_stereo = summary.high_frequency_stereo;
+    // At most 32 means; retain the summary for classification below.
+    result.dc_offset = summary.dc_offset.clone();
+    result.local_phase = summary.local_phase;
+    if result.channels >= 2 {
+        result.fake_stereo = Some(summary.fake_stereo);
+    }
+    if result.channels == 2 {
+        result.phase_correlation = summary.phase_correlation;
+        result.phase_inverted = summary.phase_correlation.map(|_| summary.phase_inverted);
+    }
 }

@@ -53,7 +53,7 @@ export type AudioSource = {
   digest: string;
   bits: number | null;
 };
-export type Summary = { min: Float32Array; max: Float32Array; rms: Float32Array };
+export type Summary = { min: Float32Array; max: Float32Array; rms: Float32Array; meanSquare: number };
 export type AnalysisRequest = Span & Pick<Options, "fft" | "window" | "channel">;
 export type Spectrum = { powers: Float32Array; mean: Float32Array; columns: number; bins: number };
 export type PlotResult = { id: number; spectrum: Spectrum };

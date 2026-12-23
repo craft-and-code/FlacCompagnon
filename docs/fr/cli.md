@@ -64,7 +64,7 @@ flaccompagnon "Music/Album" -a clipping,clicks,dropouts
 | `hf-stereo`    | Mesure de la stéréo dans les aigus                                  |
 | `clipping`     | Événements de clipping, crête des échantillons et true peak         |
 | `loudness`     | LUFS intégré, maxima M/S et LRA                                     |
-| `dynamics`     | Estimation DR                                                       |
+| `dynamics`     | DR, RMS (dBFS) et facteur de crête (dB) de la piste entière         |
 | `clicks`       | Nombre d’impulsions suspectes (colonne Impulses dans l’application) |
 | `dropouts`     | Nombre de coupures suspectes                                        |
 | `dc-offset`    | Décalage continu des canaux                                         |
@@ -80,6 +80,8 @@ flaccompagnon "Music/Album" --json "Music/Album/FlacCompagnon.json"
 `--json` exige un **chemin de fichier avec l’extension `.json`**, pas seulement un dossier ou une option sans valeur. Le dossier parent doit déjà exister. Les résultats valides de fichiers inchangés sont réutilisés. `--force` refait les analyses et remplace le rapport sélectionné. Un JSON de destination invalide nécessite cette option. Un seul rapport regroupe tous les fichiers audio sélectionnés : `--json-layout album` ou `--json-layout artist` permet de créer un rapport par album.
 
 Les anciens rapports restent lisibles. Quand une analyse demande la profondeur ou l’authenticité, la CLI recalcule les mesures 24 bits dont la révision `bit_depth_revision` est absente ou obsolète. Le terminal indique une estimation par `≈16` et une profondeur indéterminée par `—`.
+
+Le contrôle `dynamics` comprend `rms_dbfs` et `crest_factor_db`. Une nouvelle analyse actualise les lignes dont la révision `signal_revision` est absente ou ancienne si vous demandez la dynamique ou le spectre de plusieurs canaux, y compris pour l’authenticité. La simple ouverture d’un rapport JSON conserve ses mesures d’origine.
 
 Les destinations qui sont des liens symboliques ou des fichiers spéciaux sont refusées, même avec `--force`. Les rapports sont remplacés de façon atomique : un échec d’écriture ne tronque pas le rapport précédent. Les rapports JSON sont limités à 64 Mio à l’import comme à l’export. La CLI les enregistre sans indentation si cela permet de respecter la limite. La recherche de résultats en cache ignore les JSON voisins inutilisables.
 

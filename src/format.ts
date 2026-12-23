@@ -479,6 +479,21 @@ export function analysisWasRun(file: Pick<FileAnalysis, "analyses_run">, name: s
   return checks == null || (Array.isArray(checks) && checks.includes(name));
 }
 
+type TrackLevel = "rms_dbfs" | "crest_factor_db";
+
+export function trackLevel(file: Partial<FileAnalysis>, key: TrackLevel) {
+  const value = file[key];
+  return !file.error && analysisWasRun(file, "dynamics") && value != null && Number.isFinite(value)
+    ? value
+    : null;
+}
+
+export function fmtTrackLevel(file: Partial<FileAnalysis>, key: TrackLevel): string {
+  const value = trackLevel(file, key);
+  if (value == null) return "—";
+  return `${value.toFixed(2)} ${key === "rms_dbfs" ? "dBFS" : "dB"}`;
+}
+
 /// Searchable row values and embedded tags, kept as individual fields. A row
 /// is searchable by its analysis data while its tags load, then by both.
 export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null, albumLufs?: number): string[] {
@@ -487,6 +502,8 @@ export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null, albumLufs
   const bandPhase = localPhaseMinimum(f.local_phase, "bands");
   const momentary = loudnessPeakValue(f.loudness_peaks?.momentary);
   const shortTerm = loudnessPeakValue(f.loudness_peaks?.short_term);
+  const rms = fmtTrackLevel(f, "rms_dbfs");
+  const crest = fmtTrackLevel(f, "crest_factor_db");
   const parts = [
     f.file_name,
     f.path ? folderName(f.path) : "",
@@ -520,6 +537,8 @@ export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null, albumLufs
     Number.isFinite(f.clipping.true_peak_dbtp)
       ? `${f.clipping.true_peak_dbtp.toFixed(1)} dbtp true peak`
       : "",
+    rms === "—" ? "" : `${rms} track rms`,
+    crest === "—" ? "" : `${crest} crest factor`,
     f.dr_db != null && Number.isFinite(f.dr_db) ? `${f.dr_db.toFixed(1)} db dynamics` : "",
     f.integrated_lufs != null && Number.isFinite(f.integrated_lufs)
       ? `${f.integrated_lufs.toFixed(1)} lufs loudness`

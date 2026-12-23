@@ -195,6 +195,7 @@ export function drawWave(frame: Frame, lanes: Summary[], o: Options) {
     peak = 0;
   lanes.forEach((lane, i) => {
     const { min, max, rms } = lane;
+    sum += lane.meanSquare;
     const step = w / min.length;
     const height = h / lanes.length,
       center = height * (i + 0.5),
@@ -209,7 +210,6 @@ export function drawWave(frame: Frame, lanes: Summary[], o: Options) {
     for (let x = 0; x < min.length; x++) {
       const level = Math.max(Math.abs(min[x]), Math.abs(max[x]));
       peak = Math.max(peak, level);
-      sum += rms[x] ** 2;
       ctx.fillStyle = o.peaks && level >= 0.9997 ? warn : ink;
       ctx.fillRect(
         Math.floor(x * step),
@@ -233,7 +233,7 @@ export function drawWave(frame: Frame, lanes: Summary[], o: Options) {
     if (lanes.length > 1) text(i ? "R" : "L", 7, i * height + 12, "left", highlight);
     ctx.restore();
   });
-  const rms = Math.sqrt(sum / (lanes[0].min.length * lanes.length));
+  const rms = Math.sqrt(sum / lanes.length);
   return { rms, crest: rms ? peak / rms : 0 };
 }
 

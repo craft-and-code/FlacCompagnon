@@ -25,7 +25,7 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   detections:
     "Checks for Upscaling (unused precision), Upsampling (a persistent spectral drop on every active channel at a high sample rate) and Transcoding (a lossy codec’s quantization lattice inside a lossless file). Digital silence means every sample on all channels is zero. Clean means the checks found no issues in the signal.",
   cutoff:
-    "Highest frequency with appreciable content. A sharp cutoff near 16–20 kHz is typical of lossy sources, but a cutoff alone never names a codec.",
+    "Highest frequency with appreciable content after combining channel powers. Opposite polarities cannot cancel. A sharp cutoff near 16–20 kHz is typical of lossy sources, but a cutoff alone never names a codec.",
   channels: "Number of audio channels.",
   stereo:
     "Relationship between left and right: Fake stereo for identical or near-identical channels, the whole-track correlation, and a likely polarity inversion.",
@@ -52,6 +52,8 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   lra: "Loudness range in LU: how much the loudness varies across the track.",
   dynamics:
     "Dynamic range (DR): peak against the RMS of the loudest passages. Low values mean heavy compression; it says nothing about losslessness.",
+  trackRms: "Unweighted RMS level in dBFS across the entire track, including all channels and silent passages.",
+  crestFactor: "Sample peak above the RMS of the entire track in dB. Dynamics (DR) uses only the loudest passages.",
   artist: "Artist tag.",
   album: "Album tag.",
   title: "Title tag.",

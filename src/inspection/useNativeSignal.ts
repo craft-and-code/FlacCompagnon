@@ -10,6 +10,7 @@ function lane(data: InspectionEnvelope): Summary {
     min: Float32Array.from(data.min),
     max: Float32Array.from(data.max),
     rms: Float32Array.from(data.rms),
+    meanSquare: data.mean_square,
   };
 }
 

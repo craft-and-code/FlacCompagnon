@@ -228,7 +228,7 @@ const native = {
           duration: 180, sampleRate: 44100, numberOfChannels: 2,
           fastPreview, savedViews,
           digest: inspectionRevisions.get(args.path) ?? args.path, crc: "12345678",
-          overview: { min: [-1], max: [1], rms: [0.5] },
+          overview: { min: [-1], max: [1], rms: [0.5], mean_square: 0.25 },
           peaks: { peak: 0.9, truePeak: 0.95, time: 12, channel: 1, count: 0, clips: [] },
         };
       }
@@ -237,7 +237,7 @@ const native = {
       case "inspection_spectrum":
         return new Float32Array(args.request.fft / 2 + 1).buffer;
       case "inspection_waveform":
-        return [{ min: [-1], max: [1], rms: [0.5] }];
+        return [{ min: [-1], max: [1], rms: [0.5], mean_square: 0.25 }];
       case "save_inspection":
         return "track_v01.png";
       case "inspection_loudness":
@@ -946,6 +946,56 @@ test("legacy spectres previews and annotated gallery images leave the advanced s
     assert.equal(tiles[0].closest("[data-pointer-focus]"), null);
     click(button("Close saved image"));
     assert.equal(root.querySelector(".reader-audio canvas"), originalPlot);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the waveform readout follows the visible interval when zooming and panning", async (t) => {
+  const dispose = await inspectionFixture();
+  const intervals = [];
+  const invoke = native.invoke.bind(native);
+  t.mock.method(native, "invoke", (name, args) => {
+    if (name !== "inspection_waveform") return invoke(name, args);
+    const peak = [1, 0.5, 0.25][intervals.length];
+    intervals.push([args.start, args.end]);
+    return Promise.resolve([{ min: [-peak], max: [peak / 2], rms: [peak / 2], mean_square: (peak / 2) ** 2 }]);
+  });
+  t.mock.method(ResizeObserver.prototype, "observe", function (element) {
+    if (!element.matches(".inspect-plot canvas")) return;
+    Object.defineProperty(element, "clientWidth", { value: 500 });
+    this.resize();
+  });
+  const readout = () => root.querySelector(".inspect-readout span:last-child").textContent;
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 120));
+  try {
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    click(button("Waveform"));
+    await settle();
+    assert.deepEqual(intervals[0], [0, 180]);
+    assert.equal(readout(), "RMS -6.02 dBFS · Crest factor 6.02 dB");
+
+    click(button("Zoom in"));
+    await settle();
+    assert.equal(intervals[1][1] - intervals[1][0], 90);
+    assert.equal(readout(), "RMS -12.04 dBFS · Crest factor 6.02 dB");
+
+    root.querySelector(".inspect-overview button").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+    );
+    await settle();
+    assert.ok(intervals[2][0] > intervals[1][0]);
+    assert.equal(intervals[2][1] - intervals[2][0], 90);
+    assert.equal(readout(), "RMS -18.06 dBFS · Crest factor 6.02 dB");
+    for (const selector of [".track-inspector .inspect-metrics", ".track-groups"]) {
+      const text = root.querySelector(selector).textContent;
+      assert.match(text, /Track RMS-16\.25 dBFS/);
+      assert.match(text, /Crest factor15\.25 dB/);
+    }
+    assert.doesNotMatch(root.querySelector(".track-preview .inspect-metrics").textContent, /Track RMS/);
   } finally {
     dispose();
     await tick();
@@ -5453,6 +5503,7 @@ test("desktop settings switch from a partial report to full checks without dupli
     const report = root.querySelector(".track-inspector .inspect-report");
     const coverage = root.querySelector(".track-inspector .inspect-analysis-status");
     assert.match(coverage.title, /Loudness: Not selected/);
+    assert.match(report.textContent, /Track RMS—Crest factor—/);
     click(coverage);
     assert.equal(report.open, false);
     report.querySelector("summary").click();
@@ -5467,6 +5518,7 @@ test("desktop settings switch from a partial report to full checks without dupli
     await drop([full.path]);
     assert.equal(lastScan().analyses, null);
     assert.deepEqual(lastScan().listed[0].analyses_run, selected);
+    assert.equal(lastScan().listed[0].signal_revision, full.signal_revision ?? null);
     assert.equal(root.querySelectorAll("tr[data-path]").length, 1);
     assert.equal(root.querySelector('td[title*="Loudness: Not selected"]'), null);
     click(button("Full analysis"));

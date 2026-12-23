@@ -9,6 +9,7 @@ pub struct Envelope {
     min: Vec<f32>,
     max: Vec<f32>,
     rms: Vec<f32>,
+    mean_square: f64,
     #[serde(skip)]
     sums: Vec<(f64, u64)>,
     #[serde(skip)]
@@ -22,6 +23,7 @@ impl Envelope {
             min: vec![f32::INFINITY; width],
             max: vec![f32::NEG_INFINITY; width],
             rms: vec![0.0; width],
+            mean_square: 0.0,
             sums: vec![(0.0, 0); width],
             frames,
         }
@@ -49,9 +51,16 @@ impl Envelope {
     }
 
     pub(super) fn finish(&mut self) {
+        // Display buckets can differ by one frame. Their unweighted average
+        // would give an impulse a different level depending on its position.
+        let mut energy = 0.0;
+        let mut samples = 0;
         for (rms, (sum, count)) in self.rms.iter_mut().zip(self.sums.drain(..)) {
+            energy += sum;
+            samples += count;
             *rms = (sum / count.max(1) as f64).sqrt() as f32;
         }
+        self.mean_square = energy / samples.max(1) as f64;
     }
 }
 
