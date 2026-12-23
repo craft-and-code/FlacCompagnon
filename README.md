@@ -59,7 +59,7 @@ These answer a different question from the **MD5** column described next. This o
 
 Every FLAC file stores an MD5 hash of its decoded audio in the STREAMINFO block. FlacCompagnon reads it natively (no external `flac` binary required) and, by fully decoding the file, recomputes the hash to confirm the audio is intact — the same integrity check as `flac -t`.
 
-A green shield before the track badges in the preview and inspector means the decoded FLAC audio matches the MD5 stored in the file. The **MD5** column only appears when the analysis actually includes FLAC files, and reports one of:
+The preview and inspector show a green shield before the track badges when the FLAC MD5 matches. A red shield indicates a mismatch or a verification error. Hover over it for the result. A missing or unverified signature shows no shield. The **MD5** column only appears when the analysis actually includes FLAC files, and reports one of:
 
 - **OK** — signature present and the audio matches it.
 - **Mismatch** — signature present but the audio does **not** match (corruption or a non-conforming encoder).

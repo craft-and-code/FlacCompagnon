@@ -29,3 +29,6 @@
   display: inline-flex;
   color: var(--ok);
 }
+.track-md5-shield-error {
+  color: var(--bad);
+}

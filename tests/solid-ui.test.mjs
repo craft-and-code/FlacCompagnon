@@ -1136,7 +1136,7 @@ test("saving the zoomed spectrogram adds the waveform of the same interval to th
 });
 
 test("the selected track shows the same integrity, quality and detection badges in both views", async () => {
-  const dispose = await inspectionFixture({ fileCount: 4 });
+  const dispose = await inspectionFixture({ fileCount: 7 });
   try {
     files[0] = { ...files[0], declared_bits: 16, sample_rate: 44100, channels: 2, flac_md5: { state: "Match" } };
     files[1] = {
@@ -1147,10 +1147,22 @@ test("the selected track shows the same integrity, quality and detection badges 
     files[2].detections.summary = "Digital silence";
     files[2].flac_md5 = { state: "Mismatch" };
     files[3].error = "Unable to decode";
+    files[3].flac_md5 = { state: "Error", detail: "FLAC frame could not be decoded" };
+    files[4].flac_md5 = { state: "NoSignature" };
+    files[5].flac_md5 = null;
+    files[6].error = "Unable to open the audio file";
+    files[6].flac_md5 = null;
     await drop(["/fixture"]);
     const badges = (view = ".track-preview") =>
       root.querySelector(`${view} .track-title > h2 + .track-badges`);
     const verified = '[role="img"][aria-label="FLAC MD5 verified"]';
+    const shield = ".track-md5-shield";
+    const checkFailedShield = (view, label, detail) => {
+      const icon = view.firstElementChild;
+      assert.ok(icon.matches(".track-md5-shield.track-md5-shield-error"));
+      assert.equal(icon.getAttribute("aria-label"), label);
+      assert.match(icon.title, detail);
+    };
     const row = (index) => root.querySelector(`tr[data-path="${files[index].path}"] .fname`);
     assert.match(badges().textContent, /CD.*Clean/);
     assert.ok(badges().firstElementChild.matches(verified));
@@ -1160,17 +1172,23 @@ test("the selected track shows the same integrity, quality and detection badges 
     assert.ok(badges(".track-inspector").firstElementChild.matches(verified));
     click(button("Inspect next track"));
     assert.match(badges(".track-inspector").textContent, /Hi-Res.*Upscaled.*Upsampled/);
-    assert.equal(badges(".track-inspector").querySelector(verified), null);
+    assert.equal(badges(".track-inspector").querySelector(shield), null);
+    click(button("Inspect next track"));
+    checkFailedShield(badges(".track-inspector"), "FLAC MD5 mismatch", /differs from the MD5/);
     click(button("Back to table"));
     click(row(1));
     assert.match(badges().textContent, /Hi-Res.*Upscaled.*Upsampled/);
-    assert.equal(badges().querySelector(verified), null);
+    assert.equal(badges().querySelector(shield), null);
     click(row(2));
     assert.match(badges().textContent, /Digital silence/);
-    assert.equal(badges().querySelector(verified), null);
+    checkFailedShield(badges(), "FLAC MD5 mismatch", /differs from the MD5/);
     click(row(3));
     assert.match(badges().textContent, /Error/);
-    assert.equal(badges().querySelector(verified), null);
+    checkFailedShield(badges(), "FLAC MD5 check failed", /FLAC frame could not be decoded/);
+    for (const index of [4, 5, 6]) {
+      click(row(index));
+      assert.equal(badges().querySelector(shield), null);
+    }
   } finally {
     dispose();
     await tick();

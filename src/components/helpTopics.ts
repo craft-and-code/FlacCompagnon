@@ -93,7 +93,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         term: "Possible upsampling",
         text: "Above 48 kHz, the detector can compare both the shape of a spectral drop and the noise floor above it across channels. Each active channel still needs at least 70% agreement across its own windows. A sharp filter on the original can give the same result.",
       },
-      { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file. A green shield before the track badges shows the same result in the preview and inspector. Hover over the shield for an explanation." },
+      { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file. The preview and inspector show a green shield for a match and a red shield for a mismatch or verification error. Hover over the shield for the result. Missing or unverified signatures show no shield." },
       {
         term: "Signal",
         text: "Enable this optional column to open the inspector on a reported signal event.",

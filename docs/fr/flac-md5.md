@@ -20,7 +20,7 @@ Cela évite un aller-retour en flottant et rend la comparaison équivalente au c
 
 Un fichier peut rester `MD5 OK` alors que son MD5 ou CRC32 **de fichier** change après retagage. Inversement, une somme de contrôle du fichier peut être identique sur deux copies alors que la signature audio FLAC est absente. Les [empreintes de fichier](fingerprints.md) répondent à une autre question.
 
-L’aperçu au-dessus du tableau et l’inspecteur affichent un bouclier vert à gauche des badges lorsque la comparaison MD5 réussit.
+L’aperçu et l’inspecteur affichent un bouclier vert quand le MD5 concorde, et rouge en cas de discordance ou d’échec du contrôle. L’infobulle distingue ces deux situations. Aucun bouclier ne s’affiche quand la signature est absente ou non vérifiée, ou quand la piste n’a aucun état MD5.
 
 ## Ajouter une signature manquante
 
