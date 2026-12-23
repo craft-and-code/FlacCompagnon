@@ -131,7 +131,7 @@ Vous y retrouvez l’image de l’album et les champs courants : titre, artiste,
 L’image suit le rôle choisi dans la liste sous la jaquette, par exemple _Front cover_ ou _Back cover_. Changez ce rôle pour afficher l’image correspondante. Vous pouvez :
 
 - passer en **Edit**, puis déposer une image sur la jaquette pour la préparer pour les pistes sélectionnées ;
-- utiliser le bouton d’export sous l’image pour l’extraire près des fichiers audio. L’export de plusieurs images conserve le rôle sélectionné au départ.
+- utiliser le bouton d’export sous l’image pour l’extraire dans le dossier commun aux pistes sélectionnées. Sélectionnez séparément les pistes de chaque lecteur ou partage réseau. L’export de plusieurs images conserve le rôle sélectionné au départ.
 - utiliser la corbeille pour préparer sa suppression.
 
 Les images locales, téléchargées et intégrées sont limitées à 16 Mio et 64 millions de pixels. Redimensionnez une image trop grande avant de l’ajouter.

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadSolid } from "./solid-build.mjs";
 
-const { folderName, parentDir, sortFiles, nextSort } = await loadSolid(
-  'export { folderName, parentDir } from "./src/format"; export { sortFiles, nextSort } from "./src/components/tableSort";',
+const { besideFiles, commonDir, folderName, parentDir, sortFiles, nextSort } = await loadSolid(
+  'export { besideFiles, commonDir, folderName, parentDir } from "./src/format"; export { sortFiles, nextSort } from "./src/components/tableSort";',
 );
 
 test("the Folder and Path columns name the folder holding each file", () => {
@@ -14,6 +14,23 @@ test("the Folder and Path columns name the folder holding each file", () => {
   assert.equal(parentDir("/01.flac"), "/");
   assert.equal(parentDir("01.flac"), "");
   assert.equal(folderName("01.flac"), "");
+});
+
+test("Windows drive roots stay absolute and separate network shares have no common folder", () => {
+  assert.equal(parentDir("C:\\01.flac"), "C:\\");
+  assert.equal(commonDir(["C:\\A\\01.flac", "c:/B/02.flac"]), "C:\\");
+  assert.equal(besideFiles(["D:\\01.flac"], "report.json"), "D:\\report.json");
+  assert.equal(commonDir(["\\\\server\\A\\01.flac", "\\\\server\\B\\02.flac"]), "");
+  assert.equal(commonDir(["\\\\server\\A\\01.flac", "\\\\other\\A\\02.flac"]), "");
+  assert.equal(
+    commonDir(["\\\\server\\Share\\A\\01.flac", "\\\\server\\Share\\B\\02.flac"]),
+    "\\\\server\\Share\\",
+  );
+  assert.equal(
+    parentDir("\\\\?\\UNC\\server\\Share\\01.flac"),
+    "\\\\?\\UNC\\server\\Share\\",
+  );
+  assert.equal(commonDir(["/Music\\Live/01.flac", "/Music\\Live/02.flac"]), "/Music\\Live");
 });
 
 test("sorting by folder groups tracks from the same folder", () => {

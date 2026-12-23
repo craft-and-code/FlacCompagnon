@@ -152,8 +152,12 @@ export function TagPanel(props: TagPanelProps) {
   // common folder. The backend names front images "cover", back images
   // "back", and numbers additional images of that type.
   const extractCovers = async (toExtract: CoverArtData[]) => {
+    if (toExtract.length === 0) return;
     const dir = commonDir(props.selectedPaths);
-    if (!dir || toExtract.length === 0) return;
+    if (!dir) {
+      props.onToast("Select tracks that share an output folder to extract their artwork.", "error");
+      return;
+    }
     const role = pictureType();
     try {
       const written: string[] = [];

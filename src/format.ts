@@ -296,20 +296,39 @@ function pathParts(path: string): string[] {
   return path.startsWith("/") ? path.split("/") : path.split(/[\\/]/);
 }
 
+function directoryParts(path: string) {
+  const sep = pathSeparator(path);
+  const parts = pathParts(path).slice(0, -1);
+  // The host and share form one UNC root. Extended Windows paths put both
+  // after the \\?\UNC\ prefix.
+  const unc = path.startsWith("\\\\");
+  const drive = /^[a-z]:[\\/]/i.test(path);
+  const absolute = path.startsWith("/") || path.startsWith("\\") || drive;
+  let rootLength = absolute ? 1 : 0;
+  if (unc) rootLength = parts[2] === "?" && parts[3]?.toUpperCase() === "UNC" ? 6 : 4;
+  if (parts.length < rootLength || (unc && !parts[rootLength - 1])) return;
+  const root = rootLength ? parts.splice(0, rootLength).join(sep) + sep : "";
+  const rootKey = drive || unc ? root.replace(/\\/g, "/").toLowerCase() : root;
+  return { root, rootKey, parts, sep };
+}
+
 /// The deepest folder containing every one of `paths`. With a single folder of
 /// files this is that folder; across several folders it is their common
 /// ancestor. Recomputed as files are added.
 export function commonDir(paths: string[]): string {
   if (paths.length === 0) return "";
-  const sep = pathSeparator(paths[0]);
-  const dirs = paths.map((path) => pathParts(path).slice(0, -1));
-  let common = dirs[0];
-  for (const d of dirs.slice(1)) {
+  const first = directoryParts(paths[0]);
+  if (!first) return "";
+  let common = first.parts;
+  for (const path of paths.slice(1)) {
+    const dir = directoryParts(path);
+    if (!dir || dir.rootKey !== first.rootKey) return "";
+    const d = dir.parts;
     let i = 0;
     while (i < common.length && i < d.length && common[i] === d[i]) i++;
     common = common.slice(0, i);
   }
-  return common.length ? common.join(sep) || sep : "";
+  return first.root + common.join(first.sep);
 }
 
 /// A path's final component (file or folder name), the same split
@@ -323,9 +342,8 @@ export function baseName(path: string): string {
 /// The folder holding a file, in full — what the results table's Path column
 /// shows. Empty for a bare file name.
 export function parentDir(path: string): string {
-  const parts = pathParts(path);
-  if (parts.length < 2) return "";
-  return parts.slice(0, -1).join(pathSeparator(path)) || pathSeparator(path);
+  const directory = directoryParts(path);
+  return directory ? directory.root + directory.parts.join(directory.sep) : "";
 }
 
 /// The name of the folder holding a file — the Folder column.

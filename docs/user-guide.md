@@ -139,7 +139,7 @@ It contains the album artwork and the common fields: title, artist, album, album
 Artwork follows the role chosen in the list beneath the cover, such as _Front cover_ or _Back cover_. Change the role to display the matching image. You can:
 
 - switch to **Edit**, then drop an image on the cover to stage it for the selected tracks;
-- use the export button below the image to extract it next to the audio files. When exporting several images, the export uses the picture role selected at the start.
+- use the export button below the image to extract it to the folder the selected tracks share. Tracks on different drives or network shares need separate selections. When exporting several images, the export uses the picture role selected at the start.
 - use the trash button to stage its deletion.
 
 Local, downloaded and embedded artwork is limited to 16 MiB (about 16.78 MB) and 64 megapixels. This byte budget covers the maximum size of a FLAC picture block. Resize an oversized image before adding it. An unavailable embedded preview does not prevent editing the file's text tags or remove its original picture data.
