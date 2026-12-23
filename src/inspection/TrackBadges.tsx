@@ -27,7 +27,7 @@ function TrackBadges(props: { file: FileAnalysis }) {
     <div class="track-badges" role="group" aria-label="Track integrity, quality and detections">
       <Show when={!props.file.error && props.file.flac_md5?.state === "Match"}>
         <span
-          class="track-md5-shield"
+          class="track-md5-shield has-tip"
           role="img"
           aria-label="FLAC MD5 verified"
           title="The decoded FLAC audio matches the MD5 stored in the file."
