@@ -20,6 +20,8 @@ Cela évite un aller-retour en flottant et rend la comparaison équivalente au c
 
 Un fichier peut rester `MD5 OK` alors que son MD5 ou CRC32 **de fichier** change après retagage. Inversement, une somme de contrôle du fichier peut être identique sur deux copies alors que la signature audio FLAC est absente. Les [empreintes de fichier](fingerprints.md) répondent à une autre question.
 
+L’aperçu au-dessus du tableau et l’inspecteur affichent un bouclier vert à gauche des badges lorsque la comparaison MD5 réussit.
+
 ## Ajouter une signature manquante
 
 **Tools → Add Missing MD5 Signatures…** réencode les FLAC natifs dont le bloc STREAMINFO contient seize octets nuls. La commande traite les pistes sélectionnées ou tous les FLAC sans signature de la liste quand la sélection est vide.

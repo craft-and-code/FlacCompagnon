@@ -1,7 +1,6 @@
 import type { OpenStage } from "./previewStream";
 
-/** Where opening a track for the inspector stands: Rust's own stages, then
- * the saved views the webview reads back once the track is decoded. */
+/** The decoder's stages and the compact preview's optional saved views. */
 export type OpenStep =
   | { stage: "waiting" }
   | OpenStage
@@ -19,11 +18,11 @@ export const OPEN_STEPS = [
     label: "Measure peaks, clipping and the overview",
     detail: "the same meters as the analysis",
   },
-  { stage: "views", label: "Load saved views", detail: "images from spectrograms/" },
 ] as const;
 
 /** Position of a step in `OPEN_STEPS`; waiting comes before the first. */
 export function stepIndex(step: OpenStep): number {
+  if (step.stage === "views") return OPEN_STEPS.length;
   return OPEN_STEPS.findIndex((s) => s.stage === step.stage);
 }
 

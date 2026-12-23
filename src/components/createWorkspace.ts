@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, on } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, on } from "solid-js";
 // Application root: owns the state several features share, and wires the
 // pieces together. Anything with real logic of its own lives in a hook or a
 // component under src/components — this file should stay readable as a
@@ -6,7 +6,7 @@ import { createEffect, createMemo, createSignal, on } from "solid-js";
 import { albumLoudnessByPath } from "../albumEvidence";
 import { fileSearchFields, matchesSearch } from "../format";
 import { resultFilterLabels, resultFilterPaths, type ResultFilter } from "./resultFilters";
-import { nextSort, sortFiles, type SortColumn, type SortState } from "./tableSort";
+import { byAlbumSort, nextSort, sortFiles, type SortColumn, type SortState } from "./tableSort";
 import { useAnalysis } from "./useAnalysis";
 import { useDockStatus } from "./dockStatus";
 import { useMissingFiles } from "./useMissingFiles";
@@ -16,6 +16,7 @@ import { useToast } from "./useToast";
 /** Own the complete list, its display projection and its path-qualified caches. */
 export function createWorkspace(toastState: ReturnType<typeof useToast>) {
   const [searchQuery, setSearchQuery] = createSignal("");
+  const [sort, setSort] = createSignal<SortState | null>(byAlbumSort);
   const [filters, setFilters] = createSignal<ReadonlySet<ResultFilter>>(new Set());
   const clearResultFilters = () => setFilters(new Set<ResultFilter>());
   const resultFilter = {
@@ -33,6 +34,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     if (present.size === 0) {
       cache.clear();
       clearResultFilters();
+      setSort(byAlbumSort);
     }
   };
   const analysis = useAnalysis({
@@ -118,10 +120,15 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     }
     return matches;
   });
-  // Column sorting (ResultsTable's headers) — state lives here, not in
-  // ResultsTable, for the same reason `displayedPaths` below exists: nothing
-  // sorted by default (`null` = the natural/drag order the table opens in).
-  const [sort, setSort] = createSignal<SortState | null>(null);
+  // Keep the order explicitly saved in reopened reports.
+  createEffect(on(() => analysis.reportLoadVersion, () => setSort(null), { defer: true }));
+  const manualOrder = () => setSort(null);
+  function reorderFiles(paths: string[]) {
+    batch(() => {
+      analysis.setDisplayOrder(paths);
+      manualOrder();
+    });
+  }
   const onSortChange = (column: SortColumn) => {
     setSort((s) => nextSort(s, column));
   };
@@ -184,6 +191,8 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     visiblePaths,
     sort,
     onSortChange,
+    manualOrder,
+    reorderFiles,
     displayedFiles,
     filesInTableOrder,
     albumLevels,

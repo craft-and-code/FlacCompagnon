@@ -103,7 +103,12 @@ export async function embed(png: Blob, digest: string, view: Snapshot) {
   dv.setUint32(8 + data.length, crc32(chunk.subarray(4, -4)));
   return new Blob([png.slice(0, 33), chunk, png.slice(33)], { type: "image/png" });
 }
-export async function readVersion(file: File, audio: AudioSource): Promise<Version | undefined> {
+type SavedPng = {
+  image: Blob;
+  entry?: { digest: string; view: Snapshot };
+};
+
+async function readPng(file: File): Promise<SavedPng | undefined> {
   const bytes = new Uint8Array(await file.slice(0, 65536).arrayBuffer());
   if (
     bytes.length < 45 ||
@@ -111,7 +116,6 @@ export async function readVersion(file: File, audio: AudioSource): Promise<Versi
     file.size > 64 * 1024 * 1024
   )
     return;
-  const name = file.name;
   const image = file.slice(0, file.size, "image/png");
   const dv = new DataView(bytes.buffer);
   const size = dv.getUint32(33);
@@ -126,17 +130,39 @@ export async function readVersion(file: File, audio: AudioSource): Promise<Versi
           ),
         );
         if (
-          entry.digest !== audio.digest ||
+          typeof entry.digest !== "string" ||
           entry.version !== 2 ||
-          !entry.view ||
-          !validView(entry.view, audio)
+          !entry.view
         )
           return;
-        return { name, image, view: entry.view };
+        return { image, entry };
       } catch {
         return;
       }
     }
   }
-  if (name.toLowerCase() === (base(audio.name) + ".png").toLowerCase()) return { name, image };
+  return { image };
+}
+
+function isBatchPng(file: File, audioName: string) {
+  return file.name.toLowerCase() === (base(audioName) + ".png").toLowerCase();
+}
+
+export async function readVersion(file: File, audio: AudioSource): Promise<Version | undefined> {
+  const png = await readPng(file);
+  if (!png) return;
+  const { entry, image } = png;
+  if (entry) {
+    if (entry.digest === audio.digest && validView(entry.view, audio))
+      return { name: file.name, image, view: entry.view };
+  } else if (isBatchPng(file, audio.name)) {
+    return { name: file.name, image };
+  }
+}
+
+/** Browsing a PNG needs its file identity, without restoring any editable state. */
+export async function readAssociatedImage(file: File, audioName: string, digest: string | null) {
+  const png = await readPng(file);
+  if (!png || (png.entry ? png.entry.digest !== digest : !isBatchPng(file, audioName))) return;
+  return { name: file.name, image: png.image };
 }

@@ -33,6 +33,8 @@ import type {
   PlaylistFormat,
   Relocation,
   RenameResult,
+  SavedInspectionImage,
+  SavedInspectionImages,
   SignBatch,
   SignProgress,
   PdfSummary,
@@ -356,10 +358,14 @@ export const inspectionWaveform = (
 ) => invoke<InspectionEnvelope[]>("inspection_waveform", { id, start, end, channel, split });
 export const inspectionLoudness = (id: number) =>
   invoke<InspectionLoudnessPoint[]>("inspection_loudness", { id });
-export const inspectionThumbnail = (path: string) =>
-  invoke<ArrayBuffer>("inspection_thumbnail", { path });
+export const inspectionThumbnail = (path: string, legacyFolder?: boolean) =>
+  invoke<ArrayBuffer>("inspection_thumbnail", { path, legacyFolder });
 export const inspectionImage = (id: number, prefix: string, name: string) =>
   invoke<ArrayBuffer>("inspection_image", { id, prefix, name });
+export const inspectionSavedImages = (path: string, prefix: string) =>
+  invoke<SavedInspectionImages>("inspection_saved_images", { path, prefix });
+export const inspectionSavedImage = (path: string, prefix: string, image: SavedInspectionImage) =>
+  invoke<ArrayBuffer>("inspection_saved_image", { path, prefix, ...image });
 export const saveInspection = (id: number, stem: string, bytes: ArrayBuffer) =>
   invoke<string>("save_inspection", bytes, {
     headers: { "x-inspection-id": String(id), "x-inspection-stem": stem },

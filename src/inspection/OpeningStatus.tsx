@@ -51,7 +51,6 @@ export function OpeningStatus(props: {
   const detail = (index: number, fallback: string) => {
     if (index !== current()) return index < current() ? "done" : fallback;
     const step = props.step;
-    if (step.stage === "views") return step.total ? `${step.done} / ${step.total}` : "none saved";
     const read = readRate(step, stepSecs());
     if (read && read.total)
       return [

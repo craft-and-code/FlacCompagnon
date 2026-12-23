@@ -18,3 +18,7 @@
   font-size: 11.5px;
   color: var(--muted);
 }
+.column-menu-manual.phemios-button {
+  justify-content: flex-start;
+  width: 100%;
+}

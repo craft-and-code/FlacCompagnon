@@ -14,6 +14,7 @@ import { hz } from "./geometry";
 import { canvasFrame, drawSpectrum } from "./plot";
 import { useViewPalette } from "./viewPalette";
 import { SavedImage } from "./SavedView";
+import { BadgedTrackTitle } from "./TrackBadges";
 import type { Version } from "./versions";
 
 import "./TrackPreview.css";
@@ -34,7 +35,7 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
         session?.versions.find((v) => !v.view || v.view.options.graph === "spectrum"),
       session,
       growing: audio?.error() ? undefined : audio?.growing(),
-      inspectSignal: audio?.inspectSignal,
+      rejectPreview: audio?.rejectPreview,
       status: () => {
         if (file.error) return "Signal unavailable";
         if (inspection.missing(file.path)) return "Audio file missing";
@@ -73,7 +74,7 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
                           version={saved}
                           onError={() => {
                             setBroken(saved);
-                            if (!preview()?.session) preview()?.inspectSignal?.();
+                            preview()?.rejectPreview?.(saved);
                           }}
                         />
                       )}
@@ -108,7 +109,7 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
             </Show>
             <div class="track-preview-data">
               <div class="track-preview-heading">
-                <h2 title={file.file_name}>{file.file_name}</h2>
+                <BadgedTrackTitle file={file} />
                 <Button
                   icon={<Maximize2 />}
                   tone="primary"

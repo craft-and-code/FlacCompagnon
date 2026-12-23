@@ -13,7 +13,8 @@ import { AudioPanel } from "./AudioPanel";
 import type { FindingRequest } from "./Inspector";
 import { OpeningStatus } from "./OpeningStatus";
 import type { useInspection } from "./useInspection";
-import { SavedView } from "./SavedView";
+import { SavedTrackImages } from "./SavedTrackImages";
+import { BadgedTrackTitle } from "./TrackBadges";
 import "./inspection.css";
 import "./TrackInspector.css";
 
@@ -111,7 +112,7 @@ function TrackBody(props: Context & {
   return (
     <div class="track-body">
       <div class="inspect-line">
-        <h2>{file.file_name}</h2>
+        <BadgedTrackTitle file={file} />
         <small>
           {file.format} · {fmtDuration(file.duration_secs)}
         </small>
@@ -144,6 +145,9 @@ function TrackBody(props: Context & {
         </Show>
         <ReportDetails track={file} />
       </AnalysisResults>
+      <Show when={props.advanced && !props.app.presence.missing.has(file.path)}>
+        <SavedTrackImages track={file} revision={props.audio?.savedRevision() ?? 0} />
+      </Show>
       <Show when={props.advanced && !file.error}>
         <Show
           when={!props.app.presence.missing.has(file.path)}
@@ -163,10 +167,7 @@ function TrackBody(props: Context & {
 }
 
 function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useInspection>; findingRequest?: FindingRequest }) {
-  const { session, error, savedPreview, inspectSignal } = props.audio;
-  createEffect(() => {
-    if (props.findingRequest) inspectSignal();
-  });
+  const { session, error } = props.audio;
   return (
     <>
       <Show when={error()}>
@@ -176,21 +177,13 @@ function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useI
         when={session()}
         keyed
         fallback={
-          <Show
-            when={savedPreview()}
-            keyed
-            fallback={
-              <Show when={!error()}>
-                <OpeningStatus
-                  step={props.audio.step()}
-                  since={props.audio.since()}
-                  track={props.track}
-                  fast={props.audio.fast()}
-                />
-              </Show>
-            }
-          >
-            {(version) => <SavedView version={version} inspect={inspectSignal} onError={inspectSignal} />}
+          <Show when={!error()}>
+            <OpeningStatus
+              step={props.audio.step()}
+              since={props.audio.since()}
+              track={props.track}
+              fast={props.audio.fast()}
+            />
           </Show>
         }
       >

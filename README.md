@@ -59,7 +59,7 @@ These answer a different question from the **MD5** column described next. This o
 
 Every FLAC file stores an MD5 hash of its decoded audio in the STREAMINFO block. FlacCompagnon reads it natively (no external `flac` binary required) and, by fully decoding the file, recomputes the hash to confirm the audio is intact — the same integrity check as `flac -t`.
 
-The **MD5** column only appears when the analysis actually includes FLAC files, and reports one of:
+A green shield before the track badges in the preview and inspector means the decoded FLAC audio matches the MD5 stored in the file. The **MD5** column only appears when the analysis actually includes FLAC files, and reports one of:
 
 - **OK** — signature present and the audio matches it.
 - **Mismatch** — signature present but the audio does **not** match (corruption or a non-conforming encoder).
@@ -76,6 +76,8 @@ On macOS, the bar inside the Dock icon follows the progress shown in the analysi
 ### 4. Spectrogram generation
 
 In **Full analysis → Advanced**, use **Lines** to show or hide the 16, 20 and 22 kHz reference lines on the live spectrogram.
+
+Use **Saved images** in **Advanced** to view the track’s saved spectra and waveforms, including annotated versions. **Save view** adds the waveform of the same passage to a saved spectrogram. The compact preview can also display an existing spectrogram from `spectrograms/` or `spectres/`.
 
 Open **Full analysis results** to expand the report. Use the **Inspect** panel beside the graph to jump to a finding. **Loop** sits to the right of the playback slider. Use **Clear selection** beside **Area** to discard an unsaved area or undo a zoom made by dragging on the graph.
 

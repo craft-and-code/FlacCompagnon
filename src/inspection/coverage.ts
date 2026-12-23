@@ -60,8 +60,8 @@ export function missingChecks(f: Track, t: Translator): MissingCheck[] {
           ? {
               label: t("AAC/MP3 · unsupported rate", "AAC/MP3 · fréquence non prise en charge"),
               detail: t(
-                `The AAC/MP3 source check only covers 32, 44.1 and 48 kHz. This file is ${rate / 1000} kHz.`,
-                `La recherche de source AAC/MP3 couvre 32, 44,1 et 48 kHz. Ce fichier est à ${rate / 1000} kHz.`,
+                `The AAC/MP3 signature search covers 32, 44.1 and 48 kHz. This file is ${rate / 1000} kHz. This status only applies to that check.`,
+                `La recherche de signatures AAC/MP3 couvre 32, 44,1 et 48 kHz. Ce fichier est à ${rate / 1000} kHz. Ce statut concerne uniquement ce contrôle.`,
               ),
               kind: "unsupported-rate",
             }

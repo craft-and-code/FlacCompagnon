@@ -33,13 +33,13 @@ function Fixture() {
   const empty = new Map(),
     missing = new Set<string>();
   let start = performance.now();
-  const displayed = createMemo(() => {
-    const matching = query().trim()
-      ? files().filter((file) => matchesSearch(fileSearchFields(file), query()))
-      : files();
+  const ordered = createMemo(() => {
     const ordering = sort();
-    return ordering ? sortFiles(matching, ordering) : matching;
+    return ordering ? sortFiles(files(), ordering) : files();
   });
+  const displayed = createMemo(() => query().trim()
+    ? ordered().filter((file) => matchesSearch(fileSearchFields(file), query()))
+    : ordered());
   createEffect(
     on(
       () => [files(), query(), sort()],
@@ -126,7 +126,7 @@ function Fixture() {
         <div class="main-col">
           <div class="results">
             <ResultsTable
-              files={files()}
+              files={ordered()}
               displayedFiles={displayed()}
               filterKey={query()}
               scrollRef={tableRef}

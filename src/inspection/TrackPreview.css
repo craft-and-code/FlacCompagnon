@@ -69,6 +69,7 @@
   min-width: 0;
   min-height: 0;
   gap: 6px;
+  overflow: auto;
 }
 .track-preview-heading {
   display: flex;
@@ -77,11 +78,7 @@
   gap: 10px;
 }
 .track-preview-heading h2 {
-  margin: 0;
   font-size: 16px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .track-preview-heading .phemios-button {
   flex: none;

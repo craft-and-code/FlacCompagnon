@@ -91,6 +91,9 @@ th[aria-sort] .th-sort-chevron {
 th[aria-sort="descending"] .th-sort-chevron {
   transform: rotate(180deg);
 }
+th[aria-sort="other"] .th-sort {
+  gap: 8px;
+}
 
 tbody td {
   padding: 8px 12px;

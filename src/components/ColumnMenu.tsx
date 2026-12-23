@@ -1,4 +1,5 @@
 import { For, Show, createEffect, on, onCleanup } from "solid-js";
+import { Button } from "@phemios/ui";
 // Right-click menu on the results table's header: check/uncheck a column to
 // show or hide it — see useColumnPrefs.ts for how the choice is computed and
 // persisted. Reordering itself lives outside this menu entirely: press and
@@ -23,6 +24,7 @@ export interface ColumnMenuProps {
     visible: boolean;
   }[];
   onToggle: (key: ColumnKey) => void;
+  onManualOrder?: () => void;
   onClose: () => void;
 }
 export function ColumnMenu(props: ColumnMenuProps) {
@@ -57,6 +59,19 @@ export function ColumnMenu(props: ColumnMenuProps) {
           onClick={(ev) => ev.stopPropagation()}
         >
           <p class="column-menu-hint">To move a column, hold its header and drag it.</p>
+          <Show when={props.onManualOrder}>
+            {(reset) => (
+              <>
+                <Button class="column-menu-manual" tone="ghost" onClick={() => {
+                  reset()();
+                  props.onClose();
+                }}>
+                  Manual order
+                </Button>
+                <hr class="checkbox-popup-separator" />
+              </>
+            )}
+          </Show>
           <For each={props.rows.map((row) => row.col)}>
             {(col) => (
               <label class="checkbox-popup-row">

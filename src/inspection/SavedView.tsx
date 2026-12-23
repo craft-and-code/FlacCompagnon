@@ -4,13 +4,14 @@ import { useLanguage } from "./translation";
 import type { Version } from "./versions";
 import "./SavedView.css";
 
-export function SavedImage(props: { version: Version; onError?: () => void }) {
+export function SavedImage(props: { version: Version; alt?: string; lazy?: boolean; onError?: () => void }) {
   const url = URL.createObjectURL(props.version.image);
   onCleanup(() => URL.revokeObjectURL(url));
   return (
     <img
       src={url}
-      alt={props.version.name}
+      alt={props.alt ?? props.version.name}
+      loading={props.lazy ? "lazy" : undefined}
       onError={(event) => {
         if (event.currentTarget.isConnected) props.onError?.();
       }}

@@ -15,8 +15,8 @@ import { SignalPlot } from "./SignalPlot";
 import { RawSpectrogram, useRawShortcut } from "./RawSpectrogram";
 import { useSpectrogramGuides } from "./spectrogramPrefs";
 import type { Driver } from "./driver";
+import type { Capture } from "./capture";
 import "./Inspector.css";
-export type Capture = { plot: HTMLCanvasElement; average: HTMLCanvasElement; finding?: string };
 export type FindingRequest = { finding: Finding };
 export function Inspector(props: {
   audio: AudioSource;
@@ -278,7 +278,7 @@ export function Inspector(props: {
             busy={props.saving}
             disabled={!!draft() || !(spec() ? signal.image() : signal.waves())}
             icon={<Save />}
-            onClick={() => props.save({ plot, average, finding: selected()?.title })}
+            onClick={() => props.save({ plot, average, finding: selected()?.title, loadWaveform: signal.loadWaveform })}
           >
             {t("Save view", "Enregistrer la vue")}
           </Button>

@@ -110,7 +110,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   indexingTags={props.app.cache.indexing() && !!props.app.searchQuery().trim()}
                   filterKey={`${props.app.resultFilters.map((filter) => filter.active()).join(",")}:${props.app.searchQuery()}`}
                   filterControls={props.app.resultFilter}
-                  files={props.app.analysis.orderedFiles}
+                  files={props.app.filesInTableOrder()}
                   covers={props.app.cache.covers}
                   tags={props.app.cache.tags}
                   nowPlaying={props.app.playback.nowPlaying}
@@ -119,6 +119,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   albumLevels={props.app.albumLevels()}
                   sort={props.app.sort()}
                   onSortChange={props.app.onSortChange}
+                  onManualOrder={props.app.manualOrder}
                   editingPath={props.app.editingPath()}
                   renameBusy={props.app.appBusy()}
                   trackActionsDisabled={props.app.appBusy()}
@@ -134,7 +135,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                   onStartRename={props.app.guardedStartRename}
                   onCancelRename={props.app.cancelRename}
                   onSubmitRename={props.app.submitRename}
-                  onReorder={props.app.analysis.setDisplayOrder}
+                  onReorder={props.app.reorderFiles}
                   onDragOut={(paths) =>
                     dragFilesOut(paths).catch((e) =>
                       props.app.toastState.showToast(String(e), "error"),

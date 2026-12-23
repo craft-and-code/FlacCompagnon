@@ -72,6 +72,8 @@ function useNativeSignal(
   const [waves, setWaves] = createSignal<Summary[]>();
   const [failed, setFailed] = createSignal(false);
   const overview = lane(info.overview);
+  const loadWaveform = (range: Span, { channel, split }: Pick<Options, "channel" | "split">) =>
+    api.inspectionWaveform(id, range.start, range.end, channel, split).then((lanes) => lanes.map(lane));
   const request = createMemo(
     () => {
       const { graph, fft, window, channel, split } = options();
@@ -96,14 +98,8 @@ function useNativeSignal(
           const result = await transform(current);
           if (!pending && !closed) setImage(result);
         } else {
-          const lanes = await api.inspectionWaveform(
-            id,
-            current.start,
-            current.end,
-            current.channel,
-            current.split,
-          );
-          if (!pending && !closed) setWaves(lanes.map(lane));
+          const lanes = await loadWaveform(current, current);
+          if (!pending && !closed) setWaves(lanes);
         }
       } catch {
         if (!pending && !closed) setFailed(true);
@@ -126,5 +122,5 @@ function useNativeSignal(
   onCleanup(() => {
     closed = true;
   });
-  return { overview: () => overview, peaks: () => info.peaks, image, waves, failed };
+  return { overview: () => overview, peaks: () => info.peaks, image, waves, loadWaveform, failed };
 }

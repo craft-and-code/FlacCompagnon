@@ -6,11 +6,10 @@
 // the table is actually showing, not a copy of it only ResultsTable knows
 // about. ResultsTable stays the one place that renders the chevrons and
 // reports clicks; this module only knows how to compare two `FileAnalysis`
-// values for a given column. No column is sorted by default — see
-// `nextSort`: the third click on a column (or never clicking one at all)
-// means the natural/drag order, which is what the table opens in.
+// values for a given column.
 import type { AlbumLoudness } from "../albumEvidence";
 import {
+  baseName,
   dcOffsetMagnitude,
   detectionLabels,
   folderName,
@@ -60,6 +59,18 @@ export type SortDirection = "asc" | "desc";
 export interface SortState {
   column: SortColumn;
   direction: SortDirection;
+  byAlbum?: true;
+}
+export const byAlbumSort: SortState = { column: "file", direction: "asc", byAlbum: true };
+const naturalOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+// Match the album report convention for numbered disc directories. Group by
+// full path so two editions or artists with the same album name stay distinct.
+function albumFolders(file: FileAnalysis) {
+  const folder = parentDir(file.path);
+  const disc = /^(?:cd|disc|disk)[ _-]*(\d+)$/i.exec(baseName(folder));
+  const album = disc ? parentDir(folder) || folder : folder;
+  return { album, disc: disc ? Number(disc[1]) : 0 };
 }
 /// Not alphabetical on the state name (that would put "Error" before "Match"
 /// for no good reason) — worst first, so sorting the MD5 column surfaces the
@@ -189,7 +200,7 @@ function compare(
   if (vb == null) return -1;
   const cmp =
     typeof va === "string" && typeof vb === "string"
-      ? va.localeCompare(vb)
+      ? column === "file" ? naturalOrder.compare(va, vb) : va.localeCompare(vb)
       : (va as number) - (vb as number);
   return direction === "asc" ? cmp : -cmp;
 }
@@ -200,13 +211,24 @@ export function sortFiles(
   sort: SortState,
   albumLevels?: ReadonlyMap<string, AlbumLoudness>,
 ): FileAnalysis[] {
+  if (sort.column === "file" && sort.byAlbum) {
+    return files
+      .map((file) => ({ file, ...albumFolders(file) }))
+      .sort((a, b) => naturalOrder.compare(a.album, b.album)
+        || (a.album === b.album ? 0 : a.album < b.album ? -1 : 1)
+        || a.disc - b.disc
+        || compare(a.file, b.file, sort, albumLevels))
+      .map(({ file }) => file);
+  }
   return [...files].sort((a, b) => compare(a, b, sort, albumLevels));
 }
-/// The next state a header click moves to: ascending, then descending, then
-/// back to no sort at all (`null`, i.e. the natural/drag order) — a third
-/// click on the same column, or a first click on a different one, resets to
-/// ascending on that column.
+/// File cycles through filename ascending, filename descending and album order. Other headers cycle
+/// through ascending, descending and manual order.
 export function nextSort(current: SortState | null, col: SortColumn): SortState | null {
+  if (col === "file") {
+    if (current?.column !== "file" || current.byAlbum) return { column: "file", direction: "asc" };
+    return current.direction === "asc" ? { column: "file", direction: "desc" } : byAlbumSort;
+  }
   if (current?.column !== col) return { column: col, direction: "asc" };
   if (current.direction === "asc") return { column: col, direction: "desc" };
   return null;

@@ -66,7 +66,7 @@ let conversionResult, jsonExportError, jsonExportGate, convertImportGates;
 let trackTags, tagReadGate, lookupCandidates, lookupRelease, coverExtraction, tagWriteResult;
 let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, spectrogramResult;
 let albumGate, albumResult;
-let inspectionRevisions, streamFastPreview, savedInspectionImages, thumbnailRequests;
+let inspectionRevisions, streamFastPreview, savedInspectionImages, legacyImages, thumbnailRequests;
 let cancelGate, reportGate, renameGate, missingFixtures, missingCheckGate, relocationFixtures;
 let signingGate;
 let notificationPermission, notificationError;
@@ -201,10 +201,20 @@ const native = {
       case "playback_waveform":
         return { duration_ms: 180000, peaks: [0.2, 0.6, 0.4], bucket_frames: 2646000, sample_rate: 44100 };
       case "inspection_thumbnail": {
-        if (thumbnailRequests.has(args.path)) return thumbnailRequests.get(args.path);
+        if (!args.legacyFolder && thumbnailRequests.has(args.path)) return thumbnailRequests.get(args.path);
         const name = args.path.split("/").at(-1).replace(/\.[^.]+$/, ".png");
-        return savedInspectionImages.get(name) ?? new ArrayBuffer(0);
+        return (args.legacyFolder ? legacyImages : savedInspectionImages).get(name) ?? new ArrayBuffer(0);
       }
+      case "inspection_saved_images": {
+        const batch = args.path.split("/").at(-1).replace(/\.[^.]+$/, ".png");
+        const images = [
+          ...[...savedInspectionImages.keys()].map((name) => ({ folder: "spectrograms", name })),
+          ...[...legacyImages.keys()].map((name) => ({ folder: "spectres", name })),
+        ].filter(({ name }) => name === batch || name.startsWith(args.prefix + "_"));
+        return { images, digest: inspectionRevisions.get(args.path) ?? args.path };
+      }
+      case "inspection_saved_image":
+        return (args.folder === "spectres" ? legacyImages : savedInspectionImages).get(args.name);
       case "open_inspection": {
         const savedViews = [...savedInspectionImages.keys()];
         const fastPreview = args.fast && savedViews.length === 0;
@@ -228,6 +238,8 @@ const native = {
         return new Float32Array(args.request.fft / 2 + 1).buffer;
       case "inspection_waveform":
         return [{ min: [-1], max: [1], rms: [0.5] }];
+      case "save_inspection":
+        return "track_v01.png";
       case "inspection_loudness":
         return [{ time: 12, momentary: -18, shortTerm: -20 }];
       default:
@@ -338,6 +350,7 @@ async function appFixture({ fileCount = 3, playbackOutput, spectrogramColor, pre
   albumResult = undefined;
   inspectionRevisions = new Map();
   savedInspectionImages = new Map();
+  legacyImages = new Map();
   thumbnailRequests = new Map();
   streamFastPreview = false;
   spectrogramResult = undefined;
@@ -428,7 +441,15 @@ async function inspectionFixture(options) {
   const old = canvas.getContext;
   const css = globalThis.getComputedStyle;
   globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window);
-  canvas.getContext = () => ({ fillRect() {} });
+  canvas.getContext = () => ({
+    scale() {}, fillRect() {}, drawImage() {}, putImageData() {},
+    fillText() {}, beginPath() {}, moveTo() {}, lineTo() {}, setLineDash() {},
+    stroke() {}, closePath() {}, fill() {}, save() {}, restore() {}, rect() {}, clip() {},
+    measureText: (text) => ({ width: text.length * 6 }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+    getImageData: (_, __, width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+    createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+  });
   return () => {
     dispose();
     canvas.getContext = old;
@@ -628,8 +649,8 @@ test("the live inspector follows colour changes until a local palette is chosen"
   }
 });
 
-test("resuming a saved spectrogram preserves its palette even when the preference changes", async () => {
-  const dispose = await inspectionFixture();
+test("a saved editable PNG stays in the gallery and leaves the live palette unchanged", async () => {
+  const dispose = await inspectionFixture({ spectrogramColor: "blue" });
   try {
     const view = actual.initialView({ duration: 180, sampleRate: 44100 });
     view.options.palette = "violet_amber";
@@ -638,11 +659,12 @@ test("resuming a saved spectrogram preserves its palette even when the preferenc
     await drop(["/fixture"]);
     click(button("Full analysis"));
     await tick();
-    click(button("Resume"));
+    assert.ok(root.querySelector(".reader-audio canvas"));
+    assert.equal(root.querySelector(".reader-preview"), null);
+    assert.ok(button("Saved images (1)"));
+    assert.equal(button("Inspect the signal"), undefined);
     click(button("Settings"));
-    assert.equal(inspectorPalette().value, "violet_amber");
-    menu("spectrogram_color_blue");
-    assert.equal(inspectorPalette().value, "violet_amber");
+    assert.equal(inspectorPalette().value, "blue");
   } finally {
     dispose();
   }
@@ -744,7 +766,24 @@ test("revisiting a Fast preview skips streaming unless the verified file changed
   }
 });
 
-test("a saved PNG shows in the table and full analysis without opening the audio", async () => {
+function mockImageDialog(t) {
+  const proto = dom.window.HTMLDialogElement.prototype;
+  // jsdom delegates top-layer behavior to real browsers.
+  if (!proto.showModal) {
+    proto.showModal = function () { this.setAttribute("open", ""); };
+    t.after(() => delete proto.showModal);
+  }
+  if (!proto.close) {
+    proto.close = function () {
+      this.removeAttribute("open");
+      this.dispatchEvent(new Event("close"));
+    };
+    t.after(() => delete proto.close);
+  }
+}
+
+test("a batch PNG stays in the table while full analysis opens the live signal", async (t) => {
+  mockImageDialog(t);
   const dispose = await inspectionFixture();
   const transforms = () => calls.filter(([name]) => name === "inspection_spectrum").length;
   const opened = () => calls.filter(([name]) => name === "open_inspection").length;
@@ -761,16 +800,19 @@ test("a saved PNG shows in the table and full analysis without opening the audio
 
     click(button("Full analysis"));
     await tick();
-    assert.ok(root.querySelector('.reader-preview img[alt="Track 0.png"]'));
-    assert.equal(root.querySelector(".track-preview img"), thumbnail);
-    assert.equal(opened(), 0);
-    assert.equal(transforms(), 0);
-
-    click(button("Inspect the signal"));
-    await tick();
+    assert.ok(root.querySelector(".reader-audio canvas"));
+    assert.ok(button("Saved images (1)"));
+    assert.equal(button("Inspect the signal"), undefined);
     assert.equal(opened(), 1);
     assert.equal(transforms(), 1);
     assert.equal(root.querySelector(".reader-preview"), null);
+    click(button("Saved images (1)"));
+    await tick();
+    click(root.querySelector(".saved-track-thumbnail"));
+    const viewer = root.querySelector(".saved-track-lightbox[open]");
+    assert.ok(viewer.querySelector("img"));
+    assert.equal(viewer.querySelector(".saved-track-lightbox-position"), null);
+    click(button("Close saved image"));
     click(button("Inspect next track"));
     await tick();
     assert.equal(root.querySelector(".track-preview img"), thumbnail);
@@ -783,22 +825,216 @@ test("a saved PNG shows in the table and full analysis without opening the audio
   }
 });
 
-test("a saved view whose PNG fails to render falls back to the live spectrum", async () => {
+test("a broken compact PNG falls back to the live spectrum", async () => {
   const dispose = await inspectionFixture();
   try {
     files[0].path = "/fixture/Track 0.flac";
-    thumbnailRequests.set(files[0].path, new ArrayBuffer(0));
     savedInspectionImages.set("Track 0.png", savedSpectrogramPng);
     await drop(["/fixture"]);
-    click(button("Full analysis"));
-    await tick();
-    const preview = root.querySelector(".reader-preview img");
+    await new Promise((resolve) => setTimeout(resolve, 210));
+    const preview = root.querySelector(".track-preview img");
     assert.ok(preview);
     preview.dispatchEvent(new Event("error"));
     await tick();
-    assert.equal(root.querySelector(".reader-preview"), null);
-    assert.match(root.querySelector(".reader-audio [role='status']").textContent, /Cannot display this image/);
+    assert.equal(root.querySelector(".track-preview img"), null);
+    assert.ok(root.querySelector(".track-preview canvas"));
     assert.equal(calls.filter(([name]) => name === "inspection_spectrum").length, 1);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("a broken compact PNG tries the legacy folder before decoding the track", async () => {
+  const dispose = await inspectionFixture();
+  try {
+    files[0].path = "/fixture/Track 0.flac";
+    savedInspectionImages.set("Track 0.png", savedSpectrogramPng);
+    legacyImages.set("Track 0.png", savedSpectrogramPng);
+    await drop(["/fixture"]);
+    await new Promise((resolve) => setTimeout(resolve, 210));
+    const preview = () => root.querySelector(".track-preview img");
+    const standard = preview();
+    assert.ok(standard);
+    standard.dispatchEvent(new Event("error"));
+    await tick();
+    const legacy = preview();
+    assert.ok(legacy);
+    assert.notEqual(legacy, standard);
+    const thumbnailReads = () => calls
+      .filter(([name]) => name === "inspection_thumbnail")
+      .map(([, args]) => args.legacyFolder === true);
+    assert.deepEqual(thumbnailReads(), [false, true]);
+    assert.equal(calls.filter(([name]) => name === "open_inspection").length, 0);
+
+    legacy.dispatchEvent(new Event("error"));
+    await tick();
+    assert.equal(preview(), null);
+    assert.ok(root.querySelector(".track-preview canvas"));
+    assert.equal(calls.filter(([name]) => name === "open_inspection").length, 1);
+    assert.deepEqual(thumbnailReads(), [false, true]);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("legacy spectres previews and annotated gallery images leave the advanced signal live", async (t) => {
+  mockImageDialog(t);
+  const dispose = await inspectionFixture();
+  try {
+    const file = files[0];
+    file.path = "/fixture/Track 0.flac";
+    legacyImages.set("Track 0.png", savedSpectrogramPng);
+    const view = actual.initialView({ duration: 180, sampleRate: 44100, numberOfChannels: 2 });
+    view.options.graph = "waveform";
+    view.notes = [{ ink: "yellow", start: 5, end: 5, text: "A note" }];
+    const png = await actual.embed(new Blob([savedSpectrogramPng]), file.path, view);
+    savedInspectionImages.set("track-0_waveform_a-note_v01.png", await png.arrayBuffer());
+    savedInspectionImages.set("track-0_waveform_a-note_v02.png", await png.arrayBuffer());
+    await drop(["/fixture"]);
+    await new Promise((resolve) => setTimeout(resolve, 210));
+    assert.ok(root.querySelector('.track-preview img[alt="Track 0.png"]'));
+    assert.equal(calls.filter(([name]) => name === "open_inspection").length, 0);
+
+    click(button("Full analysis"));
+    await tick();
+    assert.ok(root.querySelector(".reader-audio canvas"));
+    assert.equal(root.querySelector(".reader-preview"), null);
+    const originalPlot = root.querySelector(".reader-audio canvas");
+    click(button("Saved images (3)"));
+    await tick();
+    const tiles = [...root.querySelectorAll(".saved-track-thumbnail")];
+    assert.equal(tiles.length, 3);
+    assert.ok(tiles.some((item) => item.textContent.includes("waveform")));
+    assert.ok(tiles.some((item) => item.title === "spectres/Track 0.png"));
+    click(tiles[0], { detail: 1 });
+    await tick();
+    const dialog = root.querySelector(".saved-track-lightbox[open]");
+    assert.ok(dialog.querySelector("img"));
+    const position = () => dialog.querySelector(".saved-track-lightbox-position")?.textContent;
+    assert.equal(position(), "1 / 3");
+    assert.ok(dialog.closest("[data-pointer-focus]"));
+    const previous = () => button("Previous saved image");
+    const next = () => button("Next saved image");
+    const key = (key) => dialog.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    assert.equal(previous(), undefined);
+    key("ArrowLeft");
+    assert.equal(dialog.querySelector("img").alt, tiles[0].textContent.trim());
+    click(next());
+    assert.equal(position(), "2 / 3");
+    assert.ok(previous());
+    assert.ok(next());
+    key("ArrowRight");
+    assert.equal(position(), "3 / 3");
+    assert.equal(dialog.querySelector("img").alt, tiles[2].textContent.trim());
+    assert.equal(next(), undefined);
+    key("ArrowRight");
+    assert.equal(dialog.querySelector("img").alt, tiles[2].textContent.trim());
+    click(previous());
+    assert.equal(position(), "2 / 3");
+    assert.equal(dialog.querySelector("img").alt, tiles[1].textContent.trim());
+    assert.ok(next());
+    assert.equal(dialog.closest("[data-pointer-focus]"), null);
+    dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    assert.equal(root.querySelector(".reader-audio canvas"), originalPlot);
+    click(button("Close saved image"));
+    assert.equal(root.querySelector(".saved-track-lightbox[open]"), null);
+    assert.equal(document.activeElement, tiles[0]);
+    assert.equal(tiles[0].closest("[data-pointer-focus]"), null);
+    click(tiles[0], { detail: 0 });
+    assert.equal(tiles[0].closest("[data-pointer-focus]"), null);
+    click(button("Close saved image"));
+    assert.equal(root.querySelector(".reader-audio canvas"), originalPlot);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("saving the zoomed spectrogram adds the waveform of the same interval to the PNG", async (t) => {
+  const dispose = await inspectionFixture();
+  const labels = [];
+  const context = t.mock.method(dom.window.HTMLCanvasElement.prototype, "getContext", () => ({
+    fillRect() {}, drawImage() {}, save() {}, restore() {}, translate() {},
+    beginPath() {}, rect() {}, clip() {}, moveTo() {}, lineTo() {}, stroke() {}, setLineDash() {},
+    fillText: (label) => labels.push(label),
+  }));
+  const png = t.mock.method(dom.window.HTMLCanvasElement.prototype, "toBlob", (emit) => {
+    emit(new Blob([savedSpectrogramPng], { type: "image/png" }));
+  });
+  const argsFor = (name) => calls.filter(([command]) => command === name).map(([, args]) => args);
+  try {
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    click(button("Zoom in"));
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const { start, end, channel } = argsFor("inspection_spectrum").at(-1).request;
+    assert.ok(end - start < 180);
+    assert.deepEqual(argsFor("inspection_waveform"), []);
+    click(button("Save view"));
+    await tick();
+    const [wave] = argsFor("inspection_waveform");
+    assert.deepEqual([wave.start, wave.end, wave.channel], [start, end, channel]);
+    assert.ok(labels.includes("Waveform"), "the waveform is rendered into the exported canvas");
+    assert.equal(argsFor("save_inspection").length, 1);
+    assert.ok(argsFor("save_inspection")[0].byteLength > savedSpectrogramPng.byteLength);
+    assert.equal(root.querySelector(".reader-versions"), null);
+    assert.equal(button("Versions (1)"), undefined);
+    assert.equal(button("Open a PNG"), undefined);
+
+    click(button("Waveform"));
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const requested = argsFor("inspection_waveform").length;
+    click(button("Save view"));
+    await tick();
+    assert.equal(argsFor("save_inspection").length, 2);
+    assert.equal(argsFor("inspection_waveform").length, requested);
+  } finally {
+    context.mock.restore();
+    png.mock.restore();
+    dispose();
+    await tick();
+  }
+});
+
+test("the selected track shows the same integrity, quality and detection badges in both views", async () => {
+  const dispose = await inspectionFixture({ fileCount: 4 });
+  try {
+    files[0] = { ...files[0], declared_bits: 16, sample_rate: 44100, channels: 2, flac_md5: { state: "Match" } };
+    files[1] = {
+      ...files[1], declared_bits: 24, sample_rate: 96000,
+      flac_md5: { state: "Present" },
+      detections: { ...files[1].detections, upscaling: true, upsampling: true, summary: "Flagged" },
+    };
+    files[2].detections.summary = "Digital silence";
+    files[2].flac_md5 = { state: "Mismatch" };
+    files[3].error = "Unable to decode";
+    await drop(["/fixture"]);
+    const badges = (view = ".track-preview") =>
+      root.querySelector(`${view} .track-title > h2 + .track-badges`);
+    const verified = '[role="img"][aria-label="FLAC MD5 verified"]';
+    const row = (index) => root.querySelector(`tr[data-path="${files[index].path}"] .fname`);
+    assert.match(badges().textContent, /CD.*Clean/);
+    assert.ok(badges().firstElementChild.matches(verified));
+    click(button("Full analysis"));
+    await tick();
+    assert.equal(badges(".track-inspector").textContent, badges().textContent);
+    assert.ok(badges(".track-inspector").firstElementChild.matches(verified));
+    click(button("Inspect next track"));
+    assert.match(badges(".track-inspector").textContent, /Hi-Res.*Upscaled.*Upsampled/);
+    assert.equal(badges(".track-inspector").querySelector(verified), null);
+    click(button("Back to table"));
+    click(row(1));
+    assert.match(badges().textContent, /Hi-Res.*Upscaled.*Upsampled/);
+    assert.equal(badges().querySelector(verified), null);
+    click(row(2));
+    assert.match(badges().textContent, /Digital silence/);
+    assert.equal(badges().querySelector(verified), null);
+    click(row(3));
+    assert.match(badges().textContent, /Error/);
+    assert.equal(badges().querySelector(verified), null);
   } finally {
     dispose();
     await tick();
@@ -2294,7 +2530,7 @@ test("the results filter menu includes tracks matching either selected filter wi
     assert.equal(headers().includes("Checks"), true);
     assert.match(rows()[0].textContent, /✓ OK/);
     assert.match(rows()[0].querySelector(".detections").textContent, /Clean/);
-    assert.match(rows()[1].querySelector('[title^="The AAC/MP3 source check"]').title, /192 kHz/);
+    assert.match(rows()[1].querySelector('[title^="The AAC/MP3 signature search"]').title, /192 kHz/);
     assert.match(rows()[2].querySelector(".detections").textContent, /Upsampled/);
     assert.doesNotMatch(root.querySelector(".results-head").textContent, /To review|Incomplete checks|Checks without results/);
     const filterButton = button("Filter results");
@@ -2394,7 +2630,8 @@ test("the first sort click after dragging a column to another header takes effec
     assert.equal(header("rate").classList.contains("col-dragging"), true);
     format.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX: 10 }));
     assert.equal(root.querySelector("thead th[data-col-key]").dataset.colKey, "rate");
-    assert.equal(root.querySelector("thead th[aria-sort]"), null);
+    assert.equal(header("rate").hasAttribute("aria-sort"), false);
+    assert.equal(root.querySelector('thead th[aria-sort="other"]').textContent.trim(), "File");
 
     const rateButton = header("rate").querySelector("button");
     rateButton.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
@@ -2801,7 +3038,7 @@ test("cancelling keeps completed rows and adding the same folder resumes with un
     );
     assert.deepEqual(
       rows(),
-      [files[0], files[2], files[1], files[3], files[4]].map((file) => file.path),
+      files.map((file) => file.path),
     );
     assert.match(root.textContent, /Added 3 files/);
 
@@ -3224,13 +3461,12 @@ test("opening a saved report asks before discarding unsaved tags", async () => {
 test("renumbering uses the displayed sort and skips selected tracks hidden by the filter", async () => {
   const dispose = await appFixture();
   try {
-    files[0].file_name = "Chosen A.flac";
-    files[1].file_name = "Chosen B.flac";
+    files[0].file_name = "Chosen B.flac";
+    files[1].file_name = "Chosen A.flac";
     await drop(["/fixture"]);
     click(button("Select all tracks"));
     const header = [...root.querySelectorAll("thead .th-sort")]
       .find((element) => /^(?:File|Name)$/.test(element.textContent.trim()));
-    click(header);
     click(header);
     input(root.querySelector('input[placeholder="Filter…"]'), "Chosen");
     await tick();
@@ -3247,7 +3483,7 @@ test("renumbering uses the displayed sort and skips selected tracks hidden by th
       [[files[1].path, "1", "2"], [files[0].path, "2", "2"]],
     );
 
-    input(root.querySelector('input[placeholder="Filter…"]'), "Chosen A");
+    input(root.querySelector('input[placeholder="Filter…"]'), "Chosen B");
     await tick();
     assert.equal(button("Select at least two visible tracks to renumber").disabled, true);
   } finally {
@@ -3281,13 +3517,15 @@ test("renumber confirmation cannot write tags during a scan started by native dr
 test("renumber confirmation is retired when the displayed order changes", async () => {
   const dispose = await appFixture();
   try {
+    files.at(-1).file_name = "A.flac";
     await drop(["/fixture"]);
+    root.querySelector("thead").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+    click(button("Manual order"));
     click(button("Select all tracks"));
     click(root.querySelector('button[title^="Renumber "]'));
 
     const header = [...root.querySelectorAll("thead .th-sort")]
       .find((element) => /^(?:File|Name)$/.test(element.textContent.trim()));
-    click(header);
     click(header);
     await tick();
     assert.equal(root.querySelector("tr[data-path]").dataset.path, files.at(-1).path);
@@ -4117,6 +4355,7 @@ test("sorted rows can be dragged out in table order while dropping inside keeps 
   const reorders = [];
   fixture.update({
     sort: { column: "file", direction: "desc" },
+    files: [...fixture.files].reverse(),
     displayedFiles: [...fixture.files].reverse(),
     selectedPaths: [first, second],
     onDragOut: (paths) => out.push(paths),
@@ -4140,6 +4379,30 @@ test("sorted rows can be dragged out in table order while dropping inside keeps 
     assert.deepEqual(out, [[second, first]]);
   } finally {
     fixture.dispose();
+  }
+});
+
+test("reordering a filtered album list keeps hidden tracks in the complete order", async (t) => {
+  const dispose = await appFixture({ fileCount: 4 });
+  try {
+    const paths = ["/fixture/B/1 Cue.flac", "/fixture/A/2 Cue.flac", "/fixture/A/4 Hidden.flac", "/fixture/A/10 Cue.flac"];
+    files = files.map((file, i) => ({ ...file, path: paths[i], file_name: paths[i].split("/").at(-1) }));
+    await drop(["/fixture"]);
+    input(root.querySelector('input[placeholder="Filter…"]'), "Cue");
+    await tick();
+    const row = (path) => root.querySelector(`tr[data-path="${path}"]`);
+    t.mock.method(document, "elementFromPoint", () => row(paths[1]));
+    const at = (type, x, y) => new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
+    row(paths[0]).querySelector(".drag-handle").dispatchEvent(at("mousedown", 100, 100));
+    document.dispatchEvent(at("mousemove", 140, 10));
+    document.dispatchEvent(at("mouseup", 140, 10));
+    input(root.querySelector('input[placeholder="Filter…"]'), "");
+    await tick();
+    assert.deepEqual([...root.querySelectorAll("tr[data-path]")].map((item) => item.dataset.path), paths);
+    assert.equal(root.querySelector("thead [aria-sort]"), null);
+  } finally {
+    dispose();
+    await tick();
   }
 });
 
@@ -4384,12 +4647,12 @@ test("renaming a track preserves its selection, tags and historical album loudne
     await tick();
     for (const command of ["save_report_csv", "save_report_json"]) {
       const exported = calls.find(([name]) => name === command)[1].report;
-      const album = exported.files[0].album_loudness;
+      const album = exported.files.find((file) => file.path === originalPaths[0]).album_loudness;
       assert.deepEqual(album.source_paths, [originalPaths[0], renamed]);
       assert.deepEqual(album.files.map((file) => file.path), originalPaths);
       assert.equal(album.measurement.integrated_lufs, -18.5);
       assert.equal(album.historical, true);
-      assert.equal(exported.files[1].path, renamed);
+      assert.equal(exported.files.some((file) => file.path === renamed), true);
     }
 
     await drop([renamed]);
@@ -4426,7 +4689,7 @@ test("known missing paths survive unrelated removals and new audio imports", asy
     await drop(["/extra"]);
     assert.ok(locate(), "adding an unrelated track keeps the missing indicator");
     assert.equal(root.querySelectorAll("tr[data-path] .fname-missing").length, 1);
-    click(root.querySelector("tr[data-path] .rowdel button"));
+    click(root.querySelector(`tr[data-path="${files[0].path}"] .rowdel button`));
     await tick();
     assert.equal(locate(), undefined);
   } finally {
@@ -4834,6 +5097,35 @@ test("reports and playlists export the full list in the active table sort order"
     for (const [command, args] of exports) {
       const entries = command === "save_playlist" ? args.entries : args.report.files;
       assert.deepEqual(entries.map((file) => file.path), expected, command);
+    }
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("File starts with the album icon and cycles through both filename directions", async () => {
+  const dispose = await appFixture({ fileCount: 3 });
+  try {
+    const paths = ["/fixture/B/01.flac", "/fixture/A/02.flac", "/fixture/A/03.flac"];
+    files = files.map((file, i) => ({ ...file, path: paths[i], file_name: paths[i].split("/").at(-1) }));
+    await drop(["/fixture"]);
+    const sortFile = [...root.querySelectorAll("thead .th-sort")]
+      .find((element) => element.textContent.trim() === "File");
+    const header = sortFile.closest("th");
+    const order = () => [...root.querySelectorAll("tr[data-path]")].map((row) => row.dataset.path);
+    for (let cycle = 0; cycle < 2; cycle++) {
+      assert.equal(header.getAttribute("aria-sort"), "other");
+      assert.ok(sortFile.querySelector(".lucide-layers"));
+      assert.match(sortFile.getAttribute("aria-description"), /by album/);
+      assert.deepEqual(order(), [paths[1], paths[2], paths[0]]);
+      click(sortFile);
+      assert.equal(header.getAttribute("aria-sort"), "ascending");
+      assert.deepEqual(order(), paths);
+      click(sortFile);
+      assert.equal(header.getAttribute("aria-sort"), "descending");
+      assert.deepEqual(order(), [...paths].reverse());
+      click(sortFile);
     }
   } finally {
     dispose();

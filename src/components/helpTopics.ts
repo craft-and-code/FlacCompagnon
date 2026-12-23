@@ -25,7 +25,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Read the results",
-        text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. Right-click the header to show or hide columns; hold a header and drag it to move it. Drag a row by its handle to reorder the list in manual order. Drag past the window's edge to copy the files to Finder or another app, even with a column sort active.",
+        text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. Right-click the header to show or hide columns. Hold a header and drag it to move it. New lists start grouped by album folder. Click File to cycle through filenames A–Z, filenames Z–A and album order. Use Manual order in the header context menu to restore the manual list. Drag past the window’s edge to copy the files to Finder or another app, even with a column sort active.",
       },
       {
         term: "Dock progress",
@@ -93,7 +93,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         term: "Possible upsampling",
         text: "Above 48 kHz, the detector can compare both the shape of a spectral drop and the noise floor above it across channels. Each active channel still needs at least 70% agreement across its own windows. A sharp filter on the original can give the same result.",
       },
-      { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file." },
+      { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file. A green shield before the track badges shows the same result in the preview and inspector." },
       {
         term: "Signal",
         text: "Enable this optional column to open the inspector on a reported signal event.",
@@ -140,11 +140,15 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Opening a track",
-        text: "The inspector lists each step while it works: fingerprinting the file, decoding (with speed and time left), measuring peaks, loading saved views.",
+        text: "The inspector shows progress for fingerprinting the file, decoding (with speed and time left), and measuring peaks. Open Saved images to load the gallery.",
       },
       {
         term: "Graph tools",
-        text: "Choose Spectrogram or Waveform. Drag to zoom and drag the Overview frame to pan. Marker and Area add notes. Use Clear selection beside Area to discard an unsaved area or restore the view from before a drag zoom. Loop, to the right of the playback slider, repeats the passage. Save view stores a numbered PNG in spectrograms/ beside the audio.",
+        text: "Choose Spectrogram or Waveform. Drag to zoom and drag the Overview frame to pan. Marker and Area add notes. Use Clear selection beside Area to discard an unsaved area or restore the view from before a drag zoom. Loop, to the right of the playback slider, repeats the passage. Save view stores a numbered PNG in spectrograms/ beside the audio. A saved spectrogram also shows the waveform of the same passage.",
+      },
+      {
+        term: "Saved images",
+        text: "The preview and inspector show the track’s quality and detection badges. A PNG matching the track name in spectrograms/ or spectres/ can fill the preview. Advanced opens on the live signal. Open Saved images to browse spectrograms, waveforms and versions with notes. Click a thumbnail to enlarge it. With several images, the viewer shows the current position and total. Use the side buttons or arrow keys to browse adjacent images.",
       },
       {
         term: "Lines",

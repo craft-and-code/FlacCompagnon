@@ -35,9 +35,11 @@ export function canvasFrame(canvas: HTMLCanvasElement) {
   canvas.height = Math.round(h * scale);
   const ctx = canvas.getContext("2d")!;
   ctx.scale(scale, scale);
+  return plotFrame(ctx, w, h, getComputedStyle(canvas));
+}
+export function plotFrame(ctx: CanvasRenderingContext2D, w: number, h: number, css: CSSStyleDeclaration) {
   ctx.font = "11px monospace";
   ctx.textBaseline = "middle";
-  const css = getComputedStyle(canvas);
   const color = (key: string) => css.getPropertyValue("--" + key).trim();
   function text(
     value: string,

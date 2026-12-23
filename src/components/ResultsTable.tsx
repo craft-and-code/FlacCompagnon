@@ -34,6 +34,7 @@ const LEAD_HEADERS: {
   { label: "File", sort: "file" },
 ];
 export interface ResultsTableProps {
+  /// Complete list in table order, including tracks hidden by the filter.
   files: FileAnalysis[];
   covers: Map<string, CoverArt | null>;
   /// Backs the optional tag-derived columns (Artist, Album, ...) — the same
@@ -56,6 +57,7 @@ export interface ResultsTableProps {
   /// tableSort.ts's doc comment.
   sort: SortState | null;
   onSortChange: (column: SortColumn) => void;
+  onManualOrder?: () => void;
   /// The one row currently showing an editable name field, or `null`.
   editingPath: string | null;
   renameBusy: boolean;
@@ -98,22 +100,20 @@ export function ResultsTable(props: ResultsTableProps) {
     props.onRenderedPaths,
   );
   const noMatches = createMemo(() => props.files.length > 0 && props.displayedFiles.length === 0);
+  const canReorder = () => !props.sort || props.sort.byAlbum;
   // Tracks only the most recent click on *a* name cell — clicking a
   // different row's name in between resets eligibility for both, same as
   // Finder: the "second click" has to be the second click on that same row.
   const rowDragState = useRowDrag({
     tableRef,
     get orderedPaths() {
-      if (!props.sort) return orderedPaths();
-      const displayed = props.displayedFiles.map((file) => file.path);
-      const visible = new Set(displayed);
-      return [...displayed, ...orderedPaths().filter((path) => !visible.has(path))];
+      return orderedPaths();
     },
     get selectedPaths() {
       return props.selectedPaths;
     },
     get onReorder() {
-      return props.sort ? undefined : props.onReorder;
+      return canReorder() ? props.onReorder : undefined;
     },
     get onDragOut() {
       const out = props.onDragOut;
@@ -178,7 +178,7 @@ export function ResultsTable(props: ResultsTableProps) {
   const tableClassName = createMemo(
     () =>
       [
-        props.sort && !props.onDragOut ? "drag-disabled" : "",
+        !canReorder() && !props.onDragOut ? "drag-disabled" : "",
         widthsLocked() ? "column-widths-locked" : "",
       ]
         .filter(Boolean)
@@ -260,6 +260,7 @@ export function ResultsTable(props: ResultsTableProps) {
         y={colMenu()?.y ?? 0}
         rows={columnPrefsState.menuRows}
         onToggle={columnPrefsState.toggle}
+        onManualOrder={props.sort ? props.onManualOrder : undefined}
         onClose={() => setColMenu(null)}
       />
       <RowMenu

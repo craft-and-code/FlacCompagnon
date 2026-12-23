@@ -42,6 +42,8 @@ Each row represents one track. Visible columns can show the format, sample rate,
 
 Drag a row by its handle (the dots at the start of the row) to change the order of the list. Keep dragging past the edge of the window to hand the files to another app instead: drop them on a Finder window, a tag editor or any app that accepts files. File copying also works while a column sort is active. When the row is part of a selection, the whole selection goes. Switching away before releasing the row cancels the drag. The files are always copied, never moved, and files missing from disk are left out.
 
+New lists start grouped by album folder, with the stacked icon beside **File**. Click **File** to cycle through all filenames from A to Z, all filenames from Z to A, and album order. Numbered folders such as `CD 1` and `Disc 2` stay in the same album in disc order. Right-click a header and choose **Manual order** to return to the manual list. Reopened reports keep their saved order.
+
 **Upscaled** can also appear on a 24-bit export with shaped dither. **≈16-bit** under **Real bits** means the samples cluster around a 16-bit grid even though the file may use all 24 bits. Keep the original file. Quiet content can resemble export noise and the estimate alone cannot establish that reducing the depth is lossless.
 
 **Digital silence** appears when every decoded sample on all channels is zero throughout the track. **Bits** keeps the declared depth and **Real bits** shows a dash. Click the badge to filter these tracks. A silent intro or a single silent channel still allows the rest of the track to establish the [effective depth](upscaling.md).
@@ -68,9 +70,9 @@ After an album scan, the findings and measurements for the first available track
 
 Click the spectrogram or **Full analysis**, or double-click a row. Two spaced clicks on the filename still start a rename. The arrows in the inspector follow the current sort and filter. **Back to table** or **Escape** returns to the list.
 
-The inspector lists findings and incomplete checks together. For example, a 192 kHz file can have signal measurements even though the AAC/MP3 source check only covers 32, 44.1 and 48 kHz.
+The inspector lists findings and incomplete checks. **AAC/MP3 · unsupported rate** means the file is outside the 32, 44.1 and 48 kHz rates covered by the AAC and MP3 signature search. Other applicable checks, including upsampling and bit depth, remain available. [Transcoding detection](transcoding.md)
 
-While a track opens, the inspector lists each step as it happens: reading and fingerprinting the file (with a bar, the amount read, the disk speed and the time left: on a slow external drive this step alone can take a minute), decoding every sample (with a bar, the time decoded, the speed as a multiple of real time and an estimate of the time left), measuring peaks and clipping, then loading saved views. The preview above the table shows the same step on one line.
+While a track opens, the inspector shows progress for reading and fingerprinting the file, decoding every sample, and measuring peaks and clipping. The preview above the table shows the current step on one line. The gallery loads saved images when opened.
 
 Both views show the file quality, alerts and key measurements. **Advanced** adds the graph and its tools. Expand **Full analysis results** to see measurements even if their columns are hidden. If an explicit quality tag is present, FlacCompagnon compares it with the file specifications and the available checks. A missing recording leaves its report readable. If the file checksum has changed, analyze the track again before comparing it with the graph.
 
@@ -86,7 +88,9 @@ In **Advanced → Spectrogram**, **Lines** toggles the 16, 20 and 22 kHz referen
 
 **Full screen (F)**, beside the zoom buttons, shows the current spectrogram view with nothing but data: a black background, thin axes in kHz and time with round values, a dB scale and one line of file facts. It keeps the zoom, palette and cutoff line of the view. Press **F** or **Escape** to return to the inspector.
 
-Use **Marker** or **Area** to add notes. **Clear selection**, beside **Area**, becomes available when you draw an area or drag to zoom. It discards the unsaved area or restores the view from before the drag, even after panning in **Overview**. **Save view** creates a numbered PNG in the adjacent `spectrograms/` folder. Choose **Versions** to open a saved view and **Resume** to restore its settings and annotations. Older plain PNGs are previews only.
+Use **Marker** or **Area** to add notes. **Clear selection**, beside **Area**, becomes available when you draw an area or drag to zoom. It discards the unsaved area or restores the view from before the drag, even after panning in **Overview**. **Save view** creates a numbered PNG in the adjacent `spectrograms/` folder. A saved spectrogram PNG also shows the waveform of the same passage. Use **Saved images** to browse the exported PNGs.
+
+The preview above the table and the inspector show the track’s quality and detection badges. A green shield before the badges means that the decoded FLAC audio matches the MD5 stored in the file. A muted quality badge describes the file’s declared specifications. The preview looks for a PNG matching the track name in `spectrograms/`, then in `spectres/` if the first image is missing or unreadable. The **Advanced** view opens on the live signal. Open **Saved images** to see thumbnails of saved spectrograms and waveforms, including annotated versions. Click a thumbnail to enlarge it. When more than one image is available, the viewer shows its position and total (for example, 2 / 3). Use the side arrows or the left and right arrow keys to view adjacent images. Browsing the images keeps the graph and its settings in place.
 
 ### Measure album loudness
 
