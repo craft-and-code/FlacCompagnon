@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["BIT_DEPTH_REVISION","DECODER_PROVENANCE","NATIVE_DISC_PROVENANCE"],"fn":["decoder_is_current","depth_is_current"]};
+window.SIDEBAR_ITEMS = {"constant":["BIT_DEPTH_REVISION","DECODER_PROVENANCE","NATIVE_DISC_PROVENANCE","SIGNAL_REVISION"],"fn":["decoder_is_current","depth_is_current","signal_is_current"]};
