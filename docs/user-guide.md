@@ -180,6 +180,8 @@ Tracks follow the table’s order, including selected rows hidden by a filter. T
 
 ## Generate PNG spectrograms
 
+From the [command line](cli.md), `flaccompagnon track.flac --png track.png --json track.json` saves both exports. Use `--spectrograms` for one PNG per track beside the audio. The CLI requires `--force` to replace existing images.
+
 Choose **Spectrograms → Generate Spectrograms** for native Rust PNGs. In **Spectrograms → Size**, choose **Standard (1200 × 627)** or **Large (1800 × 940)**. **Color** offers single-hue Blue (default), Green, Amber and Violet; two-hue Blue/Amber and Violet/Amber; three-hue Blue/Violet/Amber; and the historical Violet/Red/Yellow FFmpeg intensity palette. Choices survive restarts and apply to the next generation. The admitted uncompressed DSF/DFF DSD64/128 mono/stereo profile decodes natively; other applicable DSD profiles retain optional FFmpeg decoding. The legacy choice preserves the old palette’s hues, while spectral levels, FFT and layout remain native Rust: it does not make old/new images numerically interchangeable. See [Native PNG spectrograms](spectrograms.md).
 
 ## Listen to a track

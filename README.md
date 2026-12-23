@@ -269,26 +269,32 @@ flowchart LR
 
 <sub>Analysis only ever reads your audio. The CSV/JSON report, the spectrogram PNGs and the M3U playlist are written only when you ask, and never inside your audio files. The tag panel and <b>Tools → Add Missing MD5 Signatures…</b> are the only paths that write to a track, and only on an explicit <b>Save</b> or confirmation — the audio stream itself is never re-encoded. <b>Search online</b> and <b>Check for Updates</b> are the only features that touch the network, and only on an explicit click (or at startup, if you tick that box).</sub>
 
-The project is a Cargo workspace with four crates:
+The Cargo workspace contains five crates.
 
 - **`core/`** — the reusable Rust analysis engine and the CSV/JSON report format, with no Tauri dependency.
 - **`spectrogram/`** — reusable streaming STFT and lossless PNG rendering (MPL-2.0), shared with Aède.
-- **`services/`** — tag editing, conversion, playlists, and file relocation used by the desktop app.
-- **`cli/`** — the standalone `flaccompagnon` command.
+- **`services/`** — shared spectrogram export, plus tag editing, conversion, playlists, PDF reports and file relocation for the desktop app.
+- **`cli/`** — the standalone `flaccompagnon` command for audio analysis, PNG spectrograms and JSON reports.
 - **`src-tauri/`** — the Tauri desktop app that wraps the engine and services.
 
 ### Command line and Aède
 
-The command accepts files, folders, or a mix of both. It prints results in the terminal; `--json` writes the same complete, re-importable JSON format as the desktop app:
+The command accepts files, folders or a mix of both. Use `--show-results` to print the measurements. The `--json` option writes the same complete, re-importable report as the desktop app.
 
 ```bash
 cargo run --release -p flaccompagnon-cli -- ~/Music/Album --json ~/Music/Album/FlacCompagnon.json
 cargo run --release -p flaccompagnon-cli -- track.flac --analysis loudness --analysis phase
+cargo run --release -p flaccompagnon-cli -- track.flac --png track.png --json track.json
+cargo run --release -p flaccompagnon-cli -- ~/Music/Album --spectrograms --json-layout album
 ```
+
+Use `--png PATH.png` for one audio file or `--spectrograms` for one image per track in the same `spectrograms/` folders as the app. Image export alone skips analysis. Add `--json`, `--json-layout`, `--show-results` or `--analysis` to run checks as well. Existing PNGs require `--force`. See the [CLI guide](docs/cli.md).
+
+[Audio Inspector](https://github.com/rpmn0ise/audio-inspector) (MIT) inspired the option to request a PNG and JSON report in a single command. FlacCompagnon uses its own Rust renderer and report format.
 
 If an explicitly named file or folder is missing or inaccessible, the CLI prints its path on stderr and exits with status 1 after processing the available inputs. A JSON report may still be written from the available files.
 
-The installed executable is named `flaccompagnon`. `--analysis` runs only the selected measurements and their necessary dependencies when no JSON output is requested. Combine names with commas or repeat the option. Without `--analysis`, the engine runs every analysis. JSON exports always contain every measurement; combining `--analysis` with `--json` or `--json-layout` is rejected before scanning. Use `--show-results` to display the complete analysis while exporting JSON. The standalone `-a flac-md5` check uses the shared Rust verifier for native and Ogg FLAC. Use `flaccompagnon --help` for the available names and scan options.
+The installed executable is named `flaccompagnon`. `--analysis` runs only the selected measurements and their necessary dependencies when no JSON output is requested. Combine names with commas or repeat the option. A scan without `--analysis` runs every check unless only images are requested. JSON exports always contain every measurement; combining `--analysis` with `--json` or `--json-layout` is rejected before scanning. Use `--show-results` to display the complete analysis while exporting JSON. The standalone `-a flac-md5` check uses the shared Rust verifier for native and Ogg FLAC. Use `flaccompagnon --help` for the available names and scan options.
 
 [Aède](https://craft-and-code.github.io/aede/) uses this Rust engine directly through `flaccompagnon-core`. Its `aede analyze` command can save one FlacCompagnon report per album in album or artist folders, according to the chosen `--json-layout` option. Aède stores the measurements with their FlacCompagnon source attribution; it can also import an existing report with `aede import`.
 
@@ -402,7 +408,7 @@ See the [contribution guide](CONTRIBUTING.md) for project conventions and when t
 
 Four GitHub Actions workflows are included:
 
-- **CI** (`.github/workflows/ci.yml`) runs on every push and pull request: it tests the entire Rust workspace, type-checks and bundles the frontend, and compiles all four crates on Linux. A separate Windows job checks the whole workspace, including tests and platform-specific audio and credential-store dependencies. The badges at the top of this README reflect its status.
+- **CI** (`.github/workflows/ci.yml`) runs on every push and pull request: it tests the entire Rust workspace, type-checks and bundles the frontend, and compiles the workspace on Linux. A separate Windows job checks the whole workspace, including tests and platform-specific audio and credential-store dependencies. The badges at the top of this README reflect its status.
 - **Docs** (`.github/workflows/docs.yml`) and **Site** (`.github/workflows/site.yml`) publish, respectively, the rustdoc API reference and the static landing page to the `gh-pages` branch (see [Documentation](#documentation-rustdoc) below for the one-time Pages setup).
 - **Release** (`.github/workflows/release.yml`) builds desktop installers and standalone CLI archives for **macOS (Apple Silicon), Windows and Linux**. Use **Run workflow** to check the installers and archives before tagging. These builds are available as Actions artifacts.
 
@@ -522,7 +528,7 @@ Technical English articles remain in `docs/`; French articles live in `docs/fr/`
 
 ## Output layout
 
-Analysis alone writes **nothing**. The only files FlacCompagnon creates are the spectrogram PNGs (_Spectrograms → Generate Spectrograms_), the CSV + JSON report pair (_Save…_), a PDF report (_Generate PDF_), and an M3U playlist (_Export playlist…_) — each written only where you point it. For a dropped folder:
+Analysis alone writes **nothing**. The CLI writes PNGs and JSON reports only on request. The desktop export options include the spectrogram PNGs (_Spectrograms → Generate Spectrograms_), the CSV + JSON report pair (_Save…_), a PDF report (_Generate PDF_), and an M3U playlist (_Export playlist…_) — each written only where you point it. For a dropped folder:
 
 ```
 My Album/

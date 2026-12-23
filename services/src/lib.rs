@@ -1,13 +1,16 @@
-//! Editing and export services used by the FlacCompagnon desktop app.
+//! Editing and export services used by the FlacCompagnon desktop app and CLI.
 //!
 //! Analysis stays in `flaccompagnon-core`; this crate owns operations that
 //! write tags, audio, playlists, or move-related metadata.
 
 #![warn(missing_docs)]
 
+#[cfg(feature = "desktop")]
 pub mod convert;
 pub mod export_names;
+#[cfg(feature = "desktop")]
 pub mod flac_signature;
+#[cfg(feature = "desktop")]
 pub mod pdf_report;
 pub mod playlist;
 pub mod relocate;

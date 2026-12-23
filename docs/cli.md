@@ -2,7 +2,7 @@
 
 The **CLI** is FlacCompagnon without the graphical window: type a command in Terminal or PowerShell, give it a file or folder, and read the results there. It uses the same Rust analysis engine and the same JSON report schema as the desktop app. It reads your audio without changing it.
 
-When only `-a flac-md5` is selected without `--json` or `--json-layout`, the CLI decodes and verifies FLAC integrity only. It skips spectral analyses, transcoding detection and whole-file fingerprints. A failed MD5 comparison or decode returns a nonzero exit status. Other explicit selections also run only their requested measurements. JSON output keeps the complete analysis. Native and Ogg FLAC are admitted by their actual codec, including `.oga`/`.ogg` files. When verification is enabled, the CLI checks a retained FLAC whose report only recorded the presence of a signature. Qualified 32-bit native FLAC uses the same original-integer verifier when the fused analysis reader cannot decode it. Integrity-only checks always call the Rust `flaccompagnon-core` verifier; an installed `flac` executable is not invoked.
+With `-a flac-md5` alone and no export options, the CLI decodes and verifies FLAC integrity only. It skips spectral analyses, transcoding detection and whole-file fingerprints. A failed MD5 comparison or decode returns a nonzero exit status. Other explicit selections also run only their requested measurements. JSON output keeps the complete analysis. Native and Ogg FLAC are admitted by their actual codec, including `.oga`/`.ogg` files. When verification is enabled, the CLI checks a retained FLAC whose report only recorded the presence of a signature. Qualified 32-bit native FLAC uses the same original-integer verifier when the fused analysis reader cannot decode it. Integrity-only checks always call the Rust `flaccompagnon-core` verifier; an installed `flac` executable is not invoked.
 
 ## Install and check
 
@@ -52,7 +52,7 @@ flaccompagnon "Music/Album" --analysis phase --analysis hf-stereo
 flaccompagnon "Music/Album" -a clipping,clicks,dropouts
 ```
 
-**Without a JSON export, selection controls execution as well as terminal output.** Only the requested measurements and their necessary dependencies run. Commas and repeated `--analysis` options combine any number of measurements. For example, `-a flac-md5,loudness` decodes once to verify audio integrity and measure loudness, without spectral or transcoding analysis. No selection means every analysis. `--json` and `--json-layout` require every analysis and cannot be combined with `--analysis` (`-a`). The CLI rejects this combination before scanning with exit code 2; it does not silently expand your selection.
+**Without a JSON export, selection controls execution as well as terminal output.** Only the requested measurements and their necessary dependencies run. Commas and repeated `--analysis` options combine any number of measurements. For example, `-a flac-md5,loudness` decodes once to verify audio integrity and measure loudness, without spectral or transcoding analysis. A scan with no selection runs every analysis unless only PNGs are requested. `--json` and `--json-layout` require every analysis and cannot be combined with `--analysis` (`-a`). The CLI rejects this combination before scanning with exit code 2; it does not silently expand your selection.
 
 | Name           | Terminal results                                            |
 | -------------- | ----------------------------------------------------------- |
@@ -70,6 +70,22 @@ flaccompagnon "Music/Album" -a clipping,clicks,dropouts
 | `dc-offset`    | Channel DC offsets                                          |
 | `flac-md5`     | FLAC audio signature status                                 |
 | `fingerprints` | Whole-file MD5 and CRC32                                    |
+
+## Export PNG spectrograms
+
+To archive a track with its [spectrogram](spectrograms.md) and a full report, run both exports together.
+
+```sh
+flaccompagnon "01 - Track.flac" --png "01 - Track.png" --json "01 - Track.json"
+flaccompagnon "Music/Album" --spectrograms --json-layout album
+```
+
+- **`--png PATH`** accepts one audio file. Choose a filename ending in `.png` in an existing folder.
+- **`--spectrograms`** accepts files and folders. Each track gets a PNG in the adjacent `spectrograms/` folder. Names match the desktop app, including numbered suffixes for duplicate stems. Use `--no-recursive` to skip subfolders.
+
+For just the image, run `flaccompagnon track.flac --png track.png`. Both image options alone skip analysis checks. Add `--show-results` for all terminal results or `-a dynamics` for selected measurements. A JSON export always requires all checks. The renderer reads the audio even when a report can be reused. It uses the standard blue 1200 × 627 plot, plus margins and labels, independently of desktop preferences.
+
+Existing images are protected by default. Choose a different path or use `--force` to allow replacement. This option also forces a fresh analysis when checks are requested. Each PNG is written atomically. A failed render preserves any previous image. Other tracks and the requested report can still succeed, so check the exit code.
 
 ## Save and reopen a JSON report
 
@@ -104,13 +120,13 @@ Aède analyzes cataloged tracks and writes one `<album>.json` per album, using i
 
 ## DSD and FFmpeg
 
-Ordinary PCM analysis does not require FFmpeg. DSD content analysis does; without a usable decoder, container information can still be read but content measurements are unavailable.
+PCM and supported DSD profiles use the native decoder. Other supported uncompressed DSD rates can use FFmpeg for decoding. The PNG renderer runs in Rust.
 
 ```sh
 flaccompagnon "Music/DSD Album" --ffmpeg "/opt/homebrew/bin/ffmpeg"
 ```
 
-Discovery uses the explicit `--ffmpeg` path first, then the `FLACCOMPAGNON_FFMPEG` environment variable, then `PATH`. The CLI does not generate spectrograms or edit tags.
+Discovery uses the explicit `--ffmpeg` path first, then the `FLACCOMPAGNON_FFMPEG` environment variable, then `PATH`. The CLI reads title and artist tags for the PNG without modifying the audio.
 
 ## Option reference
 
@@ -122,7 +138,9 @@ flaccompagnon [OPTIONS] <FILE|FOLDER>...
 | ----------------------------- | ------------------------------------------------------------------------- |
 | `-a, --analysis NAME`         | Run selected analyses; repeat or separate names with commas               |
 | `--show-results`              | Print terminal measurements (default: progress only)                      |
-| `--force`                     | Reanalyze files and replace selected reports                              |
+| `--png PATH`                  | Save the spectrogram of one audio file as a PNG                           |
+| `--spectrograms`              | Write one PNG per track in adjacent `spectrograms/` folders               |
+| `--force`                     | Reanalyze files and allow replacing reports and PNGs                      |
 | `--json-layout album\|artist` | Save one report per album in its folder or parent                         |
 | `-j, --json PATH`             | Run all analyses and write the complete JSON report                       |
 | `--recursive`                 | Include subfolders (default)                                              |
@@ -135,11 +153,11 @@ flaccompagnon [OPTIONS] <FILE|FOLDER>...
 
 ## Exit codes and automation
 
-| Code | Meaning                                              |
-| ---- | ---------------------------------------------------- |
-| `0`  | Processing completed without file errors             |
-| `1`  | An input path, audio analysis or report write failed |
-| `2`  | Invalid command-line arguments                       |
+| Code | Meaning                                                    |
+| ---- | ---------------------------------------------------------- |
+| `0`  | Processing completed without file errors                   |
+| `1`  | An input path, audio analysis, report or PNG export failed |
+| `2`  | Invalid command-line arguments                             |
 
 If an explicitly named file or folder is missing or inaccessible, the CLI prints its path on stderr and exits with code 1 after processing the available inputs. A JSON report may still contain the results for those inputs. Directory scans continue to skip unsupported files and broken links discovered inside the folder.
 

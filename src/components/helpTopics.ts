@@ -166,6 +166,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         term: "PNG spectrograms",
         text: "Spectrograms › Generate Spectrograms writes one PNG per track. Spectrograms › Size sets the PNG size. Color sets the palette for previews, the inspector and PNG exports.",
       },
+      {
+        term: "Command-line export",
+        text: "Run flaccompagnon track.flac --png track.png --json track.json for a single track or use --spectrograms for an album. The CLI uses the standard blue plot and requires --force to replace existing images.",
+      },
     ],
   },
   {

@@ -20,6 +20,17 @@ Les profils PCM admis, DSF/DFF DSD64/128/256/512 et DST64/128/256 utilisent le l
 
 Une ISO sélectionnée dans l’application représente son programme préféré complet, stéréo lorsqu’il existe. Les API partagées de spectrogrammes et d’enveloppes acceptent aussi une piste SACD explicite et revalident ses limites dans la TOC. Secteurs chiffrés, disques physiques et autres géométries restent hors périmètre.
 
+## Ligne de commande
+
+La [CLI](cli.md) permet de produire les mêmes PNG avec la palette bleue et la taille standard dans un script. La première commande enregistre une image et un rapport. La seconde place un PNG par piste dans le sous-dossier `spectrograms/` voisin pour que l’aperçu de l’application puisse le retrouver.
+
+```sh
+flaccompagnon titre.flac --png titre.png --json titre.json
+flaccompagnon "Musique/Album" --spectrograms
+```
+
+La CLI exige `--force` pour remplacer des PNG existants. Si vous demandez uniquement les images, elle ignore les contrôles d’analyse.
+
 ## Un seul fichier sans analyse
 
 Déposez un fichier audio sur **Preview one file** à l’accueil ou cliquez sur le bloc pour le choisir. **Spectrograms → Open File Spectrogram…** reste accessible depuis le tableau de résultats. L’aperçu affiche le spectrogramme complet d’un seul fichier en mode Fast, dessiné pendant le décodage, quel que soit le réglage de qualité de l’inspecteur. Aucun contrôle n’est exécuté et rien n’est écrit. Une échelle en kHz figure à droite, et des repères pointillés facultatifs à 16, 20 et 22 kHz marquent le filtre passe-bas habituel du MP3/AAC vers 128 kbps, du MP3 vers 256–320 kbps, et la bande complète du CD. Si des vues de l’inspecteur sont déjà enregistrées à côté du fichier, la même vue complète est calculée à partir de l’audio décodé au lieu d’être diffusée. Voir le [guide d’utilisation](user-guide.md#analyser-des-fichiers-par-glisser-deposer).
@@ -103,4 +114,5 @@ décodeur. L’application le recherche automatiquement pour le DSD uniquement.
 cargo test -p flaccompagnon-spectrogram
 cargo test -p flaccompagnon-core spectrogram
 cargo test -p flaccompagnon --lib spectrogram
+cargo test -p flaccompagnon-cli --test spectrograms
 ```

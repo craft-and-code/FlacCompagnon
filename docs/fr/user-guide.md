@@ -164,6 +164,8 @@ Les pistes suivent l’ordre du tableau, y compris les lignes sélectionnées ma
 
 ## Générer des spectrogrammes PNG
 
+En [ligne de commande](cli.md), `flaccompagnon titre.flac --png titre.png --json titre.json` enregistre les deux exports. Utilisez `--spectrograms` pour créer un PNG par piste à côté des fichiers audio. La CLI exige `--force` pour remplacer des images existantes.
+
 **Spectrograms → Generate Spectrograms** produit des PNG en Rust. **Spectrograms → Size** propose **Standard (1200 × 627)** et **Large (1800 × 940)**. **Color** propose **Blue** par défaut, ainsi que **Green**, **Amber**, **Violet** et des palettes multicolores. Ces choix sont mémorisés et s’appliquent à la prochaine génération. Le profil DSF/DFF non compressé DSD64/128 mono/stéréo est décodé nativement ; les autres profils DSD applicables conservent le décodage FFmpeg optionnel. Consultez [Spectrogrammes PNG natifs](spectrograms.md).
 
 ## Écouter une piste

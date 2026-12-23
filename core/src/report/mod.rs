@@ -16,7 +16,7 @@ mod phase;
 pub use csv::{build_csv, CSV_FILE_NAME};
 pub use file::{
     open_regular_file, read_json, validate_destination, write_atomic_bytes,
-    write_atomic_bytes_cancellable, write_csv, write_json, MAX_JSON_BYTES,
+    write_atomic_bytes_cancellable, write_csv, write_json, write_new_atomic_bytes, MAX_JSON_BYTES,
 };
 /// Same stem, JSON sibling — `save` always writes both from one dialog pick.
 pub const JSON_FILE_NAME: &str = "FlacCompagnon.json";

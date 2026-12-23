@@ -17,6 +17,17 @@ There is no Python process or external renderer. The shared native reader handle
 
 An ISO selected in the App represents its complete preferred programme (stereo where available), not an arbitrary child track. The shared spectral and waveform APIs additionally accept checked SACD track coordinates and reject stale TOC boundaries. Encrypted sectors, physical discs and other sector geometries remain unsupported.
 
+## Command line
+
+Use the [CLI](cli.md) to create the same standard blue PNGs from a script. The first command saves a single image and report. The second places an image for each track in its adjacent `spectrograms/` folder, where the desktop preview can find it.
+
+```sh
+flaccompagnon track.flac --png track.png --json track.json
+flaccompagnon "Music/Album" --spectrograms
+```
+
+The CLI requires `--force` to replace existing PNGs. Requesting only images skips analysis checks.
+
 ## One file without analysis
 
 Drop one audio file on **Preview one file** on the start screen or click the block to choose it. **Spectrograms → Open File Spectrogram…** also works from the results table. The viewer shows a single file's whole-track spectrogram in Fast mode, drawn while the file is decoded, whatever the inspector's quality setting. It runs no check and writes nothing. A kHz scale sits on the right, and optional dashed guides at 16, 20 and 22 kHz mark the usual low-pass of MP3/AAC around 128 kbps, of MP3 around 256–320 kbps, and the full CD band. When saved inspector views already exist beside the file, the same whole-track view is computed from the decoded audio instead of streamed. See the [user guide](user-guide.md#analyze-files-by-drag-and-drop).
@@ -103,4 +114,5 @@ Native application generation resolves it automatically for DSD only.
 cargo test -p flaccompagnon-spectrogram
 cargo test -p flaccompagnon-core spectrogram
 cargo test -p flaccompagnon --lib spectrogram
+cargo test -p flaccompagnon-cli --test spectrograms
 ```

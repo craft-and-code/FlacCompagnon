@@ -1,7 +1,7 @@
 //! Keep inspection PNGs in the source's own spectrogram directory.
 use super::{spawn_blocking, Inspection, Response, State};
-use crate::commands::spectrograms::output_directory;
 use flaccompagnon_core::{hash::file_digest, is_supported_audio};
+use flaccompagnon_services::spectrogram::output_directory;
 use serde::Serialize;
 use std::{
     fs,

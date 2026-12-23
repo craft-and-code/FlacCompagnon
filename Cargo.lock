@@ -1708,7 +1708,6 @@ dependencies = [
  "block2",
  "flaccompagnon-core",
  "flaccompagnon-services",
- "flaccompagnon-spectrogram",
  "keyring",
  "objc2",
  "objc2-app-kit",
@@ -1732,6 +1731,7 @@ name = "flaccompagnon-cli"
 version = "0.12.1"
 dependencies = [
  "flaccompagnon-core",
+ "flaccompagnon-services",
  "flacenc",
  "hound",
  "indicatif",

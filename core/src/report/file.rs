@@ -86,6 +86,29 @@ pub fn write_atomic_bytes_cancellable(
     bytes: &[u8],
     cancelled: &dyn Fn() -> bool,
 ) -> io::Result<()> {
+    stage_bytes(dest, bytes, cancelled)?
+        .persist(dest)
+        .map(|_| ())
+        .map_err(|error| error.error)
+}
+
+/// Publish a complete new export without replacing a file created concurrently.
+pub fn write_new_atomic_bytes(
+    dest: &Path,
+    bytes: &[u8],
+    cancelled: &dyn Fn() -> bool,
+) -> io::Result<()> {
+    stage_bytes(dest, bytes, cancelled)?
+        .persist_noclobber(dest)
+        .map(|_| ())
+        .map_err(|error| error.error)
+}
+
+fn stage_bytes(
+    dest: &Path,
+    bytes: &[u8],
+    cancelled: &dyn Fn() -> bool,
+) -> io::Result<tempfile::NamedTempFile> {
     let check_cancelled = || {
         if cancelled() {
             Err(io::Error::new(
@@ -106,8 +129,7 @@ pub fn write_atomic_bytes_cancellable(
     temporary.write_all(bytes)?;
     temporary.as_file().sync_all()?;
     check_cancelled()?;
-    temporary.persist(dest).map_err(|error| error.error)?;
-    Ok(())
+    Ok(temporary)
 }
 
 /// Atomically write the CSV report to `dest`, rejecting links and special files.
