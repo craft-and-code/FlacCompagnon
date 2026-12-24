@@ -4,7 +4,18 @@
 
 [![Site: GitHub Pages](https://img.shields.io/badge/site-GitHub%20Pages-4b82f0?logo=github&logoColor=white)](https://craft-and-code.github.io/FlacCompagnon/) [![Docs: rustdoc](https://img.shields.io/badge/docs-rustdoc-7b4ff0?logo=rust&logoColor=white)](https://craft-and-code.github.io/FlacCompagnon/doc/) [![Latest release](https://img.shields.io/github/v/release/craft-and-code/FlacCompagnon?label=download&color=3ecf8e&logo=github)](https://github.com/craft-and-code/FlacCompagnon/releases/latest) [![App: MIT](https://img.shields.io/badge/app-MIT-lightgrey)](LICENSE) [![Analysis core: MPL-2.0](https://img.shields.io/badge/analysis%20core-MPL--2.0-orange)](core/LICENSE)
 
-**A cross-platform desktop tool that checks whether your "lossless" audio is actually lossless.**
+**An open-source desktop app for checking lossless audio, inspecting tracks, and managing music files.**
+
+FlacCompagnon brings together everyday tasks you might otherwise use several apps for. Open a single track or a whole folder.
+
+- **Check lossless authenticity.** Look for upscaling, upsampling, or lossy transcoding, as you would with [Lossless Audio Checker (LAC)](https://aes.org/publications/elibrary-page/?id=17972).
+- **Inspect the audio signal.** Explore the waveform and check clipping, crest factor, and loudness. Measure peak and RMS as you would with [Audio Inspector](#project-inspirations).
+- **View and export spectrograms.** Preview a single file for a quick visual check, as with [Spek](https://github.com/alexkay/spek), or export PNGs for a whole album.
+- **Edit tags and cover art.** Update individual tracks or whole selections, with optional MusicBrainz and Discogs lookup. Use **Open without analysis** to go straight to editing.
+
+FlacCompagnon also verifies embedded FLAC checksums, converts audio files, and exports M3U playlists in table order. The [analysis guide](docs/README.md) explains the results, thresholds, and limits.
+
+Built with **Rust** and **Tauri v2**, it compiles to a small native app for **Linux, Windows, and macOS**.
 
 [Press assets and approved logo](press/README.md).
 
@@ -12,12 +23,6 @@
 > **Transcoding detection.** My sincere thanks to Olivier Derrien for agreeing to release his original MATLAB implementation of the transcoding detector as open source: [craft-and-code/lac-transcoded](https://github.com/craft-and-code/lac-transcoded). It has been fully reimplemented in Rust and integrated into FlacCompagnon. Calibration and differences from the reference method are being reviewed with Olivier. A transcoding result is statistical evidence, not proof of a file's origin.
 
 > **About this project.** FlacCompagnon was built with an AI assistant, as an experiment: how far can AI-assisted development go on a real, non-trivial piece of software — signal processing, a native desktop app, tests, CI, documentation? It also serves as a working case study on how to use AI effectively: every detection algorithm was validated against independently computed ground truth (reference encoders, real files, bit-exact replicas) before being trusted, and the limitations that remain are documented rather than hidden. The transcoding detection implements the re-quantization method published by Olivier Derrien (JAES 67(3), 2019), who also shared his reference MATLAB implementation for this port; related detection methods are described by Julien Lacroix, Yann Prime, Alexandre Remy and Olivier Derrien (AES 139th Convention, Paper 9416, 2015).
-
-FlacCompagnon is an independent, open-source audio analysis application. Drop a folder **or a single audio file** onto the window and it runs three independent authenticity detections — **Upscaling**, **Upsampling**, and **Transcoding** — verifies **FLAC MD5** signatures, measures spectrum, channel relationships, clipping, true peak, dynamics and loudness, and records suspected impulses and digital dropouts. It can also render a **spectrogram** for each track. The [analysis guide](docs/README.md) documents every result, its thresholds and its limits.
-
-Beyond checking, it also **edits tags and cover art** (single files or whole selections at once, with an optional **MusicBrainz/Discogs** lookup) and **exports M3U playlists** in whatever order you arrange the table.
-
-Built with **Rust** and **Tauri v2**, it compiles to a small native app for **Linux, Windows, and macOS**.
 
 ---
 
@@ -297,8 +302,6 @@ cargo run --release -p flaccompagnon-cli -- ~/Music/Album --spectrograms --json-
 ```
 
 Use `--png PATH.png` for one audio file or `--spectrograms` for one image per track in the same `spectrograms/` folders as the app. Image export alone skips analysis. Add `--json`, `--json-layout`, `--show-results` or `--analysis` to run checks as well. Existing PNGs require `--force`. See the [CLI guide](docs/cli.md).
-
-[Audio Inspector](https://github.com/rpmn0ise/audio-inspector) (MIT) inspired the option to request a PNG and JSON report in a single command. FlacCompagnon uses its own Rust renderer and report format.
 
 If an explicitly named path is missing, inaccessible or an unsupported file, the CLI prints its path on stderr and exits with status 1 after processing the available inputs. A JSON report may still be written from the available files.
 
@@ -606,6 +609,11 @@ On the tagging side: **AcoustID/Chromaprint audio fingerprinting** so a track ca
 
 - J. Lacroix, Y. Prime, A. Remy & O. Derrien, AES 139th Convention, Paper 9416, New York, 2015 — [AES e-Library #17972](https://aes.org/publications/elibrary-page/?id=17972).
 - O. Derrien, _Detection of Genuine Lossless Audio Files: Application to the MPEG-AAC Codec_, J. Audio Eng. Soc., vol. 67, no. 3, pp. 116–123, 2019 — [AES e-Library #19892](https://aes.org/publications/elibrary-page/?id=19892), [open-access preprint on HAL](https://hal.science/hal-02055742). The re-quantization transcoding detection implemented here follows the method described in this paper (scalefactor sweep, statistical E(s) < τ(s) criterion, offset/window/channel search).
+
+### Project inspirations
+
+- Reviewing **Audio Inspector** prompted us to add whole-track RMS and crest factor to reports and revisit how spectral cutoff handles out-of-phase channels. It also inspired exporting a PNG spectrogram and a JSON report in one CLI command. FlacCompagnon implements these features with its own Rust analysis, renderer, and report format. [Audio Inspector (MIT)](https://github.com/rpmn0ise/audio-inspector)
+- **Spek** inspired the compact single-file spectrogram layout and the idea of building the spectrogram during decoding in a single pass. FlacCompagnon implements both in its own code. [Spek (GPL-3.0)](https://github.com/alexkay/spek)
 
 ## License
 
