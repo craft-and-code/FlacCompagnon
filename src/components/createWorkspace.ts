@@ -4,8 +4,9 @@ import { batch, createEffect, createMemo, createSignal, on } from "solid-js";
 // component under src/components — this file should stay readable as a
 // description of the app's shape.
 import { albumLoudnessByPath } from "../albumEvidence";
-import { fileSearchFields, matchesSearch } from "../format";
+import { fileSearchFields, folderName, matchesSearch, tagSearchFields } from "../format";
 import { resultFilterLabels, resultFilterPaths, type ResultFilter } from "./resultFilters";
+import { isTagSortColumn, tagTableColumns, type TagTableColumn } from "./tagTableColumns";
 import { byAlbumSort, nextSort, sortFiles, type SortColumn, type SortState } from "./tableSort";
 import { useAnalysis } from "./useAnalysis";
 import { useDockStatus } from "./dockStatus";
@@ -99,8 +100,9 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     const active = [...filters()].map(pathsForFilter);
     if (!searching && !active.length) return null;
     const term = query.trim().toLowerCase();
-    const lossyQuery = term === "lossy";
-    const hintQuery = term === "bandwidth hint" || term === "bandwidth hints";
+    const tagsOnly = analysis.tagsOnly();
+    const lossyQuery = !tagsOnly && term === "lossy";
+    const hintQuery = !tagsOnly && (term === "bandwidth hint" || term === "bandwidth hints");
     const matches = new Set<string>();
     for (const f of analysis.orderedFiles) {
       if (active.length && !active.some((paths) => paths?.has(f.path))) continue;
@@ -111,7 +113,9 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
         lossyQuery ||
         hintQuery ||
         matchesSearch(
-          fileSearchFields(f, cache.searchTags.get(f.path), albumLevels().get(f.path)?.lufs),
+          tagsOnly
+            ? [f.path, f.file_name, folderName(f.path), ...tagSearchFields(cache.searchTags.get(f.path))]
+            : fileSearchFields(f, cache.searchTags.get(f.path), albumLevels().get(f.path)?.lufs),
           query,
         )
       ) {
@@ -135,7 +139,9 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
   const filesInTableOrder = createMemo(() => {
     const files = analysis.orderedFiles;
     const ordering = sort();
-    return ordering ? sortFiles(files, ordering, albumLevels()) : files;
+    if (!ordering) return files;
+    const tags = isTagSortColumn(ordering.column) ? cache.searchTags : undefined;
+    return sortFiles(files, ordering, albumLevels(), tags);
   });
   // Playback follows the view. Report and playlist writers use the full sorted list.
   const displayedFiles = createMemo(() => {
@@ -157,6 +163,17 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     () => [orderedPaths(), renderedPaths(), selection.selectedPaths] as const,
     ([listed, rendered, selected]) => cache.prefetch(listed, rendered, selected),
   ));
+  // Keep the column available after its last value is cleared, so the
+  // user can still add a value in another row during this session.
+  const extendedKeys = createMemo((known: ReadonlySet<string>) => {
+    if (!analysis.tagsOnly()) return new Set<string>();
+    const next = new Set(known);
+    for (const tags of cache.searchTags.values()) {
+      if (tags) for (const [key] of tags.extra) next.add(key);
+    }
+    return next.size === known.size ? known : next;
+  }, new Set<string>());
+  const tagColumns = createMemo((previous: TagTableColumn[]) => tagTableColumns(extendedKeys(), previous), []);
   const hasResults = createMemo(() => analysis.report != null && analysis.orderedFiles.length > 0);
   // Memoized, not just computed: this array feeds the tag panel's derived
   // state (distinct covers, extended rows), and a fresh identity on every
@@ -184,6 +201,7 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
     resultFilters,
     clearResultFilters,
     cache,
+    tagColumns,
     setRenderedPaths,
     analysis,
     orderedPaths,

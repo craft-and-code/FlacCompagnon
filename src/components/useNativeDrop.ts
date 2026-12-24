@@ -46,10 +46,12 @@ export interface UseNativeDropArgs {
   /// kept as a separate flag since the two features have separate busy
   /// states (see useConvertPanel).
   converting: boolean;
+  tagsOnly: boolean;
   /// Only for staging a dropped cover image — the tag panel no longer takes
   /// part in hit-testing (see dropZones.ts).
   tagPanelRef: MutableRef<TagPanelHandle | null>;
   onAnalyze: (paths: string[]) => void;
+  onOpenFiles: (paths: string[]) => void;
   onPreviewFile: (path: string) => void;
   onLoadReport: (path: string) => void;
   /// Files/folders dropped on the conversion panel's own drop target — kept
@@ -64,6 +66,7 @@ export interface NativeDropState {
   overList: boolean;
   /// ...over the one-file spectrogram target.
   overPreview: boolean;
+  overTags: boolean;
   /// ...over the tag panel's cover box.
   overCover: boolean;
   /// ...over the conversion panel's drop target.
@@ -79,8 +82,10 @@ export function useNativeDrop(props: UseNativeDropArgs): NativeDropState {
   const latest = useLatest(() => ({
     busy: props.busy,
     converting: props.converting,
+    tagsOnly: props.tagsOnly,
     tagPanelRef: props.tagPanelRef,
     onAnalyze: props.onAnalyze,
+    onOpenFiles: props.onOpenFiles,
     onPreviewFile: props.onPreviewFile,
     onLoadReport: props.onLoadReport,
     onImportForConvert: props.onImportForConvert,
@@ -95,8 +100,10 @@ export function useNativeDrop(props: UseNativeDropArgs): NativeDropState {
           const {
             busy,
             converting,
+            tagsOnly,
             tagPanelRef,
             onAnalyze,
+            onOpenFiles,
             onPreviewFile,
             onLoadReport,
             onImportForConvert,
@@ -169,14 +176,20 @@ export function useNativeDrop(props: UseNativeDropArgs): NativeDropState {
               // Anywhere else is not a drop target at all. Saying so beats both
               // importing by accident (what the whole window used to do) and
               // going silent, which reads as the app having missed the drop.
-              if (zone !== "list") {
+              if (zone !== "list" && zone !== "tags") {
                 onToast("Drop audio files on the list to add them.");
                 return;
               }
-              // A single previously-saved .json report reloads the table instead
-              // of being analyzed — there's no button for this, just the drop.
-              if (paths.length === 1 && paths[0].toLowerCase().endsWith(".json")) {
+              // A saved report can replace either table. The start card for
+              // opening audio is reserved for audio files and folders.
+              if (
+                (zone === "list" || tagsOnly) &&
+                paths.length === 1 &&
+                paths[0].toLowerCase().endsWith(".json")
+              ) {
                 onLoadReport(paths[0]);
+              } else if (zone === "tags") {
+                onOpenFiles(paths);
               } else {
                 onAnalyze(paths);
               }
@@ -197,6 +210,9 @@ export function useNativeDrop(props: UseNativeDropArgs): NativeDropState {
     },
     get overPreview() {
       return state().hover === "preview";
+    },
+    get overTags() {
+      return state().hover === "tags";
     },
     get overCover() {
       return state().hover === "cover";

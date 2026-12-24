@@ -2,6 +2,7 @@ import { Button } from "@phemios/ui";
 // The action bar reads the workspace query so clearing the list also clears the input.
 import {
   ArrowLeftRight,
+  AudioLines,
   CheckSquare,
   FolderSearch,
   ListMusic,
@@ -21,6 +22,16 @@ export interface TopBarProps {
   busy: boolean;
   exportBusy: boolean;
   hasReport: boolean;
+  tagsOnly?: boolean;
+  tagActions?: {
+    canPreview: boolean;
+    onPreview: () => void;
+    canSave: boolean;
+    pendingCount: number;
+    onSave: () => void;
+  };
+  canLookup?: boolean;
+  onSearchTags?: () => void;
   selectionEnabled: boolean;
   searchQuery: string;
   resultFilters: readonly ResultFilterOption[];
@@ -131,11 +142,13 @@ export function TopBar(props: TopBarProps) {
             onClick={props.onInvertSelection}
           />
         </div>
-        <ResultFilterMenu
-          filters={props.resultFilters}
-          onClear={props.onClearResultFilters}
-          disabled={!props.hasReport}
-        />
+        {!props.tagsOnly && (
+          <ResultFilterMenu
+            filters={props.resultFilters}
+            onClear={props.onClearResultFilters}
+            disabled={!props.hasReport}
+          />
+        )}
       </div>
 
       <IconButton
@@ -149,13 +162,15 @@ export function TopBar(props: TopBarProps) {
         disabled={props.busy || props.renumberBusy || props.renumberCount < 2}
         onClick={props.onRenumberTracks}
       />
-      <IconButton
-        icon={<ListMusic size={19} strokeWidth={1.6} />}
-        title="Export playlist…"
-        class="topbar-toolbtn"
-        disabled={props.busy || props.exportBusy || !props.hasReport}
-        onClick={props.onExportPlaylist}
-      />
+      {!props.tagsOnly && (
+        <IconButton
+          icon={<ListMusic size={19} strokeWidth={1.6} />}
+          title="Export playlist…"
+          class="topbar-toolbtn"
+          disabled={props.busy || props.exportBusy || !props.hasReport}
+          onClick={props.onExportPlaylist}
+        />
+      )}
       <IconButton
         icon={<Repeat size={17} strokeWidth={1.7} />}
         title="Convert files…"
@@ -214,15 +229,46 @@ export function TopBar(props: TopBarProps) {
       />
       <div class="topbar-actions">
         <Button disabled={props.busy} onClick={props.onPick} tone="secondary">
-          Add titles…
+          {props.tagsOnly ? "Add files…" : "Add titles…"}
         </Button>
-        <Button
-          disabled={props.busy || props.exportBusy || !props.hasReport}
-          onClick={props.onSave}
-          tone="secondary"
-        >
-          Save…
-        </Button>
+        {props.tagsOnly ? (
+          <>
+            <Button
+              icon={<Search aria-hidden="true" size={16} />}
+              title="Look up tags on MusicBrainz or Discogs for the selection"
+              disabled={!props.canLookup}
+              onClick={props.onSearchTags}
+              tone="secondary"
+            >
+              Search online…
+            </Button>
+            <Button
+              icon={<AudioLines aria-hidden="true" size={16} />}
+              title="Open the selected file’s spectrogram"
+              disabled={props.busy || !props.tagActions?.canPreview}
+              onClick={props.tagActions?.onPreview}
+              tone="secondary"
+            >
+              Spectrogram…
+            </Button>
+            <Button
+              icon={<Save aria-hidden="true" size={16} />}
+              disabled={!props.tagActions?.canSave}
+              onClick={props.tagActions?.onSave}
+              tone="primary"
+            >
+              Save tags{props.tagActions?.pendingCount ? ` (${props.tagActions.pendingCount})` : ""}
+            </Button>
+          </>
+        ) : (
+          <Button
+            disabled={props.busy || props.exportBusy || !props.hasReport}
+            onClick={props.onSave}
+            tone="secondary"
+          >
+            Save…
+          </Button>
+        )}
       </div>
     </header>
   );

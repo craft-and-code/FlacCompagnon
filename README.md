@@ -91,6 +91,8 @@ Choose **Spectrograms → Generate Spectrograms** to render a lossless PNG per t
 
 To look at one file without analyzing it, drop an audio file on **Preview one file**, click the block to choose a file, or use **Spectrograms → Open File Spectrogram…**. This opens that file's Fast spectrogram alone, like a standalone spectrum viewer: no checks, no verdict, and the file is not added to the list.
 
+Choose **Open without analysis** on the start screen to work on tags or conversion. Drop files or folders on the block, or click it to open the native picker. On macOS, the picker accepts files and folders together. On Windows and Linux, use **File → Open Folder Without Analysis…** to pick a folder. The table shows the standard tags in the same order as the tag panel, followed by any extended tags found and the full file paths. Click a header to sort, and right-click it to show or hide columns. Clicking outside an edited cell or pressing **Enter** prepares the tag change. **Escape** cancels the current edit. Changed cells show an undo button, and **Save tags** writes the pending edits to disk. Select one or more tracks and choose **Edit selected tags…** to open the left panel. **Apply** prepares only the fields you edited there. Select one file and choose **Spectrogram…** to open its preview. **Search online…** stages MusicBrainz or Discogs results for the selected tracks. To convert or compress the tracks, choose **Convert files…**, then **Add N selected**.
+
 ### 5. Audio quality, channel and restoration checks
 
 - **Spectral cutoff** — measures the highest frequency with appreciable averaged spectral content, plus the sharpness of the transition and the level above it. The [cutoff measurement](docs/spectral-cutoff.md) combines channel powers so that opposite polarity cannot erase content. The result describes bandwidth.
@@ -135,7 +137,7 @@ Tracks follow the table's order. The tables use the analysis already in the list
 
 ### 7. Tag editing
 
-Selecting rows opens a **tag panel** on the left — the one place in the app that can write to your audio files, and only when you click **Save** in that panel.
+In the analysis results, selecting rows opens the **tag panel** on the left. **Save** writes those tag edits to the selected files.
 
 - **The usual fields**, Mp3tag-style: title, artist, album, album artist, composer, year, genre, track and disc numbers (with totals), comment, and a compilation flag.
 - **Batch editing**: select several tracks and every field shows either the shared value or a **“multiple values”** badge. Only the fields you actually touch are written — the others are left exactly as they are on each file, so editing the album of 12 tracks never flattens their differing titles.
@@ -273,7 +275,7 @@ flowchart LR
     online -.->|staged into the fields,<br/>you still press Save| tags
 ```
 
-<sub>Analysis only ever reads your audio. The CSV/JSON report, the spectrogram PNGs and the M3U playlist are written only when you ask, and never inside your audio files. The tag panel and <b>Tools → Add Missing MD5 Signatures…</b> are the only paths that write to a track, and only on an explicit <b>Save</b> or confirmation — the audio stream itself is never re-encoded. <b>Search online</b> and <b>Check for Updates</b> are the only features that touch the network, and only on an explicit click (or at startup, if you tick that box).</sub>
+<sub>Analysis only ever reads your audio. The CSV/JSON report, the spectrogram PNGs and the M3U playlist are written only when you ask, and never inside your audio files. Tag editing and <b>Tools → Add Missing MD5 Signatures…</b> write to a track on an explicit save or confirmation. Tag edits preserve the audio stream. <b>Search online</b> and <b>Check for Updates</b> are the only features that touch the network, and only on an explicit click (or at startup, if you tick that box).</sub>
 
 The Cargo workspace contains five crates.
 
@@ -562,7 +564,7 @@ The **conversion panel** (see [above](#10-conversion)) is a separate case: it al
 
 ### Network use & privacy
 
-FlacCompagnon works **fully offline**. Two features make network requests, each only when you ask. The first is the tag panel's **Search online** button, and only on that click:
+FlacCompagnon works **fully offline**. Two features make network requests, each only when you ask. The first is **Search online**, available in the tag panel or in the toolbar of the list opened without analysis:
 
 - Requests go to **MusicBrainz**, the **Cover Art Archive**, and — only if you configured a token — **Discogs**, plus HTTPS image hosts referenced by those providers, including redirected artwork hosts.
 - What is sent is the **search text** (artist/album, or a release ID already in your tags). **No audio, no file paths and no file contents** leave the machine. Discogs requests also send your personal access token to authenticate your account.

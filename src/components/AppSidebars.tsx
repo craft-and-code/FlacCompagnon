@@ -1,9 +1,11 @@
-import { lazy } from "solid-js";
+import { createMemo, lazy } from "solid-js";
+import type { TagSet } from "../types";
 import type { createAppState } from "./createAppState";
 import { DeferredPanel } from "./DeferredPanel";
 import { PanelResizeHandle } from "./PanelResizeHandle";
 import { usePanelWidth } from "./usePanelWidth";
 import { MAX_SELECTED_ARTWORK } from "./useTagCache";
+import { useTagPanelMode } from "./useTagPanelMode";
 
 const TagPanel = lazy(() => import("./TagPanel").then((m) => ({ default: m.TagPanel })));
 const ConvertPanel = lazy(() =>
@@ -14,24 +16,34 @@ type AppState = ReturnType<typeof createAppState>;
 
 export function TagSidebar(props: { app: AppState; onClose: () => void }) {
   const tagsWidth = usePanelWidth("tagPanelWidth");
+  const tagsOnly = props.app.analysis.tagsOnly;
+  const selection = () => props.app.selection.selectedPaths;
+  const bulkMode = useTagPanelMode();
+  if (tagsOnly()) bulkMode.choose("edit");
+  const tagSets = createMemo(() => tagsOnly()
+    ? selection().map(props.app.tagTable.stagedTags).filter((tag): tag is TagSet => tag != null)
+    : props.app.selectedTagSets(),
+  );
+  const canStage = () => props.app.tagTable.canEdit(selection());
   return (
     <DeferredPanel>
       <TagPanel
         width={tagsWidth.width()}
         handleRef={props.app.tagPanelRef}
-        tagMode={props.app.tagMode}
-        selectedPaths={props.app.selection.selectedPaths}
-        tagSets={props.app.selectedTagSets()}
+        tagMode={tagsOnly() ? bulkMode : props.app.tagMode}
+        selectedPaths={selection()}
+        tagSets={tagSets()}
         formats={props.app.selectedFormats()}
         coverDragOver={props.app.drop.overCover}
         discogsCredential={props.app.discogsCredential}
-        savingBlocked={props.app.appBusy()}
+        savingBlocked={props.app.appBusy() || (tagsOnly() && !canStage())}
         readingTags={props.app.cache.indexing() && props.app.selection.selectedPaths.length > 1}
         limitedArtwork={
           props.app.cache.large() && props.app.selection.selectedPaths.length > MAX_SELECTED_ARTWORK
         }
         onClose={props.onClose}
         onSaved={props.app.cache.invalidate}
+        onStage={tagsOnly() ? props.app.tagTable.stageBatch : undefined}
         onToast={props.app.toastState.showToast}
       />
       <PanelResizeHandle

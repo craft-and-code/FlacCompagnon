@@ -1,15 +1,14 @@
-import { batch, createMemo, createSignal } from "solid-js";
+import { batch, createSignal } from "solid-js";
 // Manual display order drives exports and stays independent of path sorting.
-import { removeRowsKeepingAlbumEvidence, repointAlbumEvidencePaths } from "../albumEvidence";
 import * as api from "../api";
 import { useAnalysisChecks } from "../preferences/analysisChecks";
-import { baseName } from "../format";
-import type { FolderReport, Progress, ProgressTask, Relocation } from "../types";
-import { filesInDisplayOrder, mergeAnalysisReport } from "./analysisReport";
+import type { Progress, ProgressTask } from "../types";
+import { mergeAnalysisReport } from "./analysisReport";
 import { useAlbumMeasurement } from "./useAlbumMeasurement";
 import { useMd5Signing } from "./useMd5Signing";
 import { usePdfReport } from "./usePdfReport";
 import { useSpectrogramGeneration } from "./useSpectrogramGeneration";
+import { useFileListing } from "./useFileListing";
 import { useBatchCancellation } from "./useBatchCancellation";
 import { useAnalysisMonitor } from "./useAnalysisMonitor";
 import type { ScanOutcome } from "./dockStatus";
@@ -20,7 +19,7 @@ export interface UseAnalysisArgs {
   /// An analysis batch has ended.
   onScanFinished?: (outcome: ScanOutcome, imported: number) => void;
 }
-type Task = ProgressTask | "album" | "report" | "signature" | "signature-refresh";
+type Task = ProgressTask | "album" | "report" | "open" | "signature" | "signature-refresh";
 const progressVerbs = {
   analysis: "Analyzing",
   spectrogram: "Rendering",
@@ -31,13 +30,13 @@ const progressVerbs = {
 
 export function useAnalysis(props: UseAnalysisArgs) {
   const checks = useAnalysisChecks();
-  const [report, setReport] = createSignal<FolderReport | null>(null);
-  const [targets, setTargets] = createSignal<string[]>([]);
-  const [displayOrder, setDisplayOrder] = createSignal<string[]>([]);
+  const listing = useFileListing(props.onFilesChanged);
+  const { report, setReport, orderedFiles, targets, applyReport } = listing;
+  const [tagsOnly, setTagsOnly] = createSignal(false);
   const [task, setTask] = createSignal<Task | null>(null);
   const monitor = useAnalysisMonitor(() => task() === "analysis");
   const busy = () => task() != null;
-  const canCancel = () => busy() && task() !== "report";
+  const canCancel = () => busy() && task() !== "report" && task() !== "open";
   const { cancelling, cancel: cancelTask, settle } = useBatchCancellation(canCancel, (message) =>
     props.onToast(message, "error"),
   );
@@ -48,28 +47,10 @@ export function useAnalysis(props: UseAnalysisArgs) {
   const [importError, setImportError] = createSignal<string | null>(null);
   const showImportError = (error: unknown) =>
     setImportError(error instanceof Error ? error.message : String(error));
-  const orderedFiles = createMemo(() => filesInDisplayOrder(report(), displayOrder()));
-  const applyReport = (next: FolderReport, nextTargets: string[], explicitOrder?: string[]) =>
-    batch(() => {
-      const present = new Set(next.files.map((f) => f.path));
-      setReport(next);
-      setTargets(nextTargets);
-      setDisplayOrder((prev) => {
-        if (explicitOrder) return explicitOrder.filter((p) => present.has(p));
-        const kept = prev.filter((p) => present.has(p));
-        const known = new Set(kept);
-        const fresh = next.files
-          .map((f) => f.path)
-          .filter((p) => !known.has(p))
-          .sort((a, b) => a.localeCompare(b));
-        return [...kept, ...fresh];
-      });
-      props.onFilesChanged(present);
-    });
   const startTask = (kind: Task, label: string) =>
     batch(() => {
       setProgressLabel(label);
-      setProgressPercent(kind === "album" || kind === "report" ? null : 0);
+      setProgressPercent(kind === "album" || kind === "report" || kind === "open" ? null : 0);
       setTask(kind);
     });
   const finishTask = (completed?: () => void) =>
@@ -92,16 +73,14 @@ export function useAnalysis(props: UseAnalysisArgs) {
   };
   const reset = () =>
     batch(() => {
-      setReport(null);
-      setTargets([]);
-      setDisplayOrder([]);
+      listing.clear();
+      setTagsOnly(false);
       setReportPath(null);
       spectrograms.dismiss();
       setImportError(null);
-      props.onFilesChanged(new Set());
     });
   const analyze = async (paths: string[], kind: "analysis" | "signature-refresh" = "analysis") => {
-    if (busy() || paths.length === 0) return;
+    if (busy() || tagsOnly() || paths.length === 0) return;
     setImportError(null);
     startTask(kind, `${progressVerbs[kind]}…`);
     const previous = report();
@@ -141,6 +120,33 @@ export function useAnalysis(props: UseAnalysisArgs) {
       await finishTask(() => props.onScanFinished?.(outcome, imported));
     }
   };
+  const openFiles = async (paths: string[]) => {
+    if (busy() || paths.length === 0 || (orderedFiles().length && !tagsOnly())) return;
+    setImportError(null);
+    startTask("open", "Opening audio files…");
+    try {
+      const fresh = await api.openAudioPaths(paths);
+      const known = new Set(orderedFiles().map((file) => file.path));
+      const added = fresh.files.filter((file) => !known.has(file.path));
+      if (added.length) {
+        batch(() => {
+          setTagsOnly(true);
+          setReportPath(null);
+          applyReport(
+            { ...fresh, root: report()?.root ?? fresh.root, files: [...orderedFiles(), ...added] },
+            [...new Set([...targets(), ...paths])],
+          );
+        });
+      }
+      props.onToast(added.length
+        ? `Opened ${added.length} ${added.length === 1 ? "file" : "files"} without analysis.`
+        : "These files are already in the list.");
+    } catch (error) {
+      showImportError(error);
+    } finally {
+      await finishTask();
+    }
+  };
   const taskOptions = (kind: Task, label: string) => ({
     busy,
     report,
@@ -170,6 +176,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
       batch(() => {
         applyReport(loaded, order, order);
         setReportPath(path);
+        setTagsOnly(false);
         setReportLoadVersion((version) => version + 1);
       });
       props.onToast(
@@ -181,22 +188,6 @@ export function useAnalysis(props: UseAnalysisArgs) {
       await finishTask();
     }
   };
-  /// Relocated measurements are historical until the new files are analyzed.
-  const relocateFiles = (moves: Relocation[]) => {
-    const current = report();
-    if (!current || moves.length === 0) return;
-    const remap = new Map(moves.map(({ from, to }) => [from, to]));
-    const move = (path: string) => remap.get(path) ?? path;
-    const files = current.files.map((file) => {
-      const album_loudness = repointAlbumEvidencePaths(file.album_loudness, remap);
-      const path = move(file.path);
-      if (path !== file.path) {
-        return { ...file, path, file_name: baseName(path), album_loudness };
-      }
-      return album_loudness === file.album_loudness ? file : { ...file, album_loudness };
-    });
-    applyReport({ ...current, files }, [...new Set(targets().map(move))], displayOrder().map(move));
-  };
   const spectrograms = useSpectrogramGeneration({
     busy,
     paths: () => orderedFiles().map((file) => file.path),
@@ -204,37 +195,6 @@ export function useAnalysis(props: UseAnalysisArgs) {
     finish: finishTask,
     onToast: props.onToast,
   });
-  /// Remove rows in one update so display order and selection follow the same list.
-  const removeFiles = (paths: string[]) => {
-    const current = report();
-    if (!current || paths.length === 0) return;
-    const files = removeRowsKeepingAlbumEvidence(current.files, new Set(paths));
-    if (files.length === 0) {
-      reset();
-    } else {
-      applyReport({ ...current, files, has_flac: files.some((f) => f.flac_md5 != null) }, targets());
-    }
-  };
-  /// Keep the renamed row in place. Apply the report in one batch so the
-  /// selection can migrate to the new path without seeing a pruned row first.
-  const renameFile = (oldPath: string, newPath: string, newFileName: string) => {
-    const current = report();
-    if (!current) return;
-    const remap = new Map([[oldPath, newPath]]);
-    const files = current.files.map((file) => {
-      const album_loudness = repointAlbumEvidencePaths(file.album_loudness, remap);
-      if (file.path === oldPath) {
-        return { ...file, path: newPath, file_name: newFileName, album_loudness };
-      }
-      return album_loudness === file.album_loudness ? file : { ...file, album_loudness };
-    });
-    const repoint = (path: string) => remap.get(path) ?? path;
-    applyReport(
-      { ...current, files },
-      [...new Set(targets().map(repoint))],
-      displayOrder().map(repoint),
-    );
-  };
   return {
     checks,
     monitor,
@@ -257,13 +217,16 @@ export function useAnalysis(props: UseAnalysisArgs) {
       return cancelling();
     },
     get keepResultsWhileBusy() {
-      return task() === "album" || task() === "spectrogram" || task() === "pdf" || task() === "signature" || task() === "signature-refresh";
+      return task() === "open" || task() === "album" || task() === "spectrogram" || task() === "pdf" || task() === "signature" || task() === "signature-refresh";
     },
     get importError() {
       return importError();
     },
     get measuringAlbum() {
       return task() === "album";
+    },
+    get openingFiles() {
+      return task() === "open";
     },
     get progressLabel() {
       return cancelling() ? "Cancelling…" : progressLabel();
@@ -273,7 +236,9 @@ export function useAnalysis(props: UseAnalysisArgs) {
       if (!active) return progressPercent();
       return active.status.phase === "analyzing" ? active.estimate.percent : null;
     },
-    setDisplayOrder,
+    setDisplayOrder: listing.setDisplayOrder,
+    tagsOnly,
+    openFiles,
     updateProgress,
     analyze,
     measureAlbumLoudness,
@@ -286,15 +251,17 @@ export function useAnalysis(props: UseAnalysisArgs) {
     get reportPath() {
       return reportPath();
     },
-    relocateFiles,
+    relocateFiles: listing.relocateFiles,
     generateSpectrograms: spectrograms.generate,
     get spectrogramReport() {
       return spectrograms.report;
     },
     dismissSpectrogramReport: spectrograms.dismiss,
     cancelTask,
-    renameFile,
-    removeFiles,
+    renameFile: listing.renameFile,
+    removeFiles: (paths: string[]) => {
+      if (listing.removeFiles(paths)) reset();
+    },
     reset,
   };
 }

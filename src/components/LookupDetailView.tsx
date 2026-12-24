@@ -19,6 +19,7 @@ export interface LookupDetailViewProps {
   onSelectTrack: (index: number | null) => void;
   onBack: () => void;
   onApply: () => void;
+  applyLabel: string;
 }
 export function LookupDetailView(props: LookupDetailViewProps) {
   const singleFile = createMemo(() => props.selectionCount === 1);
@@ -86,7 +87,7 @@ export function LookupDetailView(props: LookupDetailViewProps) {
 
       <div class="lookup-detail-actions">
         <Button class="btn" type="button" onClick={props.onApply} tone="primary">
-          Apply to tag panel
+          {props.applyLabel}
         </Button>
       </div>
     </div>

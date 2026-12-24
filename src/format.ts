@@ -469,7 +469,7 @@ function md5SearchWords(m: FlacMd5Status | null): string {
 
 /// Keep tag values separate so a phrase cannot start in one tag and finish in
 /// another. The shared cache already reads them for the tag panel and columns.
-function tagSearchFields(tag: TagSet | null | undefined): string[] {
+export function tagSearchFields(tag: TagSet | null | undefined): string[] {
   if (!tag) return [];
   return [
     tag.title,

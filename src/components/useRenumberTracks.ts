@@ -9,11 +9,12 @@ import { createSignal } from "solid-js";
 // small round-trips isn't worth adding one for.
 import * as api from "../api";
 import type { FolderReport, TagEdits } from "../types";
-import { emptyTagEdits } from "./useTagEditor";
+import { emptyTagEdits } from "./tagWrites";
 export interface UseRenumberTracksArgs {
   report: FolderReport | null;
   visibleSelectedPaths: string[];
   blocked: boolean;
+  stage?: (paths: string[]) => void;
   /// Invalidates the caller's cached tags for these paths and re-reads them —
   /// the same callback the tag panel's Save passes as `onSaved`.
   onSaved: (paths: string[]) => void;
@@ -93,7 +94,8 @@ export function useRenumberTracks(props: UseRenumberTracksArgs) {
       );
       return;
     }
-    void renumber(target.paths);
+    if (props.stage) props.stage(target.paths);
+    else void renumber(target.paths);
   };
   return {
     open,

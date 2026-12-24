@@ -19,11 +19,13 @@ import {
   stereoLabel,
   trackLevel,
 } from "../format";
-import type { FileAnalysis } from "../types";
-export type SortColumn =
+import type { FileAnalysis, TagSet } from "../types";
+import { isTagSortColumn, tagTableValue, type TagSortColumn, type TagTableField } from "./tagTableColumns";
+type FileSortColumn =
   | "file"
   | "folder"
   | "path"
+  | "filePath"
   | "format"
   | "codec"
   | "badge"
@@ -58,6 +60,7 @@ export type SortColumn =
   | "shortTerm"
   | "lra"
   | "md5";
+export type SortColumn = FileSortColumn | TagSortColumn;
 export type SortDirection = "asc" | "desc";
 export interface SortState {
   column: SortColumn;
@@ -103,7 +106,7 @@ function md5Rank(m: FileAnalysis["flac_md5"]): number | null {
 /// unranked.
 function sortValue(
   f: FileAnalysis,
-  col: SortColumn,
+  col: FileSortColumn,
   albumLevels?: ReadonlyMap<string, AlbumLoudness>,
 ): string | number | null {
   switch (col) {
@@ -113,6 +116,8 @@ function sortValue(
       return folderName(f.path).toLowerCase();
     case "path":
       return parentDir(f.path).toLowerCase();
+    case "filePath":
+      return f.path;
     case "format":
       return f.format.toLowerCase();
     case "codec":
@@ -194,20 +199,18 @@ function sortValue(
       return md5Rank(f.flac_md5);
   }
 }
-function compare(
-  a: FileAnalysis,
-  b: FileAnalysis,
-  { column, direction }: SortState,
-  albumLevels?: ReadonlyMap<string, AlbumLoudness>,
+function compareValues(
+  va: string | number | null,
+  vb: string | number | null,
+  direction: SortDirection,
+  natural: boolean,
 ): number {
-  const va = sortValue(a, column, albumLevels);
-  const vb = sortValue(b, column, albumLevels);
   if (va == null && vb == null) return 0;
   if (va == null) return 1;
   if (vb == null) return -1;
   const cmp =
     typeof va === "string" && typeof vb === "string"
-      ? column === "file" ? naturalOrder.compare(va, vb) : va.localeCompare(vb)
+      ? natural ? naturalOrder.compare(va, vb) : va.localeCompare(vb)
       : (va as number) - (vb as number);
   return direction === "asc" ? cmp : -cmp;
 }
@@ -217,17 +220,30 @@ export function sortFiles(
   files: FileAnalysis[],
   sort: SortState,
   albumLevels?: ReadonlyMap<string, AlbumLoudness>,
+  tags?: Pick<ReadonlyMap<string, TagSet | null>, "get">,
 ): FileAnalysis[] {
-  if (sort.column === "file" && sort.byAlbum) {
+  const { column, direction } = sort;
+  // Read each tag once. Artwork loads separately from text and may publish
+  // new cache snapshots while the table is displaying this order.
+  if (isTagSortColumn(column)) {
+    const field = column.slice("tag:".length) as TagTableField;
+    return files.map((file) => ({ file, value: tagTableValue(tags?.get(file.path), field) }))
+      .sort((a, b) => compareValues(a.value, b.value, direction, true))
+      .map(({ file }) => file);
+  }
+  const compare = (a: FileAnalysis, b: FileAnalysis) =>
+    compareValues(sortValue(a, column, albumLevels), sortValue(b, column, albumLevels), direction,
+      column === "file" || column === "filePath");
+  if (column === "file" && sort.byAlbum) {
     return files
       .map((file) => ({ file, ...albumFolders(file) }))
       .sort((a, b) => naturalOrder.compare(a.album, b.album)
         || (a.album === b.album ? 0 : a.album < b.album ? -1 : 1)
         || a.disc - b.disc
-        || compare(a.file, b.file, sort, albumLevels))
+        || compare(a.file, b.file))
       .map(({ file }) => file);
   }
-  return [...files].sort((a, b) => compare(a, b, sort, albumLevels));
+  return [...files].sort(compare);
 }
 /// File cycles through filename ascending, filename descending and album order. Other headers cycle
 /// through ascending, descending and manual order.

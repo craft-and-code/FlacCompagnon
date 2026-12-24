@@ -23,6 +23,7 @@ import { useRenumberTracks } from "./useRenumberTracks";
 import { useSpectrogramSettings } from "./useSpectrogramSettings";
 import type { TableScrollHandle } from "./useTableWindow";
 import { useTagPanelMode } from "./useTagPanelMode";
+import { useTagTable } from "./useTagTable";
 import { useToast } from "./useToast";
 export function createAppState() {
   const toastState = useToast();
@@ -33,6 +34,7 @@ export function createAppState() {
     clearResultFilters,
     setSearchQuery,
     cache,
+    tagColumns,
     setRenderedPaths,
     analysis,
     orderedPaths,
@@ -109,6 +111,7 @@ export function createAppState() {
     get onRenamed() {
       return (oldPath: string, newPath: string, newFileName: string) =>
         batch(() => {
+          tagTable.moveDraft(oldPath, newPath);
           analysis.renameFile(oldPath, newPath, newFileName);
           selection.replacePath(oldPath, newPath);
           cache.invalidate([newPath]);
@@ -120,21 +123,37 @@ export function createAppState() {
     },
   });
   // An import captures source paths, so keep it out of an in-flight rename.
-  const listBusy = () => analysis.busy || renameFileState.busy;
+  const listedPaths = createMemo(() => new Set(orderedPaths()));
+  const tagTable = useTagTable({
+    enabled: analysis.tagsOnly,
+    blocked: () => appBusy() || editingPath() != null || renumberTracks.busy,
+    listed: listedPaths,
+    missing: () => presence.missing,
+    tags: cache.tags,
+    onSaved: cache.invalidate,
+    onToast: toastState.showToast,
+  });
+  const listBusy = () => analysis.busy || renameFileState.busy || tagTable.saving();
   const convert = createConversionSession(playback, toastState, listBusy);
   // Pointer overlays do not intercept native menu events or keyboard input.
   const appBusy = createMemo(() => listBusy() || convert.busy);
-  const { relocateMissing, loadReport, pickFolder, pickReport } = createReportActions({
-    analysis,
-    busy: appBusy,
-    presence,
-    cache,
-    selection,
-    toastState,
-    guardTagDraft,
-  });
+  const guardTagRows = (run: () => void, paths?: readonly string[]) => {
+    if (tagTable.dirty(paths)) setPendingAction(() => run);
+    else run();
+  };
+  const { relocateMissing, loadReport, pickFolder, pickReport, pickAudioTargets, pickAudioFolder } =
+    createReportActions({
+      analysis,
+      busy: appBusy,
+      presence,
+      cache,
+      selection,
+      toastState,
+      guardTagDraft,
+      guardTagRows,
+    });
   const canSelectResults = createMemo(
-    () => !convert.busy && (!analysis.busy || analysis.keepResultsWhileBusy),
+    () => !convert.busy && !tagTable.saving() && (!analysis.busy || analysis.keepResultsWhileBusy),
   );
   // What the footer's transport buttons show/trigger — see the hook's own
   // doc comment for why it reads `activeQueue` rather than recomputing.
@@ -199,10 +218,14 @@ export function createAppState() {
     get converting() {
       return convert.busy;
     },
+    get tagsOnly() {
+      return analysis.tagsOnly();
+    },
     tagPanelRef,
     get onAnalyze() {
       return analysis.analyze;
     },
+    onOpenFiles: (paths) => void analysis.openFiles(paths),
     onPreviewFile: (path) => void oneFile.show(path),
     onLoadReport: loadReport,
     get onImportForConvert() {
@@ -228,25 +251,33 @@ export function createAppState() {
     guardedSelectAll,
     guardedDeselectAll,
     guardTagDraft,
+    guardTagRows,
     resetSearch: () => setSearchQuery(""),
     notify: (message, kind) => toastState.showToast(message, kind),
   });
   const generatePdf = (paths: readonly string[]) => {
+    if (analysis.tagsOnly()) return;
     const selected = new Set(paths);
     void analysis.savePdfReport(filesInTableOrder().filter((file) => selected.has(file.path)));
   };
   const menuActions = createMemo(() => ({
-    exportM3u: () => void exports.exportPlaylist("Simple"),
-    exportM3uExtended: () => void exports.exportPlaylist("Extended"),
-    exportCsv: () => void exports.exportReport("csv"),
-    exportJson: () => void exports.exportReport("json"),
+    exportM3u: () => { if (!analysis.tagsOnly()) void exports.exportPlaylist("Simple"); },
+    exportM3uExtended: () => { if (!analysis.tagsOnly()) void exports.exportPlaylist("Extended"); },
+    exportCsv: () => { if (!analysis.tagsOnly()) void exports.exportReport("csv"); },
+    exportJson: () => { if (!analysis.tagsOnly()) void exports.exportReport("json"); },
     exportPdf: () => generatePdf(selection.selectedPaths),
     openReport: () => void pickReport(),
+    openAudioFolder: () => void pickAudioFolder(),
     openFileSpectrogram: () => void oneFile.pick(),
-    generateSpectrograms: () => void analysis.generateSpectrograms(spectrogram.size, spectrogram.color),
-    measureAlbumLoudness: () => void analysis.measureAlbumLoudness(selection.selectedPaths),
-    addMissingMd5: () => analysis.md5Signing.open(selection.selectedPaths),
+    generateSpectrograms: () => {
+      if (!analysis.tagsOnly()) void analysis.generateSpectrograms(spectrogram.size, spectrogram.color);
+    },
+    measureAlbumLoudness: () => {
+      if (!analysis.tagsOnly()) void analysis.measureAlbumLoudness(selection.selectedPaths);
+    },
+    addMissingMd5: () => { if (!analysis.tagsOnly()) analysis.md5Signing.open(selection.selectedPaths); },
     compareSelectedFiles: () => {
+      if (analysis.tagsOnly()) return;
       const paths = visibleSelectedPaths();
       setComparisonFiles(
         paths.length === 2 ? displayedFiles().filter((file) => paths.includes(file.path)) : [],
@@ -276,6 +307,18 @@ export function createAppState() {
     get blocked() {
       return appBusy();
     },
+    get stage() {
+      if (!analysis.tagsOnly()) return undefined;
+      return (paths: string[]) => {
+        if (!tagTable.canEdit(paths)) {
+          toastState.showToast("The selected tracks are not available for tag editing.", "error");
+          return;
+        }
+        batch(() => paths.forEach((path, index) => {
+          tagTable.stageLookup([path], { track: String(index + 1), track_total: String(paths.length) }, null);
+        }));
+      };
+    },
     get onSaved() {
       return cache.invalidate;
     },
@@ -304,6 +347,8 @@ export function createAppState() {
     guardTagDraft,
     renumberTracks,
     pickFolder,
+    pickAudioTargets,
+    tagTable,
     exports,
     setPlaylistModalOpen,
     spectrogram,
@@ -322,6 +367,7 @@ export function createAppState() {
     drop,
     discogsCredential,
     cache,
+    tagColumns,
     setRenderedPaths,
     toastState,
     visiblePaths,

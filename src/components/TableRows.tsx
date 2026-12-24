@@ -11,6 +11,8 @@ type Props = Pick<
   | "filterControls"
   | "covers"
   | "tags"
+  | "tagEditor"
+  | "tagColumns"
   | "nowPlaying"
   | "selectedPaths"
   | "editingPath"
@@ -87,7 +89,9 @@ export function TableRows(props: Props) {
               file={file()}
               rowIndex={props.pageOffset + index() + 2}
               cover={props.covers.get(path)}
-              tag={props.tags.get(path) ?? null}
+              tag={props.tags.get(path)}
+              tagEditor={props.tagEditor}
+              tagColumns={props.tagColumns}
               columns={props.columns}
               filterControls={props.filterControls}
               playing={props.nowPlaying?.path === path}
@@ -116,15 +120,22 @@ export function TableRows(props: Props) {
               onDelete={() => props.onDelete(path, selected().has(path))}
               onCancelRename={props.onCancelRename}
               onSubmitRename={(name) => props.onSubmitRename(path, name)}
-              onMouseDown={(event) => props.drag.onRowMouseDown(path, event)}
+              onMouseDown={(event) => {
+                if (!props.trackActionsDisabled) props.drag.onRowMouseDown(path, event);
+              }}
               onInspect={(finding) => {
                 lastRowClick = null;
-                if (!props.trackActionsDisabled && !props.editingPath) props.onInspect(path, finding);
+                if (!props.trackActionsDisabled && !props.editingPath) props.onInspect?.(path, finding);
               }}
               onContextMenu={(event) => props.onRowContextMenu(path, event)}
               onRowClick={(event) => {
                 if (props.drag.consumeClickSuppression()) return;
-                const clickedName = (event.target as HTMLElement).closest(".fname") != null;
+                const cell = (event.target as HTMLElement).closest("td");
+                const clickedName = cell?.classList.contains("fname");
+                const tag = props.tagEditor
+                  ? props.tagColumns?.find((column) => column.field === cell?.dataset.tagField)
+                  : undefined;
+                const field = clickedName ? "file" : tag?.field ?? null;
                 const plainClick =
                   event.detail < 2 &&
                   !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -134,8 +145,9 @@ export function TableRows(props: Props) {
                 lastRowClick = plainClick && !props.trackActionsDisabled
                   ? { path, time: event.timeStamp }
                   : null;
-                if (clickedName && plainClick && spaced && canRename()) {
-                  props.onStartRename(path);
+                if (field && plainClick && spaced && canRename()) {
+                  if (tag?.field) props.tagEditor?.start(path, tag.field);
+                  else props.onStartRename(path);
                 } else props.onSelectRow(path, event);
               }}
             />

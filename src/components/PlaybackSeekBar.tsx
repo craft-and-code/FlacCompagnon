@@ -24,6 +24,7 @@ export interface PlaybackSeekBarProps {
   nextWaveformPath?: string;
   position: number;
   duration: number | null;
+  readPlaybackDuration?: boolean;
   volume: number;
   muted: boolean;
   volumeDisabled?: boolean;
@@ -51,13 +52,13 @@ export function PlaybackSeekBar(props: PlaybackSeekBarProps) {
     }
   });
 
-  const duration = () => props.duration ?? 0;
   const requestId = () => props.track?.requestId ?? undefined;
-  const seekDisabled = () => requestId() == null || duration() <= 0;
   const [waveformVisible, setWaveformVisible] = createSignal(true);
   const [waveformOwner, setWaveformOwner] = createSignal<number>();
   createEffect(() => {
-    if (waveformVisible() && !seekDisabled()) setWaveformOwner(requestId());
+    if (props.readPlaybackDuration || (waveformVisible() && (props.duration ?? 0) > 0)) {
+      setWaveformOwner(requestId());
+    }
   });
   // Keep the result for this playback request when the user switches back to the rail.
   const [waveform] = createResource(
@@ -79,6 +80,10 @@ export function PlaybackSeekBar(props: PlaybackSeekBarProps) {
     const result = waveform.latest;
     return result?.owner === requestId() ? result : undefined;
   };
+  const duration = () => props.duration ?? (
+    props.readPlaybackDuration ? (currentWaveform()?.envelope?.duration_ms ?? 0) / 1000 : 0
+  );
+  const seekDisabled = () => requestId() == null || duration() <= 0;
   const visibleWaveform = () => (waveformVisible() ? currentWaveform()?.envelope : undefined);
   // Give the current track time to settle before starting one speculative read.
   createEffect(() => {
@@ -99,7 +104,12 @@ export function PlaybackSeekBar(props: PlaybackSeekBarProps) {
     scope: requestId,
     disabled: seekDisabled,
   });
-  const position = () => Math.max(0, Math.min(duration(), slider.position()));
+  const position = () => Math.max(
+    0,
+    props.readPlaybackDuration && duration() <= 0
+      ? slider.position()
+      : Math.min(duration(), slider.position()),
+  );
 
   return (
     <div class="playback-seekbar">

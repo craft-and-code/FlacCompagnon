@@ -1,14 +1,7 @@
 import { createComputed, createMemo, createSignal, on, onCleanup } from "solid-js";
 import type { MutableRef } from "../handles";
 import { bindHandle } from "../handles";
-// The tag panel: everything about the tags of the currently selected rows.
-//
-// It composes the pieces rather than implementing them — fields from
-// `TagFields`, artwork from `CoverArt`, the edit buffer from `useTagEditor`,
-// and the three pop-ins it can open. The imperative handle exists because the
-// OS file-drop arrives as a Tauri window event, outside Solid: the app-level
-// handler needs to ask "is the pointer over the cover box?" and, if an image
-// lands there, hand it in.
+// The imperative handle routes native cover drops into this panel’s edit buffer.
 import * as api from "../api";
 import { PICTURE_TYPE_LABELS, commonDir, pictureTypeLabel } from "../format";
 import type { CoverArt as CoverArtData, LookupRelease, TagSet } from "../types";
@@ -23,7 +16,7 @@ import { TagPanelActions } from "./TagPanelActions";
 import { TagPanelHead } from "./TagPanelHead";
 import { TagValues } from "./TagValues";
 import { TagPictureWarnings } from "./TagPictureWarnings";
-import type { TagTextField } from "./tagLayout";
+import { lookupTextPatch, type StageTagEdits } from "./tagWrites";
 import "./TagPanel.css";
 import { applyExtraEdits, commonReleaseId, distinctCovers, encoderValue, extendedRows } from "./tagSelection";
 import type { DiscogsCredential } from "./useDiscogsCredential";
@@ -66,6 +59,7 @@ export interface TagPanelProps {
   limitedArtwork?: boolean;
   onClose: () => void;
   onSaved: (paths: string[]) => void;
+  onStage?: StageTagEdits;
   onToast: (msg: string, kind?: "info" | "error") => void;
   handleRef?: MutableRef<TagPanelHandle | null>;
   tagMode: ReturnType<typeof useTagPanelMode>;
@@ -101,6 +95,9 @@ export function TagPanel(props: TagPanelProps) {
     },
     get tagSets() {
       return props.tagSets;
+    },
+    get onStage() {
+      return props.onStage;
     },
     get onSaved() {
       return props.onSaved;
@@ -175,23 +172,16 @@ export function TagPanel(props: TagPanelProps) {
     }
   };
   const applyLookup = (release: LookupRelease, trackIndex: number | null) => {
-    const patch: Partial<Record<TagTextField, string>> = {
-      album: release.title,
-      album_artist: release.artist,
-    };
-    if (release.year) patch.year = release.year;
-    const track = trackIndex == null ? undefined : release.tracks[trackIndex];
-    if (track) {
-      patch.title = track.title;
-      if (track.position.trim()) patch.track = track.position;
-    }
-    editor.setFields(patch);
+    editor.setFields(lookupTextPatch(release, trackIndex));
     if (release.cover) {
       cancelCoverImport();
       const role = release.cover.picture_type;
       editor.stageCover(release.cover, role);
       setPictureType(role);
     }
+    props.onToast(props.onStage
+      ? "Review the online result, then apply it to the selection."
+      : "Online result staged into the tag panel — review it, then Save.");
   };
   const taggable = createMemo(() => props.tagSets.length > 0);
   return (
@@ -256,6 +246,7 @@ export function TagPanel(props: TagPanelProps) {
         hidden={mode() === "view"}
         canReset={(editor.dirty || coverLoading()) && !editor.saving}
         canSave={canSave()}
+        saveLabel={props.onStage ? "Apply" : undefined}
         onReset={resetDraft}
         onSave={() => {
           if (canSave()) void editor.save();
@@ -265,7 +256,7 @@ export function TagPanel(props: TagPanelProps) {
       <ConfirmDialog
         open={deleteCoverOpen()}
         title={`Delete ${pictureTypeLabel(pictureType())}`}
-        message={`Remove ${pictureTypeLabel(pictureType()).toLowerCase()} images from ${props.selectedPaths.length === 1 ? "this track" : `these ${props.selectedPaths.length} tracks`}? This takes effect once you hit Save.`}
+        message={`Remove ${pictureTypeLabel(pictureType()).toLowerCase()} images from ${props.selectedPaths.length === 1 ? "this track" : `these ${props.selectedPaths.length} tracks`}? Confirming prepares the removal.`}
         confirmLabel="Delete"
         danger
         onConfirm={() => {

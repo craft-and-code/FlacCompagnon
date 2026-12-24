@@ -12,6 +12,9 @@
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--bg-elev);
 }
+.table-wrap-drop {
+  border-color: var(--accent);
+}
 table {
   border-collapse: collapse;
   width: 100%;

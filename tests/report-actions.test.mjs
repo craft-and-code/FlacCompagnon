@@ -60,6 +60,7 @@ function fixture(additionalPaths = [], guardTagDraft = (run) => run()) {
       selection: { clearSelection: () => calls.push(["clear"]) },
       toastState: { showToast: (...args) => calls.push(["toast", ...args]) },
       guardTagDraft,
+      guardTagRows: (run) => run(),
     });
   });
   return { actions, calls, replace, dispose, missing, startImport: () => (busy = true) };

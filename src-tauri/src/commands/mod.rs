@@ -32,6 +32,7 @@
 pub mod album_loudness;
 pub mod analysis;
 mod analysis_status;
+pub mod audio_picker;
 pub mod batch;
 pub mod compare;
 pub mod convert;

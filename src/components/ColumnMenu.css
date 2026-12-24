@@ -6,9 +6,14 @@
   inset: 0;
   z-index: 55;
 }
-.column-menu {
+.checkbox-popup.column-menu {
   position: absolute;
-  min-width: 190px;
+  --column-menu-width: min(17rem, 100vw);
+  inline-size: var(--column-menu-width);
+  left: min(var(--column-menu-x), calc(100vw - var(--column-menu-width)));
+  top: var(--column-menu-y);
+  max-block-size: min(70vh, calc(100vh - var(--column-menu-y)));
+  overflow-wrap: anywhere;
 }
 /* The menu is where people look for column settings, so it also says how
    reordering works, since that gesture lives on the header itself. */

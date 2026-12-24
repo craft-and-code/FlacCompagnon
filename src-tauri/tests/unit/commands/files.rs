@@ -95,3 +95,31 @@ fn revealing_only_missing_files_is_an_error() {
     let gone = dir.path().join("gone.flac").to_string_lossy().into_owned();
     assert_eq!(reveal_files(vec![gone]), Err("File not found.".to_string()));
 }
+
+#[test]
+fn opening_audio_expands_folders_without_decoding_or_duplicating_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let album = dir.path().join("Album");
+    std::fs::create_dir(&album).unwrap();
+    let track = album.join("track.flac");
+    // A recognized header with no frames would fail a FLAC decode.
+    std::fs::write(&track, b"fLaC").unwrap();
+    std::fs::write(album.join("notes.txt"), b"notes").unwrap();
+
+    let report = list_audio_paths(&[
+        dir.path().to_string_lossy().into(),
+        track.to_string_lossy().into(),
+    ])
+    .unwrap();
+    let [file] = report.files.as_slice() else {
+        panic!("expected one audio row");
+    };
+    assert_eq!(file.path, track.to_string_lossy());
+    assert_eq!(file.format, "FLAC");
+    assert_eq!(file.size_bytes, 4);
+    assert_eq!(file.analyses_run, Some(Vec::new()));
+    assert!(file.error.is_none());
+    assert!(file.flac_md5.is_none());
+    assert!(file.file_md5.is_none());
+    assert!(list_audio_paths(&[album.join("notes.txt").to_string_lossy().into()]).is_err());
+}

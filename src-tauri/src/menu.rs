@@ -31,6 +31,7 @@ const APP_ACTIONS: &[&str] = &[
     "export_json",
     "export_pdf",
     "open_report",
+    "open_audio_folder",
     "measure_album_loudness",
     "reset",
     "add_flac_md5",
@@ -82,9 +83,11 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
     // has to be for the app to be quittable from the menu bar at all. The
     // `mut` is only exercised on non-macOS targets — `allow` avoids a
     // platform-dependent "does not need to be mutable" warning on macOS.
+    let file_menu = SubmenuBuilder::new(handle, "File").text("open_report", "Open Report…");
+    #[cfg(not(target_os = "macos"))]
+    let file_menu = file_menu.text("open_audio_folder", "Open Folder Without Analysis…");
     #[allow(unused_mut)]
-    let mut file_menu = SubmenuBuilder::new(handle, "File")
-        .text("open_report", "Open Report…")
+    let mut file_menu = file_menu
         .separator()
         .item(&export_menu)
         .separator()

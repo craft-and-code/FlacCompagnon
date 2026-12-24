@@ -1,11 +1,10 @@
 import { ChevronDown, Layers } from "lucide-solid";
-import type { ColumnKey } from "./resultColumns";
 import type { SortColumn, SortState } from "./tableSort";
 import type { useColumnDrag } from "./useColumnDrag";
 
 export interface ColumnHeaderProps {
-  col: { key?: ColumnKey; label: string; sort?: SortColumn };
-  drag: ReturnType<typeof useColumnDrag>;
+  col: { key?: string; label: string; sort?: SortColumn };
+  drag?: ReturnType<typeof useColumnDrag>;
   sort: SortState | null;
   onSort: (col: SortColumn) => void;
 }
@@ -16,7 +15,8 @@ export function ColumnHeader(props: ColumnHeaderProps) {
   const className = () => {
     const key = props.col.key;
     if (!key) return;
-    const state = props.drag.dragState;
+    const state = props.drag?.dragState;
+    if (!state) return;
     if (state.key === key && state.dragging) return "col-dragging";
     if (state.dropTarget?.key === key) {
       return state.dropTarget.before ? "col-drop-before" : "col-drop-after";
@@ -36,9 +36,9 @@ export function ColumnHeader(props: ColumnHeaderProps) {
       aria-sort={sortOrder()}
       title={props.col.sort === "file"
         ? "Click to cycle: File A–Z, File Z–A, by album"
-        : props.col.key ? (props.col.sort ? `Click to sort · ${HINT}` : HINT) : undefined}
+        : props.col.key && props.drag ? (props.col.sort ? `Click to sort · ${HINT}` : HINT) : undefined}
       onMouseDown={(event) => {
-        if (props.col.key) props.drag.onColumnMouseDown(props.col.key, event);
+        if (props.col.key) props.drag?.onColumnMouseDown(props.col.key, event);
       }}
     >
       {props.col.sort ? (
@@ -48,7 +48,7 @@ export function ColumnHeader(props: ColumnHeaderProps) {
           aria-description={grouped() ? "Sorted by album, then file name" : "Sortable"}
           onClick={(event) => {
             const sort = props.col.sort;
-            if (!sort || (props.col.key && props.drag.consumeClickSuppression(event))) return;
+            if (!sort || (props.col.key && props.drag?.consumeClickSuppression(event))) return;
             props.onSort(sort);
           }}
         >

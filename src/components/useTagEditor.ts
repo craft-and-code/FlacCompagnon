@@ -8,51 +8,30 @@ import { createComputed, createMemo, createSignal, on } from "solid-js";
 // Clearing the buffer *is* the Reset button, and the same buffer is what an
 // applied online-lookup result writes into — so a staged lookup is discarded
 // by Reset exactly like a hand-typed edit.
-import * as api from "../api";
-import type { CoverArt, CoverEdit, FieldEdit, TagEdits, TagSet } from "../types";
+import {
+  saveTagEdits,
+  tagArtworkDraft,
+  tagEditsFromText,
+  type StageTagEdits,
+  type TagArtworkDraft,
+} from "./tagWrites";
+import type { CoverArt, FieldEdit, TagEdits, TagSet } from "../types";
 import { DraftRevision } from "./draftRevision";
 import type { TagFieldValue } from "./TagField";
 import { TAG_TEXT_FIELDS, type TagTextField } from "./tagLayout";
 import { compilationValue, fieldValues } from "./tagSelection";
-/// A `TagEdits` where every field is "Unset" (untouched) — the starting point
-/// for any write that only means to touch a couple of fields, rather than
-/// hand-repeating all twelve field names at each call site. Used by this
-/// hook's own `buildEdits` and by the renumber flow (`useRenumberTracks`),
-/// which only ever sets `track`/`track_total`.
-export function emptyTagEdits(): TagEdits {
-  return {
-    title: "Unset",
-    artist: "Unset",
-    album: "Unset",
-    album_artist: "Unset",
-    composer: "Unset",
-    year: "Unset",
-    track: "Unset",
-    track_total: "Unset",
-    disc: "Unset",
-    disc_total: "Unset",
-    genre: "Unset",
-    comment: "Unset",
-    compilation: null,
-    pictures: [],
-    extra: [],
-  };
-}
 export interface UseTagEditorArgs {
   paths: string[];
   tagSets: TagSet[];
   /// Invalidates the caller's cached tags for these paths and re-reads them.
   onSaved: (paths: string[]) => void;
+  onStage?: StageTagEdits;
   onToast: (msg: string, kind?: "info" | "error") => void;
-}
-interface PictureDraft {
-  edit: CoverEdit;
-  preview: CoverArt | null;
 }
 export function useTagEditor(props: UseTagEditorArgs) {
   const [edits, setEdits] = createSignal<Partial<Record<TagTextField, string>>>({});
   const [compilationEdit, setCompilationEdit] = createSignal<boolean | null>(null);
-  const [pictureEdits, setPictureEdits] = createSignal<Record<string, PictureDraft>>({});
+  const [pictureEdits, setPictureEdits] = createSignal<Record<string, TagArtworkDraft>>({});
   // Sparse, keyed by the same raw format-specific tag name `TagSet.extra`
   // pairs use — the extended-tags pop-in's own Save merges its local draft
   // in here rather than writing to disk itself (see ExtendedTagsModal's file
@@ -111,16 +90,7 @@ export function useTagEditor(props: UseTagEditorArgs) {
     revision.current.touch();
     setPictureEdits((prev) => ({
       ...prev,
-      [pictureType]: {
-        edit: {
-          Set: {
-            mime: cover.mime,
-            data_base64: cover.data_base64,
-            picture_type: pictureType,
-          },
-        },
-        preview: { ...cover, picture_type: pictureType },
-      },
+      [pictureType]: tagArtworkDraft(cover, pictureType),
     }));
   };
   /// Delete only the selected role, preserving the other embedded pictures.
@@ -153,39 +123,25 @@ export function useTagEditor(props: UseTagEditorArgs) {
     revision.current.touch();
     setCompilationEdit(value);
   };
-  const buildEdits = (): TagEdits => {
-    const out: TagEdits = {
-      ...emptyTagEdits(),
-      compilation: compilationEdit(),
-      pictures: Object.values(pictureEdits()).map((draft) => draft.edit),
-      extra: Object.entries(extraEdits()),
-    };
-    for (const field of TAG_TEXT_FIELDS) {
-      const edited = edits()[field];
-      if (edited === undefined) continue;
-      const trimmed = edited.trim();
-      out[field] = trimmed === "" ? "Clear" : { Set: trimmed };
-    }
-    return out;
-  };
+  const buildEdits = (): TagEdits => ({
+    ...tagEditsFromText(edits()),
+    compilation: compilationEdit(),
+    pictures: Object.values(pictureEdits()).map((draft) => draft.edit),
+    extra: Object.entries(extraEdits()),
+  });
   const save = async () => {
     if (props.paths.length === 0 || !dirty() || savingRef.current) return;
+    const target = props.paths;
+    const patch = buildEdits();
+    if (props.onStage) {
+      if (props.onStage(target, patch, Object.values(pictureEdits()))) reset();
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
-    const target = props.paths;
     const savedRevision = revision.current.capture();
     try {
-      const summary = await api.writeTagsBatch(target, buildEdits());
-      if (summary.failed > 0) {
-        const firstError = summary.errors[0];
-        props.onToast(
-          `${summary.written}/${summary.total} tracks updated — ${summary.failed} failed` +
-            (firstError ? `. ${firstError}` : ""),
-          "error",
-        );
-      } else {
-        props.onToast(`${summary.written} track${summary.written === 1 ? "" : "s"} updated`);
-      }
+      const summary = await saveTagEdits(target, patch, props.onToast);
       // Preserve a newer draft, including one for a different selection.
       // Partial failures also keep the edits available for a deliberate retry.
       if (summary.failed === 0 && revision.current.isCurrent(savedRevision)) reset();

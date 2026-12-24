@@ -24,6 +24,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Drop a folder or audio files on the window, or click the empty area to pick a folder. The analysis screen shows progress, stages and findings as files finish; the table replaces it at the end. Drop an audio file on Preview one file or click the block to choose it. Spectrograms → Open File Spectrogram… also works from the results table. The viewer shows one file’s Fast spectrogram without analyzing it or adding it to the list, with a kHz scale and optional guides at 16, 20 and 22 kHz.",
       },
       {
+        term: "Open without analysis",
+        text: "On the start screen, drop files or folders on Open without analysis, or click it to open the native picker. On Windows and Linux, File → Open Folder Without Analysis… opens the folder picker. Click a tag cell again after selecting its track to edit it. Enter or leaving the cell prepares a change and Escape cancels the current edit. Select one or more tracks and choose Edit selected tags… to open the left panel. Apply prepares only fields you edited. Use a changed cell’s undo button to restore its original value, or Save tags to write all pending changes. Search online… stages tags from MusicBrainz or Discogs. Select one track and choose Spectrogram… to see it in the same viewer as Preview one file.",
+      },
+      {
         term: "Read the results",
         text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. Right-click the header to show or hide columns. Hold a header and drag it to move it. New lists start grouped by album folder. Click File to cycle through filenames A–Z, filenames Z–A and album order. Use Manual order in the header context menu to restore the manual list. Drag past the window’s edge to copy the files to Finder or another app, even with a column sort active.",
       },
@@ -41,7 +45,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Tags",
-        text: "Selecting rows opens the tag panel. Each session starts in View. Switch to Edit in the panel and select Save to write your changes. Drag the panel’s right edge to resize it.",
+        text: "Selecting rows in the analysis results opens the tag panel. Each session starts in View. Switch to Edit in the panel and select Save to write your changes. Drag the panel’s right edge to resize it.",
       },
       {
         term: "Save and export",

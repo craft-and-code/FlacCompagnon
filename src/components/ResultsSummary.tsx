@@ -13,6 +13,7 @@ import { IconButton } from "./IconButton";
 import "./ResultsSummary.css";
 export interface ResultsSummaryProps {
   report: FolderReport;
+  tagsOnly?: boolean;
   /// Deepest folder containing every listed file.
   rootPath: string;
   /// How many rows are currently selected; only shown once there's a
@@ -59,15 +60,16 @@ export function ResultsSummary(props: ResultsSummaryProps) {
             <button
               type="button"
               class="results-tags-btn"
-              title="Show the tag panel"
+              title={props.tagsOnly ? "Edit tags for the selected tracks" : "Show the tag panel"}
               onClick={() => open()()}
             >
               <PanelLeftOpen size={14} strokeWidth={1.6} aria-hidden="true" />
-              Tags
+              {props.tagsOnly ? "Edit selected tags…" : "Tags"}
             </button>
           )}
         </Show>
         <span class="count">
+          {props.tagsOnly && "Tags · "}
           {props.report.files.length} files
           {props.selectedCount > 0 && (
             <span class="count-filtered"> · {props.selectedCount} selected</span>

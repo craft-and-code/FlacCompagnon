@@ -1,17 +1,21 @@
-import { For, createMemo } from "solid-js";
+import { For, Show, createMemo } from "solid-js";
 import { FilenameCell } from "./FilenameCell";
 // One row of the results table.
 //
 // The thumbnail is `undefined` until its tags load in the background, which
 // renders the same placeholder as "no cover at all" — so the row appears
 // immediately and fills in later without needing a distinct loading state.
-import { GripVertical, Music, Play, Search, Square, Trash2 } from "lucide-solid";
+import { GripVertical, Music, Play, Search, Square, Trash2, Undo2 } from "lucide-solid";
 import { coverDataUrl, playbackActionLabel } from "../format";
 import type { Finding } from "../inspection/evidence";
 import type { CoverArt, FileAnalysis, TagSet } from "../types";
 import { IconButton } from "./IconButton";
 import { LiveEqualizerBars } from "./LiveEqualizerBars";
 import type { ColumnDef } from "./resultColumns";
+import { TagTableCell } from "./TagTableCell";
+import { tagDraftPictures } from "./tagTableDraft";
+import type { TagTableColumn } from "./tagTableColumns";
+import type { useTagTable } from "./useTagTable";
 import { ResultFilterBadge } from "./ResultFilterBadge";
 import type { ResultFilterControls } from "./resultFilters";
 import "./ResultRow.css";
@@ -21,13 +25,15 @@ export interface ResultRowProps {
   cover: CoverArt | null | undefined;
   /// This file's tags, for the optional tag-derived columns — `null` until
   /// loaded (or if it has none/failed to read), same contract as `cover`.
-  tag: TagSet | null;
+  tag: TagSet | null | undefined;
   /// Everything between the fixed filename cell and the fixed delete button,
   /// shown/hidden/ordered from the header's right-click menu — see
   /// resultColumns.tsx. Drives both the cell count (this row's `colSpan` on
   /// an error, and the header's own column count in ResultsTable) and what
   /// actually renders here.
   columns: ColumnDef[];
+  tagEditor?: ReturnType<typeof useTagTable>;
+  tagColumns?: readonly TagTableColumn[];
   filterControls?: ResultFilterControls;
   playing: boolean;
   dop?: boolean;
@@ -86,7 +92,15 @@ function rowClass(selected: boolean, dragging: boolean, dropEdge: "before" | "af
   return parts.join(" ");
 }
 export function ResultRow(props: ResultRowProps) {
-  const url = createMemo(() => (props.cover ? coverDataUrl(props.cover) : null));
+  const artworkDraft = () => props.tagEditor?.draft(props.file.path);
+  const pendingCover = () => !!artworkDraft()?.artwork.size;
+  const url = createMemo(() => {
+    const draft = artworkDraft();
+    if (!draft?.artwork.size) return props.cover ? coverDataUrl(props.cover) : null;
+    const pictures = tagDraftPictures(props.tag?.pictures ?? [], draft);
+    const cover = pictures.find((picture) => picture.picture_type === "CoverFront") ?? pictures[0];
+    return cover ? coverDataUrl(cover) : null;
+  });
   // The only place the row can be picked up — see `onMouseDown`'s doc
   // comment above for why this replaced a whole-row grab cursor. Not an
   // `IconButton`: it has no click of its own (only a drag), so it skips that
@@ -121,7 +135,7 @@ export function ResultRow(props: ResultRowProps) {
     </td>
   );
   const thumbCell = () => (
-    <td class="thumb">
+    <td class="thumb" classList={{ "thumb-pending": pendingCover() }}>
       <button
         class={props.playing ? "play-btn playing" : "play-btn"}
         disabled={props.trackActionsDisabled}
@@ -165,6 +179,19 @@ export function ResultRow(props: ResultRowProps) {
           )}
         </span>
       </button>
+      <Show when={pendingCover()}>
+        <IconButton
+          class="thumb-restore"
+          icon={<Undo2 size={12} aria-hidden="true" />}
+          title="Restore original artwork"
+          disabled={props.trackActionsDisabled}
+          onMouseDown={stop}
+          onClick={(event) => {
+            stop(event);
+            props.tagEditor?.restoreArtwork(props.file.path);
+          }}
+        />
+      </Show>
     </td>
   );
   const deleteCell = () => (
@@ -210,7 +237,7 @@ export function ResultRow(props: ResultRowProps) {
         onCancel={props.onCancelRename}
         onSubmit={props.onSubmitRename}
       />
-      {props.file.error ? (
+      <Show when={props.tagEditor} fallback={props.file.error ? (
         props.columns.length > 0 && (
           <td colSpan={props.columns.length} class="c-bad">
             <ResultFilterBadge filter="Error" controls={props.filterControls}>Error</ResultFilterBadge>
@@ -221,13 +248,33 @@ export function ResultRow(props: ResultRowProps) {
         <For each={props.columns}>
           {(col) => <>{col.render(
             props.file,
-            props.tag,
+            props.tag ?? null,
             undefined,
             props.trackActionsDisabled || props.missing ? undefined : props.onInspect,
             props.filterControls,
           )}</>}
         </For>
-      )}
+      )}>
+        {(editor) => (
+          <For each={props.tagColumns}>
+            {(column) => {
+              const field = column.field;
+              return field ? (
+                <TagTableCell
+                  column={column}
+                  field={field}
+                  path={props.file.path}
+                  tags={props.tag}
+                  available={props.tag != null && !props.trackActionsDisabled && !props.missing}
+                  editor={editor()}
+                />
+              ) : (
+                <td class="c-path c-path-full" title={props.file.path}>{props.file.path}</td>
+              );
+            }}
+          </For>
+        )}
+      </Show>
       {deleteCell()}
     </tr>
   );

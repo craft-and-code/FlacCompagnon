@@ -15,13 +15,8 @@ import type { AlbumLoudness } from "../albumEvidence";
 // two outside the reorderable system entirely, which is exactly the "can't
 // move Quality/MD5" complaint this shape fixes.
 //
-// Tag-derived columns (Artist, Album, Title, Track, Year, Genre, Encoder)
-// read from the same tags cache the thumbnail column and tag panel already
-// share (`useTagCache`) — no extra fetch, since every visible file's tags
-// are prefetched already (see `useTagPrefetch` in App.tsx). They're also not
-// sortable yet: `tableSort.ts` only ever compares `FileAnalysis` values, and
-// wiring the tags map through the sort path is a bigger change than adding a
-// column — left for later if it turns out to matter in practice.
+// These optional columns show tags from the shared cache. The separate
+// tag-editing table defines its own editable and sortable columns.
 import {
   analysisWasRun,
   fmtBitrate,

@@ -92,6 +92,8 @@ pub fn run() {
             commands::report::save_playlist,
             commands::report::load_report,
             commands::files::missing_paths,
+            commands::files::open_audio_paths,
+            commands::audio_picker::pick_audio_targets,
             commands::files::relocate_paths,
             commands::files::reveal_in_folder,
             commands::files::reveal_files,

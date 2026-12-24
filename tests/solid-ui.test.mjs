@@ -56,10 +56,12 @@ dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
     height: zone ? 100 : 36,
   };
 };
-document.elementFromPoint = (x) =>
-  document.querySelector(
-    `[data-drop-zone="${x >= 220 ? "convert" : x >= 110 ? "cover" : "list"}"]`,
-  );
+document.elementFromPoint = (x) => {
+  if (x >= 330) return document.querySelector('[data-drop-zone="tags"]');
+  const zone = x >= 220 ? "convert" : x >= 110 ? "cover" : "list";
+  return document.querySelector(`[data-drop-zone="${zone}"]`) ??
+    (zone === "list" ? document.querySelector('.table-wrap[data-drop-zone="tags"]') : null);
+};
 const calls = [],
   listeners = new Map();
 let conversionResult, jsonExportError, jsonExportGate, convertImportGates;
@@ -96,6 +98,14 @@ const native = {
       case "plugin:notification|notify":
         if (notificationError) throw notificationError;
         return;
+      case "pick_audio_targets":
+        return Array.isArray(openResult) ? openResult : openResult ? [openResult] : [];
+      case "open_audio_paths":
+        return {
+          root: "/fixture",
+          files: files.map((file) => ({ ...file, analyses_run: [], flac_md5: null, duration_secs: 0 })),
+          has_flac: false,
+        };
       case "analyze_paths": {
         await analysisGate;
         if (analysisResult instanceof Error) throw analysisResult;
@@ -292,7 +302,7 @@ const actual = await loadSolid(
                     ? "export const getCurrentWindow = () => ({show: async () => {}, setFocus: async () => {}, requestUserAttention: async () => {}}); export const UserAttentionType = {Critical: 1, Informational: 2};"
                     : path.endsWith("/plugin-notification")
                       ? "export const isPermissionGranted = async () => false; export const requestPermission = () => globalThis.__flacNotificationPermission();"
-                      : "export const open = () => globalThis.__flacSolidNative.open(); export const save = (...args) => globalThis.__flacSolidNative.save(...args);",
+                      : "export const open = (...args) => globalThis.__flacSolidNative.open(...args); export const save = (...args) => globalThis.__flacSolidNative.save(...args);",
           }));
         },
       },
@@ -1601,7 +1611,7 @@ test("the launch drop zones fit complete dash and gap pairs as they resize", asy
   });
   const dispose = await appFixture();
   try {
-    assert.equal(outlines.length, 2);
+    assert.equal(outlines.length, 3);
     for (const outline of outlines) {
       for (const perimeter of [outline.perimeter, outline.perimeter - 437]) {
         outline.perimeter = perimeter;
@@ -3893,6 +3903,366 @@ const onlineAlbum = {
   track_count: 2,
   year: "2001",
 };
+
+test("the tags list opens files without analysis and adds its selection to conversion", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  try {
+    assert.equal(root.querySelectorAll(".start-dropzones button").length, 3);
+    const preview = button("Preview one file");
+    assert.equal(preview.parentElement, button("Open without analysis").parentElement);
+    assert.equal(preview.parentElement.className, "start-dropzones-side");
+    assert.doesNotMatch(button("Open without analysis").textContent, /spectrogram/);
+    openResult = "/fixture";
+    click(button("Open without analysis"));
+    await tick();
+    assert.ok(calls.some(([command]) => command === "pick_audio_targets"));
+    assert.equal(folderDialogs, 0, "the start card invokes the native mixed picker directly");
+    assert.deepEqual(calls.find(([command]) => command === "open_audio_paths")[1].targets, ["/fixture"]);
+    assert.equal(root.querySelector("#tag-sidebar"), null);
+    assert.equal(root.querySelector(".track-preview"), null);
+    assert.deepEqual(
+      [...root.querySelectorAll(".table-wrap th")].map((header) => header.textContent.trim()).filter(Boolean),
+      ["File", "Title", "Artist", "Album", "Album Artist", "Composer", "Year", "Genre",
+        "Track", "Track Total", "Disc", "Disc Total", "Comment", "Compilation", "Path"],
+    );
+    assert.equal(button("Search online…").disabled, true);
+    assert.equal(button("Save…"), undefined);
+    click(button("Select all tracks"));
+    assert.equal(button("Search online…").disabled, false);
+    click(button("Convert files…"));
+    await tick();
+    click(button("Add 2 selected"));
+    await tick();
+    assert.deepEqual(calls.find(([command]) => command === "list_convert_sources")[1].targets,
+      files.map((file) => file.path));
+    menu("export_pdf");
+    menu("generate_spectrograms");
+    await drop(["/fixture"]);
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 2, "repeat imports keep one row per path");
+    assert.equal(root.querySelector("#tag-sidebar"), null);
+    assert.ok(!calls.some(([command]) =>
+      /^(analyze_paths|open_inspection|generate_spectrograms|save_report_pdf)$/.test(command)));
+    menu("reset");
+    await tick();
+    assert.ok(button("Open without analysis"));
+    await drop(["/fixture"]);
+    assert.ok(calls.some(([command]) => command === "analyze_paths"));
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("tag cell blur stages changes, Escape cancels and Save writes only pending fields", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  const writes = () => calls.filter(([command]) => command === "write_tags_batch");
+  const originalTitle = "Original title ";
+  try {
+    trackTags.set(files[0].path, { title: originalTitle });
+    openResult = files.map((file) => file.path);
+    click(button("Open without analysis"));
+    await tick();
+    assert.ok(calls.some(([command]) => command === "pick_audio_targets"));
+    assert.deepEqual(calls.find(([command]) => command === "open_audio_paths")[1].targets, openResult);
+    const row = root.querySelector("tr[data-path]");
+    const cell = row.querySelector('[data-tag-field="title"]');
+    for (const time of [1000, 2000]) {
+      const event = new MouseEvent("click", { bubbles: true, detail: 1 });
+      Object.defineProperty(event, "timeStamp", { value: time });
+      cell.dispatchEvent(event);
+    }
+    await tick();
+    const editor = cell.querySelector("input");
+    assert.equal(document.activeElement, editor);
+    assert.equal(cell.querySelector(".inline-cell-label").textContent, originalTitle);
+    input(editor, "Changed title");
+    editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    assert.equal(cell.querySelector("input"), null);
+    assert.equal(writes().length, 0);
+
+    const edit = async () => {
+      click(cell.querySelector(".tag-table-value"));
+      await tick();
+      return cell.querySelector("input");
+    };
+    const untouched = await edit();
+    untouched.blur();
+    assert.equal(button("Save tags").disabled, true, "blur alone must not trim a stored tag");
+
+    const firstDraft = await edit();
+    input(firstDraft, "Prepared title");
+    firstDraft.blur();
+    await tick();
+    assert.equal(cell.querySelector(".tag-table-value").textContent, "Prepared title");
+    assert.ok(cell.classList.contains("tag-table-cell-changed"));
+    assert.equal(cell.title, `Original: ${originalTitle}`);
+    assert.equal(writes().length, 0);
+
+    const nextDraft = await edit();
+    input(nextDraft, "Discard this revision");
+    nextDraft.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    assert.equal(cell.querySelector(".tag-table-value").textContent, "Prepared title");
+    click(button("Restore Title"));
+    assert.equal(cell.querySelector(".tag-table-value").textContent, originalTitle);
+    assert.equal(button("Save tags").disabled, true);
+
+    const clearDraft = await edit();
+    input(clearDraft, "");
+    clearDraft.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    assert.equal(writes().length, 0);
+
+    const compilation = row.querySelector('[data-tag-field="compilation"]');
+    click(compilation.querySelector(".tag-table-value"));
+    await tick();
+    const select = compilation.querySelector("select");
+    const nextCompilation = select.value !== "Yes";
+    select.value = nextCompilation ? "Yes" : "No";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    assert.equal(writes().length, 0);
+    select.blur();
+
+    tagWriteResult = { total: 1, written: 0, failed: 1, errors: ["Read-only file"] };
+    click(button("Save tags (1)"));
+    await tick();
+    assert.ok(cell.classList.contains("tag-table-cell-changed"), "failed writes keep their drafts");
+    assert.match(root.querySelector(".toast.error").textContent, /Read-only file/);
+    tagWriteResult = undefined;
+    trackTags.set(files[0].path, { title: null, compilation: nextCompilation });
+    click(button("Save tags (1)"));
+    await tick();
+    assert.equal(root.querySelector("tr[data-path]"), row);
+    assert.equal(row.querySelector('[data-tag-field="title"]'), cell);
+    assert.ok(!cell.classList.contains("tag-table-cell-changed"));
+    const [, { paths, edits }] = writes().at(-1);
+    assert.deepEqual(paths, [files[0].path]);
+    assert.deepEqual(Object.entries(edits).filter(([, value]) => value === "Clear"), [["title", "Clear"]]);
+    assert.equal(edits.artist, "Unset");
+    assert.equal(edits.compilation, nextCompilation);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("tag columns sort by their values, expose full paths and edit extended tags in place", async () => {
+  const dispose = await appFixture({ fileCount: 3 });
+  try {
+    files[0].path = "/z/track-0.flac";
+    files[1].path = "/a/track-1.flac";
+    files[2].path = "/m/track-2.flac";
+    trackTags.set(files[0].path, { track: "10", extra: [["ISRC", "FR42"]] });
+    trackTags.set(files[1].path, { track: "2", extra: [["ISRC", "CA01"]] });
+    await drop(["/fixture"], 330);
+    const [z, a, m] = files.map((file) => file.path);
+    const paths = () => [...root.querySelectorAll("tr[data-path]")].map((row) => row.dataset.path);
+    const heading = (key) => root.querySelector(`th[data-col-key="${key}"]`);
+    const sort = (key) => click(heading(key).querySelector("button"));
+    const row = () => root.querySelector(`tr[data-path="${z}"]`);
+
+    assert.equal(row().querySelector(".c-path-full").textContent, z);
+    sort("filePath");
+    assert.deepEqual(paths(), [a, m, z]);
+    sort("filePath");
+    assert.deepEqual(paths(), [z, m, a]);
+    sort("tag:track");
+    assert.equal(heading("tag:track").getAttribute("aria-sort"), "ascending");
+    assert.deepEqual(paths(), [a, z, m]);
+    sort("tag:track");
+    assert.deepEqual(paths(), [z, a, m], "empty fields stay last even in descending order");
+    sort("tag:track");
+    assert.equal(heading("tag:track").getAttribute("aria-sort"), null);
+    sort("tag:extra:ISRC");
+    assert.deepEqual(paths(), [a, z, m]);
+
+    heading("tag:extra:ISRC").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+    const option = [...root.querySelectorAll(".column-menu label")]
+      .find((label) => label.textContent.trim() === "ISRC").querySelector("input");
+    input(option, option.value);
+    assert.equal(heading("tag:extra:ISRC"), null);
+    input(option, option.value);
+    click(root.querySelector(".column-menu-backdrop"));
+
+    const cell = row().querySelector('[data-tag-field="extra:ISRC"]');
+    click(cell.querySelector("button"));
+    await tick();
+    const editor = cell.querySelector("textarea");
+    input(editor, "FR43");
+    editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    assert.equal(calls.some(([command]) => command === "write_tags_batch"), false);
+    trackTags.set(z, { track: "10", extra: [["ISRC", "FR43"]] });
+    click(button("Save tags (1)"));
+    await tick();
+    const [, { paths: edited, edits }] = calls.find(([command]) => command === "write_tags_batch");
+    assert.deepEqual(edited, [z]);
+    assert.deepEqual(edits.extra, [["ISRC", { Set: "FR43" }]]);
+    assert.equal(edits.track, "Unset");
+    assert.equal(row().querySelector('[data-tag-field="extra:ISRC"]').textContent, "FR43");
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("MusicBrainz from the tags list waits for explicit confirmation before writing", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  try {
+    lookupCandidates = [onlineAlbum];
+    lookupRelease = { ...onlineAlbum, tracks: [], cover: null };
+    await drop(["/fixture"], 330);
+    click(button("Select all tracks"));
+    click(button("Search online…"));
+    await tick();
+    const search = calls.find(([command]) => command === "lookup_musicbrainz");
+    assert.match(search[1].query, /Example Artist Example Album/);
+    click(root.querySelector(".lookup-candidate"));
+    await tick();
+    click(button("Apply to table"));
+    assert.ok(!calls.some(([command]) => command === "write_tags_batch"));
+    assert.equal(root.querySelectorAll('[data-tag-field="album"].tag-table-cell-changed').length, 2);
+    const [first, second] = files.map((file) => file.path);
+    tagWriteResult = ([path]) => path === first
+      ? { total: 1, written: 1, failed: 0, errors: [] }
+      : { total: 1, written: 0, failed: 1, errors: ["Read-only file"] };
+    click(button("Save tags (2)"));
+    await tick();
+    const writes = () => calls.filter(([command]) => command === "write_tags_batch").map(([, args]) => args);
+    assert.deepEqual(writes().map(({paths}) => paths), [[first], [second]]);
+    assert.deepEqual(writes()[0].edits.album, { Set: onlineAlbum.title });
+    assert.equal(writes()[0].edits.title, "Unset");
+    tagWriteResult = undefined;
+    click(button("Save tags (1)"));
+    await tick();
+    assert.deepEqual(writes().map(({paths}) => paths), [[first], [second], [second]]);
+
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the left panel applies only edited tags to the selected tracks before the table saves", async () => {
+  const dispose = await appFixture({ fileCount: 3 });
+  const writes = () => calls.filter(([command]) => command === "write_tags_batch");
+  try {
+    const [first, second, other] = files.map((file) => file.path);
+    trackTags.set(first, { title: "First title", album: "First album" });
+    trackTags.set(second, { title: "Second title", album: "Second album" });
+    await drop(["/fixture"], 330);
+    const row = (path) => root.querySelector(`tr[data-path="${path}"]`);
+    const value = (path, field) => row(path).querySelector(`[data-tag-field="${field}"] .tag-table-value`).textContent;
+    click(row(first).querySelector(".fname"));
+    click(button("Edit selected tags…"));
+    await tick();
+    assert.ok(root.querySelector("#tag-sidebar"));
+    assert.ok(button("Apply").disabled);
+    click(button("Hide the tag panel"));
+    await tick();
+    click(row(second).querySelector(".fname"), { ctrlKey: true });
+    assert.equal(root.querySelector("#tag-sidebar"), null);
+    click(button("Edit selected tags…"));
+    await tick();
+
+    const sidebar = root.querySelector("#tag-sidebar");
+    const album = [...sidebar.querySelectorAll(".tag-field")]
+      .find((field) => field.querySelector(".tag-field-head span").textContent === "Album");
+    const field = album.querySelector("input");
+    assert.match(album.textContent, /multiple values/);
+    assert.equal(field.value, "");
+    input(field, "Shared album");
+    assert.equal(writes().length, 0);
+    assert.equal(value(first, "album"), "First album");
+    click(button("Apply"));
+    assert.equal(writes().length, 0);
+    assert.equal(field.value, "Shared album");
+    assert.equal(value(first, "album"), "Shared album");
+    assert.equal(value(second, "album"), "Shared album");
+    assert.equal(value(other, "album"), "Example Album");
+    assert.equal(value(first, "title"), "First title");
+    assert.equal(value(second, "title"), "Second title");
+
+    click(button("Hide the tag panel"));
+    await tick();
+    assert.equal(root.querySelector("#tag-sidebar"), null);
+    click(row(first).querySelector('[title="Restore Album"]'));
+    assert.equal(value(first, "album"), "First album");
+    assert.equal(value(second, "album"), "Shared album");
+    click(button("Save tags (1)"));
+    await tick();
+    assert.equal(writes().length, 1);
+    const [, { paths, edits }] = writes()[0];
+    assert.deepEqual(paths, [second]);
+    assert.deepEqual(edits.album, { Set: "Shared album" });
+    assert.equal(edits.title, "Unset");
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the tag workspace previews one selected file and protects pending fields when removing rows", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  try {
+    await drop(["/fixture"], 330);
+    assert.equal(button("Spectrogram…").disabled, true);
+    const row = root.querySelector("tr[data-path]");
+    const cell = row.querySelector('[data-tag-field="title"]');
+    click(row.querySelector(".fname"));
+    click(cell.querySelector(".tag-table-value"));
+    await tick();
+    const editor = cell.querySelector("input");
+    input(editor, "Staged");
+    editor.blur();
+    assert.ok(cell.classList.contains("tag-table-cell-changed"));
+    click(button("Spectrogram…"));
+    await tick();
+    assert.equal(calls.find(([command]) => command === "open_inspection")[1].path, files[0].path);
+    assert.ok(button("Open another file…"));
+    click(root.querySelector(".one-file .cover-modal-close"));
+    menu("reset");
+    assert.ok(root.querySelector(".confirm-dialog-inner"));
+    click(button("Cancel"));
+    assert.ok(cell.classList.contains("tag-table-cell-changed"));
+    menu("reset");
+    click(button("Discard"));
+    await tick();
+    assert.equal(root.querySelectorAll("tr[data-path]").length, 1);
+    assert.equal(button("Save tags").disabled, true);
+    assert.ok(!calls.some(([command]) => command === "write_tags_batch"));
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("dropping a saved report on the tag table protects pending tags before replacing the list", async () => {
+  const dispose = await appFixture({ fileCount: 1 });
+  try {
+    await drop(["/fixture"], 330);
+    const cell = root.querySelector('[data-tag-field="title"]');
+    click(cell.querySelector(".tag-table-value"));
+    await tick();
+    const editor = cell.querySelector("input");
+    input(editor, "Pending title");
+    editor.blur();
+    const report = "/fixture/saved.JSON";
+
+    await drop([report], 330);
+    assert.ok(root.querySelector(".confirm-dialog-inner"));
+    assert.ok(!calls.some(([command]) => command === "load_report"));
+    click(button("Cancel"));
+    assert.equal(cell.querySelector(".tag-table-value").textContent, "Pending title");
+
+    await drop([report], 330);
+    click(button("Discard"));
+    await tick();
+    assert.equal(calls.find(([command]) => command === "load_report")[1].path, report);
+    assert.equal(root.querySelector('th[data-col-key="tag:title"]'), null);
+    assert.ok(!calls.some(([command]) => command === "write_tags_batch" || command === "analyze_paths"));
+  } finally {
+    dispose();
+    await tick();
+  }
+});
 
 test("applying online album tags preserves each track's artist and track total", async () => {
   const dispose = await appFixture({ fileCount: 2 });

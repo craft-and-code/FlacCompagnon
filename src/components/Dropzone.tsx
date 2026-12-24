@@ -4,7 +4,7 @@
 // app-level handler asks for, and a click target for the native picker: an
 // empty window that ignores a click reads as broken to anyone who does not
 // think of dragging.
-import { ArrowDownToLine, AudioLines, Download } from "lucide-solid";
+import { ArrowDownToLine, AudioLines, Download, FolderOpen } from "lucide-solid";
 import { createSignal, createUniqueId, onCleanup, onMount } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import "./Dropzone.css";
@@ -20,6 +20,11 @@ const targets = {
     icon: AudioLines,
     title: "Preview one file",
     instruction: "Drop an audio file here, or click to choose one.",
+  },
+  tags: {
+    icon: FolderOpen,
+    title: "Open without analysis",
+    instruction: "Drop or choose files or a folder for tagging or conversion.",
   },
 };
 
@@ -41,7 +46,7 @@ export function Dropzone(props: DropzoneProps) {
       const perimeter = outline.getTotalLength();
       if (perimeter <= 0) return;
       // Fit whole dash/gap pairs so the pattern closes without a seam, while
-      // keeping the same density on the two differently sized targets.
+      // keeping the same density on the differently sized targets.
       const pairs = Math.max(1, Math.round(perimeter / 12));
       setDashLength(perimeter / (pairs * 2));
     });
@@ -75,15 +80,15 @@ export function Dropzone(props: DropzoneProps) {
         <span class="dropzone-copy" id={instructionId}>
           {target().instruction}
         </span>
-        <span class="dropzone-copy muted">
-          {props.kind === "list" ? (
-            <>
-              You can also drop a saved <code>.json</code> report to reopen it.
-            </>
-          ) : (
-            "See its spectrogram without running analysis or adding it to the list."
-          )}
-        </span>
+        {props.kind !== "tags" && (
+          <span class="dropzone-copy muted">
+            {props.kind === "list" ? (
+              <>You can also drop a saved <code>.json</code> report to reopen it.</>
+            ) : (
+              "See its spectrogram without running analysis or adding it to the list."
+            )}
+          </span>
+        )}
       </span>
     </button>
   );
