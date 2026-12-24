@@ -447,17 +447,11 @@ The CLI archives are named `FlacCompagnon-CLI_<version>_<platform>.tar.gz` (or `
 
 The macOS `.app.tar.gz` is the same application as the `.dmg`, just archived. The release workflow builds with `tauri-action`, renames each artifact with its platform label, then uploads the set as a **draft** release.
 
-### Installing on macOS (unsigned build)
+### Installing on macOS
 
-These builds are **not signed with an Apple Developer ID** (that needs a paid, $99/year Apple Developer account and notarization). macOS therefore quarantines the downloaded app and Gatekeeper reports that FlacCompagnon _"is damaged and can't be opened"_ or that the developer _"cannot be verified"_ — offering only to move it to the Trash. This is expected, not a corrupt download.
+Open the DMG and drag **FlacCompagnon.app** to **Applications**. Since the app uses ad hoc signing, macOS may ask you to approve it the first time you open it. If macOS says it cannot verify the app, dismiss the alert and open **System Settings → Privacy & Security**. Under **Security**, choose **Open Anyway** when macOS offers it. [Apple's instructions](https://support.apple.com/en-us/102445)
 
-To run it: drag **FlacCompagnon.app** into `/Applications`, then clear the quarantine flag once:
-
-```bash
-xattr -dr com.apple.quarantine /Applications/FlacCompagnon.app
-```
-
-Alternatively, right-click the app → **Open** → **Open**, or approve it under **System Settings → Privacy & Security**. To remove the warning entirely, the app would need to be code-signed and notarized with an Apple Developer ID.
+The release workflow signs the complete app before creating the disk image, then mounts the final DMG read-only and verifies the app's signature before uploading it.
 
 ## Testing
 

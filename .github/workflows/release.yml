@@ -83,6 +83,8 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Tauri signs the complete macOS bundle before creating the DMG.
+          APPLE_SIGNING_IDENTITY: ${{ matrix.platform == 'macos-latest' && '-' || '' }}
         with:
           args: ${{ matrix.args }} ${{ matrix.platform == 'ubuntu-22.04' && '--verbose' || '' }} -- --locked
 
@@ -154,6 +156,10 @@ jobs:
           PY
         env:
           LABEL: ${{ matrix.label }}
+
+      - name: Verify the macOS app signature inside the DMG
+        if: matrix.platform == 'macos-latest'
+        run: bash scripts/verify-macos-dmg.sh dist-release/*.dmg
 
       # Hand the renamed files to the single publish job below. Creating the
       # release from each matrix job instead would produce one *draft per job*:
@@ -308,18 +314,11 @@ jobs:
           The macOS `FlacCompagnon-App_…app.tar.gz` is the same app as the `.dmg`, just archived —
           use the `.dmg` unless you specifically want the raw bundle.
 
-          **macOS — first launch.** These builds are **not signed with an Apple
-          Developer ID**, so Gatekeeper will say the app "is damaged" or "cannot
-          be opened". This is expected for an open-source app without a paid
-          Apple certificate. To open it, drag **FlacCompagnon.app** to
-          `/Applications`, then run once in Terminal:
-
-          ```
-          xattr -dr com.apple.quarantine /Applications/FlacCompagnon.app
-          ```
-
-          (Alternatively: right-click the app → **Open** → **Open**, or allow it
-          from **System Settings → Privacy & Security**.)
+          **macOS — first launch.** Open the DMG and drag **FlacCompagnon.app**
+          to **Applications**. This build uses ad hoc signing. If macOS says it
+          cannot verify the app, dismiss the alert and open **System Settings →
+          Privacy & Security**. Under **Security**, choose **Open Anyway** when
+          macOS offers it. [Apple's instructions](https://support.apple.com/en-us/102445)
 
           PNG spectrograms are generated entirely in Rust. **ffmpeg** is **not**
           bundled and is only needed to decode DSD content (macOS: `brew install ffmpeg`,

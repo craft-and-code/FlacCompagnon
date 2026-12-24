@@ -2,6 +2,10 @@
 
 FlacCompagnon rassemble l’analyse d’une bibliothèque, la lecture, les tags et la conversion au même endroit. Ce guide suit un usage simple : déposer des morceaux, parcourir les résultats, puis intervenir uniquement là où vous le souhaitez.
 
+## Premier lancement sur macOS
+
+Ouvrez le DMG et glissez **FlacCompagnon.app** dans **Applications**. Si macOS indique qu’il ne peut pas vérifier l’app au premier lancement, fermez l’alerte et ouvrez **Réglages Système → Confidentialité et sécurité**. Dans **Sécurité**, choisissez **Ouvrir quand même** si macOS propose ce bouton. [Instructions d’Apple](https://support.apple.com/fr-fr/102445)
+
 ## Avant de commencer
 
 Vous pouvez déposer un fichier audio ou un dossier entier. Les sous-dossiers sont parcourus et les fichiers déjà présents dans la liste ne sont pas ajoutés une seconde fois.

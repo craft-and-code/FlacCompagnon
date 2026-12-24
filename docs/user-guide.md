@@ -2,6 +2,10 @@
 
 FlacCompagnon brings library analysis, listening, tag editing and conversion together. This guide follows a simple flow: drop some tracks, browse the results, then change only what you choose to change.
 
+## First launch on macOS
+
+Open the DMG and drag **FlacCompagnon.app** to **Applications**. If macOS says it cannot verify the app on first launch, dismiss the alert and go to **System Settings → Privacy & Security**. Under **Security**, choose **Open Anyway** when macOS offers it. [Apple's instructions](https://support.apple.com/en-us/102445)
+
 ## Help inside the app
 
 The **Help** menu opens a window with five topics: getting started, how to review results, what every table column measures, the inspector and spectrogram settings, and the keyboard shortcuts. Each menu item opens its own topic; the list on the left switches between them.
