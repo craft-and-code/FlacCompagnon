@@ -1,26 +1,28 @@
 import { StatusBadge } from "@phemios/ui";
 import ShieldCheck from "lucide-solid/icons/shield-check";
 import ShieldX from "lucide-solid/icons/shield-x";
-import { Show } from "solid-js";
+import { children, Show, type ParentProps } from "solid-js";
 import { DetectionBadges, QualityBadge } from "../components/DetectionCells";
-import type { FileAnalysis } from "../types";
-import { sourceQuality } from "./qualityEvidence";
+import { analysisWasRun } from "../format";
+import { reportedFlacMd5, type Track } from "./evidence";
+import { reportedQualityBadge, sourceQuality } from "./qualityEvidence";
 import { useLanguage } from "./translation";
 import "./TrackBadges.css";
 
-export function BadgedTrackTitle(props: { file: FileAnalysis }) {
+export function BadgedTrackTitle(props: ParentProps<{ file: Track }>) {
+  const title = children(() => props.children);
   return (
     <div class="track-title">
-      <h2 title={props.file.file_name}>{props.file.file_name}</h2>
+      {title() ?? <h2 title={props.file.file_name}>{props.file.file_name}</h2>}
       <TrackBadges file={props.file} />
     </div>
   );
 }
 
-function Md5Shield(props: { file: FileAnalysis }) {
+function Md5Shield(props: { file: Track }) {
   const t = useLanguage();
   const shield = () => {
-    const status = props.file.flac_md5;
+    const status = reportedFlacMd5(props.file);
     switch (status?.state) {
       case "Match":
         if (props.file.error) return;
@@ -70,7 +72,8 @@ function Md5Shield(props: { file: FileAnalysis }) {
 }
 
 /** Container quality and analysis findings describe different properties. */
-function TrackBadges(props: { file: FileAnalysis }) {
+function TrackBadges(props: { file: Track }) {
+  const checksRan = () => analysisWasRun(props.file, "authenticity");
   const quality = () => {
     const { quality } = sourceQuality(props.file);
     if (quality === "cd") return "CD";
@@ -83,7 +86,7 @@ function TrackBadges(props: { file: FileAnalysis }) {
       <Show when={quality()}>
         {(label) => (
           <Show
-            when={props.file.badge}
+            when={checksRan() && reportedQualityBadge(props.file)}
             fallback={
               <StatusBadge tone="muted" title={"Declared audio format: " + label()}>
                 {label()}
@@ -94,7 +97,9 @@ function TrackBadges(props: { file: FileAnalysis }) {
           </Show>
         )}
       </Show>
-      <DetectionBadges file={props.file} />
+      <Show when={props.file.error || (checksRan() && (props.file.detections || props.file.lossy_bandwidth_hint))}>
+        <DetectionBadges file={props.file} />
+      </Show>
     </div>
   );
 }

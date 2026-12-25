@@ -234,6 +234,7 @@ test("the web report presents measured values without slider rails", async () =>
     assert.equal(window.getComputedStyle(card.querySelector(".far-marker-hint")).display, "none");
     assert.equal(window.getComputedStyle(card.querySelector(".far-scale-labels")).display, "none");
     assert.notEqual(window.getComputedStyle(card.querySelector("p")).display, "none");
+    assert.equal(window.getComputedStyle(window.document.querySelector(".far-integrity")).display, "none");
   } finally {
     view?.dispose();
     delete globalThis.window;
@@ -242,37 +243,72 @@ test("the web report presents measured values without slider rails", async () =>
   }
 });
 
-test("the web report displays album loudness for each covered track", async () => {
+test("the web report shares integrity controls and updates them with the selected track", async () => {
   const { window } = new JSDOM('<div id="reader"></div>');
   const globalKeys = ["window", "document", "Node", "HTMLElement"];
   const previous = Object.fromEntries(globalKeys.map((key) => [key, globalThis[key]]));
   for (const key of globalKeys) globalThis[key] = window[key];
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  const copied = [];
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (hash) => copied.push(hash) },
+  });
   let dispose;
   try {
+    const styles = await Promise.all(["../site/report-viewer.css", "../site/reader/inspection.css", "../src/shared.css"]
+      .map((path) => readFile(new URL(path, import.meta.url), "utf8")));
+    const style = window.document.createElement("style");
+    style.textContent = styles.join("\n");
+    window.document.head.append(style);
     const { mountReader } = await loadSolid(
       'export { mountReader } from "./site/reader/inspection.tsx";', {}, "dom",
     );
     let importer;
+    let legacyTrack;
     const root = window.document.querySelector("#reader");
     dispose = mountReader(root, {
       french: false,
       parse: parseAnalysisDocument,
-      render: () => () => {},
+      render: (_element, track) => {
+        legacyTrack = track;
+        return () => {};
+      },
       translate: (message) => message,
       reportImport: (callbacks) => {
         importer = callbacks;
         return { open: async () => {}, cancel: () => {}, reset: () => {} };
       },
     });
-    const first = { ...track("A.flac"), path: "/album/A.flac" };
-    const second = { ...track("B.flac"), path: "/album/B.flac" };
+    const reader = root.querySelector(".reader");
+    const drop = reader.querySelector(".report-drop");
+    drop.dispatchEvent(new window.Event("dragenter", { bubbles: true }));
+    assert.equal(reader.dataset.dragging, "true");
+    const rules = [...style.sheet.cssRules];
+    assert.match(rules.find((rule) => rule.selectorText === ".report-drop").style.border, /dashed/);
+    const readerDragRule = rules.find((rule) => rule.selectorText === '.reader[data-dragging="true"]');
+    assert.doesNotMatch(readerDragRule?.style.outline ?? "", /dashed/);
+    drop.dispatchEvent(new window.Event("dragleave", { bubbles: true }));
+    assert.equal(reader.dataset.dragging, "false");
+    const first = {
+      ...track("A.flac"), path: "/album/A.flac", channels: 2,
+      sample_rate: 44100, declared_bits: 16,
+      detections: { summary: "Clean", detail: "No alerts" },
+      file_md5: "56f05ed35615d6b985848e6382572d34", file_crc32: "f9d1cda8",
+    };
+    importer.show(envelope([first]), () => true);
+    assert.equal(root.querySelector(".track-title h2").textContent, "A.flac");
+    const second = {
+      ...track("B.flac"), path: "/album/B.flac", flac_md5: { state: "Mismatch" },
+      detections: { upsampling: true, summary: "Flagged" },
+    };
     importer.show(envelope([
       { ...first, album_loudness: {
         files: [{ path: first.path }, { path: second.path }],
         measurement: { integrated_lufs: -19.25 },
       } },
       second,
-      { ...track("C.flac"), path: "/other/C.flac" },
+      { ...track("C.flac"), path: "/other/C.flac", flac_md5: { state: "NoSignature" } },
     ]), () => true);
     const pick = (index) => {
       const select = root.querySelector(".reader-name select");
@@ -281,13 +317,55 @@ test("the web report displays album loudness for each covered track", async () =
     };
     const albumValue = () => [...root.querySelectorAll(".reader-details dt")]
       .find((term) => term.textContent === "Album loudness").nextElementSibling.textContent;
+    const shield = () => root.querySelector(".track-title .track-md5-shield");
+    const copy = (label) => root.querySelector(`.track-report-table button[aria-label="${label}"]`);
+    assert.equal(shield().getAttribute("aria-label"), "FLAC MD5 verified");
+    assert.match(root.querySelector(".track-badges").textContent, /CD.*Clean/);
+    const clean = root.querySelector(".track-badges .phemios-status-clean");
+    assert.equal(clean.title, "No alerts");
+    assert.equal(window.getComputedStyle(clean).cursor, "help");
+    assert.equal(root.querySelector(".track-report-table caption").textContent, "Source & integrity");
+    copy("Copy File MD5").click();
+    copy("Copy File CRC32").click();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.deepEqual(copied, [first.file_md5, first.file_crc32]);
+    assert.equal(legacyTrack.file_md5, undefined);
+    assert.equal(legacyTrack.file_crc32, undefined);
     assert.equal(albumValue(), "-19.25 LUFS");
     pick(1);
+    assert.equal(shield().getAttribute("aria-label"), "FLAC MD5 mismatch");
+    assert.equal(shield().classList.contains("track-md5-shield-error"), true);
+    const upsampled = root.querySelector(".track-badges .phemios-status-upsampled");
+    assert.equal(window.getComputedStyle(upsampled).cursor, "help");
+    assert.match(upsampled.title, /signs of upsampling/);
+    assert.equal(copy("Copy File MD5"), null);
     assert.equal(albumValue(), "-19.25 LUFS");
     pick(2);
+    assert.equal(shield(), null);
     assert.equal(albumValue(), "Not measured");
+
+    // The pinned parser accepts old flat MD5 states and passes through the quality badge.
+    importer.show(JSON.stringify({
+      ...first, flac_md5: undefined, md5_state: "Mismatch", badge: 42,
+    }), () => true);
+    assert.equal(shield().getAttribute("aria-label"), "FLAC MD5 mismatch");
+    assert.match(root.querySelector(".track-report-table").textContent, /MD5.*Mismatch/);
+    assert.doesNotMatch(root.querySelector(".inspect-results").textContent, /MD5 · unverified/);
+    assert.match(root.querySelector(".track-badges").textContent, /CD.*Clean/);
+
+    // Checks explicitly omitted by the report cannot supply badges or copy actions.
+    importer.show(envelope([{
+      ...first, flac_md5: undefined, md5_state: "Match", analyses_run: [],
+    }]), () => true);
+    assert.equal(shield(), null);
+    assert.equal(root.querySelector(".track-badges .phemios-status-clean"), null);
+    assert.equal(copy("Copy File MD5"), null);
+    assert.match(root.querySelector(".track-report-table td").title, /not requested/);
   } finally {
     dispose?.();
+    if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
+    else delete navigator.clipboard;
     for (const key of globalKeys) {
       if (previous[key] === undefined) delete globalThis[key];
       else globalThis[key] = previous[key];

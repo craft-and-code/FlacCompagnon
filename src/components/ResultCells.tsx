@@ -6,6 +6,7 @@ import { IconButton } from "@phemios/ui";
 import { Copy } from "lucide-solid";
 import type { ClippingInfo, FileAnalysis, FlacMd5Status } from "./../types";
 import { DIGITAL_SILENCE, effectiveDepthLabel } from "../format";
+import { useLanguage } from "../inspection/translation";
 import "./ResultCells.css";
 /// A whole-file fingerprint, shown monospaced so digits line up between rows
 /// — the only way a column of hex is scannable at all.
@@ -43,6 +44,7 @@ export function FileHashCell(props: {
   );
 }
 export function Md5Cell(props: { m: FlacMd5Status | null }) {
+  const t = useLanguage();
   return (
     <>
       {(() => {
@@ -50,13 +52,13 @@ export function Md5Cell(props: { m: FlacMd5Status | null }) {
         if (!m) return <td class="c-muted">—</td>;
         switch (m.state) {
           case "Match":
-            return <td class="c-ok">✓ OK</td>;
+            return <td class="c-ok">{t("✓ OK", "✓ Conforme")}</td>;
           case "Mismatch":
-            return <td class="c-bad">✗ Mismatch</td>;
+            return <td class="c-bad">{t("✗ Mismatch", "✗ Différent")}</td>;
           case "NoSignature":
-            return <td class="c-muted">No signature</td>;
+            return <td class="c-muted">{t("No signature", "Signature absente")}</td>;
           case "Present":
-            return <td class="c-warn">Present</td>;
+            return <td class="c-warn">{t("Present", "Présent")}</td>;
           case "Error":
             // Red, not amber. `Error` means the file could not be decoded at all —
             // the decoder gave up part-way, which is how a truncated or corrupted
@@ -66,7 +68,7 @@ export function Md5Cell(props: { m: FlacMd5Status | null }) {
             // damaged.
             return (
               <td class="c-bad has-tip" title={m.detail}>
-                Error
+                {t("Error", "Erreur")}
               </td>
             );
         }

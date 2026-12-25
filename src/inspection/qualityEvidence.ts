@@ -22,6 +22,11 @@ export function audioEncoding(track: Track): "lossy" | "lossless" | "pcm" | unde
   if (name === "FLAC" || name === "ALAC" || name === "APE") return "lossless";
 }
 
+/** An imported badge is usable only when the report supplies it as text. */
+export function reportedQualityBadge(track: Track): string | undefined {
+  return typeof track.badge === "string" ? track.badge.trim() || undefined : undefined;
+}
+
 /** Present the format declared by the decoder separately from the evidence about its source. */
 export function sourceQuality(track: Track): { quality: Quality; evidence: Evidence } {
   const { detections, sample_rate: rate, declared_bits: bits } = track;
@@ -44,11 +49,12 @@ export function sourceQuality(track: Track): { quality: Quality; evidence: Evide
   if (!analysisWasRun(track, "authenticity")) return { quality, evidence: "unchecked" };
   if (detections?.transcoding) return { quality, evidence: "transcode" };
   if (detections?.upsampling || detections?.upscaling) return { quality, evidence: "resolution" };
+  const badge = reportedQualityBadge(track) ?? "";
   const supported =
     detections?.summary === "Clean" &&
     (dsd
-      ? /^DSD\d+$/i.test(track.badge ?? "")
-      : track.lattice_score != null || /^Hi-Res/.test(track.badge ?? ""));
+      ? /^DSD\d+$/i.test(badge)
+      : track.lattice_score != null || /^Hi-Res/.test(badge));
   return { quality, evidence: supported ? "consistent" : "unchecked" };
 }
 

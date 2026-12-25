@@ -4,10 +4,11 @@ import { StatusBadge } from "@phemios/ui";
 // readable and each cell's colour rules live next to the text that explains
 // them.
 import { bandwidthHintText } from "../format";
+import { useLanguage } from "../inspection/translation";
 import type { FileAnalysis } from "../types";
 import { For, Show } from "solid-js";
 import { ResultFilterBadge } from "./ResultFilterBadge";
-import { fileDetectionLabels, type ResultFilterControls } from "./resultFilters";
+import { fileDetectionLabels, type ResultFilter, type ResultFilterControls } from "./resultFilters";
 import "./ResultCells.css";
 
 export function DetectionsCell(props: { file: FileAnalysis; controls?: ResultFilterControls }) {
@@ -18,12 +19,33 @@ export function DetectionsCell(props: { file: FileAnalysis; controls?: ResultFil
   );
 }
 
-export function DetectionBadges(props: { file: FileAnalysis; controls?: ResultFilterControls }) {
+const badgeDescriptions: Partial<Record<ResultFilter, [string, string]>> = {
+  Clean: ["The checks performed found no anomaly.", "Les contrôles effectués n’ont relevé aucune anomalie."],
+  Transcoded: ["The analysis found signs of a lossy source.", "L’analyse a relevé des indices d’une source avec perte."],
+  Upsampled: ["The analysis found signs of upsampling.", "L’analyse a relevé des indices de suréchantillonnage."],
+  Upscaled: ["The analysis found signs of increased bit depth.", "L’analyse a relevé des indices d’augmentation de la profondeur en bits."],
+  Lossy: ["The current encoding uses lossy compression.", "L’encodage actuel utilise une compression avec perte."],
+  "Digital silence": ["The decoded samples are all zero.", "Tous les échantillons décodés sont à zéro."],
+};
+
+export function DetectionBadges(props: {
+  file: Parameters<typeof fileDetectionLabels>[0];
+  controls?: ResultFilterControls;
+}) {
+  const t = useLanguage();
   const hint = () => props.file.lossy_bandwidth_hint;
   const explanation = () => {
     const bandwidth = hint();
     return bandwidth && `${bandwidthHintText(bandwidth)} Very weak residual energy can extend above this cutoff. Source material, encoder settings, and deliberate filtering can all limit bandwidth. This is a listening cue. The encoding history remains unknown.`;
   };
+  function badgeTitle(label: ResultFilter) {
+    if (label === "Bandwidth hint") return explanation() ?? undefined;
+    if (label === "Error") return props.file.error ?? undefined;
+    const detail = props.file.detections?.detail;
+    if (typeof detail === "string" && detail.trim()) return detail;
+    const description = badgeDescriptions[label];
+    return !props.controls && description ? t(...description) : undefined;
+  }
 
   return (
     <For each={fileDetectionLabels(props.file)}>
@@ -32,9 +54,7 @@ export function DetectionBadges(props: { file: FileAnalysis; controls?: ResultFi
           filter={label}
           controls={props.controls}
           class={label === "Bandwidth hint" ? "bandwidth-hint" : undefined}
-          title={label === "Bandwidth hint"
-            ? explanation() ?? undefined
-            : label === "Error" ? props.file.error ?? undefined : props.file.detections.detail}
+          title={badgeTitle(label)}
         >
           {label}
         </ResultFilterBadge>

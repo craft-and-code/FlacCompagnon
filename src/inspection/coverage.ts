@@ -1,6 +1,6 @@
 import { analysisWasRun, DIGITAL_SILENCE, isDsdFormat } from "../format";
 import { CHECK_GROUPS } from "../preferences/checkCatalog";
-import { findings, type Finding, type Track } from "./evidence";
+import { findings, reportedFlacMd5, type Finding, type Track } from "./evidence";
 import { seconds } from "./geometry";
 import type { Translator } from "./model";
 
@@ -104,7 +104,7 @@ export function missingChecks(f: Track, t: Translator): MissingCheck[] {
     });
 
   if (flac && analysisWasRun(f, "flac-md5")) {
-    const md5 = f.flac_md5?.state;
+    const md5 = reportedFlacMd5(f)?.state;
     if (md5 === "NoSignature") {
       checks.push({
         label: t("MD5 · no signature", "MD5 · signature absente"),
@@ -152,7 +152,7 @@ export function signalLabel(item: Finding) {
 export function fileWarnings(f: Track, t: Translator): string[] {
   if (f.error) return [];
   const reasons: string[] = [];
-  const md5 = f.flac_md5;
+  const md5 = reportedFlacMd5(f);
   if (md5?.state === "Mismatch") reasons.push(t("FLAC MD5 mismatch", "MD5 FLAC non concordant"));
   if (f.ext_mismatch) reasons.push(t("File extension mismatch", "Extension incohérente"));
   const d = f.detections;
@@ -173,7 +173,7 @@ export function fileWarnings(f: Track, t: Translator): string[] {
 export function trackWarnings(f: Track, t: Translator): string[] {
   if (f.error) return [f.error];
   const reasons = fileWarnings(f, t);
-  if (f.flac_md5?.state === "Error")
+  if (reportedFlacMd5(f)?.state === "Error")
     reasons.unshift(t("FLAC MD5 could not be verified", "Impossible de vérifier le MD5 FLAC"));
   return [...reasons, ...signalFindings(f, t).map(signalLabel)];
 }

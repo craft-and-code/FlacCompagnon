@@ -16,8 +16,12 @@ class ReportViewer extends HTMLElement {
       translate,
       reportImport: createReportImport,
       parse: parseAnalysisDocument,
-      render(host, document) {
-        const view = mountAnalysisReport(host, { document, locale, translate });
+      render(host, track) {
+        const view = mountAnalysisReport(host, {
+          document: JSON.stringify(track),
+          locale,
+          translate,
+        });
         return () => view.dispose();
       },
     });

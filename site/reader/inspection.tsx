@@ -12,7 +12,10 @@ import { SelectField } from "../../src/inspection/SelectField";
 import { AudioPanel } from "../../src/inspection/AudioPanel";
 import { AnalysisResults } from "../../src/inspection/AnalysisResults";
 import { ReportDetails } from "../../src/inspection/ReportDetails";
+import { BadgedTrackTitle } from "../../src/inspection/TrackBadges";
 import { pickDirectory } from "./files";
+import { ReportIntegrity } from "./ReportIntegrity";
+import "../../src/shared.css";
 import "../../src/inspection/inspection.css";
 import "../../src/fieldFocus.css";
 import "./inspection.css";
@@ -157,18 +160,21 @@ function Reader(props: { host: Host; t: Translator }) {
             <Show when={report()}>
               <small>{report()}</small>
             </Show>
-            <Show
-              when={tracks().length > 1}
-              fallback={<h2>{track()?.file_name ?? audio()?.source.name}</h2>}
-            >
-              <SelectField
-                inline
-                label={t("Track", "Piste")}
-                choices={numbers()}
-                value={index()}
-                format={(i) => i + 1 + " · " + tracks()[i].file_name}
-                onSelect={switchTrack}
-              />
+            <Show when={track()} fallback={<h2>{audio()?.source.name}</h2>}>
+              {(file) => (
+                <BadgedTrackTitle file={file()}>
+                  <Show when={tracks().length > 1}>
+                    <SelectField
+                      inline
+                      label={t("Track", "Piste")}
+                      choices={numbers()}
+                      value={index()}
+                      format={(i) => i + 1 + " · " + tracks()[i].file_name}
+                      onSelect={switchTrack}
+                    />
+                  </Show>
+                </BadgedTrackTitle>
+              )}
             </Show>
           </div>
           <Show when={track()}>
@@ -204,12 +210,17 @@ function Reader(props: { host: Host; t: Translator }) {
         >
           {(f) => (
             <AnalysisResults track={f}>
-              {/* The pinned renderer labels unknown verdicts as "Not analyzed".
-                  Use the desktop detail view for fully silent tracks. */}
+              <ReportIntegrity track={f} />
+              {/* Shared results already handle silence, which the pinned renderer labels "Not analyzed". */}
               <ReportDetails
                 track={f}
                 albumLufs={f.path ? albumLevels().get(f.path)?.lufs ?? null : undefined}
-                render={f.detections?.summary === DIGITAL_SILENCE ? undefined : host.render}
+                render={f.detections?.summary === DIGITAL_SILENCE
+                  ? undefined
+                  // The shared integrity table already presents both fingerprints.
+                  : (element, track) => host.render(element, {
+                    ...track, file_md5: undefined, file_crc32: undefined,
+                  })}
               />
             </AnalysisResults>
           )}

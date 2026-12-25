@@ -8,6 +8,11 @@
   --error: var(--transcoded);
   --success: var(--clean);
   --warning: var(--upscaled);
+  --ok: var(--success);
+  --bad: var(--error);
+  --warn: var(--warning);
+  --mid: var(--upsampled);
+  --quality: var(--link);
   --wave: var(--link-h);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -16,10 +21,6 @@
   color: var(--text);
   color-scheme: dark;
   overflow-wrap: anywhere;
-}
-.reader[data-dragging="true"] {
-  outline: 2px dashed var(--accent);
-  outline-offset: 6px;
 }
 .reader p {
   margin: 0;
@@ -45,6 +46,10 @@
   margin: 0;
   font: 600 20px/1.3 var(--sans);
   letter-spacing: normal;
+}
+.reader-name .track-title > .inspect-select {
+  flex: 0 1 auto;
+  min-width: min(12ch, 35%);
 }
 .reader-name small {
   font: 12px var(--mono);

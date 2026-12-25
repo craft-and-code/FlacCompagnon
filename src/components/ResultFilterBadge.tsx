@@ -25,7 +25,7 @@ export function ResultFilterBadge(props: {
     <StatusBadge
       tone={tones[props.filter] ?? "muted"}
       title={props.controls ? undefined : props.title}
-      class={props.controls ? undefined : props.class}
+      class={props.controls ? undefined : [props.class, props.title?.trim() && "has-tip"].filter(Boolean).join(" ")}
     >
       {props.children}
     </StatusBadge>

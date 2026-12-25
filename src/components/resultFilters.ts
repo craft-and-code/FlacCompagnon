@@ -24,9 +24,11 @@ export interface ResultFilterControls {
   select: (filter: ResultFilter) => void;
 }
 
-export function fileDetectionLabels(file: FileAnalysis): (ResultFilter | "—")[] {
+export function fileDetectionLabels(
+  file: Partial<Pick<FileAnalysis, "detections" | "error" | "lossy_bandwidth_hint">>,
+): (ResultFilter | "—")[] {
   if (file.error) return ["Error"];
-  const labels: (ResultFilter | "—")[] = detectionLabels(file.detections);
+  const labels: (ResultFilter | "—")[] = file.detections ? detectionLabels(file.detections) : ["—"];
   if (file.lossy_bandwidth_hint) labels.push("Bandwidth hint");
   return labels;
 }

@@ -1258,7 +1258,7 @@ test("the full analysis copies exact file hashes and explains missing album loud
   const dispose = await inspectionFixture();
   const styles = document.createElement("style");
   const stylesheets = await Promise.all([
-    "../src/inspection/TrackReportTables.css",
+    "../src/inspection/TrackReportTable.css",
     "../src/components/ResultsTable.css",
   ].map((file) => readFile(new URL(file, import.meta.url), "utf8")));
   // JSDOM cannot resolve the color variable inside a border shorthand.
@@ -1536,6 +1536,8 @@ test("the selected track shows the same integrity, quality and detection badges 
     };
     const row = (index) => root.querySelector(`tr[data-path="${files[index].path}"] .fname`);
     assert.match(badges().textContent, /CD.*Clean/);
+    assert.ok(badges().querySelector(".phemios-status-clean.has-tip[title]"));
+    assert.ok(row(0).closest("tr").querySelector("button.result-filter-chip > .phemios-status-clean:not(.has-tip)"));
     assert.ok(badges().firstElementChild.matches(verified));
     click(button("Full analysis"));
     await tick();
@@ -1543,6 +1545,9 @@ test("the selected track shows the same integrity, quality and detection badges 
     assert.ok(badges(".track-inspector").firstElementChild.matches(verified));
     click(button("Inspect next track"));
     assert.match(badges(".track-inspector").textContent, /Hi-Res.*Upscaled.*Upsampled/);
+    for (const detection of ["upscaled", "upsampled"]) {
+      assert.ok(badges(".track-inspector").querySelector(`.phemios-status-${detection}.has-tip[title]`));
+    }
     assert.equal(badges(".track-inspector").querySelector(shield), null);
     click(button("Inspect next track"));
     checkFailedShield(badges(".track-inspector"), "FLAC MD5 mismatch", /differs from the MD5/);

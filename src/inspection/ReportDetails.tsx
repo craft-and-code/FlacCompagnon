@@ -5,7 +5,7 @@ import { type Track } from "./evidence";
 import { useLanguage } from "./translation";
 import "./ReportDetails.css";
 
-export type RenderReport = (element: HTMLElement, document: string) => () => void;
+export type RenderReport = (element: HTMLElement, track: Track) => () => void;
 
 export function ReportDetails(props: {
   track: Track;
@@ -83,7 +83,7 @@ export function ReportDetails(props: {
   ] as const;
   onMount(() => {
     if (!props.render) return;
-    const dispose = props.render(element, JSON.stringify(f));
+    const dispose = props.render(element, f);
     onCleanup(dispose);
   });
   return (

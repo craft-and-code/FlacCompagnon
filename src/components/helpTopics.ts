@@ -189,7 +189,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Saved images",
-        text: "The preview and inspector show the track’s quality and detection badges. A PNG matching the track name in spectrograms/ or spectres/ can fill the preview. Advanced opens on the live signal. Open Saved images to browse spectrograms, waveforms and versions with notes. Click a thumbnail to enlarge it. With several images, the viewer shows the current position and total. Use the side buttons or arrow keys to browse adjacent images.",
+        text: "The preview and inspector show the track’s quality and detection badges. Hover a badge with the help cursor to read its explanation. A PNG matching the track name in spectrograms/ or spectres/ can fill the preview. Advanced opens on the live signal. Open Saved images to browse spectrograms, waveforms and versions with notes. Click a thumbnail to enlarge it. With several images, the viewer shows the current position and total. Use the side buttons or arrow keys to browse adjacent images.",
       },
       {
         term: "Lines",

@@ -1,5 +1,5 @@
 import { analysisWasRun } from "../format";
-import type { FileAnalysis } from "../types";
+import type { FileAnalysis, FlacMd5Status } from "../types";
 import type { Peaks, Translator, Options } from "./model";
 import { db, hz, seconds } from "./geometry";
 
@@ -19,6 +19,23 @@ export type Finding = {
   level?: boolean;
 };
 export type Track = Partial<FileAnalysis> & Pick<FileAnalysis, "file_name" | "format">;
+
+/** Older web reports stored the FLAC verification as a flat state. */
+export function reportedFlacMd5(track: Track): FlacMd5Status | undefined {
+  if (!analysisWasRun(track, "flac-md5")) return;
+  const status = track.flac_md5;
+  const legacyState = track.analyses_run == null && "md5_state" in track ? track.md5_state : undefined;
+  const state = status?.state ?? legacyState;
+  switch (state) {
+    case "Match":
+    case "Mismatch":
+    case "NoSignature":
+    case "Present":
+      return { state };
+    case "Error":
+      return { state, detail: status?.state === "Error" && typeof status.detail === "string" ? status.detail : "" };
+  }
+}
 
 export function findings(file: Track | undefined, peaks: Peaks | undefined, t: Translator) {
   const list: Finding[] = [];

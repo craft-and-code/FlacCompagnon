@@ -520,6 +520,8 @@ The [0.9.6 measurement audit](docs/release-0.9.6-analysis-audit.md) records the 
 
 The website's **Docs** entry opens the [user guide](https://craft-and-code.github.io/FlacCompagnon/docs/en/user-guide.html), also available [in French](https://craft-and-code.github.io/FlacCompagnon/docs/fr/user-guide.html). Each analysis has a plain-language introduction, an illustrative diagram and an expandable technical section with methods, limits and verification examples. The [CLI guide](https://craft-and-code.github.io/FlacCompagnon/docs/en/cli.html) covers installation, options, JSON reports and Aède integration. Rustdoc remains the separate API reference, linked throughout the guide.
 
+The [web report reader](https://craft-and-code.github.io/FlacCompagnon/en/report.html) shows the track's quality and detection badges and its FLAC MD5 shield from the JSON report. **Full analysis results → Source & integrity** provides the stored verification result and copy controls for the file fingerprints.
+
 The whole `core` crate is documented with Rust doc comments (crate-, module- and function-level), so you can browse the full API — every analysis routine, its inputs and its heuristics — as a generated HTML site. Build it locally with:
 
 ```bash
