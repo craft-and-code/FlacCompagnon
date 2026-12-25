@@ -6,10 +6,7 @@
 .inspect-events {
   display: grid;
   gap: 4px;
-  max-height: 348px;
-  overflow: auto;
-  scrollbar-gutter: stable;
-  padding: 3px 12px 3px 3px;
+  padding: 3px;
 }
 .inspect-events button {
   display: grid;

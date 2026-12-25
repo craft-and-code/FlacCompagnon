@@ -22,8 +22,8 @@ const entries = [
     "authenticity",
     "Profondeur réelle",
     "Real bit depth",
-    "Bits inutilisés et grille de quantification sous un faible résidu.",
-    "Unused bits and quantization grids beneath small residuals.",
+    "Conversions de 16 à 24 bits, dither, silence numérique et comparaison avec LAC.",
+    "16-to-24-bit conversions, shaped dither, digital silence and comparison with LAC.",
   ],
   [
     "upsampling",

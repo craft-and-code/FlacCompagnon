@@ -15,13 +15,8 @@ import type { AlbumLoudness } from "../albumEvidence";
 // two outside the reorderable system entirely, which is exactly the "can't
 // move Quality/MD5" complaint this shape fixes.
 //
-// Tag-derived columns (Artist, Album, Title, Track, Year, Genre, Encoder)
-// read from the same tags cache the thumbnail column and tag panel already
-// share (`useTagCache`) — no extra fetch, since every visible file's tags
-// are prefetched already (see `useTagPrefetch` in App.tsx). They're also not
-// sortable yet: `tableSort.ts` only ever compares `FileAnalysis` values, and
-// wiring the tags map through the sort path is a bigger change than adding a
-// column — left for later if it turns out to matter in practice.
+// These optional columns show tags from the shared cache. The separate
+// tag-editing table defines its own editable and sortable columns.
 import {
   analysisWasRun,
   fmtBitrate,
@@ -29,10 +24,12 @@ import {
   fmtDuration,
   fmtModified,
   fmtSize,
+  fmtTrackLevel,
   folderName,
   parentDir,
 } from "../format";
 import type { FileAnalysis, TagSet } from "../types";
+import { COLUMN_HELP } from "./columnHelp";
 import { DcOffsetCell } from "./DcOffsetCell";
 import { DiscontinuityCell } from "./DiscontinuityCell";
 import { HighFrequencyStereoCell } from "./HighFrequencyStereoCell";
@@ -55,6 +52,7 @@ import {
   TruePeakCell,
 } from "./ResultCells";
 import type { SortColumn } from "./tableSort";
+import type { ResultFilterControls } from "./resultFilters";
 export type ColumnKey =
   | "format"
   | "quality"
@@ -85,6 +83,8 @@ export type ColumnKey =
   | "fileMd5"
   | "fileCrc32"
   | "dynamics"
+  | "trackRms"
+  | "crestFactor"
   | "loudness"
   | "albumLoudness"
   | "momentary"
@@ -124,6 +124,7 @@ export interface ColumnDef {
     tag: TagSet | null,
     album?: AlbumLoudness,
     inspect?: (finding: Finding) => void,
+    filterControls?: ResultFilterControls,
   ) => JSX.Element;
 }
 /// A plain text tag field, muted when absent — the shape every tag-derived
@@ -131,6 +132,25 @@ export interface ColumnDef {
 function tagCell(value: string | null | undefined): JSX.Element {
   return <td class={value ? undefined : "c-muted"}>{value || "—"}</td>;
 }
+function trackLevelColumn(
+  key: "trackRms" | "crestFactor",
+  label: string,
+  initialAfter: ColumnKey,
+): ColumnDef {
+  const field = key === "trackRms" ? "rms_dbfs" : "crest_factor_db";
+  return {
+    key,
+    label,
+    sort: key,
+    defaultVisible: false,
+    initialAfter,
+    render: (file) => {
+      const value = fmtTrackLevel(file, field);
+      return <td class={value === "—" ? "c-muted" : "has-tip"} title={COLUMN_HELP[key]}>{value}</td>;
+    },
+  };
+}
+
 const columns: ColumnDef[] = [
   {
     key: "format",
@@ -234,7 +254,7 @@ const columns: ColumnDef[] = [
     label: "Detections",
     sort: "detections",
     defaultVisible: true,
-    render: (f) => <DetectionsCell file={f} />,
+    render: (f, _tag, _album, _inspect, filterControls) => <DetectionsCell file={f} controls={filterControls} />,
   },
   {
     key: "checks",
@@ -383,6 +403,8 @@ const columns: ColumnDef[] = [
     defaultVisible: true,
     render: (f) => <DynamicRangeCell dr={f.dr_db} />,
   },
+  trackLevelColumn("trackRms", "Track RMS", "dynamics"),
+  trackLevelColumn("crestFactor", "Crest factor", "trackRms"),
   {
     key: "artist",
     label: "Artist",
@@ -494,6 +516,8 @@ const measurementNames: Partial<Record<ColumnKey, string>> = {
   clipping: "clipping",
   truePeak: "clipping",
   dynamics: "dynamics",
+  trackRms: "dynamics",
+  crestFactor: "dynamics",
   loudness: "loudness",
   momentary: "loudness",
   shortTerm: "loudness",
@@ -508,7 +532,7 @@ export const ALL_COLUMNS: ColumnDef[] = columns.map((column) => {
   const analysis = measurementNames[column.key];
   return {
     ...column,
-    render: (file, tag, album, inspect) =>
+    render: (file, tag, album, inspect, filterControls) =>
       analysis && !analysisWasRun(file, analysis) ? (
         <td
           class="c-muted"
@@ -521,7 +545,7 @@ export const ALL_COLUMNS: ColumnDef[] = columns.map((column) => {
           —
         </td>
       ) : (
-        column.render(file, tag, album, inspect)
+        column.render(file, tag, album, inspect, filterControls)
       ),
   };
 });

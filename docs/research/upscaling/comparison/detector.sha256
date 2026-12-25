@@ -1,0 +1,6 @@
+6c00deb55aa2e57b19b948051060a73e3f8dc40ead055dd7758ea474d36c75b2  core/src/analysis/analyzer.rs
+fba2e39f0f89ea2e773225d6dd40e84f3088fe6b098736be4efd0d19146e8273  core/src/analysis/bitdepth/mod.rs
+5feb9752ebe6145d2601e31cd7783d1ebd7b9333c410c0a19387ad3e86de3ced  core/src/analysis/bitdepth/residual.rs
+db8859dde7b2c7416d5972cc52525a35f3ce33cae5ab5d7ba824e57319c4eb6d  core/src/analysis/detections.rs
+7971c3b76c90e0c218d2548f56eae0308ee6182092ad1ff3067c3c33cf959f16  core/tests/fixtures/upscaling/f-weighted.i8
+826508a1cca2cfc7e0914723fc65c98773686e3688ed30ab2310a38851bc16f1  core/tests/fixtures/upscaling/shibata.i8

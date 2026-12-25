@@ -1,4 +1,5 @@
 import { For, Show, createEffect, on, onCleanup } from "solid-js";
+import { Button } from "@phemios/ui";
 // Right-click menu on the results table's header: check/uncheck a column to
 // show or hide it — see useColumnPrefs.ts for how the choice is computed and
 // persisted. Reordering itself lives outside this menu entirely: press and
@@ -12,17 +13,17 @@ import { For, Show, createEffect, on, onCleanup } from "solid-js";
 // picker dismissed by clicking anywhere else, not a dialog read top to
 // bottom.
 import "./ColumnMenu.css";
-import type { ColumnDef, ColumnKey } from "./resultColumns";
 export interface ColumnMenuProps {
   open: boolean;
   /// Viewport coordinates from the triggering `contextmenu` event.
   x: number;
   y: number;
   rows: {
-    col: ColumnDef;
+    col: { key: string; label: string };
     visible: boolean;
   }[];
-  onToggle: (key: ColumnKey) => void;
+  onToggle: (key: string) => void;
+  onManualOrder?: () => void;
   onClose: () => void;
 }
 export function ColumnMenu(props: ColumnMenuProps) {
@@ -53,10 +54,23 @@ export function ColumnMenu(props: ColumnMenuProps) {
       >
         <div
           class="checkbox-popup column-menu"
-          style={{ left: `${props.x}px`, top: `${props.y}px` }}
+          style={{ "--column-menu-x": `${props.x}px`, "--column-menu-y": `${props.y}px` }}
           onClick={(ev) => ev.stopPropagation()}
         >
           <p class="column-menu-hint">To move a column, hold its header and drag it.</p>
+          <Show when={props.onManualOrder}>
+            {(reset) => (
+              <>
+                <Button class="column-menu-manual" tone="ghost" onClick={() => {
+                  reset()();
+                  props.onClose();
+                }}>
+                  Manual order
+                </Button>
+                <hr class="checkbox-popup-separator" />
+              </>
+            )}
+          </Show>
           <For each={props.rows.map((row) => row.col)}>
             {(col) => (
               <label class="checkbox-popup-row">

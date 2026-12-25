@@ -8,8 +8,11 @@ import type { useRowDrag } from "./useRowDrag";
 type Props = Pick<
   ResultsTableProps,
   | "displayedFiles"
+  | "filterControls"
   | "covers"
   | "tags"
+  | "tagEditor"
+  | "tagColumns"
   | "nowPlaying"
   | "selectedPaths"
   | "editingPath"
@@ -61,7 +64,7 @@ export function TableRows(props: Props) {
   const trailingGap = () =>
     props.offsets[props.displayedFiles.length] -
     (props.offsets[(props.indices[props.indices.length - 1] ?? -1) + 1] ?? 0);
-  let lastNameClick: { path: string; time: number } | null = null;
+  let lastRowClick: { path: string; time: number } | null = null;
 
   const rows = (
     <For each={paths()}>
@@ -69,6 +72,12 @@ export function TableRows(props: Props) {
         const index = () => positions().get(path) ?? 0;
         // `paths` and `positions` derive from the same complete list; For retires removed paths.
         const file = () => props.displayedFiles[index()]!;
+        const canRename = () =>
+          selected().has(path) &&
+          props.selectedPaths.length === 1 &&
+          !props.trackActionsDisabled &&
+          !props.editingPath &&
+          !props.missing.has(path);
         const gap = () => {
           const before = position() === 0 ? 0 : props.offsets[props.indices[position() - 1] + 1];
           return Math.max(0, props.offsets[index()] - before);
@@ -80,8 +89,11 @@ export function TableRows(props: Props) {
               file={file()}
               rowIndex={props.pageOffset + index() + 2}
               cover={props.covers.get(path)}
-              tag={props.tags.get(path) ?? null}
+              tag={props.tags.get(path)}
+              tagEditor={props.tagEditor}
+              tagColumns={props.tagColumns}
               columns={props.columns}
+              filterControls={props.filterControls}
               playing={props.nowPlaying?.path === path}
               dop={props.nowPlaying?.path === path && props.nowPlaying.transport?.mode === "dop"}
               playingRequestId={
@@ -99,6 +111,7 @@ export function TableRows(props: Props) {
                   : null
               }
               editing={props.editingPath === path}
+              canRename={canRename()}
               renameBusy={props.renameBusy}
               trackActionsDisabled={props.trackActionsDisabled}
               missing={props.missing.has(path)}
@@ -107,31 +120,34 @@ export function TableRows(props: Props) {
               onDelete={() => props.onDelete(path, selected().has(path))}
               onCancelRename={props.onCancelRename}
               onSubmitRename={(name) => props.onSubmitRename(path, name)}
-              onMouseDown={(event) => props.drag.onRowMouseDown(path, event)}
+              onMouseDown={(event) => {
+                if (!props.trackActionsDisabled) props.drag.onRowMouseDown(path, event);
+              }}
               onInspect={(finding) => {
-                lastNameClick = null;
-                if (!props.trackActionsDisabled && !props.editingPath) props.onInspect(path, finding);
+                lastRowClick = null;
+                if (!props.trackActionsDisabled && !props.editingPath) props.onInspect?.(path, finding);
               }}
               onContextMenu={(event) => props.onRowContextMenu(path, event)}
               onRowClick={(event) => {
                 if (props.drag.consumeClickSuppression()) return;
-                const clickedName = (event.target as HTMLElement).closest(".fname") != null;
-                const second =
+                const cell = (event.target as HTMLElement).closest("td");
+                const clickedName = cell?.classList.contains("fname");
+                const tag = props.tagEditor
+                  ? props.tagColumns?.find((column) => column.field === cell?.dataset.tagField)
+                  : undefined;
+                const field = clickedName ? "file" : tag?.field ?? null;
+                const plainClick =
                   event.detail < 2 &&
-                  lastNameClick?.path === path &&
-                  event.timeStamp - lastNameClick.time > RENAME_CLICK_GAP_MS;
-                lastNameClick = clickedName && !props.trackActionsDisabled
+                  !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+                const spaced =
+                  lastRowClick?.path !== path ||
+                  event.timeStamp - lastRowClick.time > RENAME_CLICK_GAP_MS;
+                lastRowClick = plainClick && !props.trackActionsDisabled
                   ? { path, time: event.timeStamp }
                   : null;
-                if (
-                  clickedName &&
-                  selected().has(path) &&
-                  props.selectedPaths.length === 1 &&
-                  second &&
-                  !props.trackActionsDisabled &&
-                  props.editingPath !== path
-                ) {
-                  props.onStartRename(path);
+                if (field && plainClick && spaced && canRename()) {
+                  if (tag?.field) props.tagEditor?.start(path, tag.field);
+                  else props.onStartRename(path);
                 } else props.onSelectRow(path, event);
               }}
             />

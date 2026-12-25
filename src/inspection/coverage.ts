@@ -1,4 +1,4 @@
-import { analysisWasRun } from "../format";
+import { analysisWasRun, DIGITAL_SILENCE } from "../format";
 import { CHECK_GROUPS } from "../preferences/checkCatalog";
 import { findings, type Finding, type Track } from "./evidence";
 import { seconds } from "./geometry";
@@ -49,15 +49,19 @@ export function missingChecks(f: Track, t: Translator): MissingCheck[] {
         ),
         kind: "unavailable",
       });
-    } else if (f.lattice_score == null && !f.detections.transcoding) {
+    } else if (
+      f.detections.summary !== DIGITAL_SILENCE &&
+      f.lattice_score == null &&
+      !f.detections.transcoding
+    ) {
       const rate = f.sample_rate;
       checks.push(
         rate && !LATTICE_RATES.includes(rate)
           ? {
               label: t("AAC/MP3 · unsupported rate", "AAC/MP3 · fréquence non prise en charge"),
               detail: t(
-                `The AAC/MP3 source check only covers 32, 44.1 and 48 kHz. This file is ${rate / 1000} kHz.`,
-                `La recherche de source AAC/MP3 couvre 32, 44,1 et 48 kHz. Ce fichier est à ${rate / 1000} kHz.`,
+                `The AAC/MP3 signature search covers 32, 44.1 and 48 kHz. This file is ${rate / 1000} kHz. This status only applies to that check.`,
+                `La recherche de signatures AAC/MP3 couvre 32, 44,1 et 48 kHz. Ce fichier est à ${rate / 1000} kHz. Ce statut concerne uniquement ce contrôle.`,
               ),
               kind: "unsupported-rate",
             }
@@ -161,6 +165,16 @@ export function trackWarnings(f: Track, t: Translator): string[] {
   if (f.flac_md5?.state === "Error")
     reasons.unshift(t("FLAC MD5 could not be verified", "Impossible de vérifier le MD5 FLAC"));
   return [...reasons, ...signalFindings(f, t).map(signalLabel)];
+}
+
+/// The same warnings without their positions, so a report can count them.
+export function reportWarnings(f: Track, t: Translator): string[] {
+  if (f.error) return [];
+  const positioned = new Set(signalFindings(f, t).map(signalLabel));
+  return [
+    ...trackWarnings(f, t).filter((label) => !positioned.has(label)),
+    ...signalFindings(f, t).map((item) => item.title),
+  ];
 }
 
 export function trackNotes(f: Track, t: Translator): string[] {

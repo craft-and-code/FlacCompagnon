@@ -12,11 +12,28 @@ fn evidence(path: &Path, has_album_evidence: bool) -> ListedEvidence {
         codec: None,
         channels: 2,
         declared_bits: Some(24),
+        bit_depth_revision: Some(core::provenance::BIT_DEPTH_REVISION),
+        signal_revision: Some(core::provenance::SIGNAL_REVISION),
         decoder_provenance: None,
         lossy_bandwidth_checked: false,
         has_album_evidence,
         analyses_run: None,
     }
+}
+
+#[test]
+fn legacy_24_bit_rows_require_a_new_depth_check_on_the_next_audio_scan() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.flac");
+    std::fs::write(&track, []).unwrap();
+    let mut row = evidence(&track, false);
+    row.bit_depth_revision = None;
+    for kind in ["bit-depth", "authenticity"] {
+        assert!(!row.can_reuse_analysis(&track, AnalysisSelection::from_names([kind]).unwrap()));
+    }
+    assert!(row.can_reuse_analysis(&track, AnalysisSelection::from_names(["loudness"]).unwrap()));
+    row.declared_bits = Some(16);
+    assert!(row.can_reuse_analysis(&track, AnalysisSelection::all()));
 }
 
 #[test]
@@ -288,4 +305,21 @@ fn reanalyzing_real_audio_adds_loudness_and_keeps_the_previous_fingerprint() {
 
     row.analyses_run = Some(selection.names());
     assert!(row.can_reuse_analysis(&track, loudness));
+}
+
+#[test]
+fn older_reports_need_new_track_levels_and_multichannel_spectra() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.flac");
+    std::fs::write(&track, []).unwrap();
+    let mut row = evidence(&track, false);
+    row.signal_revision = None;
+    let check = |name| AnalysisSelection::from_names([name]).unwrap();
+    for kind in ["spectrum", "dynamics", "authenticity"] {
+        assert!(!row.can_reuse_analysis(&track, check(kind)));
+    }
+    assert!(row.can_reuse_analysis(&track, check("loudness")));
+    row.channels = 1;
+    assert!(row.can_reuse_analysis(&track, check("spectrum")));
+    assert!(!row.can_reuse_analysis(&track, check("dynamics")));
 }

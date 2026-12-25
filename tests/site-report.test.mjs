@@ -78,6 +78,25 @@ test("invalid JSON, unsupported versions and malformed evidence preserve the dis
   }
 });
 
+test("website import recognizes explicit legacy silence without reclassifying one-bit signals", async () => {
+  const f = fixture();
+  const row = (detail) => ({
+    ...track(),
+    real_bit_depth: 1,
+    bit_depth_evidence: { method: "Stored", stored_bits: 1 },
+    detections: { upscaling: true, detail, summary: "Flagged" },
+  });
+  const silent = row("Upscaling: digital silence in 24-bit PCM (all samples are zero; reported as 1 bit by convention)");
+  await f.importer.open([file(envelope([silent, row("Samples use one bit.")]))]);
+  const [zero, signal] = f.shown.map(({ source_data }) => source_data);
+  assert.equal(zero.detections.summary, "Digital silence");
+  assert.equal(zero.detections.upscaling, false);
+  assert.equal(zero.real_bit_depth, null);
+  assert.equal(zero.bit_depth_evidence, null);
+  assert.equal(signal.detections.upscaling, true);
+  assert.equal(signal.real_bit_depth, 1);
+});
+
 test("website import preserves evidence from reports with the original transcoding verdicts", async () => {
   const f = fixture();
   const detection = (transcoding) => ({

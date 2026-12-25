@@ -10,13 +10,14 @@ import { Overview } from "./Overview";
 import { Notes, type Draft } from "./Notes";
 import { Findings } from "./Findings";
 import { InspectorPlayback } from "./InspectorPlayback";
+import { useSeekSlider } from "../components/useSeekSlider";
 import { SignalPlot } from "./SignalPlot";
 import { RawSpectrogram, useRawShortcut } from "./RawSpectrogram";
 import { useSpectrogramGuides } from "./spectrogramPrefs";
 import type { Driver } from "./driver";
+import type { Capture } from "./capture";
 import "./Inspector.css";
-export type Capture = { plot: HTMLCanvasElement; average: HTMLCanvasElement; finding?: string };
-export type FindingRequest = { finding: Finding; reveal?: (element: HTMLElement) => void };
+export type FindingRequest = { finding: Finding };
 export function Inspector(props: {
   audio: AudioSource;
   driver: Driver;
@@ -32,10 +33,11 @@ export function Inspector(props: {
   const { duration, sampleRate: rate } = buffer;
   const full = { start: 0, end: duration },
     band = { low: 0, high: rate / 2 };
-  let plot!: HTMLCanvasElement, average!: HTMLCanvasElement, desk!: HTMLDivElement;
+  let plot!: HTMLCanvasElement, average!: HTMLCanvasElement;
   const [tool, setTool] = createSignal<Tool>("zoom");
   const [draft, setDraft] = createSignal<Draft>(),
     [playError, setPlayError] = createSignal(false);
+  const [zoomBeforeSelection, setZoomBeforeSelection] = createSignal<Pick<Snapshot, "span" | "band">>();
   const [selected, setSelected] = createSignal<Finding>(),
     [index, setIndex] = createSignal(0);
   const options = () => props.view.options,
@@ -46,8 +48,13 @@ export function Inspector(props: {
     () => setPlayError(true),
     span().start,
   );
+  const slider = useSeekSlider({ position: player.cursor, seek: seekInView, scope: span });
   const items = createMemo(() => findings(props.track, signal.peaks(), t));
   const active = () => selected() ?? items().find((item) => item.graph === options().graph);
+  const clearableArea = () => {
+    const current = draft();
+    return current != null && current.index < 0 && current.note.end > current.note.start;
+  };
   const clips = () => signal.peaks()?.clips ?? [];
   const channelNames = {
     mix: t("Mix", "Mix"),
@@ -64,6 +71,7 @@ export function Inspector(props: {
     if (restart) void player.play(span());
   }
   function move(next: Span) {
+    setZoomBeforeSelection(undefined);
     player.stop();
     player.seek(next.start);
     change({ span: next });
@@ -92,7 +100,6 @@ export function Inspector(props: {
   createEffect(on(() => props.findingRequest, (request) => {
     if (!request) return;
     choose(request.finding);
-    request.reveal?.(desk);
   }));
   function next() {
     const i = (index() + 1) % clips().length;
@@ -131,13 +138,25 @@ export function Inspector(props: {
   }
   function select(note: Note) {
     if (tool() === "zoom") {
+      const previous = { span: span(), band: props.view.band };
       move(windowAt((note.start + note.end) / 2, note.end - note.start, duration));
       if (note.low != null && note.high != null && note.high > note.low)
         change({ band: { low: note.low, high: note.high } });
+      setZoomBeforeSelection(previous);
     } else if (!draft()) {
       setDraft({ index: -1, note });
       setTool("zoom");
     }
+  }
+  function clearSelection() {
+    if (clearableArea()) {
+      setDraft(undefined);
+      return;
+    }
+    const previous = zoomBeforeSelection();
+    if (!previous) return;
+    move(previous.span);
+    change({ band: previous.band });
   }
   const spec = () => options().graph === "spectrum";
   const [showGuides, toggleGuides] = useSpectrogramGuides("inspector");
@@ -165,11 +184,8 @@ export function Inspector(props: {
     if (next !== range) change({ span: next });
     player.seek(playableTime(time, next), next);
   }
-  function playFrom(time: number) {
-    void player.play(span(), playableTime(time, span()));
-  }
   return (
-    <div class="inspect-desk" role="region" aria-label={t("Signal inspector", "Inspecteur du signal")} tabIndex={-1} ref={desk}>
+    <div class="inspect-desk" role="region" aria-label={t("Signal inspector", "Inspecteur du signal")}>
       <section class="inspect-work">
         <PlotToolbar
           options={options()}
@@ -185,6 +201,8 @@ export function Inspector(props: {
           fullscreen={fullscreen()}
           showGuides={showGuides()}
           toggleGuides={toggleGuides}
+          selection={clearableArea() ? "area" : zoomBeforeSelection() ? "zoom" : undefined}
+          clearSelection={clearSelection}
         />
         <Show when={raw()}>
           <RawSpectrogram
@@ -206,7 +224,7 @@ export function Inspector(props: {
         <SignalPlot
           view={props.view}
           tool={tool()}
-          cursor={player.cursor()}
+          cursor={slider.position()}
           rate={rate}
           image={signal.image()}
           showGuides={showGuides()}
@@ -215,7 +233,7 @@ export function Inspector(props: {
           events={events()}
           loudness={props.driver.loudness}
           loudnessEvents={loudnessEvents()}
-          playFrom={playFrom}
+          playFrom={(time) => void player.play(span(), playableTime(time, span()))}
           cutoff={props.track?.cutoff_hz}
           edit={edit}
           select={select}
@@ -228,7 +246,7 @@ export function Inspector(props: {
         <InspectorPlayback
           player={player}
           span={span()}
-          seek={seekInView}
+          slider={slider}
           allowMono={buffer.numberOfChannels === 2 && options().channel === "mix"}
           error={playError()}
         />
@@ -238,7 +256,7 @@ export function Inspector(props: {
               summary={summary}
               span={span()}
               duration={duration}
-              cursor={player.cursor()}
+              cursor={slider.position()}
               move={(next) => change({ span: next })}
               seek={seekOverview}
             />
@@ -260,7 +278,7 @@ export function Inspector(props: {
             busy={props.saving}
             disabled={!!draft() || !(spec() ? signal.image() : signal.waves())}
             icon={<Save />}
-            onClick={() => props.save({ plot, average, finding: selected()?.title })}
+            onClick={() => props.save({ plot, average, finding: selected()?.title, loadWaveform: signal.loadWaveform })}
           >
             {t("Save view", "Enregistrer la vue")}
           </Button>

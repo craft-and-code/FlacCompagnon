@@ -1,9 +1,17 @@
-import type { Capture } from "./Inspector";
+import type { Driver } from "./driver";
 import type { Snapshot } from "./model";
 import { position, seconds, hz } from "./geometry";
+import { drawWave, plotFrame } from "./plot";
+
+export type Capture = {
+  plot: HTMLCanvasElement;
+  average: HTMLCanvasElement;
+  finding?: string;
+  loadWaveform: ReturnType<Driver["signal"]>["loadWaveform"];
+};
 
 /** Export the same raster plus time and frequency anchors. Never serialize the report or paths. */
-export function capture({ plot, average, finding }: Capture, name: string, view: Snapshot) {
+export async function capture({ plot, average, finding, loadWaveform }: Capture, name: string, view: Snapshot) {
   const { options, span, notes, band } = view;
   const spectrum = options.graph === "spectrum";
   const canvas = document.createElement("canvas");
@@ -21,9 +29,12 @@ export function capture({ plot, average, finding }: Capture, name: string, view:
       ]
     : [options.split ? "L/R" : "Mix", "×" + options.gain, options.rms ? "RMS" : "PCM"];
   const footer = 110 + h + 48;
+  const waveHeight = options.split && options.channel === "mix" ? 160 : 100;
+  const waveSection = spectrum ? waveHeight + 48 : 0;
   const profile = spectrum ? 210 : 0;
+  const notesTop = footer + profile + waveSection;
   canvas.width = w + 100;
-  canvas.height = footer + profile + notes.length * 28 + 40;
+  canvas.height = notesTop + notes.length * 28 + 40;
   const ctx = canvas.getContext("2d")!,
     styles = getComputedStyle(plot);
   const color = (key: string) => styles.getPropertyValue("--" + key).trim();
@@ -64,7 +75,7 @@ export function capture({ plot, average, finding }: Capture, name: string, view:
         : "") +
       " · " +
       note.text;
-    ctx.fillText(label, 64, footer + profile + 24 + i * 28, w);
+    ctx.fillText(label, 64, notesTop + 24 + i * 28, w);
     if (note.end < span.start || note.start > span.end) return;
     const left = x(note.start),
       top = spectrum && note.high != null ? y(note.high) : 110;
@@ -88,6 +99,18 @@ export function capture({ plot, average, finding }: Capture, name: string, view:
     }
     ctx.restore();
   });
+  if (spectrum) {
+    // Copy the live canvases before awaiting PCM envelopes: the user can change the view while saving.
+    const lanes = await loadWaveform(span, options);
+    if (!lanes.length) throw Error("Waveform unavailable");
+    const top = footer + profile + 28;
+    ctx.fillStyle = color("muted");
+    ctx.fillText("Waveform", 64, top - 8);
+    ctx.save();
+    ctx.translate(64, top);
+    drawWave(plotFrame(ctx, w, waveHeight, styles), lanes, options);
+    ctx.restore();
+  }
   return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error())), "image/png"),
   );

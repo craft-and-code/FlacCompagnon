@@ -9,6 +9,22 @@ fn empty_report() -> FolderReport {
 }
 
 #[test]
+fn a_destination_created_during_export_is_never_replaced_in_create_mode() {
+    let dir = tempfile::tempdir().unwrap();
+    let dest = dir.path().join("track.png");
+    let late_writer = || {
+        if std::fs::read_dir(dir.path()).unwrap().next().is_some() {
+            std::fs::write(&dest, b"other image").unwrap();
+        }
+        false
+    };
+    let error = write_new_atomic_bytes(&dest, b"new image", &late_writer).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+    assert_eq!(std::fs::read(&dest).unwrap(), b"other image");
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
 fn oversized_reports_are_rejected_before_reading_their_contents() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("large.json");

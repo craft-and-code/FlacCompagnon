@@ -146,6 +146,9 @@ pub struct FileAnalysis {
 
     /// The three authenticity detections (upscaling / upsampling / transcoding).
     pub detections: crate::analysis::detections::Detections,
+    /// Generation of the channel-power spectrum and whole-track levels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signal_revision: Option<u32>,
     /// Detected spectral cutoff frequency in Hz.
     pub cutoff_hz: Option<f64>,
     /// Cutoff frequency as a ratio of Nyquist (cutoff / (sample_rate/2)).
@@ -153,6 +156,9 @@ pub struct FileAnalysis {
 
     /// Estimated *effective* bit depth (integer sources only).
     pub real_bit_depth: Option<u32>,
+    /// Precision detector used for this row, including authenticity-only scans.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bit_depth_revision: Option<u32>,
     /// Supporting integer precision measurement; absent in older saved reports.
     #[serde(default)]
     pub bit_depth_evidence: Option<crate::analysis::bitdepth::BitDepthEvidence>,
@@ -204,6 +210,13 @@ pub struct FileAnalysis {
     /// Clipping / true-peak statistics for this file.
     pub clipping: ClippingInfo,
 
+    /// Unweighted whole-track RMS across all decoded samples, in dBFS.
+    /// Unavailable for silence, invalid input and older reports.
+    #[serde(default)]
+    pub rms_dbfs: Option<f32>,
+    /// Unclamped sample peak relative to whole-track RMS, in dB.
+    #[serde(default)]
+    pub crest_factor_db: Option<f32>,
     /// Dynamic-range estimate in dB (peak vs loudest-20% RMS, DR-meter style).
     /// High (>= 12 dB) == dynamic master (Full Dynamic Range editions);
     /// low (< 8 dB) == loudness-war master. `None` when not measurable.

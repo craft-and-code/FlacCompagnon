@@ -80,6 +80,7 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
     let mut current: Option<(Session, u64)> = None;
     let mut measurements = aede_audio::loudness::ProgrammeCache::default();
     let mut last_emit = Instant::now();
+    let mut seek_revision = 0;
     let mut cleanup_fault: Option<String> = None;
     loop {
         match rx.recv_timeout(EMIT_INTERVAL) {
@@ -131,8 +132,12 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                 media_controls::publish(&app, owner, State::Playing, None);
                 Ok(())
             }),
-            Ok(Cmd::Seek(owner, seconds)) => control(&mut current, &app, owner, |p| {
+            Ok(Cmd::Seek(owner, seconds, revision)) => control(&mut current, &app, owner, |p| {
+                if revision <= seek_revision {
+                    return Ok(());
+                }
                 p.seek(seconds, || REQUEST_SEQ.admit(owner))?;
+                seek_revision = revision;
                 // PCM seek reopens the stream and can negotiate a different device rate.
                 if matches!(p, Session::Pcm { .. }) && REQUEST_SEQ.is_current(owner) {
                     publish_transport(&app, owner, p.transport());
@@ -181,6 +186,7 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                             .map(|name| name.to_string_lossy().into_owned()),
                     );
                     current = Some((player, id));
+                    seek_revision = 0;
                     Ok(())
                 });
                 if let Err(message) = result {
@@ -218,6 +224,7 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                 Position {
                     request_id: owner,
                     position_secs: snapshot.position_secs,
+                    seek_revision,
                 },
             );
             if let Some(mut message) = snapshot.error {

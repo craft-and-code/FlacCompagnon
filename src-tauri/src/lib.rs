@@ -23,7 +23,7 @@
 //!   the tag panel: `commands::tags::write_tags_batch`, and indirectly an
 //!   online lookup result the user chose to apply.
 //! * **Exports are written beside the tracks**: the
-//!   CSV/JSON reports, the M3U playlist, the spectrogram PNGs, an extracted
+//!   CSV/JSON reports, the PDF report, the M3U playlist, the spectrogram PNGs, an extracted
 //!   cover. The JSON report is re-importable by dropping it back onto the
 //!   window.
 //! * **Playback envelopes are cached in the app's local cache directory.**
@@ -70,6 +70,7 @@ pub fn run() {
             commands::player::media_controls_status,
             commands::analysis::analyze_paths,
             commands::album_loudness::measure_album_loudness,
+            commands::compare::compare_audio,
             commands::batch::cancel_task,
             commands::dock::set_dock_status,
             commands::convert::convert_files,
@@ -82,12 +83,17 @@ pub fn run() {
             commands::inspection::inspection_loudness,
             commands::inspection::images::inspection_thumbnail,
             commands::inspection::images::inspection_image,
+            commands::inspection::images::inspection_saved_images,
+            commands::inspection::images::inspection_saved_image,
             commands::inspection::images::save_inspection,
             commands::report::save_report_csv,
             commands::report::save_report_json,
+            commands::pdf_report::save_pdf_report,
             commands::report::save_playlist,
             commands::report::load_report,
             commands::files::missing_paths,
+            commands::files::open_audio_paths,
+            commands::audio_picker::pick_audio_targets,
             commands::files::relocate_paths,
             commands::files::reveal_in_folder,
             commands::files::reveal_files,

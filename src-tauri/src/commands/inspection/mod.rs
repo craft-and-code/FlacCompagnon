@@ -203,7 +203,7 @@ pub async fn inspection_spectrum(
 ) -> Result<Response, String> {
     let session = state.session(id)?;
     let fft = request.fft;
-    if !matches!(fft, 1024 | 2048 | 4096 | 8192 | 16384) {
+    if !(256..=16384).contains(&fft) || !fft.is_power_of_two() {
         return Err("Invalid FFT size".into());
     }
     let window = match request.window.as_str() {

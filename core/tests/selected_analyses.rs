@@ -85,3 +85,19 @@ fn authenticity_dependencies_are_not_reported_as_extra_requested_measurements() 
     assert_eq!(file.analyses_run, Some(vec!["authenticity".into()]));
     assert_ne!(file.detections.summary, "Not analyzed");
 }
+
+#[test]
+fn dynamics_alone_reports_whole_track_levels_on_short_flac_without_clipping() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("short.flac");
+    std::fs::write(&path, encoded_flac()).unwrap();
+    let selection = AnalysisSelection::from_names(["dynamics"]).unwrap();
+    let mut file = analyze_file_selected(&path, &ScanOptions::default(), selection);
+    assert!(file.error.is_none());
+    let rms = ((123f64.powi(2) + 456f64.powi(2) + 789f64.powi(2) + 901f64.powi(2)) / 4.0).sqrt();
+    assert!((file.rms_dbfs.unwrap() as f64 - 20.0 * (rms / 32768.0).log10()).abs() < 0.0001);
+    assert!((file.crest_factor_db.unwrap() as f64 - 20.0 * (901.0 / rms).log10()).abs() < 0.0001);
+    assert!(file.dr_db.is_none() && file.clipping.peak_dbfs.is_infinite());
+    file.restrict_to(AnalysisSelection::from_names(["phase"]).unwrap());
+    assert!(file.rms_dbfs.is_none() && file.crest_factor_db.is_none());
+}

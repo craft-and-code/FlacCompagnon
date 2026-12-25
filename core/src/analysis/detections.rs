@@ -34,6 +34,7 @@ use serde::{Deserialize, Serialize};
 
 use super::analyzer::AnalysisSummary;
 use super::bitdepth::BitDepthMethod;
+use super::upsampling;
 use crate::transcode::LatticeResult;
 
 /// The three independent detections plus a human summary.
@@ -51,12 +52,27 @@ pub struct Detections {
     pub lossy: bool,
     /// One-line explanation of the flagged issues (or why the file looks clean).
     pub detail: String,
-    /// "Clean" for no findings, "Flagged" for any finding, or "Not analyzed"
-    /// for a placeholder. Missing checks remain explicit in `detail`.
+    /// "Clean", "Flagged", "Digital silence" or the placeholder "Not analyzed".
     pub summary: String,
 }
 
 impl Detections {
+    /// Neutral status for a track containing only zero samples.
+    pub const DIGITAL_SILENCE: &'static str = "Digital silence";
+
+    /// Whether the complete track was silent on every channel.
+    pub fn is_digital_silence(&self) -> bool {
+        self.summary == Self::DIGITAL_SILENCE
+    }
+
+    pub(crate) fn digital_silence() -> Self {
+        Self {
+            summary: Self::DIGITAL_SILENCE.into(),
+            detail: "All samples are zero on every channel. Effective bit depth is unknown.".into(),
+            ..Self::not_analyzed()
+        }
+    }
+
     /// Build a binary summary from findings, independently of check availability.
     pub fn from_findings(
         upscaling: bool,
@@ -115,32 +131,16 @@ impl Detections {
 
 // --- Tunable thresholds -----------------------------------------------------
 /// Rates above this are "hi-res" containers subject to the upsampling check.
-const HIRES_RATE: u32 = 48_000;
-/// In a hi-res (> 48 kHz) container, content confined below this frequency
-/// (CD/DVD range, with margin) triggers the legacy bandwidth heuristic.
-/// This 30 kHz margin is not a validated boundary between native and resampled audio.
-const UPSAMPLE_MAX_HZ: f64 = 30_000.0;
-/// MDCT: fraction of frames that must show a dead zone. Calibrated on real
-/// transcodes: genuine music tops out around 0.30 (dark 1990s metal masters),
-/// while 128–192 kbps AAC sits at ~1.0, so 0.70 gives a safe margin both ways.
-const MDCT_DEAD_FRACTION: f32 = 0.70;
-/// MDCT: mean cut-off must be below this fraction of N to matter.
-const MDCT_CUTOFF_RATIO: f64 = 0.90;
-/// MDCT: the dead zone must be at least this flat/deep (dB rel. frame peak).
-const MDCT_DEAD_DB: f32 = -75.0;
+pub(super) const HIRES_RATE: u32 = 48_000;
 
-/// Whether the MDCT shows a consistent high-frequency dead zone.
-///
-/// Limited bandwidth can also come from native low-pass-filtered material.
-/// Even a spectrogram cannot distinguish identical samples with different
-/// histories; this measurement must never be described as proof of origin.
-fn mdct_signature(s: &AnalysisSummary) -> bool {
-    match (s.mdct_dead_fraction, s.mdct_cutoff_ratio, s.mdct_dead_db) {
-        (Some(frac), Some(cutoff), Some(dead)) => {
-            frac >= MDCT_DEAD_FRACTION && cutoff < MDCT_CUTOFF_RATIO && dead < MDCT_DEAD_DB
-        }
-        _ => false,
-    }
+fn bandwidth_signature(s: &AnalysisSummary, rate: u32) -> Option<(f64, f32)> {
+    let fraction = s.mdct_dead_fraction?;
+    let ratio = s.mdct_cutoff_ratio?;
+    let residual = s.mdct_dead_db?;
+    (rate > HIRES_RATE
+        && (upsampling::MIN_EDGE_FRACTION..=1.0).contains(&fraction)
+        && upsampling::valid_edge(ratio, residual))
+    .then_some((ratio * f64::from(rate) / 2.0, residual))
 }
 
 /// Run the three detections.
@@ -167,12 +167,9 @@ pub fn classify(
     real_bit_depth: Option<u32>,
     transcode: LatticeResult,
 ) -> Detections {
-    let mdct_dead = mdct_signature(summary);
-    let mdct_cutoff_hz = summary
-        .mdct_cutoff_ratio
-        .map(|r| r * (sample_rate as f64 / 2.0))
-        .unwrap_or(sample_rate as f64 / 2.0);
-    let mdct_khz = mdct_cutoff_hz / 1000.0;
+    if summary.digital_silence {
+        return Detections::digital_silence();
+    }
     let stft_khz = summary.cutoff_hz / 1000.0;
 
     // 1. Upscaling: exact unused bits, or a persistent lower-depth grid with
@@ -182,11 +179,9 @@ pub fn classify(
         (Some(d), Some(r)) if r < d
     );
 
-    // 2. Upsampling candidate. In a hi-res container (> 48 kHz), a
-    //    consistent MDCT dead zone confined to the CD/DVD range suggests the extra
-    //    bandwidth is empty. (The STFT cut-off is unreliable on real music — it
-    //    usually reads full-band — so the MDCT dead zone is used here.)
-    let upsampling = sample_rate > HIRES_RATE && mdct_dead && mdct_cutoff_hz <= UPSAMPLE_MAX_HZ;
+    // 2. The per-channel transition and residual checks scale with the
+    //    measured edge, including a 96 kHz source in a 192 kHz container.
+    let signature = bandwidth_signature(summary, sample_rate);
 
     // 3. Transcoding — lossy source. Handed in by the caller; the only
     //    decision left here is that it does not apply above 48 kHz, where the
@@ -203,17 +198,19 @@ pub fn classify(
             Some(e) if e.method == BitDepthMethod::NarrowGrid => format!(
                 "Upscaling: estimated {real}-bit depth in {declared}-bit PCM from per-channel quantization grids with low-level residuals; stored samples occupy {} bits", e.stored_bits
             ),
-            _ if summary.clipping.peak == 0.0 => format!(
-                "Upscaling: digital silence in {declared}-bit PCM (all samples are zero; reported as 1 bit by convention)"
-            ),
             _ => format!("Upscaling: samples fit exactly in {real} bits within {declared}-bit PCM (zero low bits)"),
         });
     }
-    if upsampling {
+    if let Some((edge_hz, residual)) = signature {
+        let khz = f64::from(sample_rate) / 1000.0;
+        let edge = edge_hz / 1000.0;
+        let peaks = if upsampling::requires_clipping(residual) {
+            " Some of that energy tracks full-scale peaks."
+        } else {
+            ""
+        };
         reasons.push(format!(
-            "Possible upsampling: content stops at ~{:.1} kHz in a {:.1} kHz container; limited bandwidth is not proof of resampling",
-            mdct_khz,
-            sample_rate as f64 / 1000.0
+            "Possible upsampling. Persistent drop near {edge:.1} kHz in {khz:.1} kHz audio. Upper-band residual {residual:.1} dB relative to the local passband.{peaks} This is not proof of resampling."
         ));
     }
     if transcoding {
@@ -224,7 +221,7 @@ pub fn classify(
     }
 
     let mut detections =
-        Detections::from_findings(upscaling, upsampling, transcoding, String::new());
+        Detections::from_findings(upscaling, signature.is_some(), transcoding, String::new());
 
     // Always say what the lattice search found, flagged or not. A bare
     // "Clean" hides the difference between "measured, and nothing there" and

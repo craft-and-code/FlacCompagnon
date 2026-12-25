@@ -1,4 +1,4 @@
-import { batch, createMemo, createSignal, onCleanup } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import type { createAppState } from "./createAppState";
 import { useInspection } from "../inspection/useInspection";
 import type { Finding } from "../inspection/evidence";
@@ -41,6 +41,11 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
       /* ignore */
     }
   };
+  const [batchTagsOpen, setBatchTagsOpen] = createSignal(false);
+  const canShowBatchTags = () => app.analysis.tagsOnly() && app.selection.selectedPaths.length > 0;
+  createEffect(() => {
+    if (!canShowBatchTags()) setBatchTagsOpen(false);
+  });
   const drafts = new Map<string, ViewDraft>();
   const spectra = new SpectrumCache();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -61,7 +66,7 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
   }
   const disabled = () => app.appBusy() || !!app.pendingAction() || !!app.editingPath();
   function open(target: string, finding?: Finding) {
-    if (!disabled()) choose(target, finding);
+    if (!disabled() && !app.analysis.tagsOnly()) choose(target, finding);
   }
   const preview = createMemo(() => {
     const files = app.displayedFiles();
@@ -80,7 +85,7 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
     const current = path();
     // Rust keeps one active inspection session. Reopen this track after the
     // one-file viewer closes so neither view uses a retired session.
-    if (app.appBusy() || app.oneFile.view()) return;
+    if (app.analysis.tagsOnly() || app.appBusy() || app.oneFile.view()) return;
     const file = current ? app.displayedFiles().find((f) => f.path === current) : preview();
     if (!file || file.error || app.presence.missing.has(file.path)) return;
     return file;
@@ -106,10 +111,21 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
     choose,
     select,
     open,
-    showTags: () => !hold() && !tagsHidden() && app.selection.selectedPaths.length > 0,
+    showTags: () => app.analysis.tagsOnly()
+      ? canShowBatchTags() && batchTagsOpen()
+      : !hold() && !tagsHidden() && app.selection.selectedPaths.length > 0,
     tagsHidden,
-    // Unsaved edits live in the panel, so hiding it asks first, like deselecting.
-    closeTags: () => app.guardTagDraft(() => hideTags(true)),
-    openTags: () => hideTags(false),
+    canShowBatchTags,
+    batchTagsOpen,
+    // Unapplied panel edits belong to the selection. Changes already applied
+    // to the table stay available when this panel closes.
+    closeTags: () => app.guardTagDraft(() => {
+      if (app.analysis.tagsOnly()) setBatchTagsOpen(false);
+      else hideTags(true);
+    }),
+    openTags: () => {
+      if (app.analysis.tagsOnly()) setBatchTagsOpen(true);
+      else hideTags(false);
+    },
   };
 }

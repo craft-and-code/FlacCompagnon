@@ -1,11 +1,5 @@
 import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
-// Online lookup pop-in (MusicBrainz + Discogs). Only ever runs on the tag
-// panel's explicit "Search online" click, never automatically.
-//
-// Nothing here writes a file: applying a result stages it into the tag panel's
-// own fields and cover, exactly like typing them by hand, so the tag panel's
-// Save button stays the only thing that ever touches a file — and its Reset
-// still discards a staged lookup like any other unsaved edit.
+// Search online and let the caller decide how to stage the chosen tags.
 import type { LookupCandidate, LookupRelease } from "../types";
 import { LookupDetailView } from "./LookupDetailView";
 import "./LookupModal.css";
@@ -28,6 +22,7 @@ export interface LookupModalProps {
     album: string;
   };
   discogsCredential: DiscogsCredential;
+  applyLabel?: string;
   onApply: (release: LookupRelease, trackIndex: number | null) => void;
   onToast: (msg: string, kind?: "info" | "error") => void;
 }
@@ -153,12 +148,12 @@ export function LookupModal(props: LookupModalProps) {
           selectedTrackIndex={selectedTrackIndex()}
           onSelectTrack={setSelectedTrackIndex}
           onBack={onBack}
+          applyLabel={props.applyLabel ?? "Apply to tag panel"}
           onApply={() => {
             const release = lookup.detail;
             if (!release) return;
             props.onApply(release, props.selectedPaths.length === 1 ? selectedTrackIndex() : null);
             props.onClose();
-            props.onToast("Online result staged into the tag panel — review it, then Save.");
           }}
         />
       ) : (

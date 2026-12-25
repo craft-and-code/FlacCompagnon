@@ -22,9 +22,8 @@
 //!   [`bitdepth`] (effective depth),
 //!   [`stereo`] (dual-mono disguised as stereo), [`clipping`] (full-scale
 //!   runs), [`truepeak`] (inter-sample peaks, dBTP), [`loudness`] (integrated LUFS).
-//! * [`mdct`] and [`requant`] are the AAC-grid detection: the transform, then
-//!   the search for coefficients that fall back onto the quantization lattice
-//!   only an AAC encoder produces.
+//! * `upsampling` pairs per-channel FFT averages with local [`mdct`] edges. The
+//!   [`crate::transcode`] module supplies evidence of lossy encoding.
 //! * [`detections`] takes the finished measurements and turns them into the
 //!   verdict the UI shows. It is the only module here that decides anything;
 //!   the rest only measure.
@@ -40,6 +39,7 @@ mod compensated_sum;
 pub mod dc_offset;
 pub mod detections;
 pub mod discontinuities;
+mod dynamics;
 pub mod intensity_stereo;
 pub mod local_phase;
 pub mod lossy;
@@ -51,3 +51,4 @@ pub mod source_estimate;
 pub mod spectrum;
 pub mod stereo;
 pub mod truepeak;
+mod upsampling;

@@ -66,7 +66,7 @@ export function RowMenu(props: {
             {(item) => (
               <>
                 <Show when={item.separated}>
-                  <div class="row-menu-separator" role="separator" />
+                  <div class="checkbox-popup-separator" role="separator" />
                 </Show>
                 <button
                   type="button"

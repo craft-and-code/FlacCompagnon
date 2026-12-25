@@ -2,7 +2,7 @@
 
 La **CLI** permet d’utiliser FlacCompagnon sans fenêtre graphique : vous saisissez une commande dans Terminal ou PowerShell, vous indiquez un fichier ou un dossier, et les résultats s’affichent au même endroit. Elle utilise le même moteur Rust et le même format de rapport JSON que l’application. L’analyse lit vos fichiers audio sans les modifier.
 
-Avec uniquement `-a flac-md5`, sans `--json` ni `--json-layout`, la CLI se limite au décodage et au contrôle de l’intégrité des FLAC. Elle évite les analyses spectrales, la détection de transcodage et les empreintes du fichier entier. Un échec de comparaison MD5 ou de décodage donne un code de sortie non nul. Les autres sélections explicites exécutent elles aussi uniquement les mesures demandées. Les exports JSON conservent l’analyse complète. Ce contrôle appelle toujours le vérificateur Rust de `flaccompagnon-core`, sans lancer le programme externe `flac`.
+Avec `-a flac-md5` seul et sans option d’export, la CLI se limite au décodage et au contrôle de l’intégrité des FLAC. Elle évite les analyses spectrales, la détection de transcodage et les empreintes du fichier entier. Un échec de comparaison MD5 ou de décodage donne un code de sortie non nul. Les autres sélections explicites exécutent elles aussi uniquement les mesures demandées. Les exports JSON conservent l’analyse complète. Ce contrôle appelle toujours le vérificateur Rust de `flaccompagnon-core`, sans lancer le programme externe `flac`.
 
 ## Installer et vérifier
 
@@ -52,7 +52,7 @@ flaccompagnon "Music/Album" --analysis phase --analysis hf-stereo
 flaccompagnon "Music/Album" -a clipping,clicks,dropouts
 ```
 
-**Sans export JSON, la sélection contrôle les calculs et l’affichage du terminal.** Seules les mesures demandées et leurs calculs préparatoires nécessaires sont exécutés. Les virgules et les options `--analysis` répétées permettent de combiner autant de mesures que nécessaire. Par exemple, `-a flac-md5,loudness` décode une seule fois pour vérifier l’intégrité audio et mesurer la loudness, sans analyse spectrale ni détection de transcodage. Sans sélection, toutes les analyses sont exécutées. `--json` et `--json-layout` exigent toutes les analyses et ne peuvent pas être combinés avec `--analysis` (`-a`). La CLI refuse cette combinaison avant de parcourir les fichiers, avec le code de sortie 2 ; elle n’élargit pas silencieusement votre sélection.
+**Sans export JSON, la sélection contrôle les calculs et l’affichage du terminal.** Seules les mesures demandées et leurs calculs préparatoires nécessaires sont exécutés. Les virgules et les options `--analysis` répétées permettent de combiner autant de mesures que nécessaire. Par exemple, `-a flac-md5,loudness` décode une seule fois pour vérifier l’intégrité audio et mesurer la loudness, sans analyse spectrale ni détection de transcodage. Sans sélection, tous les contrôles sont exécutés sauf si vous demandez uniquement des images. `--json` et `--json-layout` exigent toutes les analyses et ne peuvent pas être combinés avec `--analysis` (`-a`). La CLI refuse cette combinaison avant de parcourir les fichiers, avec le code de sortie 2 ; elle n’élargit pas silencieusement votre sélection.
 
 | Nom            | Résultats dans le terminal                                          |
 | -------------- | ------------------------------------------------------------------- |
@@ -64,12 +64,28 @@ flaccompagnon "Music/Album" -a clipping,clicks,dropouts
 | `hf-stereo`    | Mesure de la stéréo dans les aigus                                  |
 | `clipping`     | Événements de clipping, crête des échantillons et true peak         |
 | `loudness`     | LUFS intégré, maxima M/S et LRA                                     |
-| `dynamics`     | Estimation DR                                                       |
+| `dynamics`     | DR, RMS (dBFS) et facteur de crête (dB) de la piste entière         |
 | `clicks`       | Nombre d’impulsions suspectes (colonne Impulses dans l’application) |
 | `dropouts`     | Nombre de coupures suspectes                                        |
 | `dc-offset`    | Décalage continu des canaux                                         |
 | `flac-md5`     | État de la signature audio FLAC                                     |
 | `fingerprints` | MD5 et CRC32 du fichier complet                                     |
+
+## Exporter des spectrogrammes PNG
+
+Pour archiver une piste avec son [spectrogramme](spectrograms.md) et son rapport complet, demandez les deux exports dans une même commande.
+
+```sh
+flaccompagnon "01 - Titre.flac" --png "01 - Titre.png" --json "01 - Titre.json"
+flaccompagnon "Musique/Album" --spectrograms --json-layout album
+```
+
+- **`--png PATH`** accepte un seul fichier audio. Choisissez un nom se terminant par `.png` dans un dossier existant.
+- **`--spectrograms`** accepte des fichiers et des dossiers. Chaque piste reçoit un PNG dans le sous-dossier `spectrograms/` voisin. Les noms suivent les règles de l’application, y compris les suffixes numérotés en cas de doublon. Ajoutez `--no-recursive` pour ignorer les sous-dossiers.
+
+Pour obtenir uniquement l’image, lancez `flaccompagnon titre.flac --png titre.png`. Les deux options de rendu utilisées seules évitent les contrôles d’analyse. Ajoutez `--show-results` pour afficher toutes les mesures ou `-a dynamics` pour limiter les contrôles à la dynamique. Un export JSON demande toujours une analyse complète. Même si la CLI réutilise un rapport, elle relit l’audio pour tracer le spectrogramme. Elle emploie la palette bleue et le graphique standard de 1200 × 627 pixels, auxquels s’ajoutent les marges et légendes, indépendamment des préférences de l’application.
+
+La CLI protège les images existantes. Choisissez un autre chemin ou ajoutez `--force` pour autoriser leur remplacement. Cette option relance aussi les contrôles demandés. L’écriture de chaque PNG est atomique. Un échec du rendu préserve l’image précédente. Les autres pistes et le rapport peuvent tout de même être exportés. Vérifiez donc le code de sortie.
 
 ## Enregistrer et rouvrir un rapport JSON
 
@@ -78,6 +94,10 @@ flaccompagnon "Music/Album" --json "Music/Album/FlacCompagnon.json"
 ```
 
 `--json` exige un **chemin de fichier avec l’extension `.json`**, pas seulement un dossier ou une option sans valeur. Le dossier parent doit déjà exister. Les résultats valides de fichiers inchangés sont réutilisés. `--force` refait les analyses et remplace le rapport sélectionné. Un JSON de destination invalide nécessite cette option. Un seul rapport regroupe tous les fichiers audio sélectionnés : `--json-layout album` ou `--json-layout artist` permet de créer un rapport par album.
+
+Les anciens rapports restent lisibles. Quand une analyse demande la profondeur ou l’authenticité, la CLI recalcule les mesures 24 bits dont la révision `bit_depth_revision` est absente ou obsolète. Le terminal indique une estimation par `≈16` et une profondeur indéterminée par `—`.
+
+Le contrôle `dynamics` comprend `rms_dbfs` et `crest_factor_db`. Une nouvelle analyse actualise les lignes dont la révision `signal_revision` est absente ou ancienne si vous demandez la dynamique ou le spectre de plusieurs canaux, y compris pour l’authenticité. La simple ouverture d’un rapport JSON conserve ses mesures d’origine.
 
 Les destinations qui sont des liens symboliques ou des fichiers spéciaux sont refusées, même avec `--force`. Les rapports sont remplacés de façon atomique : un échec d’écriture ne tronque pas le rapport précédent. Les rapports JSON sont limités à 64 Mio à l’import comme à l’export. La CLI les enregistre sans indentation si cela permet de respecter la limite. La recherche de résultats en cache ignore les JSON voisins inutilisables.
 
@@ -104,13 +124,13 @@ Aède analyse les pistes cataloguées et écrit un `<album>.json` par album, sel
 
 ## DSD et FFmpeg
 
-L’analyse PCM courante ne nécessite pas FFmpeg. L’analyse du contenu DSD l’utilise ; sans décodeur disponible, les informations du conteneur restent lisibles, mais les mesures du contenu sont indisponibles.
+Le décodeur natif prend en charge le PCM et les profils DSD admis. Pour les autres fréquences DSD non compressées compatibles, la CLI peut utiliser FFmpeg pour le décodage. Le rendu PNG est réalisé en Rust.
 
 ```sh
 flaccompagnon "Music/DSD Album" --ffmpeg "/opt/homebrew/bin/ffmpeg"
 ```
 
-La recherche utilise d’abord `--ffmpeg`, puis la variable d’environnement `FLACCOMPAGNON_FFMPEG`, puis le `PATH`. La CLI ne génère pas de spectrogrammes et ne modifie pas les tags.
+La recherche utilise d’abord `--ffmpeg`, puis la variable d’environnement `FLACCOMPAGNON_FFMPEG`, puis le `PATH`. La CLI lit le titre et l’artiste dans les tags pour légender le PNG. Elle laisse le fichier audio intact.
 
 ## Référence des options
 
@@ -122,7 +142,9 @@ flaccompagnon [OPTIONS] <FILE|FOLDER>...
 | ----------------------------- | ------------------------------------------------------------------------------ |
 | `-a, --analysis NAME`         | Exécute les analyses choisies ; répétable ou noms séparés par des virgules     |
 | `--show-results`              | Affiche les mesures dans le terminal                                           |
-| `--force`                     | Refait les analyses et remplace les rapports sélectionnés                      |
+| `--png PATH`                  | Enregistre le spectrogramme d’un seul fichier audio au format PNG              |
+| `--spectrograms`              | Crée un PNG par piste dans les sous-dossiers `spectrograms/`                   |
+| `--force`                     | Relance les analyses et autorise le remplacement des rapports et des PNG       |
 | `--json-layout album\|artist` | Un rapport par album dans son dossier ou son parent                            |
 | `-j, --json PATH`             | Exécute toutes les analyses et écrit le rapport JSON complet                   |
 | `--recursive`                 | Inclut les sous-dossiers, par défaut                                           |
@@ -135,13 +157,13 @@ flaccompagnon [OPTIONS] <FILE|FOLDER>...
 
 ## Codes de sortie et automatisation
 
-| Code | Signification                                                       |
-| ---- | ------------------------------------------------------------------- |
-| `0`  | Traitement terminé sans erreur de fichier                           |
-| `1`  | Échec d’accès à un chemin, d’analyse audio ou d’écriture du rapport |
-| `2`  | Arguments de commande invalides                                     |
+| Code | Signification                                                   |
+| ---- | --------------------------------------------------------------- |
+| `0`  | Traitement terminé sans erreur de fichier                       |
+| `1`  | Échec d’accès, d’analyse audio ou d’export du rapport ou du PNG |
+| `2`  | Arguments de commande invalides                                 |
 
-Si un fichier ou un dossier passé en argument est introuvable ou inaccessible, la CLI affiche son chemin sur la sortie d’erreur et renvoie le code 1 après avoir traité les entrées disponibles. Un rapport JSON peut tout de même contenir leurs résultats. Le parcours des dossiers continue d’ignorer les fichiers de formats non pris en charge et les liens cassés qu’il y découvre.
+Un chemin passé en argument provoque le code 1 s’il est introuvable, inaccessible ou s’il désigne un fichier non pris en charge. La CLI l’indique sur la sortie d’erreur et traite les entrées disponibles. Un rapport JSON peut tout de même contenir leurs résultats. Le parcours des dossiers continue d’ignorer les fichiers de formats non pris en charge et les liens cassés qu’il y découvre.
 
 Une détection d’authenticité ou un événement de clipping ne provoque **pas** le code 1. Un script doit consulter les résultats JSON pour réagir à ces observations. Un rapport peut être écrit avant une sortie avec le code 1. Une erreur de contrôle d’intégrité FLAC renvoie ce code même quand les autres mesures ont abouti.
 
@@ -164,7 +186,7 @@ flaccompagnon "Musique/Groupe" --json-layout artist
 flaccompagnon "Musique/Album" --json "Musique/Album/rapport.json"
 ```
 
-`album` enregistre `<album>.json` dans chaque dossier d’album. `artist` enregistre ces fichiers séparés dans leur dossier parent, celui du groupe. Le regroupement repose sur les dossiers audio ; les sous-dossiers numérotés `CD`, `Disc` et `Disk` sont regroupés dans leur album parent. Il ne repose pas sur les tags. `--json-layout` active l’enregistrement et ne se combine pas avec `--analysis` ni avec `--json PATH`, qui produit un rapport unique. Le dossier de destination doit exister. Les JSON complets peuvent être réimportés dans l’application ou Aède.
+`album` enregistre `<album>.json` dans chaque dossier d’album. `artist` enregistre ces fichiers séparés dans leur dossier parent, celui du groupe. Le regroupement repose sur les dossiers audio ; les sous-dossiers numérotés `CD`, `Disc` et `Disk` sont regroupés dans leur album parent. La CLI résout les chemins équivalents avant de regrouper les pistes. Un même album ne produit ainsi qu’un rapport. `--json-layout` active l’enregistrement et ne se combine pas avec `--analysis` ni avec `--json PATH`, qui produit un rapport unique. Le dossier de destination doit exister. Les JSON complets peuvent être réimportés dans l’application ou Aède.
 
 ## Réutiliser ou refaire une analyse
 

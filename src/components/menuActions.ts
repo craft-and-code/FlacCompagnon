@@ -8,10 +8,14 @@ export interface MenuActions {
   exportM3uExtended: () => void;
   exportCsv: () => void;
   exportJson: () => void;
+  exportPdf: () => void;
   openReport: () => void;
+  openAudioFolder?: () => void;
   openFileSpectrogram: () => void;
+  generateSpectrograms: () => void;
   measureAlbumLoudness: () => void;
   addMissingMd5: () => void;
+  compareSelectedFiles: () => void;
   reset: () => void;
   setSpectrogramSize: (size: SpectrogramSize) => void;
   setSpectrogramColor: (color: SpectrogramColor) => void;
@@ -49,17 +53,29 @@ export function dispatchMenuAction(action: string, actions: MenuActions, enabled
     case "export_json":
       actions.exportJson();
       break;
+    case "export_pdf":
+      actions.exportPdf();
+      break;
     case "open_report":
       actions.openReport();
       break;
+    case "open_audio_folder":
+      actions.openAudioFolder?.();
+      break;
     case "open_file_spectrogram":
       actions.openFileSpectrogram();
+      break;
+    case "generate_spectrograms":
+      actions.generateSpectrograms();
       break;
     case "measure_album_loudness":
       actions.measureAlbumLoudness();
       break;
     case "add_flac_md5":
       actions.addMissingMd5();
+      break;
+    case "compare":
+      actions.compareSelectedFiles();
       break;
     case "reset":
       actions.reset();

@@ -27,6 +27,7 @@ export interface CoverArtProps {
   pictureType: string;
   pictureTypes: string[];
   onTypeChange: (pictureType: string) => void;
+  canImport: boolean;
   /// Highlighted while a file is being dragged over the box.
   dragOver: boolean;
   /// A dropped image is being read from disk — shows a spinner in place of
@@ -128,7 +129,8 @@ export function CoverArt(props: CoverArtProps) {
   // lines of text on top of each other. So the placeholder steps aside while
   // the overlay is up, giving the same one-prompt-at-a-time reading as the
   // conversion panel, which swaps its single hint rather than stacking two.
-  const overlay = createMemo(() => props.dragOver || props.loading);
+  const overlay = createMemo(() => props.loading || (props.canImport && props.dragOver));
+  const role = () => pictureTypeLabel(props.pictureType).toLowerCase();
   // One shared frame markup for both the "has a cover" and "no cover yet"
   // cases — the drag/loading overlay and the drop-target styling apply to
   // the box itself, not to whatever happens to be inside it.
@@ -155,7 +157,11 @@ export function CoverArt(props: CoverArtProps) {
             <span class="tag-cover-placeholder">
               <DropHint
                 icon={Music}
-                label={`Drop an image to set the ${pictureTypeLabel(props.pictureType).toLowerCase()} on the selected tracks`}
+                label={
+                  props.canImport
+                    ? `Drop an image to set the ${role()} on the selected tracks`
+                    : `No ${role()}`
+                }
               />
             </span>
           )

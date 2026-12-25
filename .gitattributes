@@ -5,3 +5,4 @@
 *.wv binary
 *.mpc binary
 *.spx binary
+core/tests/fixtures/upscaling/*.i8 binary

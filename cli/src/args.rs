@@ -4,12 +4,18 @@ use std::path::PathBuf;
 
 use flaccompagnon_core::{selection::ANALYSES, AnalysisSelection};
 
+pub(crate) enum PngTarget {
+    File(PathBuf),
+    BesideTracks,
+}
+
 #[derive(Default)]
 pub(crate) struct Args {
     pub(crate) targets: Vec<String>,
     pub(crate) analyses: Vec<String>,
     pub(crate) json: Option<PathBuf>,
     pub(crate) json_layout: Option<String>,
+    pub(crate) png: Option<PngTarget>,
     pub(crate) force: bool,
     pub(crate) show_results: bool,
     pub(crate) recursive: bool,
@@ -57,6 +63,28 @@ impl Args {
                     }
                     args.json_layout = Some(layout);
                 }
+                "--png" | "--spectrograms" => {
+                    if args.png.is_some() {
+                        return Err("choose --png PATH or --spectrograms once".into());
+                    }
+                    args.png = Some(if option == "--png" {
+                        if arg == "--png=" {
+                            return Err("--png needs a value".into());
+                        }
+                        let path = PathBuf::from(argument_value(option, inline, &mut values)?);
+                        if !path
+                            .extension()
+                            .is_some_and(|ext| ext.eq_ignore_ascii_case("png"))
+                        {
+                            return Err("--png destination must have a .png extension".into());
+                        }
+                        PngTarget::File(path)
+                    } else if arg == "--spectrograms" {
+                        PngTarget::BesideTracks
+                    } else {
+                        return Err("--spectrograms takes no value".into());
+                    });
+                }
                 "--force" if inline.is_empty() => args.force = true,
                 "--show-results" if inline.is_empty() => args.show_results = true,
                 "--ffmpeg" => args.ffmpeg = Some(argument_value(option, inline, &mut values)?),
@@ -86,7 +114,23 @@ impl Args {
         if args.targets.is_empty() {
             return Err("give at least one audio file or folder".to_string());
         }
+        if matches!(args.png, Some(PngTarget::File(_)))
+            && !matches!(args.targets.as_slice(), [path] if !std::path::Path::new(path).is_dir())
+        {
+            return Err(
+                "--png requires one audio file; use --spectrograms for folders or multiple files"
+                    .into(),
+            );
+        }
         Ok(Some(args))
+    }
+
+    pub(crate) fn png_only(&self) -> bool {
+        self.png.is_some()
+            && self.json.is_none()
+            && self.json_layout.is_none()
+            && self.analyses.is_empty()
+            && !self.show_results
     }
 
     pub(crate) fn selection(&self) -> AnalysisSelection {
@@ -143,7 +187,18 @@ pub(crate) fn help() {
             "--json-layout album|artist",
             "Save <album>.json in each album or its parent folder",
         ),
-        ("--force", "Reanalyze files and replace selected reports"),
+        (
+            "--png PATH",
+            "Save one audio file's spectrogram at PATH (.png)",
+        ),
+        (
+            "--spectrograms",
+            "Save one PNG per track in adjacent spectrograms/ folders",
+        ),
+        (
+            "--force",
+            "Reanalyze files and allow replacing reports and PNGs",
+        ),
         ("--no-recursive", "Scan only the named folder level"),
         (
             "--no-flac-md5",
@@ -156,7 +211,8 @@ pub(crate) fn help() {
         println!("  {option:<29} {description}");
     }
     println!("\nAnalyses: {}\n\nFLAC MD5 alone uses the shared internal Rust verifier, including native/Ogg FLAC.\nNo external flac executable is invoked.\nJSON always contains the full report and runs all analyses.\n--analysis cannot be combined with --json or --json-layout.\nExisting valid results are reused.\nAlbum grouping uses audio folders; CD/Disc subfolders share their parent.", ANALYSES.join(", "));
-    println!("Unavailable input paths are reported on stderr and cause exit code 1, even if a report is written.");
+    println!("Unavailable paths and unsupported audio files named explicitly cause exit code 1, even if a report is written.");
+    println!("PNG export alone skips analysis. Add --json, --json-layout, --show-results or -a to run checks too.\nExisting PNGs require --force.");
 }
 
 #[cfg(test)]

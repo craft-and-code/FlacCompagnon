@@ -22,7 +22,7 @@ const CHANNEL_LABELS: Record<Channel, string> = { mix: "Mix", left: "L", right: 
 export function OneFileSpectrogram(props: {
   oneFile: OneFile;
   analyzingDisabled: boolean;
-  onAnalyze: (path: string) => void;
+  onAnalyze?: (path: string) => void;
 }) {
   const oneFile = props.oneFile;
   const [log, setLog] = createSignal(false);
@@ -116,22 +116,26 @@ export function OneFileSpectrogram(props: {
                 <p role="alert">{v().error}</p>
               </Show>
               <div class="one-file-foot">
-                <span>No checks run on this file; it is not added to the list.</span>
+                <span>This preview runs no analysis checks.</span>
                 <span class="one-file-spacer" />
                 <Button onClick={() => void oneFile.pick()}>Open another file…</Button>
-                <Button
-                  tone="primary"
-                  disabled={props.analyzingDisabled}
-                  onClick={() =>
-                    batch(() => {
-                      const path = v().path;
-                      oneFile.close();
-                      props.onAnalyze(path);
-                    })
-                  }
-                >
-                  Analyze this file
-                </Button>
+                <Show when={props.onAnalyze}>
+                  {(analyze) => (
+                    <Button
+                      tone="primary"
+                      disabled={props.analyzingDisabled}
+                      onClick={() =>
+                        batch(() => {
+                          const path = v().path;
+                          oneFile.close();
+                          analyze()(path);
+                        })
+                      }
+                    >
+                      Analyze this file
+                    </Button>
+                  )}
+                </Show>
               </div>
             </>
           );

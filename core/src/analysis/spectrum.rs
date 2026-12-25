@@ -11,6 +11,82 @@
 //! *cliff* — a large drop into a low, flat dead zone. Gradual roll-off (common
 //! in genuine recordings) is reported as merely "suspicious" by the caller.
 
+use rustfft::{num_complex::Complex, Fft, FftPlanner};
+use std::sync::Arc;
+
+// Retain the cutoff measurement's ~5.4 Hz resolution at 44.1 kHz.
+pub(super) const FFT_SIZE: usize = 8192;
+
+/// A single interleaved window and one reusable transform across all channels.
+pub(super) struct SpectrumMeter {
+    channels: usize,
+    fft: Arc<dyn Fft<f32>>,
+    hann: Vec<f32>,
+    samples: Vec<f32>,
+    buffer: Vec<Complex<f32>>,
+    scratch: Vec<Complex<f32>>,
+    power: Vec<f64>,
+    transforms: u64,
+}
+
+impl SpectrumMeter {
+    pub(super) fn new(channels: usize) -> Self {
+        let fft = FftPlanner::new().plan_fft_forward(FFT_SIZE);
+        Self {
+            channels,
+            scratch: vec![Complex::default(); fft.get_inplace_scratch_len()],
+            fft,
+            hann: (0..FFT_SIZE)
+                .map(|n| {
+                    (std::f32::consts::PI * n as f32 / (FFT_SIZE as f32 - 1.0))
+                        .sin()
+                        .powi(2)
+                })
+                .collect(),
+            samples: Vec::with_capacity(FFT_SIZE),
+            buffer: vec![Complex::default(); FFT_SIZE],
+            power: vec![0.0; FFT_SIZE / 2 + 1],
+            transforms: 0,
+        }
+    }
+
+    pub(super) fn push_frame(&mut self, samples: &[f32]) {
+        self.samples.extend_from_slice(samples);
+        if self.samples.len() == FFT_SIZE * self.channels {
+            self.process_window();
+        }
+    }
+
+    fn process_window(&mut self) {
+        // Summing samples first would erase any band with opposite polarity.
+        // Pool linear powers before normalization so quiet channels retain
+        // their actual weight relative to the rest of the recording.
+        for channel in 0..self.channels {
+            let input = self.samples.iter().skip(channel).step_by(self.channels);
+            for ((bin, &weight), &sample) in self.buffer.iter_mut().zip(&self.hann).zip(input) {
+                *bin = Complex::new(sample * weight, 0.0);
+            }
+            self.fft
+                .process_with_scratch(&mut self.buffer, &mut self.scratch);
+            for (power, bin) in self.power.iter_mut().zip(&self.buffer) {
+                *power += f64::from(bin.re).powi(2) + f64::from(bin.im).powi(2);
+            }
+            self.transforms += 1;
+        }
+        self.samples.clear();
+    }
+
+    pub(super) fn finish(mut self) -> Vec<f32> {
+        // Pad only when there was no complete window. A hard zero tail
+        // otherwise adds broadband leakage to a band-limited track.
+        if self.transforms == 0 && !self.samples.is_empty() {
+            self.samples.resize(FFT_SIZE * self.channels, 0.0);
+            self.process_window();
+        }
+        average_to_db(&self.power, self.transforms)
+    }
+}
+
 /// Level, in dB relative to the spectral peak, above which a bin is treated as
 /// carrying real content rather than noise / encoder dead-zone.
 pub const CONTENT_FLOOR_DB: f32 = -90.0;

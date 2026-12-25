@@ -16,14 +16,17 @@ type Props = Pick<
   | "files"
   | "missing"
   | "nowPlaying"
+  | "onCompareSelectedFiles"
   | "onCopyPaths"
   | "onDelete"
+  | "onGeneratePdf"
   | "onInspect"
   | "onRevealPaths"
   | "onSelectRow"
   | "onStartRename"
   | "onTogglePlay"
   | "selectedPaths"
+  | "tagEditor"
   | "trackActionsDisabled"
 >;
 
@@ -33,7 +36,7 @@ export function useResultsRowMenu(props: Props) {
   // row it selects that row first, as in Finder.
   const openRowMenu = (path: string, event: MouseEvent) => {
     event.preventDefault();
-    if (props.editingPath) return;
+    if (props.editingPath || props.tagEditor?.editing()) return;
     if (!props.selectedPaths.includes(path)) {
       props.onSelectRow(path, new MouseEvent("click"));
       // The selection can be waiting on the unsaved-tag dialog.
@@ -55,13 +58,25 @@ export function useResultsRowMenu(props: Props) {
     const playing = props.nowPlaying?.path === path;
     const platform = desktopPlatform();
     const onMac = platform === "macos";
+    const compare = props.onCompareSelectedFiles;
+    const generatePdf = props.onGeneratePdf;
+    const inspect = props.onInspect;
     return [
-      { label: "Inspect", disabled: unavailable, run: () => props.onInspect(path) },
+      ...(inspect ? [{ label: "Inspect", disabled: unavailable, run: () => inspect(path) }] : []),
       {
         label: playbackActionLabel(playing, props.nowPlaying?.requestId ?? null),
         disabled: unavailable && !playing,
         run: () => props.onTogglePlay(path),
       },
+      ...(compare
+        ? [
+            {
+              label: "Compare Two Selected Files…",
+              disabled: props.trackActionsDisabled,
+              run: compare,
+            },
+          ]
+        : []),
       {
         label: revealLabels[platform],
         shortcut: onMac ? "⇧⌘R" : "Ctrl+Shift+R",
@@ -73,6 +88,15 @@ export function useResultsRowMenu(props: Props) {
         shortcut: onMac ? "⌥⌘C" : "Ctrl+Alt+C",
         run: () => props.onCopyPaths(targets),
       },
+      ...(generatePdf
+        ? [
+            {
+              label: "Generate PDF…",
+              disabled: props.trackActionsDisabled,
+              run: () => generatePdf(targets),
+            },
+          ]
+        : []),
       {
         label: "Rename…",
         separated: true,

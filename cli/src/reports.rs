@@ -17,7 +17,21 @@ pub(crate) fn resolve_report_paths(args: &mut Args) -> Result<(), String> {
         std::path::absolute(path).map_err(|error| format!("{}: {error}", path.display()))
     };
     for target in &mut args.targets {
-        *target = absolute(Path::new(target))?.to_string_lossy().into_owned();
+        let path = absolute(Path::new(target))?;
+        let path = if args.json_layout.is_some() {
+            // Grouping and report placement depend on the directory name.
+            // Resolve aliases before scanning, but keep a named track symlink.
+            if path.is_dir() {
+                path_key(&path)
+            } else if let Some((parent, name)) = path.parent().zip(path.file_name()) {
+                path_key(parent).join(name)
+            } else {
+                path
+            }
+        } else {
+            path
+        };
+        *target = path.to_string_lossy().into_owned();
     }
     args.json = args.json.as_deref().map(absolute).transpose()?;
     Ok(())
@@ -75,6 +89,11 @@ pub(crate) fn matches(file: &FileAnalysis, path: &Path) -> bool {
 pub(crate) fn matches_requested(file: &FileAnalysis, path: &Path, args: &Args) -> bool {
     let selection = args.selection();
     if !matches(file, path) || !file.decoder_is_current() || !file.covers_selection(selection) {
+        return false;
+    }
+    if !core::provenance::depth_is_current(file.declared_bits, file.bit_depth_revision, selection)
+        || !core::provenance::signal_is_current(file.channels, file.signal_revision, selection)
+    {
         return false;
     }
     if selection.enabled(core::AnalysisKind::Spectrum)

@@ -1,0 +1,46 @@
+/* Keep the label in the table layout so editing cannot resize the cell or
+   change the row heights used by the virtual window. */
+.inline-cell-editing {
+  position: relative;
+}
+.inline-cell-editing > .inline-cell-label {
+  visibility: hidden;
+}
+.inline-cell-editor {
+  position: absolute;
+  inset: 0 5px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.inline-cell-input {
+  min-width: 0;
+  flex: 1;
+  width: 100%;
+  background: var(--bg-elev2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 3px 6px;
+  font: inherit;
+  color: var(--text);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.inline-cell-input:focus-visible {
+  outline-offset: 0;
+}
+.inline-cell-input[readonly] {
+  opacity: 0.6;
+}
+.inline-cell-suffix {
+  flex: none;
+  max-width: 50%;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inline-cell-editor textarea {
+  resize: none;
+  white-space: pre;
+}

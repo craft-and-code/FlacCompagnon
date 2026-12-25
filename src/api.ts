@@ -10,6 +10,7 @@ import type {
   AlbumBatch,
   AlbumProgress,
   AnalysisBatch,
+  Comparison,
   ConvertSettings,
   ConvertSource,
   ConvertSummary,
@@ -32,8 +33,12 @@ import type {
   PlaylistFormat,
   Relocation,
   RenameResult,
+  SavedInspectionImage,
+  SavedInspectionImages,
   SignBatch,
   SignProgress,
+  PdfSummary,
+  PdfTrack,
   SpectroSummary,
   SpectrogramColor,
   SpectrogramSize,
@@ -64,6 +69,8 @@ const listedTrack = (file: FileAnalysis) => ({
   channels: file.channels,
   declared_bits: file.declared_bits,
   decoder_provenance: file.decoder_provenance ?? null,
+  bit_depth_revision: file.bit_depth_revision ?? null,
+  signal_revision: file.signal_revision ?? null,
   lossy_bandwidth_checked:
     file.lossy_bandwidth_checked === true || file.lossy_bandwidth_hint != null,
   has_album_evidence: file.album_loudness != null,
@@ -73,6 +80,11 @@ const listedTrack = (file: FileAnalysis) => ({
 /** `analyses` is Settings › Checks to run; `null` runs every check. */
 export const analyzePaths = (targets: string[], files: FileAnalysis[], analyses: string[] | null) =>
   invoke<AnalysisBatch>("analyze_paths", { targets, listed: files.map(listedTrack), analyses });
+
+export const pickAudioTargets = () => invoke<string[]>("pick_audio_targets");
+
+export const openAudioPaths = (targets: string[]) =>
+  invoke<FolderReport>("open_audio_paths", { targets });
 
 export const measureAlbumLoudness = (
   files: FileAnalysis[],
@@ -95,6 +107,9 @@ export const measureAlbumLoudness = (
 // Tools → Add Missing MD5 Signatures… re-encodes and verifies unsigned FLAC files.
 export const addFlacMd5 = (paths: string[], onProgress: (progress: SignProgress) => void) =>
   invoke<SignBatch>("add_flac_md5", { paths, onProgress: new Channel(onProgress) });
+
+// Tools → Compare Two Selected Files… checks the decoded audio.
+export const compareAudio = (a: string, b: string) => invoke<Comparison>("compare_audio", { a, b });
 
 // Tools → Check for Updates…: the only other commands that reach the network.
 export const checkForUpdates = () => invoke<UpdateInfo>("check_for_updates");
@@ -126,6 +141,10 @@ export const saveReportCsv = (dest: string, report: FolderReport) =>
 
 export const saveReportJson = (dest: string, report: FolderReport) =>
   invoke<string>("save_report_json", { dest, report });
+
+// One PDF for the selected tracks; charts are measured from the audio again.
+export const savePdfReport = (dest: string, tracks: PdfTrack[], created: string) =>
+  invoke<PdfSummary>("save_pdf_report", { dest, tracks, created });
 
 // Re-imports a previously-saved JSON report (dropped onto the window).
 export const loadReport = (path: string) => invoke<FolderReport>("load_report", { path });
@@ -170,7 +189,10 @@ export const renameFile = (path: string, newStem: string, listedPaths: string[])
 // Tags: read-only batch used to pre-fill the thumbnail column and (later)
 // the tag panel. Errors are per-file (e.g. DSD isn't taggable), not thrown.
 export const readTagsBatch = (paths: string[], includePictures = true) =>
-  invoke<TagReadResult[]>("read_tags_batch", includePictures ? { paths } : { paths, includePictures });
+  invoke<TagReadResult[]>(
+    "read_tags_batch",
+    includePictures ? { paths } : { paths, includePictures },
+  );
 
 // Tags: batch write — the tag panel's Save button. Applies the same edits to
 // every file in `paths`; per-file failures are reported in the summary
@@ -247,10 +269,13 @@ export const resumePlayback = (requestId: number) => invoke("resume_playback", {
 
 // Playback: move the current track's playhead — the footer's seek bar,
 // dragged or clicked.
-export const seekPlayback = (requestId: number, seconds: number) =>
-  invoke("seek_playback", { requestId, seconds });
+export const seekPlayback = (requestId: number, seconds: number, seekRevision: number) =>
+  invoke("seek_playback", { requestId, seconds, seekRevision });
 export const playbackWaveform = (requestId: number, path: string, prefetch = false) =>
-  invoke<PlaybackWaveform>("playback_waveform", prefetch ? { requestId, path, prefetch } : { requestId, path });
+  invoke<PlaybackWaveform>(
+    "playback_waveform",
+    prefetch ? { requestId, path, prefetch } : { requestId, path },
+  );
 
 // Playback: volume (0..1) and mute. Plain atomics on the Rust side (see
 // `playback::set_volume`'s doc comment), so neither can fail.
@@ -330,14 +355,23 @@ export const openInspection = <T>(
 export const closeInspection = (id: number) => invoke<void>("close_inspection", { id });
 export const inspectionSpectrum = (id: number, request: InspectionTransform) =>
   invoke<ArrayBuffer>("inspection_spectrum", { id, request });
-export const inspectionWaveform = (id: number, start: number, end: number, channel: string, split: boolean) =>
-  invoke<InspectionEnvelope[]>("inspection_waveform", { id, start, end, channel, split });
+export const inspectionWaveform = (
+  id: number,
+  start: number,
+  end: number,
+  channel: string,
+  split: boolean,
+) => invoke<InspectionEnvelope[]>("inspection_waveform", { id, start, end, channel, split });
 export const inspectionLoudness = (id: number) =>
   invoke<InspectionLoudnessPoint[]>("inspection_loudness", { id });
-export const inspectionThumbnail = (path: string) =>
-  invoke<ArrayBuffer>("inspection_thumbnail", { path });
+export const inspectionThumbnail = (path: string, legacyFolder?: boolean) =>
+  invoke<ArrayBuffer>("inspection_thumbnail", { path, legacyFolder });
 export const inspectionImage = (id: number, prefix: string, name: string) =>
   invoke<ArrayBuffer>("inspection_image", { id, prefix, name });
+export const inspectionSavedImages = (path: string, prefix: string) =>
+  invoke<SavedInspectionImages>("inspection_saved_images", { path, prefix });
+export const inspectionSavedImage = (path: string, prefix: string, image: SavedInspectionImage) =>
+  invoke<ArrayBuffer>("inspection_saved_image", { path, prefix, ...image });
 export const saveInspection = (id: number, stem: string, bytes: ArrayBuffer) =>
   invoke<string>("save_inspection", bytes, {
     headers: { "x-inspection-id": String(id), "x-inspection-stem": stem },

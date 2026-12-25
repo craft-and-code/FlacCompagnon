@@ -24,8 +24,12 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Drop a folder or audio files on the window, or click the empty area to pick a folder. The analysis screen shows progress, stages and findings as files finish; the table replaces it at the end. Drop an audio file on Preview one file or click the block to choose it. Spectrograms → Open File Spectrogram… also works from the results table. The viewer shows one file’s Fast spectrogram without analyzing it or adding it to the list, with a kHz scale and optional guides at 16, 20 and 22 kHz.",
       },
       {
+        term: "Open without analysis",
+        text: "On the start screen, drop files or folders on Open without analysis, or click it to open the native picker. On Windows and Linux, File → Open Folder Without Analysis… opens the folder picker. Click a tag cell again after selecting its track to edit it. Enter or leaving the cell prepares a change and Escape cancels the current edit. Select one or more tracks and choose Edit selected tags… to open the left panel. Apply prepares only fields you edited. Use a changed cell’s undo button to restore its original value, or Save tags to write all pending changes. Search online… stages tags from MusicBrainz or Discogs. Select one track and choose Spectrogram… to see it in the same viewer as Preview one file.",
+      },
+      {
         term: "Read the results",
-        text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. Right-click the header to show or hide columns; hold a header and drag it to move it. Drag a row by its handle to reorder the list in manual order. Drag past the window's edge to copy the files to Finder or another app, even with a column sort active.",
+        text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. Right-click the header to show or hide columns. Hold a header and drag it to move it. New lists start grouped by album folder. Click File to cycle through filenames A–Z, filenames Z–A and album order. Use Manual order in the header context menu to restore the manual list. Drag past the window’s edge to copy the files to Finder or another app, even with a column sort active.",
       },
       {
         term: "Dock progress",
@@ -33,19 +37,27 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Inspect a track",
-        text: "Select a row to preview its analysis and spectrogram above the table; double-click it or choose Full analysis for the inspector with the graph, findings and playback.",
+        text: "Select a row to preview its analysis and spectrogram above the table. Double-click it or choose Full analysis to open the inspector. Expand Full analysis results for the report. Use the Inspect panel beside the graph to jump to a finding.",
+      },
+      {
+        term: "Playback position",
+        text: "Drag the playback slider in Advanced or in the results footer to preview a position. Release it to move there while preserving playback or pause. Dragging on the signal graph in Advanced uses the active graph tool.",
       },
       {
         term: "Tags",
-        text: "Selecting rows opens the tag panel. View shows every tag the files carry; Edit changes them and writes on Save. Drag the panel’s right edge to resize it.",
+        text: "Selecting rows in the analysis results opens the tag panel. Each session starts in View. Switch to Edit in the panel and select Save to write your changes. Drag the panel’s right edge to resize it.",
       },
       {
         term: "Save and export",
         text: "Save… writes a CSV and a JSON report you can reload later. File › Export writes M3U playlists, CSV or JSON in the table’s order.",
       },
       {
+        term: "PDF report",
+        text: "Select one or more tracks, then choose Generate PDF from File › Export or the context menu. Each track gets a page with measurements, spectrogram, waveform and loudness. Multiple tracks also get a linked summary.",
+      },
+      {
         term: "Tools",
-        text: "Settings… chooses the checks for the next analysis and groups the spectrogram, tag and update preferences. Add Missing MD5 Signatures… re-encodes unsigned FLAC files losslessly and verifies the new signature before replacing each file. Check for Updates… asks GitHub for the latest release and can download the installer for the version shown, checked against GitHub’s checksum.",
+        text: "Settings… chooses the checks for the next analysis and groups the spectrogram, tag and update preferences. Compare Two Selected Files… shows two tracks side by side, with Compare audio to check whether their decoded samples match. It is also available when you right-click either of two selected tracks. Add Missing MD5 Signatures… re-encodes unsigned FLAC files losslessly and verifies the new signature before replacing each file. Check for Updates… asks GitHub for the latest release and can download the installer for the version shown, checked against GitHub’s checksum.",
       },
       {
         term: "More",
@@ -60,11 +72,37 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Open the funnel to the right of the three selection buttons. The table shows files that match any selected filter.",
     entries: [
       { term: "To review", text: "Show files with a finding or an analysis error." },
-      { term: "Checks without results", text: "Show files with a check that was skipped or gave no result." },
+      {
+        term: "Checks without results",
+        text: "Show files with a check that was skipped or gave no result.",
+      },
       { term: "Missing files", text: "Show files the app could not find at the listed path." },
-      { term: "Clear filters", text: "Turn off the filters in this menu and keep the search text." },
-      { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file." },
-      { term: "Signal", text: "Enable this optional column to open the inspector on a reported signal event." },
+      {
+        term: "Result badges",
+        text: "Click a badge to show only matching tracks. The funnel lets you combine badge filters, counts the active filters and clears them.",
+      },
+      {
+        term: "Clear filters",
+        text: "Turn off the filters in this menu and keep the search text.",
+      },
+      {
+        term: "Estimated bit depth",
+        text: "On a 24-bit export, ≈16-bit can indicate a 16-bit grid under shaped dither. Quiet audio can resemble export noise. Keep the original file even when the estimate is lower.",
+      },
+      {
+        term: "Digital silence",
+        text: "Every sample is zero on every channel for the entire track. Bits shows the declared depth. Real bits shows a dash because the original precision is unknown.",
+      },
+      {
+        term: "Possible upsampling",
+        text: "Above 48 kHz, the detector can compare both the shape of a spectral drop and the noise floor above it across channels. Each active channel still needs at least 70% agreement across its own windows. A sharp filter on the original can give the same result.",
+      },
+      { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file. The preview and inspector show a green shield for a match and a red shield for a mismatch or verification error. Hover over the shield for the result. Missing or unverified signatures show no shield." },
+      {
+        term: "Signal",
+        text: "Enable this optional column to open the inspector on a reported signal event.",
+      },
+      { term: "Rename a file", text: "Select one row. The text cursor over the filename indicates that you can click to edit it after a short pause." },
       { term: "Right-click a row", text: "Inspect, play or stop the active track, show in the file browser, copy paths, rename or remove from the list. With several rows selected, The file browser and Copy Paths actions cover the selection." },
     ],
   },
@@ -98,6 +136,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Selecting a row waits for Load spectrogram, which saves decoding while you move through a long list. Full analysis always loads the track.",
       },
       {
+        term: "Saved spectrogram preview",
+        text: "When the preview shows a saved image, use Compute spectrogram in its top-right corner to calculate the preview from the audio.",
+      },
+      {
         term: "Imported reports",
         text: "Preview Loading also applies to reopened reports. Automatic previews wait for the file presence check.",
       },
@@ -107,11 +149,27 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Opening a track",
-        text: "The inspector lists each step while it works: fingerprinting the file, decoding (with speed and time left), measuring peaks, loading saved views.",
+        text: "The inspector shows progress for fingerprinting the file, decoding (with speed and time left), and measuring peaks. Open Saved images to load the gallery.",
       },
       {
         term: "Graph tools",
-        text: "Choose Spectrogram or Waveform, click a finding to jump to it, drag to zoom and drag the Overview frame to pan. Markers and areas add notes; Save view stores a numbered PNG in spectrograms/ beside the audio.",
+        text: "Choose Spectrogram or Waveform. Drag to zoom and drag the Overview frame to pan. Marker and Area add notes. Use Clear selection beside Area to discard an unsaved area or restore the view from before a drag zoom. The timestamp to the right of the playback slider marks the end of the visible passage. Loop follows it and repeats the passage. Save view stores a numbered PNG in spectrograms/ beside the audio. A saved spectrogram also shows the waveform of the same passage.",
+      },
+      {
+        term: "FFT size",
+        text: "Open Settings on the Advanced spectrogram. Choose 256 or 512 samples for short transients, or use a larger size to separate nearby frequencies.",
+      },
+      {
+        term: "Resize the zoomed interval",
+        text: "Drag either edge of the Overview frame to change the visible time range. You can also tab to an edge and use the arrow keys.",
+      },
+      {
+        term: "Waveform levels",
+        text: "Below Waveform, Peak and RMS are in dBFS and Crest factor is in dB. These values follow zoom and pan. Full analysis results → Levels & dynamics shows Track RMS and Crest factor for the entire track. Right-click a table header to show either column. JSON, CSV and each PDF track page include both measurements.",
+      },
+      {
+        term: "Saved images",
+        text: "The preview and inspector show the track’s quality and detection badges. A PNG matching the track name in spectrograms/ or spectres/ can fill the preview. Advanced opens on the live signal. Open Saved images to browse spectrograms, waveforms and versions with notes. Click a thumbnail to enlarge it. With several images, the viewer shows the current position and total. Use the side buttons or arrow keys to browse adjacent images.",
       },
       {
         term: "Lines",
@@ -123,14 +181,19 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "PNG spectrograms",
-        text: "Generate spectrograms writes one PNG per track. Spectrograms › Size sets the PNG size. Color sets the palette for previews, the inspector and PNG exports.",
+        text: "Spectrograms › Generate Spectrograms writes one PNG per track. Spectrograms › Size sets the PNG size. Color sets the palette for previews, the inspector and PNG exports.",
+      },
+      {
+        term: "Command-line export",
+        text: "Run flaccompagnon track.flac --png track.png --json track.json for a single track or use --spectrograms for an album. The CLI uses the standard blue plot and requires --force to replace existing images.",
       },
     ],
   },
   {
     id: "shortcuts",
     title: "Keyboard shortcuts",
-    intro: "Text fields, buttons and sliders keep their own keys; these apply elsewhere in the window.",
+    intro:
+      "Text fields, buttons and sliders keep their own keys; these apply elsewhere in the window.",
     entries: [
       { term: "Space", text: "Play or pause." },
       { term: "Cmd/Ctrl + → / ←", text: "Next or previous track." },
@@ -138,11 +201,17 @@ export const HELP_TOPICS: HelpTopic[] = [
       { term: "Cmd/Ctrl + A", text: "Select every track shown." },
       { term: "Shift + Cmd/Ctrl + R", text: "Show the selected files in Finder or Explorer (one window per folder, at most five)." },
       { term: "Option/Alt + Cmd/Ctrl + C", text: "Copy the selected files’ paths, one per line." },
-      { term: "Delete / Backspace", text: "Remove the selected rows from the list (never from disk)." },
+      {
+        term: "Delete / Backspace",
+        text: "Remove the selected rows from the list (never from disk).",
+      },
       { term: "Enter / Escape", text: "Apply or cancel a rename in the File column." },
       { term: "F", text: "Spectrogram full screen in the inspector; F or Escape returns." },
       { term: "Escape", text: "Close a pop-in or go back from the inspector to the table." },
-      { term: "← / → on a panel handle", text: "Resize the adjacent panel. Shift moves further, and Home resets the width." },
+      {
+        term: "← / → on a panel handle",
+        text: "Resize the adjacent panel. Shift moves further, and Home resets the width.",
+      },
     ],
   },
 ];

@@ -12,6 +12,7 @@ export type Driver = {
     peaks: () => Peaks | undefined;
     image: () => Spectrum | undefined;
     waves: () => Summary[] | undefined;
+    loadWaveform: (range: Span, options: Pick<Options, "channel" | "split">) => Summary[] | Promise<Summary[]>;
     failed: () => boolean;
   };
   listen(

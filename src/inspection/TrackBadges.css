@@ -1,0 +1,34 @@
+.track-title,
+.track-badges {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.track-title {
+  flex: 1 1 auto;
+  gap: 8px;
+}
+.track-title h2 {
+  flex: 0 100 auto;
+  min-width: min(6ch, 25%);
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.track-badges {
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.track-badges > * {
+  flex: none;
+}
+.track-md5-shield {
+  display: inline-flex;
+  color: var(--ok);
+}
+.track-md5-shield-error {
+  color: var(--bad);
+}

@@ -2,6 +2,7 @@ import type { Setter } from "solid-js";
 import { createSignal, onCleanup, onMount } from "solid-js";
 import * as api from "../api";
 import type { MutableRef } from "../handles";
+import type { PlaybackPosition } from "../types";
 import { LatestRequest } from "./latestRequest";
 import { PlaybackReadiness } from "./playbackEvents";
 import type { NowPlaying } from "./usePlayback";
@@ -20,6 +21,9 @@ export function usePlaybackControls(props: Options) {
   const volumeEdits = { current: 0 };
   const muteEdits = { current: 0 };
   const pauseRequest = new LatestRequest();
+  let seekRevision = 0;
+  let pendingSeek: { owner: number; revision: number } | undefined;
+  let nativePosition: PlaybackPosition | undefined;
   onCleanup(() => pauseRequest.cancel());
   onMount(() => {
     let active = true;
@@ -56,11 +60,30 @@ export function usePlaybackControls(props: Options) {
   };
   const seek = (seconds: number) => {
     if (!props.nowPlaying?.transport || props.nowPlaying.requestId == null) return;
-    props.setPosition(seconds);
     const owner = props.nowPlaying.requestId;
-    void api.seekPlayback(owner, seconds).catch((error) => {
-      if (props.current.current?.requestId === owner) props.onToast(String(error), "error");
+    const request = { owner, revision: ++seekRevision };
+    pendingSeek = request;
+    props.setPosition(seconds);
+    void api.seekPlayback(owner, seconds, request.revision).catch((error) => {
+      if (pendingSeek !== request || props.current.current?.requestId !== owner) return;
+      pendingSeek = undefined;
+      if (nativePosition?.request_id === owner) props.setPosition(nativePosition.position_secs);
+      props.onToast(String(error), "error");
     });
+  };
+  const receivePosition = (sample: PlaybackPosition) => {
+    if (props.current.current?.requestId !== sample.request_id) return;
+    if (
+      nativePosition?.request_id === sample.request_id &&
+      sample.seek_revision < nativePosition.seek_revision
+    ) return;
+    nativePosition = sample;
+    // The optimistic cursor is independent of the last native position. Only
+    // the audio thread can confirm that a sample belongs to the new seek.
+    if (pendingSeek?.owner === sample.request_id && sample.seek_revision < pendingSeek.revision)
+      return;
+    pendingSeek = undefined;
+    props.setPosition(sample.position_secs);
   };
   const setVolume = (value: number) => {
     if (["dop", "integer"].includes(props.current.current?.transport?.mode ?? "")) return;
@@ -85,6 +108,7 @@ export function usePlaybackControls(props: Options) {
     },
     togglePause,
     seek,
+    receivePosition,
     setVolume,
     toggleMute,
     ready,

@@ -357,7 +357,7 @@ pub fn write_tags(path: &Path, edits: &TagEdits) -> Result<(), TagError> {
         .map_err(|e| TagError::Write(path.display().to_string(), e.to_string()))
 }
 
-/// Copy every tag `src` carries onto `dest`, for [`crate::convert`].
+/// Copy every tag `src` carries onto `dest` during audio conversion.
 ///
 /// A converted file is a copy of the music, and a copy with no title or cover
 /// is barely usable — so this runs for all four output formats, not as an

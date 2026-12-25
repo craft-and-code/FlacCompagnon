@@ -17,18 +17,17 @@ import { createEffect, createSignal, on, onCleanup } from "solid-js";
 // small enough that dimming the source and marking the drop edge on the
 // target header reads clearly without one, and it's one column at a time,
 // never a multi-selection.
-import type { ColumnKey } from "./resultColumns";
 const LONG_PRESS_MS = 350;
 // Cancels the pending long-press if the pointer wanders this far before the
 // timer fires — beyond this the press reads as the start of an ordinary
 // pointer move, not a steady hold, so it's left as a plain click instead.
 const PRESS_JITTER_PX = 6;
 export interface ColumnDropTarget {
-  key: ColumnKey;
+  key: string;
   before: boolean;
 }
 export interface ColumnDragState {
-  key: ColumnKey | null;
+  key: string | null;
   /// True once the long-press has elapsed — the header is "picked up" even
   /// before the pointer has actually moved.
   armed: boolean;
@@ -39,7 +38,7 @@ export interface ColumnDragState {
 }
 const IDLE: ColumnDragState = { key: null, armed: false, dragging: false, dropTarget: null };
 export interface UseColumnDragArgs {
-  onReorder: (key: ColumnKey, target: ColumnDropTarget) => void;
+  onReorder: (key: string, target: ColumnDropTarget) => void;
 }
 export function useColumnDrag(props: UseColumnDragArgs) {
   const [state, setState] = createSignal<ColumnDragState>(IDLE);
@@ -48,7 +47,7 @@ export function useColumnDrag(props: UseColumnDragArgs) {
   const session = { current: null } as {
     current:
       | ({
-          key: ColumnKey;
+          key: string;
           startX: number;
           startY: number;
           armed: boolean;
@@ -83,7 +82,7 @@ export function useColumnDrag(props: UseColumnDragArgs) {
           const hovered = (
             document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
           )?.closest<HTMLElement>("th[data-col-key]");
-          const key = hovered?.getAttribute("data-col-key") as ColumnKey | undefined;
+          const key = hovered?.getAttribute("data-col-key");
           let next: ColumnDropTarget | null = null;
           if (hovered && key && key !== s.key) {
             const r = hovered.getBoundingClientRect();
@@ -115,7 +114,7 @@ export function useColumnDrag(props: UseColumnDragArgs) {
       },
     ),
   );
-  const onColumnMouseDown = (key: ColumnKey, ev: MouseEvent) => {
+  const onColumnMouseDown = (key: string, ev: MouseEvent) => {
     if (ev.button !== 0) return;
     // A drag ending over another header may never produce a sortable click.
     suppressClick.current = false;

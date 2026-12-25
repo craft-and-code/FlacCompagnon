@@ -70,19 +70,21 @@ export function useSignal(buffer: AudioBuffer, options: () => Options, span: () 
     flush();
   });
   onCleanup(() => worker.terminate());
-  const waves = createMemo(() => {
-    const { graph, channel, split } = options();
-    if (graph !== "waveform") return;
+  function loadWaveform(range: Span, { channel, split }: Pick<Options, "channel" | "split">) {
     const channels = channel === "mix" ? audio : [audio[channel === "right" ? 1 : 0] ?? audio[0]];
     const lanes = split ? channels.map((c) => [c]) : [channels];
     return lanes.map((lane) =>
       envelope(
         lane,
-        Math.floor(span().start * buffer.sampleRate),
-        Math.ceil(span().end * buffer.sampleRate),
+        Math.floor(range.start * buffer.sampleRate),
+        Math.ceil(range.end * buffer.sampleRate),
         2048,
       ),
     );
+  }
+  const waves = createMemo(() => {
+    const current = options();
+    if (current.graph === "waveform") return loadWaveform(span(), current);
   });
-  return { waves, overview, peaks, image, failed };
+  return { waves, overview, peaks, image, loadWaveform, failed };
 }

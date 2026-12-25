@@ -119,6 +119,38 @@ fn json_exit_is_nonzero_when_explicit_inputs_are_missing() {
 }
 
 #[test]
+fn explicitly_named_non_audio_input_fails_without_losing_valid_results() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    silent_audio(&root.join("track.wav"));
+    std::fs::write(root.join("cover.txt"), b"album cover notes").unwrap();
+    let args = ["--json", "report.json", "track.wav"];
+    let run = |extra| {
+        Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+            .current_dir(root)
+            .args(args)
+            .arg(extra)
+            .output()
+            .unwrap()
+    };
+    let result = run("cover.txt");
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert_eq!(result.status.code(), Some(1), "{stderr}");
+    assert!(stderr.contains("cover.txt"), "{stderr}");
+    assert!(
+        stderr.contains("expected a supported audio file or folder"),
+        "{stderr}"
+    );
+    let saved = report::read_json(&root.join("report.json")).unwrap();
+    assert_eq!(saved.files.len(), 1);
+    assert_eq!(saved.files[0].file_name, "track.wav");
+    assert!(
+        run(".").status.success(),
+        "directory scans skip non-audio entries"
+    );
+}
+
+#[test]
 fn json_reports_missing_input_even_when_no_audio_can_be_analyzed() {
     let dir = tempfile::tempdir().unwrap();
     let destination = dir.path().join("report.json");
@@ -397,6 +429,44 @@ fn artist_layout_splits_albums_and_groups_disc_folders() {
         )
         .unwrap();
         assert_eq!(report.files.len(), count);
+    }
+}
+
+#[test]
+fn album_layouts_collect_all_tracks_from_directory_aliases_in_one_report() {
+    let dir = tempfile::tempdir().unwrap();
+    let artist = dir.path();
+    let album = artist.join("Album");
+    std::fs::create_dir_all(album.join("Disc 1")).unwrap();
+    silent_audio(&album.join("first.wav"));
+    silent_audio(&album.join("second.wav"));
+    for (layout, report_path) in [
+        ("album", album.join("Album.json")),
+        ("artist", artist.join("Album.json")),
+    ] {
+        let result = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+            .current_dir(artist)
+            .args([
+                "--json-layout",
+                layout,
+                "Album/first.wav",
+                "Album/Disc 1/../../Album/second.wav",
+                "Album/Disc 1/../../Album",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let saved = report::read_json(&report_path).unwrap();
+        let names: Vec<_> = saved
+            .files
+            .iter()
+            .map(|row| row.file_name.as_str())
+            .collect();
+        assert_eq!(names, ["first.wav", "second.wav"]);
     }
 }
 

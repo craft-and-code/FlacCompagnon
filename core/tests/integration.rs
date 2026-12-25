@@ -66,9 +66,8 @@ fn stereo_wav_balance_survives_decoding_with_correct_channel_direction() {
 /// Synthesize genuinely band-limited noise: build a spectrum that is random
 /// below `cutoff_hz` and exactly zero above it, then inverse-FFT. This produces
 /// a hard spectral ceiling (a real dead zone) with no leakage, unlike a sum of
-/// discrete tones. Returned as 24-bit samples so the quantization floor sits
-/// around -140 dBFS — far below the detector floor — leaving a clean dead zone
-/// (16-bit noise would sit right at the threshold and mask it).
+/// discrete tones. Quantize to 24 bits to isolate the effect of this abrupt
+/// native cutoff from the effects of lower-bit-depth export.
 fn band_limited_noise(n: usize, sr: u32, cutoff_hz: f32, seed: u64) -> Vec<i32> {
     let mut spec = vec![
         Complex {
@@ -317,8 +316,8 @@ fn a_dark_master_is_not_accused_of_transcoding() {
 
 #[test]
 fn native_band_limited_96k_triggers_only_an_upsampling_heuristic() {
-    // Synthesized directly at 96 kHz: no resampling occurred. Limited
-    // bandwidth alone still triggers the legacy flag, so it must be qualified.
+    // A native brick-wall filter can have the same sharp edge and quiet
+    // residual as an interpolated source. Keep that ambiguity explicit.
     let sr = 96_000;
     let n = sr as usize; // 1 second
     let ints = band_limited_noise(n, sr, 18_000.0, 999);

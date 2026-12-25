@@ -296,20 +296,39 @@ function pathParts(path: string): string[] {
   return path.startsWith("/") ? path.split("/") : path.split(/[\\/]/);
 }
 
+function directoryParts(path: string) {
+  const sep = pathSeparator(path);
+  const parts = pathParts(path).slice(0, -1);
+  // The host and share form one UNC root. Extended Windows paths put both
+  // after the \\?\UNC\ prefix.
+  const unc = path.startsWith("\\\\");
+  const drive = /^[a-z]:[\\/]/i.test(path);
+  const absolute = path.startsWith("/") || path.startsWith("\\") || drive;
+  let rootLength = absolute ? 1 : 0;
+  if (unc) rootLength = parts[2] === "?" && parts[3]?.toUpperCase() === "UNC" ? 6 : 4;
+  if (parts.length < rootLength || (unc && !parts[rootLength - 1])) return;
+  const root = rootLength ? parts.splice(0, rootLength).join(sep) + sep : "";
+  const rootKey = drive || unc ? root.replace(/\\/g, "/").toLowerCase() : root;
+  return { root, rootKey, parts, sep };
+}
+
 /// The deepest folder containing every one of `paths`. With a single folder of
 /// files this is that folder; across several folders it is their common
 /// ancestor. Recomputed as files are added.
 export function commonDir(paths: string[]): string {
   if (paths.length === 0) return "";
-  const sep = pathSeparator(paths[0]);
-  const dirs = paths.map((path) => pathParts(path).slice(0, -1));
-  let common = dirs[0];
-  for (const d of dirs.slice(1)) {
+  const first = directoryParts(paths[0]);
+  if (!first) return "";
+  let common = first.parts;
+  for (const path of paths.slice(1)) {
+    const dir = directoryParts(path);
+    if (!dir || dir.rootKey !== first.rootKey) return "";
+    const d = dir.parts;
     let i = 0;
     while (i < common.length && i < d.length && common[i] === d[i]) i++;
     common = common.slice(0, i);
   }
-  return common.length ? common.join(sep) || sep : "";
+  return first.root + common.join(first.sep);
 }
 
 /// A path's final component (file or folder name), the same split
@@ -323,9 +342,8 @@ export function baseName(path: string): string {
 /// The folder holding a file, in full — what the results table's Path column
 /// shows. Empty for a bare file name.
 export function parentDir(path: string): string {
-  const parts = pathParts(path);
-  if (parts.length < 2) return "";
-  return parts.slice(0, -1).join(pathSeparator(path)) || pathSeparator(path);
+  const directory = directoryParts(path);
+  return directory ? directory.root + directory.parts.join(directory.sep) : "";
 }
 
 /// The name of the folder holding a file — the Folder column.
@@ -368,10 +386,18 @@ function nameFrom(path: string, fallback: string): string {
 /// one, so offering `Album.csv` while saving JSON produced `Album.csv.json`.
 export function reportNameFrom(
   path: string,
-  ext: "csv" | "json" = "csv",
+  ext: "csv" | "json" | "pdf" = "csv",
   fallback = "FlacCompagnon",
 ): string {
   return `${nameFrom(path, fallback)}.${ext}`;
+}
+
+/// Place an export in the folder its files share, or leave a bare name.
+export function besideFiles(paths: string[], name: string): string {
+  const dir = commonDir(paths);
+  if (!dir || !name) return dir || name;
+  const sep = pathSeparator(dir);
+  return dir.endsWith(sep) ? `${dir}${name}` : `${dir}${sep}${name}`;
 }
 
 /// Same idea for a playlist. Extended M3U conventionally uses `.m3u8` (UTF-8),
@@ -386,14 +412,38 @@ export function playlistNameFrom(
 
 // --- Search filter (TopBar) --------------------------------------------------
 
+export const DIGITAL_SILENCE = "Digital silence";
+
+/** Match the precision indicator in the table and the detailed analysis. */
+export function effectiveDepthLabel(
+  file: Partial<Pick<FileAnalysis, "real_bit_depth" | "bit_depth_evidence">>,
+  suffix: string,
+): string {
+  const bits = file.real_bit_depth;
+  if (typeof bits !== "number" || !Number.isFinite(bits)) return "—";
+  const prefix = file.bit_depth_evidence?.method === "NarrowGrid" ? "≈" : "";
+  return `${prefix}${bits}${suffix}`;
+}
+
+type DetectionLabel =
+  | "Lossy"
+  | "Upscaled"
+  | "Upsampled"
+  | "Transcoded"
+  | "Clean"
+  | typeof DIGITAL_SILENCE
+  | "—";
+
 /** Shared detection labels for the table, sorting and search. */
-export function detectionLabels(d: Detections): string[] {
+export function detectionLabels(d: Detections): DetectionLabel[] {
   if (d.lossy) return ["Lossy"];
-  const tags: string[] = [];
+  const tags: DetectionLabel[] = [];
   if (d.upscaling) tags.push("Upscaled");
   if (d.upsampling) tags.push("Upsampled");
   if (d.transcoding) tags.push("Transcoded");
-  if (tags.length === 0) tags.push(d.summary === "Clean" ? "Clean" : "—");
+  if (tags.length === 0) {
+    tags.push(d.summary === "Clean" || d.summary === DIGITAL_SILENCE ? d.summary : "—");
+  }
   return tags;
 }
 
@@ -419,7 +469,7 @@ function md5SearchWords(m: FlacMd5Status | null): string {
 
 /// Keep tag values separate so a phrase cannot start in one tag and finish in
 /// another. The shared cache already reads them for the tag panel and columns.
-function tagSearchFields(tag: TagSet | null | undefined): string[] {
+export function tagSearchFields(tag: TagSet | null | undefined): string[] {
   if (!tag) return [];
   return [
     tag.title,
@@ -447,6 +497,21 @@ export function analysisWasRun(file: Pick<FileAnalysis, "analyses_run">, name: s
   return checks == null || (Array.isArray(checks) && checks.includes(name));
 }
 
+type TrackLevel = "rms_dbfs" | "crest_factor_db";
+
+export function trackLevel(file: Partial<FileAnalysis>, key: TrackLevel) {
+  const value = file[key];
+  return !file.error && analysisWasRun(file, "dynamics") && value != null && Number.isFinite(value)
+    ? value
+    : null;
+}
+
+export function fmtTrackLevel(file: Partial<FileAnalysis>, key: TrackLevel): string {
+  const value = trackLevel(file, key);
+  if (value == null) return "—";
+  return `${value.toFixed(2)} ${key === "rms_dbfs" ? "dBFS" : "dB"}`;
+}
+
 /// Searchable row values and embedded tags, kept as individual fields. A row
 /// is searchable by its analysis data while its tags load, then by both.
 export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null, albumLufs?: number): string[] {
@@ -455,6 +520,8 @@ export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null, albumLufs
   const bandPhase = localPhaseMinimum(f.local_phase, "bands");
   const momentary = loudnessPeakValue(f.loudness_peaks?.momentary);
   const shortTerm = loudnessPeakValue(f.loudness_peaks?.short_term);
+  const rms = fmtTrackLevel(f, "rms_dbfs");
+  const crest = fmtTrackLevel(f, "crest_factor_db");
   const parts = [
     f.file_name,
     f.path ? folderName(f.path) : "",
@@ -488,6 +555,8 @@ export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null, albumLufs
     Number.isFinite(f.clipping.true_peak_dbtp)
       ? `${f.clipping.true_peak_dbtp.toFixed(1)} dbtp true peak`
       : "",
+    rms === "—" ? "" : `${rms} track rms`,
+    crest === "—" ? "" : `${crest} crest factor`,
     f.dr_db != null && Number.isFinite(f.dr_db) ? `${f.dr_db.toFixed(1)} db dynamics` : "",
     f.integrated_lufs != null && Number.isFinite(f.integrated_lufs)
       ? `${f.integrated_lufs.toFixed(1)} lufs loudness`

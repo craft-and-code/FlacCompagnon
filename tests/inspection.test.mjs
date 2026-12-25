@@ -4,7 +4,7 @@ import { loadSolid } from "./solid-build.mjs";
 import { JSDOM } from "jsdom";
 import { loadTypeScript } from "./load-typescript.mjs";
 
-const { pan, windowAt, position, frequency, timeAt, timeFraction, visibleEvent } = await loadTypeScript(
+const { pan, resizeSpan, windowAt, position, frequency, timeAt, timeFraction, visibleEvent } = await loadTypeScript(
   new URL("../src/inspection/geometry.ts", import.meta.url),
 );
 
@@ -20,6 +20,10 @@ test("the quality summary distinguishes CD, Hi-Res, lossy codecs and flagged con
   const hiRes = { ...cd, sample_rate: 96000, declared_bits: 24, badge: "Hi-Res" };
   assert.deepEqual(sourceQuality(cd), { quality: "cd", evidence: "consistent" });
   assert.deepEqual(sourceQuality(hiRes), { quality: "hires", evidence: "consistent" });
+  assert.deepEqual(sourceQuality({ ...hiRes, detections: { summary: "Digital silence" } }), {
+    quality: "unknown",
+    evidence: "unchecked",
+  });
   assert.equal(sourceQuality({ ...cd, channels: 1 }).quality, "other");
   assert.equal(sourceQuality({ ...hiRes, format: "MP4", codec: "AAC" }).quality, "lossy");
   assert.equal(sourceQuality({ ...hiRes, detections: { transcoding: true } }).evidence, "transcode");
@@ -55,6 +59,17 @@ test("an off-centre grab keeps the original zoom and anchor, even after reaching
   assert.deepEqual(windowAt(100, 20, 100), move(150));
 });
 
+test("resizing either edge keeps the other fixed within the track and minimum zoom", () => {
+  const view = { start: 20, end: 40 };
+  assert.deepEqual(resizeSpan(view, "start", -50, 100), { start: 0, end: 40 });
+  assert.deepEqual(resizeSpan(view, "end", 90, 100), { start: 20, end: 100 });
+  assert.deepEqual(resizeSpan(view, "start", 50, 100), { start: 39.996, end: 40 });
+  assert.deepEqual(resizeSpan(view, "end", -50, 100), { start: 20, end: 20.004 });
+  const short = { start: 0, end: 0.001 };
+  assert.deepEqual(resizeSpan(short, "end", -1, 0.001), short);
+  const saved = { start: 99.999, end: 100 };
+  assert.deepEqual(resizeSpan(saved, "end", 1, 100), saved);
+});
 test("a marker stays at its frequency when switching scales and zoom", () => {
   for (const log of [true, false]) {
     const band = { low: 0, high: 22050 };
@@ -76,7 +91,7 @@ const { spectrum, locate, envelope } = await loadTypeScript(
   new URL("../src/inspection/signal.ts", import.meta.url),
 );
 test("window normalization preserves a known sinusoid and antiphase stereo power at all FFT sizes", () => {
-  for (const fft of [1024, 4096, 8192, 16384]) {
+  for (const fft of [256, 512, 1024, 2048, 4096, 8192, 16384]) {
     const left = Float32Array.from(
       { length: fft },
       (_, i) => 0.5 * Math.sin((2 * Math.PI * 121 * i) / fft),
@@ -164,11 +179,16 @@ test("PNG metadata links an editable view to the exact audio and rejects invalid
   const version = await lib.readVersion(await encode(snapshot), source);
   assert.deepEqual(version.view, snapshot);
   assert.match(name, /fft4096_hann.*clipping.*echo_v01.png/);
+  for (const fft of [256, 512]) {
+    const view = { ...snapshot, options: { ...snapshot.options, fft } };
+    assert.deepEqual((await lib.readVersion(await encode(view), source)).view, view);
+  }
   assert.equal(
     await lib.readVersion(await encode(snapshot), { ...source, digest: "different" }),
     undefined,
   );
   for (const corrupt of [
+    { options: { ...lib.defaults, fft: 384 } },
     { options: { ...lib.defaults, fft: 2 ** 30 } },
     { notes: [{ ...snapshot.notes[0], waveY: -1 }] },
     { span: { start: 0, end: 8 } },
@@ -232,8 +252,8 @@ test("the overview separates playhead taps from dragging and keyboard panning", 
     "dom",
   );
   const { dispose, span, cursor, move } = mount(document.getElementById("root"));
-  const button = document.querySelector("button"),
-    track = button.parentElement;
+  const track = document.querySelector(".inspect-track");
+  const button = track.querySelector(".inspect-window-pan");
   track.getBoundingClientRect = () => ({ left: 10, width: 100 });
   let captured;
   track.setPointerCapture = (id) => {
@@ -242,7 +262,7 @@ test("the overview separates playhead taps from dragging and keyboard panning", 
   const pointer = (type, x) => {
     const event = new window.Event(type, { bubbles: true });
     Object.assign(event, { isPrimary: true, pointerId: 6, button: 0, clientX: x + 10 });
-    button.dispatchEvent(event);
+    track.dispatchEvent(event);
   };
   pointer("pointerdown", 36);
   assert.equal(captured, 6);
@@ -507,4 +527,13 @@ test("a partial analysis names the checks that gave no result", async () => {
   assert.equal(missingChecks({ ...clean, format: "WAV", analyses_run: ["spectrum"] }, t).length, 12);
   assert.match(missingChecks({ ...clean, clipping: undefined }, t)[0].detail, /older version/);
 
+});
+
+test("waveform level weights the original samples even at high zoom", () => {
+  for (const width of [2, 2048]) {
+    const signal = Float32Array.of(0, 0, 1);
+    const silence = Float32Array.of(0, 0, 0);
+    const wave = envelope([signal, silence], 0, 3, width);
+    assert.equal(wave.meanSquare, 1 / 6);
+  }
 });

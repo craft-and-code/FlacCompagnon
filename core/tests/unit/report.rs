@@ -32,10 +32,12 @@ fn sample_file() -> FileAnalysis {
             detail: "Clean.".into(),
             summary: "Clean".into(),
         },
+        signal_revision: Some(crate::provenance::SIGNAL_REVISION),
         cutoff_hz: Some(21000.0),
         cutoff_ratio: Some(0.95),
         real_bit_depth: Some(16),
         bit_depth_evidence: None,
+        bit_depth_revision: None,
         lattice_score: None,
         fake_stereo: Some(false),
         phase_correlation: Some(0.8),
@@ -54,6 +56,8 @@ fn sample_file() -> FileAnalysis {
             true_peak_dbtp: -0.7,
             clipped: false,
         },
+        rms_dbfs: Some(-16.25),
+        crest_factor_db: Some(15.35),
         dr_db: Some(12.3),
         integrated_lufs: Some(-23.0),
         loudness_peaks: None,
@@ -531,6 +535,9 @@ fn the_json_carries_every_analysis_field() {
         "badge",
         "clipping",
         "dr_db",
+        "rms_dbfs",
+        "crest_factor_db",
+        "signal_revision",
         "integrated_lufs",
         "loudness_peaks",
         "loudness_range_lu",
@@ -732,6 +739,27 @@ fn json_round_trips_the_full_report() {
 }
 
 #[test]
+fn legacy_silence_is_upgraded_only_with_explicit_evidence() {
+    let mut file = sample_file();
+    file.real_bit_depth = Some(1);
+    file.detections = Detections::from_findings(true, false, false, String::new());
+    let mut silent = file.clone();
+    silent.path = "/music/silent.flac".into();
+    silent.detections.detail = "Upscaling: digital silence in 16-bit PCM (all samples are zero; reported as 1 bit by convention)".into();
+    let report = FolderReport {
+        root: "/music".into(),
+        files: vec![file, silent],
+        has_flac: true,
+    };
+    let loaded = parse_json(&build_json(&report).expect("save")).expect("reload");
+    assert!(loaded.files[0].detections.upscaling);
+    assert_eq!(loaded.files[0].real_bit_depth, Some(1));
+    assert_eq!(loaded.files[1].detections.summary, "Digital silence");
+    assert!(!loaded.files[1].detections.upscaling);
+    assert_eq!(loaded.files[1].real_bit_depth, None);
+}
+
+#[test]
 fn unsupported_report_status_requires_reanalysis() {
     let mut file = sample_file();
     file.detections.summary = "Retired status".into();
@@ -827,4 +855,32 @@ fn reloading_a_legacy_lossy_row_retires_its_old_transcoding_verdict() {
     assert!(!file.detections.transcoding);
     assert_eq!(file.lattice_score, None);
     assert_eq!(file.detections.summary, "Not analyzed");
+}
+
+#[test]
+fn whole_track_levels_round_trip_and_old_reports_keep_empty_cells() {
+    let report = FolderReport {
+        root: "/music".into(),
+        files: vec![sample_file()],
+        has_flac: true,
+    };
+    let json = build_json(&report).unwrap();
+    let mut previous: serde_json::Value = serde_json::from_str(&json).unwrap();
+    let file = previous["report"]["files"][0].as_object_mut().unwrap();
+    for key in ["signal_revision", "rms_dbfs", "crest_factor_db"] {
+        file.remove(key);
+    }
+    for (doc, expected) in [(json, Some((-16.25, 15.35))), (previous.to_string(), None)] {
+        let parsed = parse_json(&doc).unwrap();
+        let file = &parsed.files[0];
+        assert_eq!(file.rms_dbfs.zip(file.crest_factor_db), expected);
+        let csv = build_csv(&parsed);
+        let mut lines = csv.lines();
+        let header: Vec<_> = lines.next().unwrap().split(',').collect();
+        let row: Vec<_> = lines.next().unwrap().split(',').collect();
+        for (name, value) in [("rms_dbfs", "-16.25"), ("crest_factor_db", "15.35")] {
+            let at = header.iter().position(|&s| s == name).unwrap();
+            assert_eq!(row[at], if expected.is_some() { value } else { "" });
+        }
+    }
 }

@@ -2,6 +2,8 @@
 
 This page is retained for existing links. The individual measurement pages are now separate so that method, interpretation, limits and fixtures stay next to the result they describe.
 
+- [Track RMS, crest factor and DR](dynamic-range.md)
+- [Spectral cutoff](spectral-cutoff.md)
 - [Stereo polarity](stereo-polarity.md)
 - [Local and frequency-band phase](local-phase.md)
 - [Stereo balance](stereo-balance.md)

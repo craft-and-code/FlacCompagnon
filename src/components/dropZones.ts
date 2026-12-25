@@ -27,6 +27,8 @@ export type DropZoneKind =
   | "list"
   /// The start screen's one-file spectrogram target.
   | "preview"
+  /// The start screen's metadata-only import target and its table.
+  | "tags"
   /// The conversion panel's own drop target. Imports for conversion without
   /// touching the results table.
   | "convert";
@@ -47,7 +49,7 @@ export function dropZoneAt(cssX: number, cssY: number): DropZoneKind | null {
   const el = document.elementFromPoint(cssX, cssY);
   const zone = el?.closest(`[${ATTR}]`);
   const kind = zone?.getAttribute(ATTR);
-  return kind === "cover" || kind === "list" || kind === "preview" || kind === "convert"
+  return kind === "cover" || kind === "list" || kind === "preview" || kind === "tags" || kind === "convert"
     ? kind
     : null;
 }

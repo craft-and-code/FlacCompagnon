@@ -3,6 +3,11 @@
 use flaccompagnon_core::spectrogram::{self, AnalysisOptions, ImageLabels, RenderOptions};
 use std::path::Path;
 
+mod export;
+mod paths;
+pub use export::{PngExport, SpectrogramColor, SpectrogramSize};
+pub use paths::{batch_directory, output_directory, output_plan};
+
 /// Build a lossless PNG in memory. The host owns destination validation and writes.
 /// Tags are optional; an unreadable or absent title falls back to the file stem.
 /// Only DSF/DFF content uses the optional `ffmpeg` decoder.
@@ -16,7 +21,7 @@ pub fn render_png(
 ) -> Result<Vec<u8>, String> {
     let (data, info) =
         spectrogram::analyze_file(input, analysis, ffmpeg, cancelled).map_err(|e| e.to_string())?;
-    let tags = crate::tags::read_tags(input).ok();
+    let tags = crate::tags::read_tags_with_pictures(input, false).ok();
     let labels = ImageLabels {
         generator: generator.into(),
         title: tags

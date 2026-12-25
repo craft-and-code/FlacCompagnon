@@ -44,9 +44,11 @@ export function useProgressEvents(
         const s = listen<Progress>("spectro://progress", (e) =>
           latest.current(e.payload, "spectrogram"),
         );
+        const p = listen<Progress>("pdf://progress", (e) => latest.current(e.payload, "pdf"));
         onCleanup(() => {
           void a.then((f) => f());
           void s.then((f) => f());
+          void p.then((f) => f());
         });
       },
     ),

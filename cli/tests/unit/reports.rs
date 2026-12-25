@@ -35,6 +35,31 @@ fn legacy_mp3_cache_is_refreshed_only_when_spectrum_is_requested() {
 }
 
 #[test]
+fn old_24_bit_json_is_readable_but_cannot_mask_a_new_precision_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("track.wav");
+    std::fs::write(&path, []).unwrap();
+    let mut file = core::analyze_file(&path, &core::ScanOptions::default());
+    file.error = None;
+    file.declared_bits = Some(24);
+    assert!(matches_requested(&file, &path, &Args::default()));
+    file.bit_depth_revision = None;
+    let old = core::folder_report(dir.path(), vec![file]);
+    let loaded = core::report::parse_json(&core::report::build_json(&old).unwrap()).unwrap();
+    for (name, reused) in [
+        ("authenticity", false),
+        ("bit-depth", false),
+        ("loudness", true),
+    ] {
+        let args = Args {
+            analyses: vec![name.into()],
+            ..Args::default()
+        };
+        assert_eq!(matches_requested(&loaded.files[0], &path, &args), reused);
+    }
+}
+
+#[test]
 fn a_seconds_only_report_cannot_supply_a_cached_cli_analysis() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../core/tests/fixtures/lossy-bandwidth/full-320.mp3");
@@ -72,4 +97,20 @@ fn legacy_wavpack_float_and_multichannel_alac_results_are_not_automatically_reus
     assert!(matches_requested(&file, &path, &args));
     file.decoder_provenance = None;
     assert_eq!(std::fs::read(path).unwrap(), b"retained input");
+}
+
+#[test]
+fn cached_stereo_spectrum_and_dynamics_require_current_signal_measurements() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../core/tests/fixtures/lossy-bandwidth/full-320.mp3");
+    let mut file = core::analyze_file(&path, &core::ScanOptions::default());
+    assert!(matches_requested(&file, &path, &Args::default()));
+    file.signal_revision = None;
+    for (kind, reuse) in [("dynamics", false), ("spectrum", false), ("phase", true)] {
+        let args = Args {
+            analyses: vec![kind.into()],
+            ..Args::default()
+        };
+        assert_eq!(matches_requested(&file, &path, &args), reuse);
+    }
 }

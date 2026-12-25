@@ -1,6 +1,6 @@
 # Native PNG spectrograms
 
-Select **Generate spectrograms** to create one PNG per listed track in a
+Choose **Spectrograms → Generate Spectrograms** to create one PNG per listed track in a
 `spectrograms/` folder beside the audio. Tracks with the same filename stem in a
 folder get separate PNGs, including case and equivalent Unicode spellings of
 accents. The same names are used when you render a subset of the tracks from
@@ -17,9 +17,29 @@ There is no Python process or external renderer. The shared native reader handle
 
 An ISO selected in the App represents its complete preferred programme (stereo where available), not an arbitrary child track. The shared spectral and waveform APIs additionally accept checked SACD track coordinates and reject stale TOC boundaries. Encrypted sectors, physical discs and other sector geometries remain unsupported.
 
+## Command line
+
+Use the [CLI](cli.md) to create the same standard blue PNGs from a script. The first command saves a single image and report. The second places an image for each track in its adjacent `spectrograms/` folder, where the desktop preview can find it.
+
+```sh
+flaccompagnon track.flac --png track.png --json track.json
+flaccompagnon "Music/Album" --spectrograms
+```
+
+The CLI requires `--force` to replace existing PNGs. Requesting only images skips analysis checks.
+
 ## One file without analysis
 
 Drop one audio file on **Preview one file** on the start screen or click the block to choose it. **Spectrograms → Open File Spectrogram…** also works from the results table. The viewer shows a single file's whole-track spectrogram in Fast mode, drawn while the file is decoded, whatever the inspector's quality setting. It runs no check and writes nothing. A kHz scale sits on the right, and optional dashed guides at 16, 20 and 22 kHz mark the usual low-pass of MP3/AAC around 128 kbps, of MP3 around 256–320 kbps, and the full CD band. When saved inspector views already exist beside the file, the same whole-track view is computed from the decoded audio instead of streamed. See the [user guide](user-guide.md#analyze-files-by-drag-and-drop).
+
+## Browse saved images
+
+When you select a result, the compact preview can reuse a PNG named after the
+track in `spectrograms/` or the older `spectres/` folder. Use **Compute spectrogram** in the top-right corner of that image to calculate the live preview. In **Full analysis →
+Advanced → Saved images**, select a thumbnail to view a saved spectrum or
+waveform at a larger size, including versions with notes. The inspector opens on the interactive spectrogram. With multiple saved images, the viewer shows the current position and total. Use the side buttons or arrow keys to move between images. **Save view** exports a spectrogram and the waveform of the same time range in one PNG.
+
+Switch to **Waveform** to read the sample peak, RMS level and crest factor for the visible interval. Each sample has equal weight regardless of the display resolution. The [whole-track levels](dynamic-range.md) in the report stay fixed while you zoom or select a channel.
 
 ## Size and color
 
@@ -36,7 +56,7 @@ The **Spectrograms** menu contains **Size** and **Color** submenus:
   Rust, so this palette does not make old/new PNGs numerically interchangeable.
 
 Choices survive restarts. Selecting a menu item changes the preference; it does
-not generate or overwrite images until **Generate spectrograms** is selected.
+not generate or overwrite images until **Spectrograms → Generate Spectrograms** is selected.
 Existing `half` preferences now select Standard; `full` still selects Large.
 
 The dimensions above describe the spectral area. With the default frame the
@@ -68,6 +88,12 @@ On the live **Advanced** spectrogram, **Lines** toggles fixed reference lines at
 16, 20 and 22 kHz within the visible frequency range. They help read the graph
 and do not appear in saved PNGs.
 
+In **Advanced → Settings**, **FFT size** ranges from **256** to **16384** samples in powers of two. At 44.1 kHz, **256** spans about 5.8 ms with 172 Hz between frequency bins. **512** spans about 11.6 ms with 86 Hz between bins. Short windows localize fast attacks more closely. Longer windows distinguish nearby frequencies.
+
+Use the left and right grips on the **Overview** waveform to adjust the time range of the spectrogram or waveform. Each grip moves one edge. Drag the middle of the frame to move the same interval along the track.
+
+The timestamp between the playback slider and **Loop** shows where the visible interval ends.
+
 ## Reuse and verification
 
 `flaccompagnon-spectrogram` has no app, Tauri, decoder or filesystem dependency.
@@ -94,4 +120,5 @@ Native application generation resolves it automatically for DSD only.
 cargo test -p flaccompagnon-spectrogram
 cargo test -p flaccompagnon-core spectrogram
 cargo test -p flaccompagnon --lib spectrogram
+cargo test -p flaccompagnon-cli --test spectrograms
 ```

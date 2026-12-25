@@ -2,15 +2,19 @@
 
 FlacCompagnon brings library analysis, listening, tag editing and conversion together. This guide follows a simple flow: drop some tracks, browse the results, then change only what you choose to change.
 
+## First launch on macOS
+
+Open the DMG and drag **FlacCompagnon.app** to **Applications**. If macOS says it cannot verify the app on first launch, dismiss the alert and go to **System Settings → Privacy & Security**. Under **Security**, choose **Open Anyway** when macOS offers it. [Apple's instructions](https://support.apple.com/en-us/102445)
+
 ## Help inside the app
 
 The **Help** menu opens a window with five topics: getting started, how to review results, what every table column measures, the inspector and spectrogram settings, and the keyboard shortcuts. Each menu item opens its own topic; the list on the left switches between them.
 
-The **Tools** menu holds **Settings…** (⌘, on macOS, Ctrl+, elsewhere) and the two commands that change something outside the list: **Add Missing MD5 Signatures…** and **Check for Updates…** (see below).
+The **Tools** menu holds **Settings…** (⌘, on macOS, Ctrl+, elsewhere), **Compare Two Selected Files…** (see below) and the two commands that change something outside the list: **Add Missing MD5 Signatures…** and **Check for Updates…** (see below).
 
 Changes in **Settings** apply immediately and are remembered. **Analysis** chooses the checks for the next scan. Use **Authenticity and integrity only** for a quick first pass. The **Checks** column and the advanced analysis report identify skipped checks and checks that gave no result. To complete a report, select the extra checks and add the same files again. Unchanged files are analyzed with the combined selection and the app refreshes the existing rows.
 
-**Spectrograms** controls the color palette, PNG size, inspector quality and when the preview loads. **General** controls whether the tag panel opens in Edit or View, what the Dock icon does when a scan finishes in the background, and whether the app checks for updates at startup.
+**Spectrograms** controls the color palette, PNG size, inspector quality and when the preview loads. **General** controls what the Dock icon does when a scan finishes in the background and whether the app checks for updates at startup.
 
 On macOS, a small bar inside the Dock icon follows the analysis window once progress is above 0%. When a scan finishes in the background, the icon bounces once and shows the number of newly imported files. The badge clears when you return to the window. Either alert can be turned off in **General**. **General** can also send a system notification with the number of files to review. Notification delivery depends on your system settings. A failed scan leaves a red bar until you come back. A cancelled scan or one that ends while the window is in front shows nothing.
 
@@ -34,7 +38,7 @@ While the files are analyzed, the window shows what is happening instead of a ba
 
 The **Add titles…** button also opens a folder picker. Use it when you prefer a file dialog to drag and drop.
 
-To look at one file's spectrogram without analyzing it, drop an audio file on **Preview one file** on the start screen or click the block to choose it. **Spectrograms → Open File Spectrogram…** also works when the table already has results. After you choose a file, its whole-track spectrogram appears in Fast mode while the file is decoded. No check runs, there is no verdict, and the file is not added to the list. Switch between the **Mix**, **L** and **R** channels and a **Linear** or **Log** frequency scale. A kHz scale runs down the right side, and dashed **Lines** at 16, 20 and 22 kHz mark where a lossy encoder usually cuts (MP3 or AAC around 128 kbps, MP3 around 256–320 kbps, and the full CD band); they are landmarks, not a verdict, and the **Lines** switch hides them. **Open another file…** replaces it; **Analyze this file** closes the window and analyzes the file with the checks chosen in Settings.
+To look at one file's spectrogram without analyzing it, drop an audio file on **Preview one file** on the start screen or click the block to choose it. **Spectrograms → Open File Spectrogram…** also works when the table already has results. After you choose a file, its whole-track spectrogram appears in Fast mode while the file is decoded. No check runs, there is no verdict, and the file is not added to the list. Switch between the **Mix**, **L** and **R** channels and a **Linear** or **Log** frequency scale. A kHz scale runs down the right side, and dashed **Lines** at 16, 20 and 22 kHz mark where a lossy encoder usually cuts (MP3 or AAC around 128 kbps, MP3 around 256–320 kbps, and the full CD band); they are landmarks, not a verdict, and the **Lines** switch hides them. **Open another file…** replaces it; **Analyze this file** closes the window and analyzes the file with the checks chosen in Settings. This button is available from the start screen or the analysis results.
 
 Select **Cancel** to stop a scan, even while the app is listing files. Any tracks that finished analysis are kept. Add the same folder again to analyze remaining, new or modified tracks. FlacCompagnon reuses results when the file size and full modification timestamp match. An older report that stores only whole seconds stays readable and its tracks are analyzed again when added. To force a fresh analysis, remove the track’s row before adding it again. If a file changes while it is being scanned, its row reports the change. Add the file again after the edit has finished.
 
@@ -42,7 +46,17 @@ Each row represents one track. Visible columns can show the format, sample rate,
 
 Drag a row by its handle (the dots at the start of the row) to change the order of the list. Keep dragging past the edge of the window to hand the files to another app instead: drop them on a Finder window, a tag editor or any app that accepts files. File copying also works while a column sort is active. When the row is part of a selection, the whole selection goes. Switching away before releasing the row cancels the drag. The files are always copied, never moved, and files missing from disk are left out.
 
-**To review** shows tracks with findings or an analysis error. **Checks without results** shows tracks for which a check gave no result. With both filters enabled, the table shows tracks that match either filter. Hover **Checks** for details. **MD5** shows **✓ OK** when the FLAC signature matches. Enable the optional **Signal** column to open the inspector on reported clipping, clicks or dropouts.
+New lists start grouped by album folder, with the stacked icon beside **File**. Click **File** to cycle through all filenames from A to Z, all filenames from Z to A, and album order. Numbered folders such as `CD 1` and `Disc 2` stay in the same album in disc order. Right-click a header and choose **Manual order** to return to the manual list. Reopened reports keep their saved order.
+
+**Upscaled** can also appear on a 24-bit export with shaped dither. **≈16-bit** under **Real bits** means the samples cluster around a 16-bit grid even though the file may use all 24 bits. Keep the original file. Quiet content can resemble export noise and the estimate alone cannot establish that reducing the depth is lossless.
+
+**Digital silence** appears when every decoded sample on all channels is zero throughout the track. **Bits** keeps the declared depth and **Real bits** shows a dash. Click the badge to filter these tracks. A silent intro or a single silent channel still allows the rest of the track to establish the [effective depth](upscaling.md).
+
+Older reports remain readable. Run a bit-depth or authenticity scan on the audio files to refresh older 24-bit results. The [comparison with Lossless Audio Checker](upscaling.md#validation-study) describes the trials and limits.
+
+**Possible upsampling** indicates a persistent drop in bandwidth. Above 48 kHz, [the detector](upsampling.md) can compare both the shape of the drop and the noise floor above it across channels. Each active channel must confirm it in at least 70% of its own windows. A sharp filter in the original recording can produce the same finding.
+
+Click a badge in **Detections** or above the table to show only tracks with that finding. The funnel also lists each badge and the broader filters **To review**, **Checks without results** and **Missing files**. When several filters are checked, a track can match any of them. The number on the funnel counts the active filters. **Clear filters** resets those choices and keeps the search text. Hover **Checks** for details. **MD5** shows **✓ OK** when the FLAC signature matches. Enable the optional **Signal** column to open the inspector on reported clipping, clicks or dropouts.
 
 **Est. source** says which lossy bitrate the bandwidth is typical of, as an upper bound: `~192 kbps` means about 192 kbps or less. It appears for MP3 and AAC files and for lossless files the transcoding search flagged (shown as `MP3/AAC`, because the search cannot tell the two apart). A lossy file marked **⚠** declares far more than its bandwidth suggests, such as a 320 kbps MP3 made from a 192 kbps one, and its analysis reports an unusually narrow bandwidth. **Not tested** means the reference encodes do not cover the file (Opus, Vorbis, Hi-Res rates); **full band** means there is no lowpass to read. Hover the cell for the cutoff and the reasoning. Encoders choose their own lowpass, so this is a reason to listen, not proof; see [Spectral cutoff](spectral-cutoff.md#estimated-source-bitrate).
 
@@ -50,7 +64,7 @@ Drag a row by its handle (the dots at the start of the row) to change the order 
 
 Right-click a row for **Inspect**, **Play**, **Show in Finder** / **Show in File Explorer** / **Show in Folder**, **Copy Paths**, **Rename…** and **Remove from List**. **Play** changes to **Stop** on the active track. Use Shift+Cmd+R and Option+Cmd+C on macOS, or Ctrl+Shift+R and Ctrl+Alt+C on Windows and Linux. When the row is part of a selection, these actions act on the selected files. The file browser opens up to five folders, and the paths are copied one per line in table order. Remove from List never deletes files.
 
-To rename a track, select its row, then click its name again. **Enter** applies the new name while keeping the extension; **Escape** cancels. Renaming never replaces an existing destination. Audio measurements, including album loudness in exports, stay associated with the renamed track. Wait for the rename to finish before adding more files.
+To rename a track, select its row by itself. The text cursor over the filename indicates that you can click to edit it. Leave a short pause after the selection click. **Enter** applies the new name while keeping the extension; **Escape** cancels. Renaming never replaces an existing destination. Audio measurements, including album loudness in exports, stay associated with the renamed track. Wait for the rename to finish before adding more files.
 
 The toolbar trash button removes the selected tracks from the list and clears the selection. With nothing selected, it clears the whole list. After removing a selection, another click clears the remaining list. These actions never delete the audio files from disk. FlacCompagnon asks before discarding unsaved tags when you remove selected rows or replace the report.
 
@@ -62,15 +76,19 @@ After an album scan, the findings and measurements for the first available track
 
 Click the spectrogram or **Full analysis**, or double-click a row. Two spaced clicks on the filename still start a rename. The arrows in the inspector follow the current sort and filter. **Back to table** or **Escape** returns to the list.
 
-The inspector lists findings and incomplete checks together. For example, a 192 kHz file can have signal measurements even though the AAC/MP3 source check only covers 32, 44.1 and 48 kHz.
+The inspector lists findings and incomplete checks. **AAC/MP3 · unsupported rate** means the file is outside the 32, 44.1 and 48 kHz rates covered by the AAC and MP3 signature search. Other applicable checks, including upsampling and bit depth, remain available. [Transcoding detection](transcoding.md)
 
-While a track opens, the inspector lists each step as it happens: reading and fingerprinting the file (with a bar, the amount read, the disk speed and the time left: on a slow external drive this step alone can take a minute), decoding every sample (with a bar, the time decoded, the speed as a multiple of real time and an estimate of the time left), measuring peaks and clipping, then loading saved views. The preview above the table shows the same step on one line.
+While a track opens, the inspector shows progress for reading and fingerprinting the file, decoding every sample, and measuring peaks and clipping. The preview above the table shows the current step on one line. The gallery loads saved images when opened.
 
 Both views show the file quality, alerts and key measurements. **Advanced** adds the graph and its tools. Expand **Full analysis results** to see measurements even if their columns are hidden. If an explicit quality tag is present, FlacCompagnon compares it with the file specifications and the available checks. A missing recording leaves its report readable. If the file checksum has changed, analyze the track again before comparing it with the graph.
 
-Choose **Spectrogram** or **Waveform**. Click a finding to see the relevant view. Some findings describe a whole track. Only timed events have a location. Drag on the graph to zoom, then drag the frame in **Overview** to pan. A click on the playback bar moves the native player without changing its play or pause state. The channel setting changes the graph. Playback follows the configured output.
+Choose **Spectrogram** or **Waveform**. Click a finding in the **Inspect** panel to see the relevant view. Some findings describe a whole track. Only timed events have a location. Drag on the graph to zoom, then drag the frame in **Overview** to pan. A click on the playback bar moves the native player without changing its play or pause state. In Advanced and in the results footer, drag the playback slider to preview a position and release it to seek there. In both places, the cursor holds the requested position until the native player confirms the seek. In **Advanced**, the timestamp beside the right end of the slider shows the end of the visible passage. When the full track is visible, it shows the track duration. **Loop** follows the timestamp and repeats the passage. Its icon stays blue while active. The channel setting changes the graph. Playback follows the configured output.
 
 In **Advanced → Spectrogram**, **Lines** toggles the 16, 20 and 22 kHz reference lines that fall within the visible frequency range. The app remembers your choice. The guides are drawn only on the live graph.
+
+Open **Settings → FFT size** on the live spectrogram to use **256** or **512** samples for short transients. The readout shows the frequency bin spacing and window duration for the track’s sample rate. Larger sizes give finer frequency detail.
+
+Once zoomed in, drag the left or right edge of the **Overview** frame to change the interval while keeping the opposite edge fixed. For keyboard control, press **Tab** to focus either edge and use the arrow keys. The centre of the frame still pans the view.
 
 **Spectrograms › Inspector Quality** sets how new tracks are drawn. **Normal** (default) waits for the decoded track, then uses an overlapping 4096-point FFT. **Fast** computes the whole-track spectrogram in the same pass that opens the file, with one 2048-point FFT per step and no overlap: the preview fills in from the left with a percentage, and a long Hi-Res track is ready in about half the time. Zooming and other settings still compute their own view. Neither mode changes a finding or measurement. The choice applies from the next track opened and survives restarts.
 
@@ -80,7 +98,15 @@ In **Advanced → Spectrogram**, **Lines** toggles the 16, 20 and 22 kHz referen
 
 **Full screen (F)**, beside the zoom buttons, shows the current spectrogram view with nothing but data: a black background, thin axes in kHz and time with round values, a dB scale and one line of file facts. It keeps the zoom, palette and cutoff line of the view. Press **F** or **Escape** to return to the inspector.
 
-Use **Marker** or **Area** to add notes. **Save view** creates a numbered PNG in the adjacent `spectrograms/` folder. Choose **Versions** to open a saved view and **Resume** to restore its settings and annotations. Older plain PNGs are previews only.
+Use **Marker** or **Area** to add notes. **Clear selection**, beside **Area**, becomes available when you draw an area or drag to zoom. It discards the unsaved area or restores the view from before the drag, even after panning in **Overview**. **Save view** creates a numbered PNG in the adjacent `spectrograms/` folder. A saved spectrogram PNG also shows the waveform of the same passage. Use **Saved images** to browse the exported PNGs.
+
+The preview above the table and the inspector show the track’s quality and detection badges. A green shield before the badges means that the FLAC MD5 matches. A red shield means that it differs or that verification failed. Hover over the shield for the result. A missing or unverified signature shows no shield. A muted quality badge describes the file’s declared specifications. The preview looks for a PNG matching the track name in `spectrograms/`, then in `spectres/` if the first image is missing or unreadable. Click **Compute spectrogram** in the top-right corner of a saved preview to display the spectrum calculated from the audio. The **Advanced** view opens on the live signal. Open **Saved images** to see thumbnails of saved spectrograms and waveforms, including annotated versions. Click a thumbnail to enlarge it. When more than one image is available, the viewer shows its position and total (for example, 2 / 3). Use the side arrows or the left and right arrow keys to view adjacent images. Browsing the images keeps the graph and its settings in place.
+
+The line below **Waveform** shows the sample peak and RMS level in dBFS, followed by the crest factor in dB. The values follow the visible interval when you zoom or pan.
+
+For the entire track, open **Full analysis results → Levels & dynamics**. **Track RMS** (dBFS) and **Crest factor** (dB) include every channel and silent passage. They stay fixed while you zoom. **Dynamics** uses only the loudest blocks for its RMS. See [how the levels are calculated](dynamic-range.md).
+
+Right-click a table header to show either optional column. CSV and JSON include both values as `rms_dbfs` and `crest_factor_db`. Each track page in a PDF includes them too. For an older report, analyze the audio again with **Dynamic range** and **Spectral cutoff** enabled. The [cutoff](spectral-cutoff.md) now preserves content even when the channels have opposite polarity.
 
 ### Measure album loudness
 
@@ -96,24 +122,42 @@ Some encoders leave the FLAC MD5 signature empty, so the **MD5** column says **N
 
 FlacCompagnon re-encodes each unsigned native FLAC losslessly into a temporary file. The result retains the original PCM, tags and artwork. After verifying the new signature, the app replaces the source and updates the **MD5** column. It skips damaged files and reports them in the batch summary. Cancellation or a failed verification preserves the source.
 
+### Compare two tracks
+
+Select exactly two visible tracks. Choose **Compare Two Selected Files…** from the **Tools** menu or right-click either selected track to find the same command. The window identifies the tracks as **A** and **B**, shows their measurements and displays B − A in the last column. A **same** verdict means the two analysis labels match. **Swap A and B** exchanges the tracks.
+
+Use **Compare audio** to check whether the decoded samples match. Both tracks need the same sample rate and channel count. When both multichannel files identify their speakers, the layouts must also match. If matching audio starts up to two seconds apart, the check can skip the extra leading silence and report the time shift. When samples differ, it shows the share of differing samples, the peak sample difference and any extra audio at the end. The check compares decoded samples independently of tags and file format.
+
 ### Check for updates
 
 Choose **Tools → Check for Updates…** to ask GitHub for the latest release. The window shows your version, the latest one and its release notes. **Download** saves the installer for your computer in the Downloads folder and checks it against the SHA-256 checksum GitHub publishes for it; a file with a wrong checksum is deleted. You can close the window while the download finishes in the background. If the latest release changed since the check, use **Try Again** to review the current version before downloading. **Open Installer** then opens the disk image on macOS or starts the setup program on Windows; on Linux it shows the downloaded file. Quit FlacCompagnon before installing. Nothing is installed without your action. When no installer fits your computer (an Intel Mac, for example), **Release Page** opens the release in your browser.
 
 Tick **Check when FlacCompagnon starts** in the same window to check once per launch; the window then opens only when a newer version exists. The box is off until you tick it. The check sends GitHub an ordinary web request with the app's name and version, and nothing about your files.
 
+## Open files without analysis
+
+On the start screen, drop files or folders on **Open without analysis**, or click the block to open the native picker. macOS accepts files and folders together. On Windows and Linux, the block opens the file picker, and **File → Open Folder Without Analysis…** opens the folder picker. Use **Add files…** or drop more audio on the table to extend the list.
+
+The table displays the standard tags in the order of the tag panel, followed by extended tags found in the list and the full file paths. Click a tag or **Path** header to cycle through ascending, descending and manual order. Right-click a header to show or hide columns. Hold a header and drag it to move the column.
+
+Select a track and click a tag cell again to edit it in place. You can also tab to a cell and press **Enter**. Leave the field or press **Enter** to prepare the change. **Escape** cancels the current edit, and **Shift+Enter** inserts a line break in a comment. A blank value clears the tag when saved. Columns highlight pending values and offer an undo button to restore the original value. **Save tags** writes all pending changes, including changes on tracks hidden by the current filter.
+
+Select one or more tracks and click **Edit selected tags…** to open the left panel. **Apply** prepares the changes for every selected track. Fields you leave untouched keep their individual values. You can review or undo the changes in the table before choosing **Save tags**.
+
+**Search online…** stages tags and artwork from the selected release. Select one track and choose **Spectrogram…** to see it in the same viewer as **Preview one file**. For conversion or compression, choose **Convert files…**, then **Add N selected**. Empty the list to return to the start screen. You can also drop a saved JSON report on the table to reopen it. The app asks before discarding pending tag edits.
+
 ## Edit tags and artwork
 
 Select one or more tracks in the list. The **Tags** panel opens on the left. Its close button hides the panel and keeps your selection; a **Tags** button then appears beside the file count above the table to bring it back, and the choice is remembered.
 
-**View** and **Edit** at the top of the panel choose how it behaves, and the choice is remembered. **View** only shows the tags, each value on one line: a value longer than the panel slides slowly to its end and back, shows in full in its tooltip and is copied by a click; after the common fields come the encoder and every other tag the files carry (ISRC, ReplayGain, MusicBrainz ids, custom tags), under their raw names, followed by the track’s folder and path. **Edit**, the default, is the editor described below. Unsaved changes keep the panel in Edit. Drag the panel’s right edge to make it wider or narrower (the arrow keys work too once the edge has focus); the width is remembered, and a double click on the edge restores the default.
+The tag panel starts in **View** each time the app opens. Switch to **Edit** in the panel when you want to make changes. This choice lasts for the current session. **View** only shows the tags, each value on one line: a value longer than the panel slides slowly to its end and back, shows in full in its tooltip and is copied by a click; after the common fields come the encoder and every other tag the files carry (ISRC, ReplayGain, MusicBrainz ids, custom tags), under their raw names, followed by the track’s folder and path. **Edit** opens the editor described below. Unsaved changes keep the panel in Edit. Drag the panel’s right edge to make it wider or narrower (the arrow keys work too once the edge has focus); the width is remembered, and a double click on the edge restores the default.
 
 It contains the album artwork and the common fields: title, artist, album, album artist, year, genre, track number and comment. Edit one or more fields, then use **Save** at the bottom of the panel to write the changes to the selected files.
 
 Artwork follows the role chosen in the list beneath the cover, such as _Front cover_ or _Back cover_. Change the role to display the matching image. You can:
 
-- drop an image on the cover to stage it for the selected tracks;
-- use the export button below the image to extract it next to the audio files. When exporting several images, the export uses the picture role selected at the start.
+- switch to **Edit**, then drop an image on the cover to stage it for the selected tracks;
+- use the export button below the image to extract it to the folder the selected tracks share. Tracks on different drives or network shares need separate selections. When exporting several images, the export uses the picture role selected at the start.
 - use the trash button to stage its deletion.
 
 Local, downloaded and embedded artwork is limited to 16 MiB (about 16.78 MB) and 64 megapixels. This byte budget covers the maximum size of a FLAC picture block. Resize an oversized image before adding it. An unavailable embedded preview does not prevent editing the file's text tags or remove its original picture data.
@@ -152,9 +196,17 @@ Use **Space** for play/pause, **Ctrl/Cmd + Right** for the next track and **Ctrl
 
 Hardware media keys use the operating system’s media session, including while FlacCompagnon is in the background. They follow the same queue and track boundaries as the transport buttons. The operating system decides which active media application receives them.
 
+## Generate a PDF report
+
+Select one or more tracks, then choose **Generate PDF…** in **File → Export** or the context menu. Choose a destination to save a single document. With several tracks, the PDF opens with a summary: totals, findings and a table of all tracks. Click a row to jump to that track. Each track has one page with its warnings, its measurements in four tables, and its spectrogram, waveform and loudness charts. A red field is the measurement behind a warning.
+
+Tracks follow the table’s order, including selected rows hidden by a filter. The tables come from the analysis in the list; the charts are measured again from the audio files, which stay unchanged. If a file is missing, has changed since analysis or cannot be decoded, its page keeps the tables and explains why there are no charts. You can cancel; an existing PDF at that destination is then left as it was. File names in scripts other than Latin, Greek and Cyrillic appear as empty boxes.
+
 ## Generate PNG spectrograms
 
-Select **Generate spectrograms** for native Rust PNGs. In **Spectrograms → Size**, choose **Standard (1200 × 627)** or **Large (1800 × 940)**. **Color** offers single-hue Blue (default), Green, Amber and Violet; two-hue Blue/Amber and Violet/Amber; three-hue Blue/Violet/Amber; and the historical Violet/Red/Yellow FFmpeg intensity palette. Choices survive restarts; generation starts with the button. The admitted uncompressed DSF/DFF DSD64/128 mono/stereo profile decodes natively; other applicable DSD profiles retain optional FFmpeg decoding. The legacy choice preserves the old palette’s hues, while spectral levels, FFT and layout remain native Rust: it does not make old/new images numerically interchangeable. See [Native PNG spectrograms](spectrograms.md).
+From the [command line](cli.md), `flaccompagnon track.flac --png track.png --json track.json` saves both exports. Use `--spectrograms` for one PNG per track beside the audio. The CLI requires `--force` to replace existing images.
+
+Choose **Spectrograms → Generate Spectrograms** for native Rust PNGs. In **Spectrograms → Size**, choose **Standard (1200 × 627)** or **Large (1800 × 940)**. **Color** offers single-hue Blue (default), Green, Amber and Violet; two-hue Blue/Amber and Violet/Amber; three-hue Blue/Violet/Amber; and the historical Violet/Red/Yellow FFmpeg intensity palette. Choices survive restarts and apply to the next generation. The admitted uncompressed DSF/DFF DSD64/128 mono/stereo profile decodes natively; other applicable DSD profiles retain optional FFmpeg decoding. The legacy choice preserves the old palette’s hues, while spectral levels, FFT and layout remain native Rust: it does not make old/new images numerically interchangeable. See [Native PNG spectrograms](spectrograms.md).
 
 ## Listen to a track
 

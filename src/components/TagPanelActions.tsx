@@ -5,6 +5,7 @@ export interface TagPanelActionsProps {
   hidden: boolean;
   canReset: boolean;
   canSave: boolean;
+  saveLabel?: string;
   onReset: () => void;
   onSave: () => void;
 }
@@ -17,7 +18,7 @@ export function TagPanelActions(props: TagPanelActionsProps) {
         Reset
       </Button>
       <Button class="btn" disabled={!props.canSave} onClick={props.onSave} tone="primary">
-        Save
+        {props.saveLabel ?? "Save"}
       </Button>
     </div>
   );

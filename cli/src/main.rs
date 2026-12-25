@@ -7,9 +7,10 @@ mod display;
 mod integrity;
 mod progress;
 mod reports;
+mod spectrograms;
 
-use args::{help, Args};
-use flaccompagnon_core::{self as core, ScanOptions};
+use args::{help, Args, PngTarget};
+use flaccompagnon_core::{self as core, is_supported_audio, ScanOptions};
 
 fn ffmpeg_on_path() -> Option<String> {
     if let Ok(explicit) = std::env::var("FLACCOMPAGNON_FFMPEG") {
@@ -41,6 +42,11 @@ fn run(mut args: Args) -> Result<(), String> {
             if metadata.is_dir() {
                 // A directory's metadata can be readable when its contents are not.
                 std::fs::read_dir(path)?;
+            } else if !metadata.is_file() || !is_supported_audio(path) {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "expected a supported audio file or folder",
+                ));
             }
             Ok(())
         });
@@ -51,12 +57,12 @@ fn run(mut args: Args) -> Result<(), String> {
         true
     });
     if args.targets.is_empty() {
-        return Err("no accessible input paths".into());
+        return Err("no usable input paths".into());
     }
     let unavailable = args.targets.len() < requested;
     analyze(args)?;
     if unavailable {
-        return Err("one or more input paths could not be accessed".into());
+        return Err("one or more input paths could not be used".into());
     }
     Ok(())
 }
@@ -65,17 +71,24 @@ fn analyze(mut args: Args) -> Result<(), String> {
     if args.json.is_some() || args.json_layout.is_some() {
         reports::resolve_report_paths(&mut args)?;
     }
-    let paths = progress::with_loading("Finding audio files…", || {
+    let mut paths = progress::with_loading("Finding audio files…", || {
         core::gather_targets(&args.targets, args.recursive)
     });
     if paths.is_empty() {
         return Err("no supported audio files found".into());
+    }
+    if matches!(args.png, Some(PngTarget::BesideTracks)) {
+        spectrograms::deduplicate_tracks(&mut paths);
     }
     let options = ScanOptions {
         recursive: args.recursive,
         verify_flac_md5: args.verify_flac_md5,
         ffmpeg: args.ffmpeg.clone().or_else(ffmpeg_on_path),
     };
+    let export_images = || spectrograms::export(&args, &paths, options.ffmpeg.as_deref());
+    if args.png_only() {
+        return export_images();
+    }
     let groups = reports::groups(&paths, &args);
     let destinations: Vec<_> = groups
         .iter()
@@ -88,8 +101,11 @@ fn analyze(mut args: Args) -> Result<(), String> {
     let cached = progress::with_loading("Reading saved results…", || {
         reports::cached(&paths, &destinations, &args)
     })?;
+    // Keep reports and integrity checks available when individual images fail.
+    // A cached analysis does not contain the time-resolved PNG data.
+    let images = export_images();
     if args.md5_only() {
-        return integrity::run(&paths, &cached, &args);
+        return integrity::run(&paths, &cached, &args).and(images);
     }
     let mut failed = false;
     for (folder, paths, destination) in groups {
@@ -153,7 +169,7 @@ fn analyze(mut args: Args) -> Result<(), String> {
     if failed {
         return Err("one or more files could not be analyzed".into());
     }
-    Ok(())
+    images
 }
 
 fn main() {

@@ -12,6 +12,9 @@
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--bg-elev);
 }
+.table-wrap-drop {
+  border-color: var(--accent);
+}
 table {
   border-collapse: collapse;
   width: 100%;
@@ -91,6 +94,9 @@ th[aria-sort] .th-sort-chevron {
 th[aria-sort="descending"] .th-sort-chevron {
   transform: rotate(180deg);
 }
+th[aria-sort="other"] .th-sort {
+  gap: 8px;
+}
 
 tbody td {
   padding: 8px 12px;
@@ -127,49 +133,6 @@ tbody tr.selected:hover {
 }
 .fname {
   max-width: 300px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* The results table's inline rename (ResultRow.tsx) — only this cell opts
-   back into text selection/editing. The table as a whole disables it (see
-   the `-webkit-user-select: none` comment above) so rows can be dragged by
-   clicking anywhere, but that would otherwise stop the user from being able
-   to select text inside this field to overwrite it. */
-.fname-editing {
-  padding: 4px 8px;
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-.fname-input {
-  min-width: 0;
-  flex: 1;
-  max-width: 260px;
-  background: var(--bg-elev2);
-  border: 1px solid var(--border);
-  /* Same tier as .tag-field's inputs — a typeable control, not a small
-     in-row icon. */
-  border-radius: var(--radius-md);
-  padding: 3px 6px;
-  font: inherit;
-  color: var(--text);
-  -webkit-user-select: text;
-  user-select: text;
-}
-/* `readonly`, not `disabled`, while a submitted rename is still in flight
-   (see the .tsx comment on `renameBusy`) — this is purely the visual side of
-   that choice. */
-.fname-input[readonly] {
-  opacity: 0.6;
-}
-/* The extension: shown so the user still sees the full name they're
-   changing, but plain text — never part of the editable value or what gets
-   submitted (see rename.rs: the extension is fixed server-side too, this
-   isn't the only thing enforcing it). */
-.fname-ext {
-  flex: none;
-  color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
 }

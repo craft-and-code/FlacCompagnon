@@ -2,7 +2,6 @@ import { AudioWaveform, ListChecks, SlidersHorizontal } from "lucide-solid";
 import { listen } from "@tauri-apps/api/event";
 import { Match, Show, Switch, createSignal, onCleanup } from "solid-js";
 import { Modal } from "../components/Modal";
-import type { useTagPanelMode } from "../components/useTagPanelMode";
 import type { useUpdateCheck } from "../components/useUpdateCheck";
 import type { SpectrogramColor, SpectrogramSize } from "../types";
 import { AnalysisSection, GeneralSection, SpectrogramSection } from "./PreferencesSections";
@@ -22,8 +21,6 @@ const PANEL_ID = "preferences-panel";
  * at once and is remembered; there is nothing to save or cancel. */
 export function PreferencesWindow(props: {
   checks: ReturnType<typeof useAnalysisChecks>;
-  tags: ReturnType<typeof useTagPanelMode>;
-  tagModeLocked: () => boolean;
   updates: Pick<ReturnType<typeof useUpdateCheck>, "atStartup" | "setAtStartup">;
   spectrogram: {
     size: SpectrogramSize;
@@ -72,11 +69,7 @@ export function PreferencesWindow(props: {
                   />
                 </Match>
                 <Match when={section() === "general"}>
-                  <GeneralSection
-                    tags={props.tags}
-                    tagModeLocked={props.tagModeLocked}
-                    updates={props.updates}
-                  />
+                  <GeneralSection updates={props.updates} />
                 </Match>
               </Switch>
             </div>

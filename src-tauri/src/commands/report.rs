@@ -15,7 +15,7 @@ use flaccompagnon_core::{self as core, FolderReport};
 /// Give `dest` the extension for the requested format. An existing matching
 /// extension keeps its spelling so an opened report can be updated in place
 /// on case-sensitive volumes.
-fn stem_with_ext(dest: &str, ext: &str) -> Result<PathBuf, String> {
+pub(super) fn stem_with_ext(dest: &str, ext: &str) -> Result<PathBuf, String> {
     let path = Path::new(dest);
     let stem = path
         .file_stem()
@@ -38,7 +38,7 @@ fn stem_with_ext(dest: &str, ext: &str) -> Result<PathBuf, String> {
 /// the destination. macOS treats Desktop, Documents and Downloads as protected
 /// folders for an installed app, while a development build often inherits the
 /// terminal's existing permission and masks the difference.
-fn report_write_error(path: &Path, format: &str, error: &io::Error) -> String {
+pub(super) fn report_write_error(path: &Path, format: &str, error: &io::Error) -> String {
     if error.kind() == io::ErrorKind::PermissionDenied {
         #[cfg(target_os = "macos")]
         return format!(

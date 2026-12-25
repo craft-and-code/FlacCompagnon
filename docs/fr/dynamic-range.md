@@ -2,6 +2,20 @@
 
 Le DR estime un facteur de crête : le rapport entre la crête des échantillons et le RMS des passages soutenus les plus forts. Il décrit la dynamique de niveau, indépendamment de l’origine du fichier ou de la normalisation du loudness.
 
+## Niveaux de la piste entière
+
+**Track RMS** mesure le niveau non pondéré de tous les échantillons décodés. Les canaux ont le même poids. Le calcul inclut les canaux muets, les pauses, la composante continue et le dernier bloc incomplet. **Crest factor** compare la plus grande amplitude absolue sur l’ensemble des canaux à ce RMS. La crête tient compte des valeurs flottantes qui dépassent la pleine échelle.
+
+```text
+Puissance = somme(échantillon²) / (trames × canaux)
+RMS de la piste (dBFS) = 10 × log10(puissance)
+Facteur de crête (dB) = 20 × log10(crête échantillon / √puissance)
+```
+
+Un sinus de crête 0,5 mesuré sur des périodes complètes donne un RMS de −9,03 dBFS et un facteur de crête de 3,01 dB. Ajouter la même durée de silence abaisse le RMS de 3,01 dB et augmente le facteur de crête de 3,01 dB. Le DR peut rester identique puisqu’il retient les blocs les plus forts.
+
+Le contrôle **Dynamic range** fournit les deux mesures même sur une piste courte. Elles figurent dans **Levels & dynamics**, dans deux colonnes facultatives et sur chaque page de piste du PDF. Le CSV et le JSON utilisent `rms_dbfs` et `crest_factor_db`. Un silence numérique donne un RMS de −∞ dBFS et un facteur de crête indéfini. En cas de silence, de contrôle désactivé ou de mesure indisponible, l’application affiche un tiret, le CSV laisse les cases vides et le JSON indique `null`. Les anciens rapports peuvent omettre ces champs.
+
 ## Calcul
 
 Le décodeur accumule l’énergie par blocs de 131 072 trames, soit environ trois secondes à 44,1 kHz. Un dernier bloc incomplet participe s’il atteint au moins un quart de cette longueur. Les 20 % de blocs les plus forts, arrondis au supérieur avec un minimum d’un bloc, sont moyennés.

@@ -1,0 +1,34 @@
+.tag-table-cell {
+  min-width: 7rem;
+  max-width: 15rem;
+}
+.tag-table-value {
+  display: block;
+  width: 100%;
+  max-width: 15rem;
+  padding: 2px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: text;
+}
+
+.tag-table-cell-changed {
+  position: relative;
+  box-shadow: inset 2px 0 var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.tag-table-cell-changed .tag-table-value {
+  padding-inline-end: 20px;
+}
+.tag-table-restore {
+  position: absolute;
+  inset-inline-end: 4px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+}

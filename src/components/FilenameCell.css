@@ -17,3 +17,11 @@
   color: var(--bad);
   text-decoration: none;
 }
+
+.fname.fname-renamable {
+  cursor: text;
+}
+
+.fname .inline-cell-input {
+  max-width: 260px;
+}

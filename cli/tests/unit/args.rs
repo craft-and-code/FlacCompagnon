@@ -2,6 +2,48 @@ use super::*;
 use std::path::Path;
 
 #[test]
+fn png_export_alone_skips_checks_but_combines_with_explicit_analysis() {
+    for (options, only) in [
+        (vec!["--png=track.PNG"], true),
+        (vec!["--spectrograms", "--force"], true),
+        (vec!["--spectrograms", "--show-results"], false),
+        (vec!["--spectrograms", "--json-layout=artist"], false),
+        (vec!["--png", "one.png", "-a", "flac-md5"], false),
+        (vec!["--png", "one.png", "--json", "one.json"], false),
+    ] {
+        let args = Args::parse(options.into_iter().chain(["one.flac"]).map(String::from))
+            .unwrap()
+            .unwrap();
+        assert_eq!(args.png_only(), only);
+        assert_eq!(args.targets, ["one.flac"]);
+    }
+}
+
+#[test]
+fn invalid_or_ambiguous_png_requests_are_rejected_before_scanning() {
+    for options in [
+        vec!["one.flac", "--png"],
+        vec!["--png=", "one.png", "one.flac"],
+        vec!["--png", "one.flac", "one.flac"],
+        vec!["--png", "one.png", "."],
+        vec!["--png", "one.png", "one.flac", "two.flac"],
+        vec!["--png=one.png", "--png=two.png", "one.flac"],
+        vec!["--png=one.png", "--spectrograms", "one.flac"],
+        vec!["--spectrograms", "--png=one.png", "one.flac"],
+        vec!["--spectrograms=folder", "one.flac"],
+        vec![
+            "--spectrograms",
+            "--json=album.json",
+            "-a",
+            "dynamics",
+            "one.flac",
+        ],
+    ] {
+        assert!(Args::parse(options.into_iter().map(String::from)).is_err());
+    }
+}
+
+#[test]
 fn unknown_analysis_is_rejected() {
     let parsed = Args::parse(["--analysis".into(), "unknown".into(), "track.flac".into()]);
     assert!(parsed.is_err());

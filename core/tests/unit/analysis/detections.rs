@@ -46,8 +46,11 @@ fn summ(
         high_frequency_stereo: None,
         dc_offset: None,
         local_phase: None,
+        digital_silence: false,
         real_bit_depth: None,
         bit_depth_evidence: None,
+        rms_dbfs: None,
+        crest_factor_db: None,
         dr_db: None,
         integrated_lufs: None,
         loudness_peaks: None,
@@ -57,6 +60,24 @@ fn summ(
         mdct_dead_db: mdb,
         mdct_dead_fraction: frac,
         requant_rate: None,
+    }
+}
+
+#[test]
+fn silence_requires_nonempty_complete_frames_and_exact_zeros() {
+    use crate::analysis::analyzer::StreamAnalyzer;
+    for (samples, expected) in [
+        (&[][..], false),
+        (&[0.0][..], false),
+        (&[0.0, -0.0][..], true),
+        (&[0.0, f32::MIN_POSITIVE][..], false),
+        (&[0.0, f32::NAN][..], false),
+    ] {
+        let mut analyzer = StreamAnalyzer::new(2, 44_100);
+        analyzer.push_frame(samples, None);
+        let summary = analyzer.finish(44_100, None);
+        let detections = classify(&summary, 44_100, None, None, evidence(false));
+        assert_eq!(detections.is_digital_silence(), expected);
     }
 }
 
@@ -145,14 +166,15 @@ fn upscaling_is_detected_from_the_bit_depths() {
     assert!(!ok.upscaling);
 }
 
-/// The legacy bandwidth flag is retained, but its explanation must
-/// distinguish a spectral observation from a proven resampling history.
+/// The detail must distinguish a spectral observation from a proven history.
 #[test]
-fn upsampling_still_uses_the_mdct_dead_zone() {
+fn upsampling_reports_the_measured_edge_and_residual() {
     let up = summ(22_000.0, 96_000, 30.0, -95.0, Some((1.0, 0.45, -90.0)));
     let d = classify(&up, 96_000, Some(24), Some(24), evidence(false));
     assert!(d.upsampling, "{}", d.detail);
     assert!(d.detail.contains("not proof of resampling"));
+    assert!(d.detail.contains("21.6 kHz") && d.detail.contains("-90.0 dB"));
+    assert!(!d.detail.contains("full-scale peaks"));
     assert_eq!(d.summary, "Flagged");
 
     // The same dead zone at CD rate is not upsampling: there is no extra
@@ -165,6 +187,31 @@ fn upsampling_still_uses_the_mdct_dead_zone() {
         evidence(false),
     );
     assert!(!cd.upsampling);
+}
+
+#[test]
+fn a_residual_near_the_shared_noise_floor_does_not_imply_clipping() {
+    let s = summ(20_000.0, 192_000, 30.0, -95.0, Some((1.0, 0.5, -38.9)));
+    let d = classify(&s, 192_000, Some(24), Some(24), evidence(false));
+    assert!(d.upsampling && d.detail.contains("-38.9 dB"));
+    assert!(!d.detail.contains("full-scale peaks"));
+}
+
+#[test]
+fn a_96k_source_in_192k_audio_can_have_an_edge_above_30khz() {
+    let s = summ(96_000.0, 192_000, 0.0, 0.0, Some((0.7, 0.5, -28.0)));
+    let d = classify(&s, 192_000, Some(16), Some(16), evidence(false));
+    assert!(d.upsampling && d.detail.contains("48.0 kHz"));
+    assert!(d.detail.contains("full-scale peaks"));
+    for invalid in [
+        (0.69, 0.5, -70.0),
+        (1.0, 0.9, -80.0),
+        (1.0, 0.5, -19.0),
+        (1.0, f64::NAN, -90.0),
+    ] {
+        let s = summ(96_000.0, 192_000, 0.0, 0.0, Some(invalid));
+        assert!(!classify(&s, 192_000, None, None, evidence(false)).upsampling);
+    }
 }
 
 #[test]

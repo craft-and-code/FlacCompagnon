@@ -1,6 +1,7 @@
 import { Button } from "@phemios/ui";
-import { Maximize2 } from "lucide-solid";
+import { Maximize2, RefreshCw } from "lucide-solid";
 import { createEffect, createMemo, createSignal, Match, Show, Switch } from "solid-js";
+import { IconButton } from "../components/IconButton";
 import { fmtDuration } from "../format";
 import type { useTrackInspection } from "../components/useTrackInspection";
 import { usePlotWidth } from "./usePlotWidth";
@@ -14,6 +15,7 @@ import { hz } from "./geometry";
 import { canvasFrame, drawSpectrum } from "./plot";
 import { useViewPalette } from "./viewPalette";
 import { SavedImage } from "./SavedView";
+import { BadgedTrackTitle } from "./TrackBadges";
 import type { Version } from "./versions";
 
 import "./TrackPreview.css";
@@ -35,6 +37,7 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
       session,
       growing: audio?.error() ? undefined : audio?.growing(),
       inspectSignal: audio?.inspectSignal,
+      rejectPreview: audio?.rejectPreview,
       status: () => {
         if (file.error) return "Signal unavailable";
         if (inspection.missing(file.path)) return "Audio file missing";
@@ -53,6 +56,12 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
       {(file) => {
         const open = () => inspection.open(file.path);
         const [broken, setBroken] = createSignal<Version>();
+        const [showComputed, setShowComputed] = createSignal(false);
+        const saved = () => {
+          const version = preview()?.saved;
+          return showComputed() || version === broken() ? undefined : version;
+        };
+        let plot: HTMLButtonElement | undefined;
         return (
           <section class="track-preview" aria-label="Track analysis" inert={!!inspection.path()}>
             <Show
@@ -60,6 +69,7 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
               keyed
               fallback={
                 <button
+                  ref={plot}
                   class="track-preview-plot"
                   type="button"
                   disabled={inspection.disabled()}
@@ -67,13 +77,13 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
                   aria-label={"Inspect spectrogram for " + file.file_name}
                 >
                   <Switch fallback={<span role="status">{preview()?.status()}</span>}>
-                    <Match when={preview()?.saved !== broken() && preview()?.saved} keyed>
+                    <Match when={saved()} keyed>
                       {(saved) => (
                         <SavedSpectrum
                           version={saved}
                           onError={() => {
                             setBroken(saved);
-                            if (!preview()?.session) preview()?.inspectSignal?.();
+                            preview()?.rejectPreview?.(saved);
                           }}
                         />
                       )}
@@ -106,9 +116,24 @@ export function TrackPreview(props: { inspection: ReturnType<typeof useTrackInsp
                 </div>
               )}
             </Show>
+            <Show when={saved() && preview()?.inspectSignal} keyed>
+              {(inspectSignal) => (
+                <IconButton
+                  class="track-preview-compute"
+                  title="Compute spectrogram"
+                  icon={<RefreshCw size={14} aria-hidden="true" />}
+                  disabled={inspection.disabled()}
+                  onClick={() => {
+                    plot?.focus({ preventScroll: true });
+                    setShowComputed(true);
+                    inspectSignal();
+                  }}
+                />
+              )}
+            </Show>
             <div class="track-preview-data">
               <div class="track-preview-heading">
-                <h2 title={file.file_name}>{file.file_name}</h2>
+                <BadgedTrackTitle file={file} />
                 <Button
                   icon={<Maximize2 />}
                   tone="primary"

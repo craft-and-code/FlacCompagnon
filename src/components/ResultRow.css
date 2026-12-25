@@ -77,3 +77,16 @@
   line-height: 1;
   font-weight: 600;
 }
+
+.thumb-pending {
+  position: relative;
+  box-shadow: inset 2px 0 var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.thumb-restore.icon-btn {
+  position: absolute;
+  inset-block-start: 1px;
+  inset-inline-end: 1px;
+  --icon-control-size: 16px;
+  background: var(--bg-elev2);
+}

@@ -8,6 +8,7 @@ use tauri::menu::{CheckMenuItem, Submenu, SubmenuBuilder};
 use tauri::{Listener, Wry};
 
 const OPEN_FILE: &str = "open_file_spectrogram";
+const GENERATE: &str = "generate_spectrograms";
 
 const SIZES: &[(&str, &str, &str)] = &[
     ("spectrogram_size_small", "half", "Standard (1200 × 627)"),
@@ -57,6 +58,7 @@ const LOADS: &[(&str, &str, &str)] = &[
 
 pub(super) fn is_action(id: &str) -> bool {
     id == OPEN_FILE
+        || id == GENERATE
         || SIZES
             .iter()
             .chain(COLORS)
@@ -73,6 +75,7 @@ pub(super) fn build(app: &tauri::App) -> tauri::Result<Submenu<Wry>> {
     let load = choices(app, "Preview Loading", "spectrogram://load", LOADS)?;
     SubmenuBuilder::new(app.handle(), "Spectrograms")
         .text(OPEN_FILE, "Open File Spectrogram…")
+        .text(GENERATE, "Generate Spectrograms")
         .separator()
         .items(&[&size, &color])
         .separator()

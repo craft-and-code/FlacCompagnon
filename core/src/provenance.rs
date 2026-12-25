@@ -1,4 +1,32 @@
-//! Decoder generations for automatic reuse, separate from the JSON report schema.
+//! Decoder and measurement generations for reuse, separate from the JSON report schema.
+
+/// First generation with per-channel spectral power and whole-track levels.
+pub const SIGNAL_REVISION: u32 = 1;
+
+/// A legacy row still answers unrelated checks. Authenticity also consumes
+/// the spectrum (e.g. DSD source evidence), even if the cutoff column is hidden.
+pub fn signal_is_current(
+    channels: usize,
+    revision: Option<u32>,
+    selection: crate::AnalysisSelection,
+) -> bool {
+    revision == Some(SIGNAL_REVISION)
+        || !(selection.enabled(crate::AnalysisKind::Dynamics)
+            || (channels > 1 && selection.spectrum()))
+}
+
+/// First detector revision that checks shaped noise beyond the narrow grid.
+pub const BIT_DEPTH_REVISION: u32 = 2;
+
+/// Older 24-bit rows remain readable, but can't answer a fresh precision
+/// or authenticity request. Other measurements can still be reused.
+pub fn depth_is_current(
+    declared_bits: Option<u32>,
+    revision: Option<u32>,
+    selection: crate::AnalysisSelection,
+) -> bool {
+    declared_bits != Some(24) || !selection.bit_depth() || revision == Some(BIT_DEPTH_REVISION)
+}
 
 /// Revision of the corrected floating-point WavPack scale and ALAC channel order.
 /// This identifies software measurement provenance, not source integrity or DAC output.

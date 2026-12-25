@@ -1,6 +1,6 @@
 // Types mirroring the Rust `serde` payloads exchanged with the Tauri backend.
 
-export type InspectionEnvelope = { min: number[]; max: number[]; rms: number[] };
+export type InspectionEnvelope = { min: number[]; max: number[]; rms: number[]; mean_square: number };
 export type InspectionLoudnessPoint = {
   time: number;
   momentary: number | null;
@@ -27,6 +27,14 @@ export interface OpenedInspection extends InspectionOverview {
   savedViews: string[] | null;
   fastPreview: boolean;
 }
+export interface SavedInspectionImage {
+  folder: "spectrograms" | "spectres";
+  name: string;
+}
+export interface SavedInspectionImages {
+  images: SavedInspectionImage[];
+  digest: string | null;
+}
 export type InspectionTransform = import("./inspection/model").AnalysisRequest;
 
 export interface Detections {
@@ -40,8 +48,7 @@ export interface Detections {
   transcoding: boolean;
   lossy?: boolean;
   detail: string;
-  // "Clean" (no finding), "Flagged", or "Not analyzed" for an empty record.
-  // Unavailable checks are explained in detail rather than a third verdict.
+  // "Clean", "Flagged", "Digital silence" or the placeholder "Not analyzed".
   summary: string;
 }
 
@@ -67,8 +74,6 @@ export interface SourceEstimate {
   declared_kbps?: number | null;
   inflated: boolean;
 }
-
-export type LossyFilter = "all" | "lossy" | "bandwidth";
 
 export interface ClippingInfo {
   clipped_samples: number;
@@ -156,6 +161,17 @@ export interface DiscontinuityAnalysis {
   dropouts: EventSummary;
 }
 
+export interface Comparison {
+  identical: boolean;
+  sample_rate: number;
+  offset_frames: number;
+  compared: number;
+  differing: number;
+  max_difference_dbfs: number | null;
+  length_difference_frames: number;
+  incomparable: string | null;
+}
+
 export interface FileAnalysis {
   /** Complete album evidence is opaque to the UI; native code owns admission. */
   album_loudness?: unknown;
@@ -191,6 +207,8 @@ export interface FileAnalysis {
   cutoff_hz: number | null;
   cutoff_ratio: number | null;
   real_bit_depth: number | null;
+  bit_depth_revision?: number | null;
+  signal_revision?: number | null;
   // Exact occupied bits can include low-level noise around an inferred grid.
   bit_depth_evidence?: { stored_bits: number; method: "Stored" | "NarrowGrid" } | null;
   // The transcoding evidence, 0..1 — see Rust's `FileAnalysis::lattice_score`.
@@ -207,7 +225,9 @@ export interface FileAnalysis {
   badge: string | null;
   clipping: ClippingInfo;
   dr_db: number | null;
-  // Older JSON reports omit this measurement.
+  // Whole-track levels, absent in older JSON reports.
+  rms_dbfs?: number | null;
+  crest_factor_db?: number | null;
   integrated_lufs?: number | null;
   loudness_peaks?: LoudnessPeaks | null;
   loudness_range_lu?: number | null;
@@ -235,7 +255,7 @@ export interface FolderReport {
   has_flac: boolean;
 }
 
-export type ProgressTask = "analysis" | "spectrogram";
+export type ProgressTask = "analysis" | "spectrogram" | "pdf";
 
 export interface Progress {
   current: number;
@@ -334,6 +354,20 @@ export interface SpectroSummary {
   cancelled: boolean;
   spectrogram_dirs: string[];
   errors: string[];
+}
+
+/** Mirrors `commands::pdf_report::PdfTrack`. */
+export interface PdfTrack {
+  file: FileAnalysis;
+  warnings: string[];
+}
+
+/** Mirrors `commands::pdf_report::PdfSummary`. */
+export interface PdfSummary {
+  path: string;
+  tracks: number;
+  cancelled: boolean;
+  without_charts: string[];
 }
 
 export type SpectrogramSize = "half" | "full";
@@ -465,6 +499,7 @@ export interface PlaybackLevel {
 export interface PlaybackPosition {
   request_id: number;
   position_secs: number;
+  seek_revision: number;
 }
 
 // --- Online tag lookup (MusicBrainz + Discogs) -------------------------------

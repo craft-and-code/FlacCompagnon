@@ -1,0 +1,4 @@
+id	bits	hz	frames	lac_upscaled	before_upscaled	after_upscaled	after_status	wav_sha256
+zero-16	16	44100	44100	1	1	0	Digital silence	4057d79667b576cff0a0c2a32dc8c1eb80c2cdedf9b52d1de53d37c02b2e647c
+zero-24	24	44100	44100	1	1	0	Digital silence	4e29912c9cbf237e6b5c50a8eed475e056710fe0dd004b08130310921d6a2d7e
+zero-32	32	44100	44100	1	1	0	Digital silence	89c68baa2400a46720eb4f10e2b8198bbab7acafe7281e54d18e0449bef3fc25

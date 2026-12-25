@@ -2,6 +2,20 @@
 
 The `DR` column is a DR-meter-style crest-factor estimate: the file's sample peak compared with the RMS of its loudest sustained passages. It describes level dynamics, independently of losslessness, provenance and loudness normalisation.
 
+## Whole-track levels
+
+**Track RMS** measures the unweighted level across all decoded samples. Each channel has equal weight. Silent channels, pauses, DC and the last partial block all count. **Crest factor** compares the largest absolute sample on any channel with that RMS. The sample peak includes float values above full scale.
+
+```text
+power = sum(sample²) / (frames × channels)
+Track RMS (dBFS) = 10 × log10(power)
+Crest factor (dB) = 20 × log10(sample peak / sqrt(power))
+```
+
+A sine with a sample peak of 0.5 and complete periods measures −9.03 dBFS RMS and 3.01 dB crest factor. Appending an equal duration of silence lowers the RMS by 3.01 dB and raises the crest factor by 3.01 dB. DR can stay unchanged because it selects the loudest blocks.
+
+The **Dynamic range** check provides both values even on short tracks. They appear in **Levels & dynamics**, optional table columns and PDF track pages. CSV and JSON use `rms_dbfs` and `crest_factor_db`. Digital silence has no finite RMS in dBFS and no defined crest factor. Silence, skipped checks and unavailable data show a dash, empty CSV cells and JSON `null`. The two fields may be absent from older reports.
+
 ## Calculation
 
 The decoder accumulates the mean square of each frame into blocks of 131,072 frames, roughly three seconds at 44.1 kHz. A trailing partial block is included only when it contains at least one quarter of that size. At the end, blocks are sorted by energy; the loudest 20%, rounded up to at least one block, are averaged. The output is:

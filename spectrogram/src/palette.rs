@@ -164,7 +164,9 @@ impl Palette {
         }
         Ok(())
     }
-    pub(crate) fn color(&self, position: f64) -> Color {
+    /// The interpolated color at a position from zero (quiet) to one (loud),
+    /// for hosts that compose their own image from the measured levels.
+    pub fn color(&self, position: f64) -> Color {
         let position = position.clamp(0.0, 1.0);
         for pair in self.stops.windows(2) {
             if position <= pair[1].position {

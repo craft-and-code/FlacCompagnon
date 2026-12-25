@@ -132,6 +132,29 @@ pub fn open_folder(path: String) -> Result<(), String> {
     spawn(cmd.arg(&path))
 }
 
+/// Expand files and folders into a list for editing tags or converting audio.
+#[tauri::command]
+pub async fn open_audio_paths(targets: Vec<String>) -> Result<core::FolderReport, String> {
+    tauri::async_runtime::spawn_blocking(move || list_audio_paths(&targets))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+fn list_audio_paths(targets: &[String]) -> Result<core::FolderReport, String> {
+    let paths = core::gather_targets(targets, true);
+    if paths.is_empty() {
+        return Err("No supported audio files found.".into());
+    }
+    let files = paths
+        .iter()
+        .map(|path| core::pipeline::list_file(path))
+        .collect();
+    Ok(core::folder_report(
+        Path::new(&core::display_root(targets)),
+        files,
+    ))
+}
+
 fn browser_path(path: &str, kind: &str) -> Result<PathBuf, String> {
     std::fs::canonicalize(path).map_err(|_| format!("{kind} not found."))
 }

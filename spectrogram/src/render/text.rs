@@ -15,7 +15,7 @@ pub(super) fn font(custom: Option<&[u8]>) -> Result<Arc<Font>, Error> {
     match custom {
         Some(bytes) => parse(bytes).map_err(Error::Render),
         None => BUNDLED
-            .get_or_init(|| parse(include_bytes!("../../assets/NotoSans-Variable.ttf")))
+            .get_or_init(|| parse(crate::NOTO_SANS))
             .clone()
             .map_err(Error::Render),
     }

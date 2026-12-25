@@ -4,9 +4,9 @@ The cutoff column is a descriptive measurement of the highest frequency that sti
 
 ## Calculation
 
-Decoded frames are mixed to mono for this measurement. The analyzer applies a Hann-windowed 8192-point FFT to consecutive windows, accumulates power per bin and converts the averaged magnitude spectrum to dB relative to its strongest bin. At 44.1 kHz the nominal bin spacing is about 5.4 Hz.
+The analyzer applies an 8192-point Hann-windowed FFT to each channel separately. It averages the squared magnitudes of each bin over all channels and complete windows, then converts the result to dB relative to the strongest bin. Reversing the polarity of one channel leaves its power unchanged. Even a high-frequency component that cancels in a mono mix contributes to the cutoff. At 44.1 kHz the nominal bin spacing is about 5.4 Hz.
 
-A five-bin moving average suppresses isolated bins. The cutoff is the highest smoothed bin above −90 dB relative to the spectral peak. The app also measures approximately 3 kHz below and above that boundary:
+A moving average includes up to five neighboring bins on each side to suppress isolated bins. The cutoff is the highest smoothed bin above −90 dB relative to the spectral peak. The app also measures approximately 3 kHz below and above that boundary:
 
 | Value  | Meaning                                                                           |
 | ------ | --------------------------------------------------------------------------------- |
@@ -14,11 +14,11 @@ A five-bin moving average suppresses isolated bins. The cutoff is the highest sm
 | Cliff  | Mean level below the cutoff minus mean level above it; a positive value is a drop |
 | Above  | Mean level in the band above the cutoff, relative to the spectral peak            |
 
-Short files still receive a spectrum: the final partial input is zero-padded to an FFT window. This is useful for display but gives the usual reduced frequency certainty of a short observation.
+For tracks shorter than one window, the analyzer pads each channel with zeros. This is useful for display but gives the usual reduced frequency certainty of a short observation.
 
 ## Interpretation
 
-The result reports the averaged response of the decoded material. It can help direct visual inspection in the spectrogram and explain a bandwidth observation. FlacCompagnon keeps it separate from `Transcoded`; transcoding uses codec re-quantization evidence instead. Upsampling uses a separate time-local MDCT dead-zone test; see [Upsampling](upsampling.md).
+The result reports the averaged response of the decoded material. It can help direct visual inspection in the spectrogram and explain a bandwidth observation. FlacCompagnon keeps it separate from `Transcoded`; transcoding uses codec re-quantization evidence instead. The [upsampling check](upsampling.md) measures the stability of the spectral transition and residual power on each channel.
 
 A cutoff near Nyquist says only that the measured spectrum has bins above the content floor. A cutoff well below Nyquist says only that the averaged spectrum did not. Neither statement proves how a file was recorded, converted or encoded.
 
@@ -40,14 +40,15 @@ A cutoff counts as a reference's when it is at most 300 Hz above it, which merge
 
 ## Limits
 
-The threshold is relative to the strongest spectral bin, so a small amount of high-frequency noise can extend the reported cutoff. Conversely, a genuine recording with natural roll-off, filtering or no ultrasonic instruments can read low. Mono downmixing can cancel some stereo-only content, and fixed windowing cannot resolve frequency changes that happen inside the average.
+The threshold is relative to the strongest spectral bin, so a small amount of high-frequency noise can extend the reported cutoff. Conversely, a genuine recording with natural roll-off, filtering or no ultrasonic instruments can read low. The average cannot locate changes in time. A cutoff also includes the spread of energy around a tone, so it can exceed the frequency of the tone itself.
 
 ## Tests
 
-The helper functions have synthetic spectral unit tests. Run:
+Regression tests compare identical and opposite channels, treble in opposite phase over common bass, and a quieter third channel.
 
 ```sh
 cargo test -p flaccompagnon-core analysis::spectrum
+cargo test -p flaccompagnon-core analysis::analyzer
 ```
 
 For a manual visual check, compare 48 kHz broadband noise with and without a low-pass filter in the app's spectrum and spectrogram:

@@ -6,12 +6,11 @@
 // the table is actually showing, not a copy of it only ResultsTable knows
 // about. ResultsTable stays the one place that renders the chevrons and
 // reports clicks; this module only knows how to compare two `FileAnalysis`
-// values for a given column. No column is sorted by default — see
-// `nextSort`: the third click on a column (or never clicking one at all)
-// means the natural/drag order, which is what the table opens in.
+// values for a given column.
 import type { AlbumLoudness } from "../albumEvidence";
 import { sourceEstimateView } from "../sourceEstimate";
 import {
+  baseName,
   dcOffsetMagnitude,
   detectionLabels,
   folderName,
@@ -19,12 +18,15 @@ import {
   loudnessPeakValue,
   parentDir,
   stereoLabel,
+  trackLevel,
 } from "../format";
-import type { FileAnalysis } from "../types";
-export type SortColumn =
+import type { FileAnalysis, TagSet } from "../types";
+import { isTagSortColumn, tagTableValue, type TagSortColumn, type TagTableField } from "./tagTableColumns";
+type FileSortColumn =
   | "file"
   | "folder"
   | "path"
+  | "filePath"
   | "format"
   | "codec"
   | "badge"
@@ -52,16 +54,31 @@ export type SortColumn =
   | "fileMd5"
   | "fileCrc32"
   | "dynamics"
+  | "trackRms"
+  | "crestFactor"
   | "loudness"
   | "albumLoudness"
   | "momentary"
   | "shortTerm"
   | "lra"
   | "md5";
+export type SortColumn = FileSortColumn | TagSortColumn;
 export type SortDirection = "asc" | "desc";
 export interface SortState {
   column: SortColumn;
   direction: SortDirection;
+  byAlbum?: true;
+}
+export const byAlbumSort: SortState = { column: "file", direction: "asc", byAlbum: true };
+const naturalOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+// Match the album report convention for numbered disc directories. Group by
+// full path so two editions or artists with the same album name stay distinct.
+function albumFolders(file: FileAnalysis) {
+  const folder = parentDir(file.path);
+  const disc = /^(?:cd|disc|disk)[ _-]*(\d+)$/i.exec(baseName(folder));
+  const album = disc ? parentDir(folder) || folder : folder;
+  return { album, disc: disc ? Number(disc[1]) : 0 };
 }
 /// Not alphabetical on the state name (that would put "Error" before "Match"
 /// for no good reason) — worst first, so sorting the MD5 column surfaces the
@@ -91,7 +108,7 @@ function md5Rank(m: FileAnalysis["flac_md5"]): number | null {
 /// unranked.
 function sortValue(
   f: FileAnalysis,
-  col: SortColumn,
+  col: FileSortColumn,
   albumLevels?: ReadonlyMap<string, AlbumLoudness>,
 ): string | number | null {
   switch (col) {
@@ -101,6 +118,8 @@ function sortValue(
       return folderName(f.path).toLowerCase();
     case "path":
       return parentDir(f.path).toLowerCase();
+    case "filePath":
+      return f.path;
     case "format":
       return f.format.toLowerCase();
     case "codec":
@@ -166,6 +185,10 @@ function sortValue(
       return Number.isFinite(f.clipping.true_peak_dbtp) ? f.clipping.true_peak_dbtp : null;
     case "dynamics":
       return f.dr_db;
+    case "trackRms":
+      return trackLevel(f, "rms_dbfs");
+    case "crestFactor":
+      return trackLevel(f, "crest_factor_db");
     case "loudness":
       return f.integrated_lufs ?? null;
     case "albumLoudness":
@@ -180,20 +203,18 @@ function sortValue(
       return md5Rank(f.flac_md5);
   }
 }
-function compare(
-  a: FileAnalysis,
-  b: FileAnalysis,
-  { column, direction }: SortState,
-  albumLevels?: ReadonlyMap<string, AlbumLoudness>,
+function compareValues(
+  va: string | number | null,
+  vb: string | number | null,
+  direction: SortDirection,
+  natural: boolean,
 ): number {
-  const va = sortValue(a, column, albumLevels);
-  const vb = sortValue(b, column, albumLevels);
   if (va == null && vb == null) return 0;
   if (va == null) return 1;
   if (vb == null) return -1;
   const cmp =
     typeof va === "string" && typeof vb === "string"
-      ? va.localeCompare(vb)
+      ? natural ? naturalOrder.compare(va, vb) : va.localeCompare(vb)
       : (va as number) - (vb as number);
   return direction === "asc" ? cmp : -cmp;
 }
@@ -203,14 +224,38 @@ export function sortFiles(
   files: FileAnalysis[],
   sort: SortState,
   albumLevels?: ReadonlyMap<string, AlbumLoudness>,
+  tags?: Pick<ReadonlyMap<string, TagSet | null>, "get">,
 ): FileAnalysis[] {
-  return [...files].sort((a, b) => compare(a, b, sort, albumLevels));
+  const { column, direction } = sort;
+  // Read each tag once. Artwork loads separately from text and may publish
+  // new cache snapshots while the table is displaying this order.
+  if (isTagSortColumn(column)) {
+    const field = column.slice("tag:".length) as TagTableField;
+    return files.map((file) => ({ file, value: tagTableValue(tags?.get(file.path), field) }))
+      .sort((a, b) => compareValues(a.value, b.value, direction, true))
+      .map(({ file }) => file);
+  }
+  const compare = (a: FileAnalysis, b: FileAnalysis) =>
+    compareValues(sortValue(a, column, albumLevels), sortValue(b, column, albumLevels), direction,
+      column === "file" || column === "filePath");
+  if (column === "file" && sort.byAlbum) {
+    return files
+      .map((file) => ({ file, ...albumFolders(file) }))
+      .sort((a, b) => naturalOrder.compare(a.album, b.album)
+        || (a.album === b.album ? 0 : a.album < b.album ? -1 : 1)
+        || a.disc - b.disc
+        || compare(a.file, b.file))
+      .map(({ file }) => file);
+  }
+  return [...files].sort(compare);
 }
-/// The next state a header click moves to: ascending, then descending, then
-/// back to no sort at all (`null`, i.e. the natural/drag order) — a third
-/// click on the same column, or a first click on a different one, resets to
-/// ascending on that column.
+/// File cycles through filename ascending, filename descending and album order. Other headers cycle
+/// through ascending, descending and manual order.
 export function nextSort(current: SortState | null, col: SortColumn): SortState | null {
+  if (col === "file") {
+    if (current?.column !== "file" || current.byAlbum) return { column: "file", direction: "asc" };
+    return current.direction === "asc" ? { column: "file", direction: "desc" } : byAlbumSort;
+  }
   if (current?.column !== col) return { column: col, direction: "asc" };
   if (current.direction === "asc") return { column: col, direction: "desc" };
   return null;

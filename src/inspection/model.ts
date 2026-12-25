@@ -4,7 +4,7 @@ import { DEFAULT_SPECTROGRAM_COLOR, SPECTROGRAM_COLORS } from "../spectrogramCol
 export const palettes = [...SPECTROGRAM_COLORS, "mono"] as const;
 export const inks = ["mint", "gold", "pink", "blue"] as const;
 export const windows = ["Hann", "Hamming", "Blackman-Harris"] as const;
-export const fftSizes = [1024, 2048, 4096, 8192, 16384] as const;
+export const fftSizes = [256, 512, 1024, 2048, 4096, 8192, 16384] as const;
 export const channels = ["mix", "left", "right"] as const;
 export type Channel = (typeof channels)[number];
 export type Options = {
@@ -53,7 +53,7 @@ export type AudioSource = {
   digest: string;
   bits: number | null;
 };
-export type Summary = { min: Float32Array; max: Float32Array; rms: Float32Array };
+export type Summary = { min: Float32Array; max: Float32Array; rms: Float32Array; meanSquare: number };
 export type AnalysisRequest = Span & Pick<Options, "fft" | "window" | "channel">;
 export type Spectrum = { powers: Float32Array; mean: Float32Array; columns: number; bins: number };
 export type PlotResult = { id: number; spectrum: Spectrum };

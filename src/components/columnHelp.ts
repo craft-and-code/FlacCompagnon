@@ -6,8 +6,10 @@ import type { ColumnKey } from "./resultColumns";
 
 export const COLUMN_HELP: Record<ColumnKey, string> = {
   checks: "Checks that were not performed or did not return a result. Hover for details.",
-  signal: "Reported clipping, possible clicks or possible dropouts. Open a finding on the waveform.",
-  format: "The real container, read from the file itself. Red when it does not match the extension.",
+  signal:
+    "Reported clipping, possible clicks or possible dropouts. Open a finding on the waveform.",
+  format:
+    "The real container, read from the file itself. Red when it does not match the extension.",
   quality:
     "A quality badge (Hi-Res, CD, lossy…) from the file’s specifications and any explicit quality tag, compared with the checks that ran.",
   codec:
@@ -15,7 +17,7 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   rate: "Declared sample rate in kHz. A high rate alone says nothing about the source: compare it with Cutoff.",
   bits: "Declared bit depth, or float for floating-point files.",
   realBits:
-    "Effective bit depth measured from the samples. Lower than the declared depth means padded low bits (upscaling); grid-based estimates are marked as such.",
+    "Effective bit depth measured from the samples. The ≈ symbol marks a grid estimate, including when shaped export noise occupies the low bits. Digital silence leaves the depth unknown (—).",
   bitrate: "Average bitrate of the whole file: size × 8 ÷ duration.",
   estSource:
     "The lossy bitrate the bandwidth is typical of, read from Cutoff against reference MP3 and AAC encodes: ~192 kbps means about 192 or less. ⚠ marks a lossy file that declares far more than its bandwidth suggests (for example a 320 kbps MP3 made from a 192). Not tested where the references do not apply. A hint, never proof.",
@@ -23,9 +25,9 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   modified: "The file’s modification date on disk.",
   size: "File size on disk in decimal units (1 kB = 1000 bytes); hover for the exact byte count.",
   detections:
-    "The three authenticity detections: Upscaling (unused precision), Upsampling (a high rate with limited bandwidth) and Transcoding (a lossy codec’s quantization lattice inside a lossless file). Clean when none fires.",
+    "Checks for Upscaling (unused precision), Upsampling (a persistent spectral drop on every active channel at a high sample rate) and Transcoding (a lossy codec’s quantization lattice inside a lossless file). Digital silence means every sample on all channels is zero. Clean means the checks found no issues in the signal.",
   cutoff:
-    "Highest frequency with appreciable content. A sharp cutoff near 16–20 kHz is typical of lossy sources, but a cutoff alone never names a codec.",
+    "Highest frequency with appreciable content after combining channel powers. Opposite polarities cannot cancel. A sharp cutoff near 16–20 kHz is typical of lossy sources, but a cutoff alone never names a codec.",
   channels: "Number of audio channels.",
   stereo:
     "Relationship between left and right: Fake stereo for identical or near-identical channels, the whole-track correlation, and a likely polarity inversion.",
@@ -45,12 +47,15 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   truePeak:
     "Inter-sample peak in dBTP (4× oversampling). Above 0 dBTP some players and converters may overload; common on loud masters.",
   loudness: "Integrated loudness in LUFS (EBU R128).",
-  albumLoudness: "Integrated loudness of the album the track belongs to, from Analysis › Measure Album Loudness.",
+  albumLoudness:
+    "Integrated loudness of the album the track belongs to, from Analysis › Measure Album Loudness.",
   momentary: "Loudest 400 ms window, in LUFS; hover for where it is.",
   shortTerm: "Loudest 3-second window, in LUFS; hover for where it is.",
   lra: "Loudness range in LU: how much the loudness varies across the track.",
   dynamics:
     "Dynamic range (DR): peak against the RMS of the loudest passages. Low values mean heavy compression; it says nothing about losslessness.",
+  trackRms: "Unweighted RMS level in dBFS across the entire track, including all channels and silent passages.",
+  crestFactor: "Sample peak above the RMS of the entire track in dB. Dynamics (DR) uses only the loudest passages.",
   artist: "Artist tag.",
   album: "Album tag.",
   title: "Title tag.",

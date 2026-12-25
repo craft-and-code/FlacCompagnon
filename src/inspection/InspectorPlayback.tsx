@@ -1,6 +1,7 @@
 import { Button, IconButton, PlayButton } from "@phemios/ui";
 import { Repeat } from "lucide-solid";
 import { Show } from "solid-js";
+import type { useSeekSlider } from "../components/useSeekSlider";
 import type { Driver } from "./driver";
 import { seconds, type Span } from "./geometry";
 import { useLanguage } from "./translation";
@@ -9,7 +10,7 @@ import "./InspectorPlayback.css";
 export function InspectorPlayback(props: {
   player: ReturnType<Driver["listen"]>;
   span: Span;
-  seek: (time: number) => void;
+  slider: ReturnType<typeof useSeekSlider>;
   allowMono: boolean;
   error: boolean;
 }) {
@@ -23,21 +24,30 @@ export function InspectorPlayback(props: {
           label={player.playing() ? "Pause" : t("Play selection", "Lire la sélection")}
           onClick={() => (player.playing() ? player.stop() : void player.play(props.span))}
         />
-        <IconButton
-          icon={<Repeat size={18} />}
-          label={t("Loop", "Lecture en boucle")}
-          aria-pressed={player.loop()}
-          onClick={player.toggleLoop}
-        />
-        <output>{seconds(player.cursor())}</output>
+        <output>{seconds(props.slider.position())}</output>
         <input
           aria-label={t("Playback position", "Position de lecture")}
           type="range"
           min={props.span.start}
           max={props.span.end}
           step="any"
-          value={player.cursor()}
-          onInput={(event) => props.seek(event.currentTarget.valueAsNumber)}
+          value={props.slider.position()}
+          {...props.slider.events}
+        />
+        <time
+          class="inspect-playback-end"
+          dateTime={`PT${props.span.end.toFixed(3)}S`}
+          title={t("End of the visible interval", "Fin du passage affiché")}
+        >
+          {seconds(props.span.end)}
+        </time>
+        <IconButton
+          class="inspect-loop"
+          size="row"
+          icon={<Repeat size={18} aria-hidden="true" />}
+          label={t("Loop", "Lecture en boucle")}
+          aria-pressed={player.loop()}
+          onClick={player.toggleLoop}
         />
         <Show when={player.mono && props.allowMono}>
           <Button aria-pressed={player.mono?.()} onClick={player.toggleMono}>

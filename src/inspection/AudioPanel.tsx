@@ -1,12 +1,12 @@
 import { Button } from "@phemios/ui";
 import { Download, Layers, ImagePlus } from "lucide-solid";
 import { createEffect, createMemo, createSignal, For, Show, on, onCleanup } from "solid-js";
-import { Inspector, type Capture, type FindingRequest } from "./Inspector";
+import { Inspector, type FindingRequest } from "./Inspector";
 import { initialView, type AudioSource, type Snapshot } from "./model";
 import { useViewPalette, type ViewDraft } from "./viewPalette";
 import type { Track } from "./evidence";
 import { useLanguage } from "./translation";
-import { capture } from "./capture";
+import { capture, type Capture } from "./capture";
 import { embed, readVersion, versionName, type Version } from "./versions";
 import type { Driver } from "./driver";
 import { SavedView } from "./SavedView";
@@ -20,7 +20,6 @@ export type Session = {
   store: (versions: Version[], stem: string, image: Blob, view: Snapshot) => Promise<Version>;
   versions: Version[];
   current?: ViewDraft;
-  startLive?: boolean;
   /** Transform length of the first view; set when a Fast preview is ready for it. */
   fft?: Snapshot["options"]["fft"];
 };
@@ -30,7 +29,7 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
     session = props.session,
     audio = session.source;
   const [versions, setVersions] = createSignal(session.versions);
-  const cached = session.startLive || session.current || props.findingRequest ? undefined : versions()[0];
+  const cached = session.native || session.current || props.findingRequest ? undefined : versions()[0];
   const withPalette = useViewPalette();
   const [draft, setDraft] = createSignal<ViewDraft>(
     session.current ?? {
@@ -71,7 +70,7 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
       const version = await session.store(versions(), stem, data, snapshot);
       session.versions = [version, ...versions()];
       setVersions(session.versions);
-      expand(true);
+      if (!session.native) expand(true);
       status(
         session.persistent
           ? t("Saved in spectrograms/", "Enregistré dans spectrograms/")
@@ -140,19 +139,21 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
               ? t("Matched CRC32", "CRC32 vérifié")
               : t("Report", "Rapport")}
         </small>
-        <Button
-          icon={<Layers />}
-          aria-expanded={expanded()}
-          onClick={() => {
-            if (expanded()) resume();
-            else expand(true);
-          }}
-        >
-          Versions ({versions().length})
-        </Button>
+        <Show when={!session.native}>
+          <Button
+            icon={<Layers />}
+            aria-expanded={expanded()}
+            onClick={() => {
+              if (expanded()) resume();
+              else expand(true);
+            }}
+          >
+            Versions ({versions().length})
+          </Button>
+        </Show>
       </div>
       <p role="status">{message()}</p>
-      <Show when={expanded()}>
+      <Show when={!session.native && expanded()}>
         <div class="inspect-actions">
           <input
             ref={imageInput}
@@ -180,11 +181,9 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
                 <Show when={version.view}>
                   <Button onClick={() => resume(version)}>{t("Resume", "Reprendre")}</Button>
                 </Show>
-                <Show when={!session.native}>
-                  <a href={url(version.image)} download={version.name}>
-                    <Download size={16} /> PNG
-                  </a>
-                </Show>
+                <a href={url(version.image)} download={version.name}>
+                  <Download size={16} /> PNG
+                </a>
               </div>
             )}
           </For>

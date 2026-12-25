@@ -1,11 +1,17 @@
 //! Draw the bar in the gap between the F and the lower edge of the app icon.
 
+use std::cell::RefCell;
+
 use block2::RcBlock;
-use objc2::{runtime::Bool, MainThreadMarker};
+use objc2::{rc::Retained, runtime::Bool, MainThreadMarker};
 use objc2_app_kit::{
     NSApplication, NSAutoresizingMaskOptions, NSBezierPath, NSColor, NSImage, NSImageView,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+
+thread_local! {
+    static ORIGINAL_ICON: RefCell<Option<Retained<NSImage>>> = const { RefCell::new(None) };
+}
 
 pub(super) fn update(progress: Option<u8>, failed: bool, badge: Option<u32>) {
     let Some(main_thread) = MainThreadMarker::new() else {
@@ -13,10 +19,16 @@ pub(super) fn update(progress: Option<u8>, failed: bool, badge: Option<u32>) {
     };
     let app = NSApplication::sharedApplication(main_thread);
     let tile = app.dockTile();
-    let view = tile.contentView(main_thread);
-    if let Some((progress, icon)) =
-        progress.and_then(|value| app.applicationIconImage().map(|icon| (value, icon)))
-    {
+    let active = progress.and_then(|value| {
+        ORIGINAL_ICON.with_borrow_mut(|original| {
+            let continuing = original.is_some();
+            if !continuing {
+                *original = app.applicationIconImage();
+            }
+            original.clone().map(|icon| (value, icon, continuing))
+        })
+    });
+    if let Some((progress, icon, continuing)) = active {
         let size = tile.size();
         let draw = RcBlock::new(move |bounds: NSRect| {
             icon.drawInRect(bounds);
@@ -24,7 +36,13 @@ pub(super) fn update(progress: Option<u8>, failed: bool, badge: Option<u32>) {
             Bool::YES
         });
         let image = NSImage::imageWithSize_flipped_drawingHandler(size, false, &draw);
-        if let Some(view) = view.and_then(|view| view.downcast::<NSImageView>().ok()) {
+        // AppKit can expose its own stock view. Reuse an image view only
+        // after we have installed our own progress view.
+        let view = continuing
+            .then(|| tile.contentView(main_thread))
+            .flatten()
+            .and_then(|view| view.downcast::<NSImageView>().ok());
+        if let Some(view) = view {
             view.setImage(Some(&image));
         } else {
             let view = NSImageView::imageViewWithImage(&image, main_thread);
@@ -35,16 +53,18 @@ pub(super) fn update(progress: Option<u8>, failed: bool, badge: Option<u32>) {
             );
             tile.setContentView(Some(&view));
         }
-    } else if view.is_some() {
+        tile.display();
+    } else if let Some(icon) = ORIGINAL_ICON.with_borrow_mut(Option::take) {
         tile.setContentView(None);
+        // The unbundled dev build gets its icon from Tauri at startup.
+        // Explicitly restore that image when returning to the standard tile.
+        // SAFETY: AppKit is on the main thread and receives a retained image.
+        unsafe { app.setApplicationIconImage(Some(&icon)) };
     }
-
-    // Apply the badge after restoring the standard icon so a redraw keeps the count.
     let label = badge
         .filter(|&count| count > 0)
         .map(|count| NSString::from_str(&count.to_string()));
     tile.setBadgeLabel(label.as_deref());
-    tile.display();
 }
 
 fn draw_bar(bounds: NSRect, progress: u8, failed: bool) {

@@ -20,6 +20,7 @@ interface ShortcutOptions {
   guardedSelectAll: () => void;
   guardedDeselectAll: () => void;
   guardTagDraft: (run: () => void, discards?: boolean) => void;
+  guardTagRows: (run: () => void, paths?: readonly string[]) => void;
   resetSearch: () => void;
   notify: (message: string, kind: "error" | "info") => void;
 }
@@ -37,12 +38,13 @@ export function createTableActions({
   guardedSelectAll,
   guardedDeselectAll,
   guardTagDraft,
+  guardTagRows,
   resetSearch,
   notify,
 }: ShortcutOptions) {
   const removeTracks = (paths: string[], clearSelection: boolean) => {
     if (busy() || paths.length === 0) return;
-    guardTagDraft(() => {
+    guardTagDraft(() => guardTagRows(() => {
       if (busy()) return;
       for (const path of paths) playback.stopIfPlaying(path);
       batch(() => {
@@ -50,7 +52,7 @@ export function createTableActions({
         analysis.removeFiles(paths);
         if (!analysis.report) resetSearch();
       });
-    }, clearSelection);
+    }, paths), clearSelection);
   };
   const deleteSelected = () => removeTracks(selection.selectedPaths, true);
   const reset = () => {
@@ -59,10 +61,13 @@ export function createTableActions({
       deleteSelected();
       return;
     }
-    playback.stop();
-    batch(() => {
-      analysis.reset();
-      resetSearch();
+    guardTagRows(() => {
+      if (busy()) return;
+      playback.stop();
+      batch(() => {
+        analysis.reset();
+        resetSearch();
+      });
     });
   };
   const deleteRow = (path: string, isSelected: boolean) => {

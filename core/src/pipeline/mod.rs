@@ -94,6 +94,17 @@ pub fn analyze_file_selected_cancellable(
     analyze_selected_cancellable(path, opts, selection, cancelled)
 }
 
+/// Build a list row from filesystem metadata and the container header, without
+/// decoding audio, calculating fingerprints or running any checks.
+pub fn list_file(path: &Path) -> FileAnalysis {
+    let (mut file, _) = record::skeleton(path, false, &|| false);
+    file.format = decode::ext_canonical(path).unwrap_or_default().into();
+    flag_container_mismatch(path, &mut file, true);
+    file.analyses_run = Some(Vec::new());
+    file.decoder_provenance = None;
+    file
+}
+
 fn analyze_contents(
     path: &Path,
     opts: &ScanOptions,
@@ -275,6 +286,7 @@ fn hires_badge(result: &FileAnalysis, dsd_heritage: Option<f32>) -> Option<Strin
     if !hires_specs
         || lossy_codec
         || result.error.is_some()
+        || result.detections.is_digital_silence()
         || result.detections.upscaling
         || result.detections.upsampling
         || result.detections.transcoding

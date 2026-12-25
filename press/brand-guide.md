@@ -5,7 +5,7 @@ Use `logos/flaccompagnon-icon.svg` for scalable display or the supplied PNG file
 | Element          | Value                                       |
 | ---------------- | ------------------------------------------- |
 | Letter           | `#f1f0eb`                                   |
-| Accent point     | `#d8f36a`                                   |
+| Accent point     | `#4b82f0`                                   |
 | Surface gradient | `#222a27` → `#101413`                       |
 | Canvas           | 1024 × 1024                                 |
 | Surface          | x/y 48, width/height 928, corner radius 216 |

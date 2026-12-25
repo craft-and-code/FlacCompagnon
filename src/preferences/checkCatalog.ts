@@ -56,7 +56,12 @@ export const CHECK_GROUPS: { title: string; checks: CheckChoice[] }[] = [
         labelFr: "Sonie",
         hint: "Integrated LUFS, momentary and short-term loudness, and loudness range.",
       },
-      { name: "dynamics", label: "Dynamic range", labelFr: "Dynamique", hint: "The DR column." },
+      {
+        name: "dynamics",
+        label: "Dynamic range",
+        labelFr: "Dynamique",
+        hint: "DR, whole-track RMS and crest factor.",
+      },
       {
         name: "clipping",
         label: "Clipping and true peak",

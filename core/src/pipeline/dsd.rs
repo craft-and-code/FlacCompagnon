@@ -96,29 +96,8 @@ pub(super) fn analyze(
                 }
                 analyzed = true;
                 result.decoder_provenance = Some(crate::provenance::NATIVE_DISC_PROVENANCE.into());
-                result.cutoff_hz = Some(summary.cutoff_hz);
-                result.cutoff_ratio = Some(summary.cutoff_ratio);
-                result.clipping = summary.clipping.clone();
-                result.dr_db = summary.dr_db;
-                result.integrated_lufs = summary.integrated_lufs;
-                result.loudness_peaks = summary.loudness_peaks;
-                result.loudness_range_lu = summary.loudness_range_lu;
-                result.stereo_balance = summary.stereo_balance;
-                result.high_frequency_stereo = summary.high_frequency_stereo;
-                // Keep the summary available for the spectral checks below.
-                result.dc_offset = summary.dc_offset.clone();
-                result.local_phase = summary.local_phase;
-                // Leave discontinuities unmeasured: DSD-to-PCM filtering
-                // changes impulse shapes and exact-zero runs on which these
-                // conservative PCM heuristics depend.
-                if info.channels >= 2 {
-                    result.fake_stereo = Some(summary.fake_stereo);
-                }
-                if info.channels == 2 {
-                    result.phase_correlation = summary.phase_correlation;
-                    result.phase_inverted =
-                        summary.phase_correlation.map(|_| summary.phase_inverted);
-                }
+                // Discontinuity heuristics do not apply after DSD-to-PCM filtering.
+                super::measurements::apply_signal(result, &summary);
                 flagged = if selection.enabled(crate::AnalysisKind::Authenticity) {
                     dsd_format::pcm_source_check(
                         &summary.spectrum_db,

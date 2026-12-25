@@ -6,27 +6,45 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 
+[features]
+# The standalone CLI shares PNG composition and naming without linking
+# conversion codecs or the PDF engine. Existing consumers keep all services.
+default = ["desktop"]
+desktop = [
+    "dep:aede-audio", "dep:flacenc", "dep:hound", "dep:audiopus", "dep:ogg",
+    "dep:mp3lame-encoder", "dep:krilla", "dep:skrifa",
+]
+
+[[test]]
+name = "transcode_regressions"
+required-features = ["desktop"]
+
 [dependencies]
 flaccompagnon-core = { path = "../core" }
 # Shared conversion and bit-exact FLAC re-encoding, without device playback.
-aede-audio = { workspace = true, features = ["decode", "dsp", "flac-encode"] }
+aede-audio = { workspace = true, optional = true, features = ["decode", "dsp", "flac-encode"] }
 lofty = "0.24"
 base64 = "0.22"
 serde = { version = "1", features = ["derive"] }
 thiserror = "1"
-flacenc = "0.5"
-hound = "3"
+flacenc = { version = "0.5", optional = true }
+hound = { version = "3", optional = true }
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
-audiopus = "0.2"
-ogg = "0.9"
-mp3lame-encoder = "0.2"
+audiopus = { version = "0.2", optional = true }
+ogg = { version = "0.9", optional = true }
+mp3lame-encoder = { version = "0.2", optional = true }
 walkdir = "2"
 tempfile = "3"
+# PDF report: writes pages and embeds only the font glyphs they use.
+krilla = { version = "0.8", optional = true, default-features = false, features = ["raster-images"] }
+# Text widths for the PDF layout; the same font reader krilla uses.
+skrifa = { version = "0.42", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [dev-dependencies]
+hound = "3"
 claxon = "0.4"
 # Independent ground truth for the MD5 the FLAC signature tests expect.
 md-5 = "0.10"

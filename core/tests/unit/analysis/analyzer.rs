@@ -1,4 +1,5 @@
 use super::*;
+use crate::analysis::dynamics::BLOCK_FRAMES as DYN_BLOCK_FRAMES;
 
 /// A pure sine has a crest factor of exactly sqrt(2) == 3.01 dB; the DR
 /// estimate on a steady full-scale sine must land there.
@@ -62,6 +63,8 @@ fn float_dr_is_gain_invariant_even_above_full_scale() {
         let dr = summary.dr_db.expect("crest factor");
         let expected = (20.0 * std::f64::consts::SQRT_2.log10()) as f32;
         assert!((dr - expected).abs() < 0.0001, "peak={peak}, DR={dr}");
+        assert!((summary.crest_factor_db.unwrap() - expected).abs() < 0.0001);
+        assert!((summary.rms_dbfs.unwrap() - (20.0 * peak.log10() - expected)).abs() < 0.0001);
         // Preserve the existing clipping payload used by authenticity.
         assert_eq!(summary.clipping.peak, peak.min(1.0));
         readings.push(dr);
@@ -124,8 +127,8 @@ fn loudness_with_md5_constructs_and_runs_only_the_loudness_meter() {
     let selection = crate::AnalysisSelection::from_names(["loudness", "flac-md5"]).expect("names");
     let mut analyzer = StreamAnalyzer::new_selected(2, 44_100, selection);
     assert!(analyzer.loudness.is_some());
-    assert!(analyzer.fft.is_none() && analyzer.hann.is_empty() && analyzer.power_acc.is_empty());
-    assert!(analyzer.mdct.is_none() && analyzer.mdct_scratch.is_empty());
+    assert!(analyzer.spectrum.is_none());
+    assert!(analyzer.upsampling.is_none());
     assert!(analyzer.true_peak.is_none() && analyzer.bit_depth.is_none());
     assert!(analyzer.discontinuities.is_none() && analyzer.local_phase.is_none());
     assert!(analyzer.high_frequency_stereo.is_none() && analyzer.dc_offset.is_none());
@@ -133,9 +136,7 @@ fn loudness_with_md5_constructs_and_runs_only_the_loudness_meter() {
         let sample = (2.0 * std::f32::consts::PI * 1_000.0 * i as f32 / 44_100.0).sin() * 0.1;
         analyzer.push_frame(&[sample, sample], Some(&[123, 123]));
     }
-    assert_eq!(analyzer.window_count, 0);
-    assert_eq!(analyzer.mdct_hop, 0);
-    assert_eq!(analyzer.dyn_block_frames, 0);
+    assert!(analyzer.spectrum.is_none() && analyzer.dynamics.is_none());
     assert_eq!(analyzer.l_energy, 0.0);
     let summary = analyzer.finish(44_100, Some(16));
     assert!(summary.integrated_lufs.is_some());
@@ -151,6 +152,108 @@ fn three_measurements_do_not_construct_other_meters() {
     let analyzer = StreamAnalyzer::new_selected(2, 44_100, selection);
     assert!(analyzer.bit_depth.is_some() && analyzer.local_phase.is_some());
     assert!(analyzer.loudness.is_none() && analyzer.true_peak.is_none());
-    assert!(analyzer.fft.is_none() && analyzer.mdct.is_none());
+    assert!(analyzer.spectrum.is_none() && analyzer.upsampling.is_none());
     assert!(analyzer.high_frequency_stereo.is_none() && analyzer.discontinuities.is_none());
+}
+
+#[test]
+fn only_high_rate_authenticity_needs_the_upsampling_meter() {
+    let authenticity = AnalysisSelection::from_names(["authenticity"]).expect("known analysis");
+    let spectrum = AnalysisSelection::from_names(["spectrum"]).expect("known analysis");
+    for (rate, selection, enabled) in [
+        (48_000, authenticity, false),
+        (96_000, spectrum, false),
+        (96_000, authenticity, true),
+    ] {
+        let analyzer = StreamAnalyzer::new_selected(2, rate, selection);
+        assert_eq!(analyzer.upsampling.is_some(), enabled);
+    }
+}
+
+#[test]
+fn inverting_a_channel_preserves_cutoff_and_track_levels_even_for_short_files() {
+    let selection = AnalysisSelection::from_names(["spectrum", "dynamics", "phase"]).unwrap();
+    for length in [2048, 8192 * 3] {
+        let measure = |polarity: f32| {
+            let mut analyzer = StreamAnalyzer::new_selected(2, 48_000, selection);
+            for n in 0..length {
+                let s = [0.0, 0.5, 0.0, -0.5][n % 4]; // 12 kHz
+                analyzer.push_frame(&[s, polarity * s], None);
+            }
+            analyzer.finish(48_000, None)
+        };
+        let normal = measure(1.0);
+        let opposite = measure(-1.0);
+        assert!(normal.cutoff_hz >= 12_000.0);
+        assert_eq!(normal.cutoff_hz, opposite.cutoff_hz);
+        assert_eq!(normal.spectrum_db, opposite.spectrum_db);
+        assert!(opposite.phase_inverted && !opposite.digital_silence);
+        assert!((opposite.rms_dbfs.unwrap() + 9.0309).abs() < 0.0001);
+        assert!((opposite.crest_factor_db.unwrap() - 3.0103).abs() < 0.0001);
+    }
+}
+
+#[test]
+fn a_common_bass_does_not_hide_opposed_treble_or_a_quiet_surround_channel() {
+    let selection = AnalysisSelection::from_names(["spectrum"]).unwrap();
+    for channels in [2, 3] {
+        let mut analyzer = StreamAnalyzer::new_selected(channels, 48_000, selection);
+        for n in 0..8192 {
+            let tone = |bin: f64| (std::f64::consts::TAU * n as f64 * bin / 8192.0).sin() as f32;
+            let bass = 0.5 * tone(100.0);
+            let treble = 0.125 * tone(3000.0);
+            if channels == 2 {
+                analyzer.push_frame(&[bass + treble, bass - treble], None);
+            } else {
+                analyzer.push_frame(&[bass, bass, treble], None);
+            }
+        }
+        let summary = analyzer.finish(48_000, None);
+        // Power ratio is 1/16 when both channels carry treble, 1/32
+        // when only the third channel does. Independent normalization
+        // of each channel would incorrectly boost that quieter channel.
+        let expected = if channels == 2 { -12.0412 } else { -15.0515 };
+        assert!((summary.spectrum_db[3000] - expected).abs() < 0.001);
+        assert!(summary.cutoff_hz >= 17_578.0);
+    }
+}
+
+#[test]
+fn whole_track_levels_count_silent_channels_and_a_tail_too_short_for_dr() {
+    let selection = AnalysisSelection::from_names(["dynamics"]).unwrap();
+    let mut analyzer = StreamAnalyzer::new_selected(2, 48_000, selection);
+    for _ in 0..131_072 {
+        analyzer.push_frame(&[0.5, 0.0], None);
+    }
+    for _ in 0..16_384 {
+        analyzer.push_frame(&[0.0, 0.0], None);
+    }
+    let summary = analyzer.finish(48_000, None);
+    // Mean square = 0.5² × 1/2 × 8/9 = 1/9, so crest = 0.5 / (1/3).
+    assert!((summary.rms_dbfs.unwrap() + 9.542425).abs() < 0.0001);
+    assert!((summary.crest_factor_db.unwrap() - 3.521825).abs() < 0.0001);
+    assert!((summary.dr_db.unwrap() - 3.0103).abs() < 0.0001);
+}
+
+#[test]
+fn empty_silent_or_invalid_frames_never_give_plausible_track_levels() {
+    let selection = AnalysisSelection::from_names(["dynamics", "spectrum"]).unwrap();
+    for tail in [&[][..], &[0.2], &[0.1, f32::NAN], &[f32::INFINITY, 0.1]] {
+        let mut analyzer = StreamAnalyzer::new_selected(2, 48_000, selection);
+        analyzer.push_frame(&[0.25, 0.25], None);
+        analyzer.push_frame(tail, None);
+        let summary = analyzer.finish(48_000, None);
+        assert!(summary.rms_dbfs.is_none() && summary.crest_factor_db.is_none());
+        assert!(summary.spectrum_db.is_empty());
+    }
+    for frames in [0, 8192] {
+        let mut analyzer = StreamAnalyzer::new_selected(2, 48_000, selection);
+        for _ in 0..frames {
+            analyzer.push_frame(&[0.0, 0.0], None);
+        }
+        let summary = analyzer.finish(48_000, None);
+        assert!(summary.rms_dbfs.is_none() && summary.crest_factor_db.is_none());
+        assert_eq!(summary.cutoff_hz, 0.0);
+        assert_eq!(summary.digital_silence, frames > 0);
+    }
 }

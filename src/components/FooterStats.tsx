@@ -14,6 +14,7 @@ import "./FooterStats.css";
 export interface FooterStatsProps {
   files: FileAnalysis[];
   selectedPaths: string[];
+  showDuration?: boolean;
 }
 function totals(files: FileAnalysis[]) {
   let duration = 0;
@@ -33,11 +34,13 @@ export function FooterStats(props: FooterStatsProps) {
   return (
     <div class="footer-stats">
       <span>
-        {fmtDurationLong(all().duration)} · {fmtSize(all().size)}
+        {props.showDuration !== false && `${fmtDurationLong(all().duration)} · `}
+        {fmtSize(all().size)}
       </span>
       {selected() && (
         <span class="footer-stats-selected">
-          · {selectedSet().size} · {fmtDurationLong(selected()?.duration ?? 0)} ·{" "}
+          · {selectedSet().size} ·{" "}
+          {props.showDuration !== false && `${fmtDurationLong(selected()?.duration ?? 0)} · `}
           {fmtSize(selected()?.size ?? 0)}
         </span>
       )}

@@ -43,8 +43,11 @@
 .start-dropzones > [data-drop-zone="list"] {
   flex: 2 1 19rem;
 }
-.start-dropzones > [data-drop-zone="preview"] {
+.start-dropzones-side {
   flex: 1 1 12rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-pane-gap);
 }
 
 /* --- Results --- */

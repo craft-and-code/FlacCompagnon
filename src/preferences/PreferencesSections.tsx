@@ -8,7 +8,6 @@ import {
 } from "../inspection/spectrogramPrefs";
 import { SPECTROGRAM_COLORS } from "../spectrogramColors";
 import type { SpectrogramColor, SpectrogramSize } from "../types";
-import type { useTagPanelMode } from "../components/useTagPanelMode";
 import type { useUpdateCheck } from "../components/useUpdateCheck";
 import { ALL_CHECKS, type useAnalysisChecks } from "./analysisChecks";
 import { CHECK_GROUPS } from "./checkCatalog";
@@ -163,27 +162,10 @@ export function SpectrogramSection(props: {
 }
 
 export function GeneralSection(props: {
-  tags: ReturnType<typeof useTagPanelMode>;
-  tagModeLocked: () => boolean;
   updates: Pick<ReturnType<typeof useUpdateCheck>, "atStartup" | "setAtStartup">;
 }) {
   return (
     <>
-      <section class="preferences-card">
-        <h4>Tags</h4>
-        <Choice
-          label="Tag panel opens in"
-          value={props.tags.mode()}
-          disabled={props.tagModeLocked()}
-          options={[
-            { value: "edit", label: "Edit (change and save tags)" },
-            { value: "view", label: "View (read only)" },
-          ]}
-          onChange={(mode) => {
-            if (!props.tagModeLocked()) props.tags.choose(mode);
-          }}
-        />
-      </section>
       <section class="preferences-card">
         <h4>When a scan finishes in the background</h4>
         <CheckboxRow

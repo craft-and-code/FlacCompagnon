@@ -22,33 +22,6 @@
   font-weight: 400;
   color: var(--muted);
 }
-.chip {
-  font-size: 11.5px;
-  padding: 3px 9px;
-  border-radius: 20px; /* pill: fully rounded ends, like .cover-modal-info */
-  background: var(--bg-elev2);
-  border: 1px solid var(--border);
-}
-/* Summary chips use the same per-detection colours as the row tags
-   (see ResultCells.css). */
-.chip.v-clean {
-  color: var(--clean);
-}
-.chip.v-upscaled {
-  color: var(--upscaled);
-}
-.chip.v-upsampled {
-  color: var(--upsampled);
-}
-.chip.v-transcoded {
-  color: var(--transcoded);
-}
-.chip.v-bad {
-  color: var(--bad);
-}
-.chip.v-muted {
-  color: var(--muted);
-}
 /* `.results-meta-path` (not `.results-meta` itself) carries the ellipsis
    truncation and `min-width: 0` — the same split as `.tag-cover-info`/
    `.tag-marquee`, and for the same reason: the icon button next to it is a
@@ -66,18 +39,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.results-filter-chip {
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.results-filter-chip:hover,
-.results-filter-chip:focus-visible,
-.results-filter-chip[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--text);
 }
 
 /* Brings back a closed tag panel; sized like the chips beside it. */

@@ -1,29 +1,24 @@
-import { lazy, Show } from "solid-js";
+import { createEffect, createSignal, lazy, Show } from "solid-js";
 // Application root: owns the state several features share, and wires the
 // pieces together. Anything with real logic of its own lives in a hook or a
 // component under src/components — this file should stay readable as a
 // description of the app's shape.
-import * as api from "../api";
 import "../App.css";
-import { commonDir } from "../format";
-import { dragFilesOut } from "./dragOut";
 import { ConfirmDialog } from "./ConfirmDialog";
 import type { createAppState } from "./createAppState";
 import { ConvertSidebar, TagSidebar } from "./AppSidebars";
 import { DeferredPanel } from "./DeferredPanel";
 import { Dropzone } from "./Dropzone";
 import { OneFileSpectrogram } from "../oneFile/OneFileSpectrogram";
-import { Footer } from "./Footer";
 import { AnalysisProgress } from "./AnalysisProgress";
 import { DropGuard } from "./Progress";
-import { ResultsSummary } from "./ResultsSummary";
-import { ResultsTable } from "./ResultsTable";
 import { SpectrogramReport } from "./SpectrogramReport";
 import { useTrackInspection } from "./useTrackInspection";
-import { TrackPreview } from "../inspection/TrackPreview";
 import { TopBar } from "./TopBar";
+import { WorkspaceListing } from "./WorkspaceListing";
 // These panels are absent from the initial screen; load their code and CSS
 // only when needed, without delaying window reveal or native event listeners.
+const TagTableLookup = lazy(() => import("./TagTableLookup").then((m) => ({ default: m.TagTableLookup })));
 const TrackInspector = lazy(() => import("../inspection/TrackInspector"));
 const PlaylistFormatModal = lazy(() =>
   import("./PlaylistFormatModal").then((m) => ({ default: m.PlaylistFormatModal })),
@@ -31,6 +26,18 @@ const PlaylistFormatModal = lazy(() =>
 /** Desktop layout reads the live session without owning backend state. */
 export function AppView(props: { app: ReturnType<typeof createAppState> }) {
   const inspection = useTrackInspection(props.app);
+  const tagsOnly = props.app.analysis.tagsOnly;
+  const [lookupOpen, setLookupOpen] = createSignal(false);
+  createEffect(() => {
+    if (!tagsOnly()) setLookupOpen(false);
+  });
+  const lookupPaths = props.app.visibleSelectedPaths;
+  const canLookup = () => props.app.tagTable.canEdit(lookupPaths());
+  const previewPath = () => {
+    const paths = lookupPaths();
+    if (paths.length === 1 && !props.app.presence.missing.has(paths[0])) return paths[0];
+  };
+  const pickAudio = () => void props.app.pickAudioTargets();
   return (
     <div id="app">
       <TopBar
@@ -49,15 +56,22 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         renumberBusy={props.app.renumberTracks.busy}
         renumberCount={props.app.visibleSelectedPaths().length}
         onRenumberTracks={props.app.renumberTracks.open}
-        onPick={() => void props.app.pickFolder()}
+        tagsOnly={tagsOnly()}
+        canLookup={canLookup()}
+        onSearchTags={() => { if (canLookup()) setLookupOpen(true); }}
+        onPick={tagsOnly() ? pickAudio : () => void props.app.pickFolder()}
+        tagActions={{
+          canPreview: !!previewPath(),
+          onPreview: () => {
+            const path = previewPath();
+            if (path && !props.app.appBusy()) void props.app.oneFile.show(path);
+          },
+          canSave: props.app.tagTable.canSave(),
+          pendingCount: props.app.tagTable.pendingCount(),
+          onSave: () => void props.app.tagTable.save(),
+        }}
         onSave={() => void props.app.exports.saveReport()}
         onExportPlaylist={() => props.app.setPlaylistModalOpen(true)}
-        onGenerateSpectrograms={() =>
-          void props.app.analysis.generateSpectrograms(
-            props.app.spectrogram.size,
-            props.app.spectrogram.color,
-          )
-        }
         onReset={props.app.menuActions().reset}
         convertOpen={props.app.convert.open}
         onOpenConvert={props.app.convert.togglePanel}
@@ -87,91 +101,25 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
                 dragOver={props.app.drop.overList}
                 onPick={() => void props.app.pickFolder()}
               />
-              <Dropzone
-                kind="preview"
-                dragOver={props.app.drop.overPreview}
-                onPick={props.app.menuActions().openFileSpectrogram}
-              />
+              <div class="start-dropzones-side">
+                <Dropzone
+                  kind="preview"
+                  dragOver={props.app.drop.overPreview}
+                  onPick={props.app.menuActions().openFileSpectrogram}
+                />
+                <Dropzone
+                  kind="tags"
+                  dragOver={props.app.drop.overTags}
+                  onPick={pickAudio}
+                />
+              </div>
             </div>
           )}
 
           {props.app.hasResults() &&
             (!props.app.analysis.busy || props.app.analysis.keepResultsWhileBusy) &&
             props.app.analysis.report && (
-              <section class="results">
-                <ResultsSummary
-                  report={props.app.analysis.report}
-                  rootPath={commonDir(props.app.analysis.report.files.map((f) => f.path))}
-                  selectedCount={props.app.selection.selectedPaths.length}
-                  visibleCount={props.app.visiblePaths()?.size ?? null}
-                  lossyFilter={props.app.detectionFilter.value()}
-                  setLossyFilter={props.app.detectionFilter.set}
-                  missing={props.app.presence.missing}
-                  onToast={props.app.toastState.showToast}
-                  onShowTags={inspection.tagsHidden() ? inspection.openTags : undefined}
-                />
-                <TrackPreview inspection={inspection} />
-                <ResultsTable
-                  scrollRef={props.app.resultsTableRef}
-                  onRenderedPaths={props.app.setRenderedPaths}
-                  indexingTags={props.app.cache.indexing() && !!props.app.searchQuery().trim()}
-                  filterKey={`${props.app.detectionFilter.value()}:${props.app.resultFilters.map((filter) => filter.active()).join(",")}:${props.app.searchQuery()}`}
-                  files={props.app.analysis.orderedFiles}
-                  covers={props.app.cache.covers}
-                  tags={props.app.cache.tags}
-                  nowPlaying={props.app.playback.nowPlaying}
-                  selectedPaths={props.app.selection.selectedPaths}
-                  displayedFiles={props.app.displayedFiles()}
-                  albumLevels={props.app.albumLevels()}
-                  sort={props.app.sort()}
-                  onSortChange={props.app.onSortChange}
-                  editingPath={props.app.editingPath()}
-                  renameBusy={props.app.appBusy()}
-                  trackActionsDisabled={props.app.appBusy()}
-                  missing={props.app.presence.missing}
-                  onSelectRow={inspection.select}
-                  onInspect={inspection.open}
-                  onStartRename={props.app.guardedStartRename}
-                  onCancelRename={props.app.cancelRename}
-                  onSubmitRename={props.app.submitRename}
-                  onReorder={props.app.analysis.setDisplayOrder}
-                  onDragOut={(paths) =>
-                    dragFilesOut(paths).catch((e) =>
-                      props.app.toastState.showToast(String(e), "error"),
-                    )
-                  }
-                  onReveal={(p) =>
-                    api
-                      .revealInFolder(p)
-                      .catch((e) => props.app.toastState.showToast(String(e), "error"))
-                  }
-                  onRevealPaths={props.app.revealPaths}
-                  onCopyPaths={props.app.copyPaths}
-                  onTogglePlay={props.app.playback.togglePlay}
-                  onDelete={props.app.deleteRow}
-                />
-                <Footer
-                  files={props.app.analysis.orderedFiles}
-                  selectedPaths={props.app.selection.selectedPaths}
-                  tags={props.app.cache.tags}
-                  nowPlaying={props.app.playback.nowPlaying}
-                  paused={props.app.playback.paused}
-                  position={props.app.playback.position}
-                  volume={props.app.playback.volume}
-                  muted={props.app.playback.muted}
-                  canGoPrevious={props.app.playbackQueue.canGoPrevious}
-                  canGoNext={props.app.playbackQueue.canGoNext}
-                  nextPlaybackPath={props.app.appBusy() ? undefined : props.app.playbackQueue.nextPath}
-                  canStart={props.app.playbackQueue.canStart}
-                  output={props.app.playbackOutput}
-                  onPrevious={props.app.playbackQueue.onPrevious}
-                  onTogglePause={props.app.playbackQueue.onPlayPause}
-                  onNext={props.app.playbackQueue.onNext}
-                  onSeek={props.app.playback.seek}
-                  onToggleMute={props.app.playback.toggleMute}
-                  onVolumeChange={props.app.playback.setVolume}
-                />
-              </section>
+              <WorkspaceListing app={props.app} inspection={inspection} />
             )}
 
           {props.app.analysis.busy && (
@@ -202,7 +150,11 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
               ? "Conversion in progress — please wait before dropping files"
               : props.app.renameFileState.busy
                 ? "Renaming a file — please wait before dropping files"
-                : "Analysis in progress — please wait before dropping files"
+                : props.app.analysis.openingFiles
+                  ? "Opening audio files — please wait before dropping files"
+                  : props.app.tagTable.saving()
+                    ? "Saving tags — please wait before dropping files"
+                    : "Analysis in progress — please wait before dropping files"
           }
         />
       )}
@@ -230,7 +182,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
       <ConfirmDialog
         open={props.app.renumberTracks.confirmationCount > 0}
         title="Renumber tracks?"
-        message={`Sets Track to 1–${props.app.renumberTracks.confirmationCount} and Track Total to ${props.app.renumberTracks.confirmationCount} for the selected tracks visible in the table, in the order shown. Existing values will be overwritten.`}
+        message={`Sets Track to 1–${props.app.renumberTracks.confirmationCount} and Track Total to ${props.app.renumberTracks.confirmationCount} for the selected tracks visible in the table, in the order shown. ${tagsOnly() ? "Save tags writes the new numbers." : "Existing values will be overwritten."}`}
         confirmLabel="Renumber"
         onConfirm={props.app.renumberTracks.confirm}
         onCancel={props.app.renumberTracks.cancel}
@@ -245,7 +197,20 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         onCancel={props.app.analysis.md5Signing.cancel}
       />
 
-      <Show when={inspection.path()}>
+      <Show when={tagsOnly()}>
+        <DeferredPanel>
+          <TagTableLookup
+            open={lookupOpen()}
+            paths={lookupPaths()}
+            tags={props.app.cache.tagSetsFor(lookupPaths())}
+            credential={props.app.discogsCredential}
+            onClose={() => setLookupOpen(false)}
+            onStage={props.app.tagTable.stageLookup}
+            onToast={props.app.toastState.showToast}
+          />
+        </DeferredPanel>
+      </Show>
+      <Show when={!tagsOnly() && inspection.path()}>
         <DeferredPanel>
           <TrackInspector
             app={props.app}
@@ -270,7 +235,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
       <OneFileSpectrogram
         oneFile={props.app.oneFile}
         analyzingDisabled={props.app.appBusy()}
-        onAnalyze={(path) => void props.app.analysis.analyze([path])}
+        onAnalyze={tagsOnly() ? undefined : (path) => void props.app.analysis.analyze([path])}
       />
 
       {props.app.toastState.toast && (

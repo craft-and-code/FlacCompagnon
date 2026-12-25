@@ -1,6 +1,6 @@
 # Spectrogrammes PNG natifs
 
-**Generate spectrograms** crée un PNG par piste présente dans la liste, dans
+**Spectrograms → Generate Spectrograms** crée un PNG par piste présente dans la liste, dans
 un dossier `spectrograms/` à côté des fichiers audio. Les pistes de même nom de
 base dans un dossier reçoivent des PNG distincts, y compris lorsque la casse ou
 l’encodage d’un accent diffère. Les noms restent les mêmes lorsque seules certaines
@@ -20,9 +20,30 @@ Les profils PCM admis, DSF/DFF DSD64/128/256/512 et DST64/128/256 utilisent le l
 
 Une ISO sélectionnée dans l’application représente son programme préféré complet, stéréo lorsqu’il existe. Les API partagées de spectrogrammes et d’enveloppes acceptent aussi une piste SACD explicite et revalident ses limites dans la TOC. Secteurs chiffrés, disques physiques et autres géométries restent hors périmètre.
 
+## Ligne de commande
+
+La [CLI](cli.md) permet de produire les mêmes PNG avec la palette bleue et la taille standard dans un script. La première commande enregistre une image et un rapport. La seconde place un PNG par piste dans le sous-dossier `spectrograms/` voisin pour que l’aperçu de l’application puisse le retrouver.
+
+```sh
+flaccompagnon titre.flac --png titre.png --json titre.json
+flaccompagnon "Musique/Album" --spectrograms
+```
+
+La CLI exige `--force` pour remplacer des PNG existants. Si vous demandez uniquement les images, elle ignore les contrôles d’analyse.
+
 ## Un seul fichier sans analyse
 
 Déposez un fichier audio sur **Preview one file** à l’accueil ou cliquez sur le bloc pour le choisir. **Spectrograms → Open File Spectrogram…** reste accessible depuis le tableau de résultats. L’aperçu affiche le spectrogramme complet d’un seul fichier en mode Fast, dessiné pendant le décodage, quel que soit le réglage de qualité de l’inspecteur. Aucun contrôle n’est exécuté et rien n’est écrit. Une échelle en kHz figure à droite, et des repères pointillés facultatifs à 16, 20 et 22 kHz marquent le filtre passe-bas habituel du MP3/AAC vers 128 kbps, du MP3 vers 256–320 kbps, et la bande complète du CD. Si des vues de l’inspecteur sont déjà enregistrées à côté du fichier, la même vue complète est calculée à partir de l’audio décodé au lieu d’être diffusée. Voir le [guide d’utilisation](user-guide.md#analyser-des-fichiers-par-glisser-deposer).
+
+## Consulter les images enregistrées
+
+Quand vous sélectionnez un résultat, l’aperçu peut réutiliser un PNG portant le
+nom de la piste dans `spectrograms/` ou dans l’ancien dossier `spectres/`.
+Cliquez sur **Compute spectrogram** en haut à droite de cette image pour calculer l’aperçu à partir de l’audio.
+Dans **Full analysis → Advanced → Saved images**, cliquez sur une miniature
+pour agrandir un spectre ou une forme d’onde, y compris les versions avec notes. L’inspecteur s’ouvre sur le spectrogramme interactif. Si plusieurs images sont disponibles, la visionneuse indique la position et le total. Les boutons latéraux et les touches fléchées permettent de passer d’une image à l’autre. **Save view** enregistre le spectrogramme et la forme d’onde du même passage dans un seul PNG.
+
+Passez à **Waveform** pour lire la crête échantillon, le niveau RMS et le facteur de crête du passage affiché. Chaque échantillon a le même poids, quelle que soit la résolution du graphique. Les [niveaux de la piste entière](dynamic-range.md) dans le rapport restent fixes quand vous zoomez ou sélectionnez un canal.
 
 ## Taille et couleur
 
@@ -36,7 +57,7 @@ Le menu **Spectrograms** propose deux sous-menus, **Size** et **Color** :
   avec la même échelle de niveaux.
 
 Ces choix sont mémorisés. Le menu change la préférence ; les images sont écrites
-uniquement après un clic sur **Generate spectrograms**. Une ancienne préférence
+uniquement après avoir choisi **Spectrograms → Generate Spectrograms**. Une ancienne préférence
 `half` sélectionne désormais Standard ; `full` conserve Large.
 
 Ces dimensions concernent la zone spectrale. Avec le cadre par défaut, le PNG
@@ -71,6 +92,12 @@ Sur le spectrogramme interactif de la vue **Advanced**, **Lines** affiche ou
 masque les repères fixes de 16, 20 et 22 kHz compris dans la plage visible. Ils
 aident à lire le graphique et ne figurent pas dans les PNG enregistrés.
 
+Dans **Advanced → Settings**, **FFT size** va de **256** à **16384** échantillons par puissances de deux. À 44,1 kHz, **256** couvre environ 5,8 ms avec un espacement de 172 Hz entre les cases du spectre. **512** couvre environ 11,6 ms avec un espacement de 86 Hz. Une fenêtre courte situe mieux les attaques rapides. Une fenêtre longue sépare mieux les fréquences proches.
+
+Dans **Overview**, les poignées de chaque côté du cadre règlent la plage temporelle du spectrogramme ou de la forme d’onde. Chaque poignée déplace un seul bord. Glissez le milieu du cadre pour déplacer le même intervalle le long de la piste.
+
+Le temps affiché entre le curseur de lecture et **Loop** indique la fin du passage visible.
+
 ## Réutilisation et vérification
 
 `flaccompagnon-spectrogram` ne dépend ni de Tauri, ni d’une application, ni d’un
@@ -94,4 +121,5 @@ décodeur. L’application le recherche automatiquement pour le DSD uniquement.
 cargo test -p flaccompagnon-spectrogram
 cargo test -p flaccompagnon-core spectrogram
 cargo test -p flaccompagnon --lib spectrogram
+cargo test -p flaccompagnon-cli --test spectrograms
 ```

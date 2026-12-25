@@ -126,3 +126,12 @@ test("partial words, closed numbers, and accented names remain searchable", () =
   assert.equal(matchesSearch(["Beyoncé"], "beyonce"), true);
   assert.equal(matchesSearch(["Zakk Wylde"], "zakk wy"), true);
 });
+
+test("whole-track levels are searchable only when measured, including a zero crest factor", () => {
+  const file = { ...sampleFile, rms_dbfs: -12.345, crest_factor_db: 0 };
+  const fields = fileSearchFields(file);
+  assert.equal(matchesSearch(fields, "-12.35 dBFS"), true);
+  assert.equal(matchesSearch(fields, "0.00 dB crest factor"), true);
+  assert.equal(matchesSearch(fileSearchFields({ ...file, analyses_run: ["spectrum"] }), "rms"), false);
+  assert.equal(matchesSearch(fileSearchFields(sampleFile), "crest factor"), false);
+});

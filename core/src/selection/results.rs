@@ -63,6 +63,8 @@ impl FileAnalysis {
         }
         if !selection.enabled(Kind::Dynamics) {
             self.dr_db = None;
+            self.rms_dbfs = None;
+            self.crest_factor_db = None;
         }
         if !selection.enabled(Kind::Loudness) {
             self.album_loudness = None;

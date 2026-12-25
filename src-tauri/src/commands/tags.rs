@@ -1,7 +1,6 @@
 //! Reading and writing tags and cover art.
 //!
-//! These are the only commands in the app that modify the user's audio files,
-//! and only ever on an explicit Save from the tag panel. Both batch commands
+//! Tag writes follow an explicit Save action. Both batch commands
 //! report failures **per file** rather than aborting: one locked or read-only
 //! track must not cost the user the other forty-nine.
 
@@ -68,7 +67,7 @@ pub async fn read_tags_batch(
 }
 
 /// Apply the same [`core::tags::TagEdits`] to every file in `paths` — the tag
-/// panel's Save button.
+/// editor's save action.
 #[tauri::command]
 pub async fn write_tags_batch(
     paths: Vec<String>,

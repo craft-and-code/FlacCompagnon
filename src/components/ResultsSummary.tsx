@@ -1,15 +1,19 @@
-import { createMemo, Show } from "solid-js";
+import { For, Show } from "solid-js";
 // The chip strip above the table: how many files, and how many tripped each
 // detection. Only non-zero counts get a chip, so a clean folder shows one
 // chip rather than a row of zeroes.
 import { Folder, PanelLeftOpen } from "lucide-solid";
 import * as api from "../api";
-import { detectionLabels } from "../format";
-import type { FolderReport, LossyFilter } from "../types";
+import { DIGITAL_SILENCE } from "../format";
+import type { FolderReport } from "../types";
+import { ResultFilterBadge } from "./ResultFilterBadge";
+import type { ResultFilterOption } from "./ResultFilterMenu";
+import type { ResultFilter, ResultFilterControls } from "./resultFilters";
 import { IconButton } from "./IconButton";
 import "./ResultsSummary.css";
 export interface ResultsSummaryProps {
   report: FolderReport;
+  tagsOnly?: boolean;
   /// Deepest folder containing every listed file.
   rootPath: string;
   /// How many rows are currently selected; only shown once there's a
@@ -19,62 +23,35 @@ export interface ResultsSummaryProps {
   /// filter is active, in which case the count line only shows the total —
   /// exactly as before the filter existed.
   visibleCount: number | null;
-  lossyFilter: LossyFilter;
-  setLossyFilter: (filter: LossyFilter) => void;
-  /// Paths that no longer resolve on disk. Frontend-only state — never in the
-  /// report, never exported (see useMissingFiles.ts).
-  missing: Set<string>;
+  filters: readonly ResultFilterOption[];
+  filterControls: ResultFilterControls;
   onToast: (msg: string, kind?: "info" | "error") => void;
   /// Present while the tag panel is closed: brings it back.
   onShowTags?: () => void;
 }
-export function ResultsSummary(props: ResultsSummaryProps) {
-  const chips = createMemo(() => {
-    let clean = 0;
-    let errors = 0;
-    let lossy = 0;
-    let bandwidth = 0;
-    let upscaled = 0;
-    let upsampled = 0;
-    let transcoded = 0;
-    let md5Bad = 0;
-    let md5Missing = 0;
-    for (const f of props.report.files) {
-      const d = f.detections;
-      if (f.error) {
-        errors++;
-      } else if (d.lossy) {
-        lossy++;
-        if (f.lossy_bandwidth_hint) bandwidth++;
-      } else {
-        if (detectionLabels(d).includes("Clean")) clean++;
-        if (d.upscaling) upscaled++;
-        if (d.upsampling) upsampled++;
-        if (d.transcoding) transcoded++;
-      }
-      if (f.flac_md5?.state === "Mismatch") md5Bad++;
-      if (f.flac_md5?.state === "NoSignature") md5Missing++;
-    }
-    const chips = [
-      { cls: "v-clean", label: "clean", n: clean },
-      { cls: "v-bad", label: "errors", n: errors },
-      { cls: "v-upscaled", label: "upscaled", n: upscaled },
-      { cls: "v-upsampled", label: "upsampled", n: upsampled },
-      { cls: "v-transcoded", label: "transcoded", n: transcoded },
-    ];
-    // Last chip, and the only one about the files rather than the audio: it is
-    // what gives the struck-through rows below their meaning. Without a word for
-    // it somewhere on screen, a struck-through name is just a style nobody can
-    // interpret.
-    chips.push({ cls: "v-bad", label: "missing", n: props.missing.size });
-    if (props.report.has_flac) {
-      chips.push({ cls: "v-bad", label: "MD5 mismatch", n: md5Bad });
-      // A missing signature is not an error, just missing information.
-      chips.push({ cls: "v-muted", label: "no MD5", n: md5Missing });
-    }
+const summaryFilters: readonly ResultFilter[] = [
+  "Clean", "Error", "Upscaled", "Upsampled", "Transcoded", "Lossy", "Bandwidth hint",
+  DIGITAL_SILENCE, "Missing files", "MD5 mismatch", "No MD5",
+];
 
-    return { chips, lossy, bandwidth };
-  });
+function caption(filter: ResultFilter, count: number) {
+  switch (filter) {
+    case "Error":
+      return count === 1 ? "error" : "errors";
+    case "Missing files":
+      return "missing";
+    case "Bandwidth hint":
+      return count === 1 ? "bandwidth hint" : "bandwidth hints";
+    case "MD5 mismatch":
+      return count === 1 ? "MD5 mismatch" : "MD5 mismatches";
+    case "No MD5":
+      return "no MD5";
+    default:
+      return filter.toLowerCase();
+  }
+}
+
+export function ResultsSummary(props: ResultsSummaryProps) {
   return (
     <div class="results-head">
       <div class="summary">
@@ -83,15 +60,16 @@ export function ResultsSummary(props: ResultsSummaryProps) {
             <button
               type="button"
               class="results-tags-btn"
-              title="Show the tag panel"
+              title={props.tagsOnly ? "Edit tags for the selected tracks" : "Show the tag panel"}
               onClick={() => open()()}
             >
               <PanelLeftOpen size={14} strokeWidth={1.6} aria-hidden="true" />
-              Tags
+              {props.tagsOnly ? "Edit selected tags…" : "Tags"}
             </button>
           )}
         </Show>
         <span class="count">
+          {props.tagsOnly && "Tags · "}
           {props.report.files.length} files
           {props.selectedCount > 0 && (
             <span class="count-filtered"> · {props.selectedCount} selected</span>
@@ -100,32 +78,18 @@ export function ResultsSummary(props: ResultsSummaryProps) {
             <span class="count-filtered"> · {props.visibleCount} shown</span>
           )}
         </span>{" "}
-        {chips()
-          .chips.filter((c) => c.n > 0)
-          .map((c) => (
-            <span class={`chip ${c.cls}`}>
-              {c.n} {c.label}
-            </span>
-          ))}
-        {(["lossy", "bandwidth"] as const).map((filter) => {
-          const count = () => chips()[filter];
-          const active = () => props.lossyFilter === filter;
-          const label = () =>
-            filter === "lossy" ? "lossy" : `bandwidth hint${count() === 1 ? "" : "s"}`;
-          return (
-            <Show when={count() > 0 || active()}>
-              <button
-                type="button"
-                class="chip v-muted results-filter-chip"
-                aria-pressed={active()}
-                aria-label={filter === "lossy" ? "Filter lossy tracks" : "Filter by bandwidth hint"}
-                onClick={() => props.setLossyFilter(active() ? "all" : filter)}
-              >
-                {count()} {label()}
-              </button>
-            </Show>
-          );
-        })}
+        <For each={summaryFilters}>
+          {(label) => {
+            const filter = props.filters.find((option) => option.label === label);
+            return (
+              <Show when={filter && (filter.count() > 0 || filter.active())}>
+                <ResultFilterBadge filter={label} controls={props.filterControls}>
+                  {filter?.count()} {caption(label, filter?.count() ?? 0)}
+                </ResultFilterBadge>
+              </Show>
+            );
+          }}
+        </For>
       </div>
       <div class="results-meta">
         <span class="muted results-meta-path" title={props.rootPath}>

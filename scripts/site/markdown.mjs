@@ -25,10 +25,12 @@ export function renderMarkdown(source, language = "en") {
       const [file, hash] = token.href.split("#");
       const slug = file.replace(/\.md$/, "");
       if (aliases[slug]) token.href = aliases[slug];
+      else if (/^(?:\.\.\/)?research\/(?:upscaling|upsampling)\//.test(file))
+        token.href = `../${file.replace(/^\.\.\//, "")}${hash ? `#${hash}` : ""}`;
       else if (pages.some((p) => p.slug === slug))
         token.href = `${slug}.html${hash ? `#${hash}` : ""}`;
       else
-        token.href = `${repository}/blob/main/${file.replace(/^\.\.\//, "")}${hash ? `#${hash}` : ""}`;
+        token.href = `${repository}/blob/main/${file.replace(/^(?:\.\.\/)+/, "")}${hash ? `#${hash}` : ""}`;
     },
     renderer: {
       heading({ tokens, depth }) {

@@ -10,6 +10,7 @@ import type { NowPlaying } from "./usePlayback";
 import type { usePlaybackOutput } from "./usePlaybackOutput";
 export interface FooterProps {
   files: FileAnalysis[];
+  tagsOnly?: boolean;
   selectedPaths: string[];
   tags: Pick<ReadonlyMap<string, TagSet | null>, "get">;
   nowPlaying: NowPlaying | null;
@@ -38,14 +39,16 @@ export function Footer(props: FooterProps) {
   const duration = createMemo(() => {
     const current = transport();
     if (opening()) return null;
-    return current?.mode === "dop" ? current.duration_secs : (playingFile()?.duration_secs ?? null);
+    if (current?.mode === "dop") return current.duration_secs;
+    if (props.tagsOnly) return current?.mode === "integer" ? current.duration_secs : null;
+    return playingFile()?.duration_secs ?? null;
   });
   return (
     <div class="footer">
       <div class="footer-main">
         <Show
           when={playingFile()}
-          fallback={<FooterStats files={props.files} selectedPaths={props.selectedPaths} />}
+          fallback={<FooterStats files={props.files} selectedPaths={props.selectedPaths} showDuration={!props.tagsOnly} />}
         >
           {(file) => <NowPlayingInfo file={file()} tag={props.tags.get(file().path)} />}
         </Show>
@@ -64,6 +67,7 @@ export function Footer(props: FooterProps) {
           nextWaveformPath={props.paused ? undefined : props.nextPlaybackPath}
           position={props.position}
           duration={duration()}
+          readPlaybackDuration={props.tagsOnly}
           volume={props.volume}
           muted={transport()?.mode === "integer" ? false : props.muted}
           volumeDisabled={transport()?.mode === "dop" || transport()?.mode === "integer"}

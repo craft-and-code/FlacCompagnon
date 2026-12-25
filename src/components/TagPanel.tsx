@@ -1,14 +1,7 @@
 import { createComputed, createMemo, createSignal, on, onCleanup } from "solid-js";
 import type { MutableRef } from "../handles";
 import { bindHandle } from "../handles";
-// The tag panel: everything about the tags of the currently selected rows.
-//
-// It composes the pieces rather than implementing them — fields from
-// `TagFields`, artwork from `CoverArt`, the edit buffer from `useTagEditor`,
-// and the three pop-ins it can open. The imperative handle exists because the
-// OS file-drop arrives as a Tauri window event, outside Solid: the app-level
-// handler needs to ask "is the pointer over the cover box?" and, if an image
-// lands there, hand it in.
+// The imperative handle routes native cover drops into this panel’s edit buffer.
 import * as api from "../api";
 import { PICTURE_TYPE_LABELS, commonDir, pictureTypeLabel } from "../format";
 import type { CoverArt as CoverArtData, LookupRelease, TagSet } from "../types";
@@ -23,7 +16,7 @@ import { TagPanelActions } from "./TagPanelActions";
 import { TagPanelHead } from "./TagPanelHead";
 import { TagValues } from "./TagValues";
 import { TagPictureWarnings } from "./TagPictureWarnings";
-import type { TagTextField } from "./tagLayout";
+import { lookupTextPatch, type StageTagEdits } from "./tagWrites";
 import "./TagPanel.css";
 import { applyExtraEdits, commonReleaseId, distinctCovers, encoderValue, extendedRows } from "./tagSelection";
 import type { DiscogsCredential } from "./useDiscogsCredential";
@@ -32,7 +25,7 @@ import type { useTagPanelMode } from "./useTagPanelMode";
 export interface TagPanelHandle {
   /// Stage a dropped image only if the original selection and role remain
   /// active when its backend read finishes. A newer drop supersedes this one.
-  importCover(read: Promise<CoverArtData>): Promise<void>;
+  importCover(read: () => Promise<CoverArtData>): Promise<void>;
   /// True while there's an unsaved edit (a field, the cover, or the
   /// compilation flag) for the current selection — the caller uses this to
   /// decide whether switching to a different selection needs confirming
@@ -40,7 +33,6 @@ export interface TagPanelHandle {
   /// edit buffer has already been wiped.
   isDirty(): boolean;
   /// Whether changing the tag panel mode would interrupt an edit or cover import.
-  modeChangeBlocked(): boolean;
   /// Silently discards the current edit buffer — used right before honoring
   /// a confirmed "switch selection anyway" so the wipe that would otherwise
   /// happen implicitly (see `useTagEditor`'s selection-key reset) is instead
@@ -67,6 +59,7 @@ export interface TagPanelProps {
   limitedArtwork?: boolean;
   onClose: () => void;
   onSaved: (paths: string[]) => void;
+  onStage?: StageTagEdits;
   onToast: (msg: string, kind?: "info" | "error") => void;
   handleRef?: MutableRef<TagPanelHandle | null>;
   tagMode: ReturnType<typeof useTagPanelMode>;
@@ -95,12 +88,16 @@ export function TagPanel(props: TagPanelProps) {
     on(() => JSON.stringify([props.selectedPaths, pictureType()]), cancelCoverImport, { defer: true }),
   );
   const mode = () => props.tagMode.mode();
+  const canImportCover = () => mode() === "edit";
   const editor = useTagEditor({
     get paths() {
       return props.selectedPaths;
     },
     get tagSets() {
       return props.tagSets;
+    },
+    get onStage() {
+      return props.onStage;
     },
     get onSaved() {
       return props.onSaved;
@@ -133,10 +130,10 @@ export function TagPanel(props: TagPanelProps) {
   bindHandle(
     props.handleRef,
     (() => ({
-      async importCover(read: Promise<CoverArtData>) {
-        if (mode() === "view") throw new Error("Switch the tag panel to Edit to replace artwork.");
+      async importCover(read: () => Promise<CoverArtData>) {
+        if (!canImportCover()) throw new Error("Switch the tag panel to Edit to replace artwork.");
         setCoverLoading(true);
-        const result = await coverRequest.run(() => read);
+        const result = await coverRequest.run(read);
         if (!result.isCurrent() || result.status === "superseded") return;
         setCoverLoading(false);
         if (result.status === "success") editor.stageCover(result.value, pictureType());
@@ -145,7 +142,6 @@ export function TagPanel(props: TagPanelProps) {
       isDirty() {
         return editor.dirty;
       },
-      modeChangeBlocked,
       discardEdits: resetDraft,
     }))(),
   );
@@ -153,8 +149,12 @@ export function TagPanel(props: TagPanelProps) {
   // common folder. The backend names front images "cover", back images
   // "back", and numbers additional images of that type.
   const extractCovers = async (toExtract: CoverArtData[]) => {
+    if (toExtract.length === 0) return;
     const dir = commonDir(props.selectedPaths);
-    if (!dir || toExtract.length === 0) return;
+    if (!dir) {
+      props.onToast("Select tracks that share an output folder to extract their artwork.", "error");
+      return;
+    }
     const role = pictureType();
     try {
       const written: string[] = [];
@@ -172,23 +172,16 @@ export function TagPanel(props: TagPanelProps) {
     }
   };
   const applyLookup = (release: LookupRelease, trackIndex: number | null) => {
-    const patch: Partial<Record<TagTextField, string>> = {
-      album: release.title,
-      album_artist: release.artist,
-    };
-    if (release.year) patch.year = release.year;
-    const track = trackIndex == null ? undefined : release.tracks[trackIndex];
-    if (track) {
-      patch.title = track.title;
-      if (track.position.trim()) patch.track = track.position;
-    }
-    editor.setFields(patch);
+    editor.setFields(lookupTextPatch(release, trackIndex));
     if (release.cover) {
       cancelCoverImport();
       const role = release.cover.picture_type;
       editor.stageCover(release.cover, role);
       setPictureType(role);
     }
+    props.onToast(props.onStage
+      ? "Review the online result, then apply it to the selection."
+      : "Online result staged into the tag panel — review it, then Save.");
   };
   const taggable = createMemo(() => props.tagSets.length > 0);
   return (
@@ -212,6 +205,7 @@ export function TagPanel(props: TagPanelProps) {
           setPictureType(next);
           setLightbox(null);
         }}
+        canImport={canImportCover()}
         dragOver={props.coverDragOver}
         loading={coverLoading()}
         onOpenLightbox={(covers, index) => setLightbox({ covers, index })}
@@ -252,6 +246,7 @@ export function TagPanel(props: TagPanelProps) {
         hidden={mode() === "view"}
         canReset={(editor.dirty || coverLoading()) && !editor.saving}
         canSave={canSave()}
+        saveLabel={props.onStage ? "Apply" : undefined}
         onReset={resetDraft}
         onSave={() => {
           if (canSave()) void editor.save();
@@ -261,7 +256,7 @@ export function TagPanel(props: TagPanelProps) {
       <ConfirmDialog
         open={deleteCoverOpen()}
         title={`Delete ${pictureTypeLabel(pictureType())}`}
-        message={`Remove ${pictureTypeLabel(pictureType()).toLowerCase()} images from ${props.selectedPaths.length === 1 ? "this track" : `these ${props.selectedPaths.length} tracks`}? This takes effect once you hit Save.`}
+        message={`Remove ${pictureTypeLabel(pictureType()).toLowerCase()} images from ${props.selectedPaths.length === 1 ? "this track" : `these ${props.selectedPaths.length} tracks`}? Confirming prepares the removal.`}
         confirmLabel="Delete"
         danger
         onConfirm={() => {
