@@ -58,7 +58,7 @@ flaccompagnon "Music/Album" -a clipping,clicks,dropouts
 | -------------- | ------------------------------------------------------------------- |
 | `authenticity` | Résumé d’authenticité et détails des détections                     |
 | `bit-depth`    | Profondeur déclarée et profondeur effective                         |
-| `spectrum`     | Coupure spectrale                                                   |
+| `spectrum`     | Coupure spectrale, débit et débit estimé                            |
 | `stereo`       | Dual mono et balance des canaux                                     |
 | `phase`        | Corrélation globale, polarité et phase locale/par bande             |
 | `hf-stereo`    | Mesure de la stéréo dans les aigus                                  |

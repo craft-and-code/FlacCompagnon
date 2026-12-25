@@ -129,11 +129,12 @@ pub struct FileAnalysis {
     /// loadable: they simply come back with a size of 0.
     #[serde(default)]
     pub size_bytes: u64,
-    /// Average bitrate in kbps, computed as `size_bytes * 8 / duration_secs`
-    /// — the same "overall bit rate" a tool like MediaInfo reports, container
-    /// overhead included, rather than the codec's own internal figure (which
-    /// Symphonia doesn't expose uniformly across formats anyway). `None`
-    /// when the duration isn't known (e.g. analysis failed before decoding).
+    /// Average bitrate of the audio in kbps, tags and cover art excluded: a
+    /// 1 MB cover would otherwise add some 40 kbps to a three-minute track
+    /// and make an honest 320 kbps MP3 look different from its estimate.
+    /// Formats whose decoder does not report its packets (APE, WavPack, DSD…)
+    /// fall back to `size_bytes * 8 / duration_secs`. `None` when the
+    /// duration isn't known (e.g. analysis failed before decoding).
     #[serde(default)]
     pub bitrate_kbps: Option<u32>,
     /// Whether this result evaluated the MP3/AAC bandwidth check, even without a hint.
@@ -142,6 +143,13 @@ pub struct FileAnalysis {
     /// Optional bandwidth hint based on encoded audio packets, separate from authenticity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lossy_bandwidth_hint: Option<crate::analysis::lossy::BandwidthHint>,
+    /// Where the spectrum stops and how abruptly, when it was measured.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub band_edge: Option<crate::analysis::spectrum::BandEdge>,
+    /// The bitrate the audio is worth, to compare with [`Self::bitrate_kbps`].
+    /// An upper bound read from the bandwidth, never a measurement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bitrate_estimate: Option<crate::analysis::bitrate_estimate::BitrateEstimate>,
     /// Filesystem modification time, as a Unix timestamp (seconds since the
     /// epoch) — read alongside `size_bytes`, from the same `fs::metadata`
     /// call. `None` if the file's metadata couldn't be read, or the platform

@@ -325,7 +325,8 @@ fn older_reports_redecode_audio_for_the_new_sample_count() {
         assert!(row.can_reuse_analysis(&track, check("fingerprints")));
     }
     row.signal_revision = Some(3);
-    assert!(row.can_reuse_analysis(&track, check("spectrum")));
+    assert!(row.can_reuse_analysis(&track, check("dynamics")));
+    assert!(!row.can_reuse_analysis(&track, check("spectrum")));
     assert!(!row.can_reuse_analysis(&track, check("noise-floor")));
     row.signal_revision = Some(4);
     row.channels = 2;
@@ -333,6 +334,9 @@ fn older_reports_redecode_audio_for_the_new_sample_count() {
     assert!(!row.can_reuse_analysis(&track, check("stereo")));
     row.channels = 1;
     assert!(row.can_reuse_analysis(&track, check("stereo")));
+    row.signal_revision = Some(5);
+    assert!(row.can_reuse_analysis(&track, check("noise-floor")));
+    assert!(!row.can_reuse_analysis(&track, check("spectrum")));
     row.signal_revision = Some(core::provenance::SIGNAL_REVISION);
     assert!(row.can_reuse_analysis(&track, check("spectrum")));
     assert!(row.can_reuse_analysis(&track, check("noise-floor")));

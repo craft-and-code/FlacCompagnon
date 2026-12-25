@@ -33,6 +33,7 @@ type FileSortColumn =
   | "bits"
   | "realBits"
   | "bitrate"
+  | "estBitrate"
   | "length"
   | "modified"
   | "size"
@@ -138,6 +139,8 @@ function sortValue(
       return f.file_crc32;
     case "bitrate":
       return f.bitrate_kbps;
+    case "estBitrate":
+      return f.bitrate_estimate?.kbps ?? null;
     case "length":
       return f.duration_secs;
     case "modified":

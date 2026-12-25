@@ -7,7 +7,7 @@ use crate::{AnalysisKind, AnalysisSelection, FileAnalysis, FlacMd5Status, Folder
 /// Default file name suggested when saving a report.
 pub const CSV_FILE_NAME: &str = "FlacCompagnon.csv";
 
-const TRACK_MEASUREMENT_COLUMNS: [&str; 9] = [
+const TRACK_MEASUREMENT_COLUMNS: [&str; 11] = [
     "samples_per_channel",
     "pcm_min",
     "pcm_max",
@@ -17,6 +17,8 @@ const TRACK_MEASUREMENT_COLUMNS: [&str; 9] = [
     "stereo_mid_energy",
     "stereo_side_energy",
     "noise_floor_dbfs",
+    "est_bitrate_kbps",
+    "est_bitrate_basis",
 ];
 
 /// Build CSV with a fixed column order and the tracks in the supplied report order.
@@ -219,6 +221,9 @@ fn track_measurements(file: &FileAnalysis) -> [String; TRACK_MEASUREMENT_COLUMNS
         .filter(|_| checked(AnalysisKind::NoiseFloor))
         .and_then(|noise| noise.estimate_dbfs)
         .filter(|dbfs| dbfs.is_finite());
+    let bitrate_estimate = file
+        .bitrate_estimate
+        .filter(|_| checked(AnalysisKind::Spectrum));
     [
         opt(file.samples_per_channel.filter(|&count| count > 0)),
         opt(range.map(|range| range.min)),
@@ -229,6 +234,8 @@ fn track_measurements(file: &FileAnalysis) -> [String; TRACK_MEASUREMENT_COLUMNS
         opt(energy.map(|energy| energy.mid).filter(power)),
         opt(energy.map(|energy| energy.side).filter(power)),
         noise.map(|dbfs| format!("{dbfs:.2}")).unwrap_or_default(),
+        opt(bitrate_estimate.map(|estimate| estimate.kbps)),
+        opt(bitrate_estimate.map(|estimate| estimate.basis.name())),
     ]
 }
 

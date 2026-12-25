@@ -159,7 +159,7 @@ export function fileWarnings(f: Track, t: Translator): string[] {
   if (d?.upscaling) reasons.push(t("Lower effective bit depth", "Précision réelle inférieure"));
   if (d?.upsampling) reasons.push(t("Possible upsampling", "Suréchantillonnage possible"));
   if (d?.transcoding) reasons.push(t("Possible AAC or MP3 source", "Source AAC ou MP3 possible"));
-  if (f.lossy_bandwidth_hint)
+  if (f.lossy_bandwidth_hint || (d?.lossy && f.bitrate_estimate?.basis === "lower"))
     reasons.push(
       t(
         "Unusually narrow bandwidth for this bitrate",

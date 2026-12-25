@@ -6169,6 +6169,40 @@ test("a native export captures manual order before the destination picker yields
   }
 });
 
+test("the bitrate columns are opt-in and their visibility survives reopening", async () => {
+  let dispose = await appFixture();
+  const header = (key) => root.querySelector(`thead th[data-col-key="${key}"]`);
+  try {
+    await drop(["/fixture"]);
+    assert.equal(header("bitrate"), null);
+    assert.equal(header("estBitrate"), null);
+    root.querySelector("thead").dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, clientX: 10, clientY: 10 }),
+    );
+    const option = (name) => [...root.querySelectorAll(".column-menu label")].find(
+      (label) => label.textContent.trim() === name,
+    )?.querySelector("input");
+    assert.ok(option("Est. bitrate"));
+    click(option("Est. bitrate"));
+    await tick();
+    assert.ok(header("estBitrate"));
+    assert.equal(header("bitrate"), null);
+    assert.ok(option("Bitrate"));
+    click(option("Bitrate"));
+    await tick();
+    assert.equal(header("bitrate").nextElementSibling, header("estBitrate"));
+
+    dispose();
+    dispose = actual.mountApp(root);
+    await tick();
+    await drop(["/fixture"]);
+    assert.ok(header("estBitrate"));
+    assert.equal(header("bitrate").nextElementSibling, header("estBitrate"));
+  } finally {
+    dispose();
+  }
+});
+
 test("Folder and Path can be shown from the header menu without losing focus", async () => {
   const dispose = await appFixture();
   try {

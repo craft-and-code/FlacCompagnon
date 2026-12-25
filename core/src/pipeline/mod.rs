@@ -189,7 +189,8 @@ fn analyze_contents(
         ) {
             Ok((outcome, md5)) => {
                 flac_md5_status = Some(md5);
-                Ok((outcome, decode::PacketStats::default()))
+                let packets = decode::flac_packet_stats(path, result.size_bytes, &outcome);
+                Ok((outcome, packets))
             }
             Err(error) if cancelled() => Err(error),
             Err(e) => {
@@ -249,7 +250,9 @@ fn analyze_contents(
     if selection.enabled(Kind::Authenticity) {
         result.badge = hires_badge(&result, dsd_heritage);
     }
-    result.bitrate_kbps = bitrate_kbps(result.size_bytes, result.duration_secs);
+    result.bitrate_kbps = result
+        .bitrate_kbps
+        .or_else(|| bitrate_kbps(result.size_bytes, result.duration_secs));
     result.restrict_to(selection);
     result
 }

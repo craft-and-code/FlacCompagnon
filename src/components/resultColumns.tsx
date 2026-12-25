@@ -30,6 +30,7 @@ import {
 } from "../format";
 import type { FileAnalysis, TagSet } from "../types";
 import { COLUMN_HELP } from "./columnHelp";
+import { BitrateEstimateCell } from "./BitrateEstimateCell";
 import { DcOffsetCell } from "./DcOffsetCell";
 import { DiscontinuityCell } from "./DiscontinuityCell";
 import { HighFrequencyStereoCell } from "./HighFrequencyStereoCell";
@@ -60,6 +61,7 @@ export type ColumnKey =
   | "bits"
   | "realBits"
   | "bitrate"
+  | "estBitrate"
   | "length"
   | "modified"
   | "size"
@@ -211,6 +213,14 @@ const columns: ColumnDef[] = [
     render: (f) => (
       <td class={f.bitrate_kbps ? undefined : "c-muted"}>{fmtBitrate(f.bitrate_kbps)}</td>
     ),
+  },
+  {
+    key: "estBitrate",
+    label: "Est. bitrate",
+    sort: "estBitrate",
+    defaultVisible: false,
+    initialAfter: "bitrate",
+    render: (f) => <BitrateEstimateCell f={f} />,
   },
   {
     key: "length",
@@ -495,6 +505,7 @@ const measurementNames: Partial<Record<ColumnKey, string>> = {
   quality: "authenticity",
   detections: "authenticity",
   cutoff: "spectrum",
+  estBitrate: "spectrum",
   realBits: "bit-depth",
   stereo: "stereo",
   balance: "stereo",

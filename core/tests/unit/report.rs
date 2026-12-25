@@ -21,6 +21,12 @@ fn sample_file() -> FileAnalysis {
         bitrate_kbps: Some(1412),
         lossy_bandwidth_checked: false,
         lossy_bandwidth_hint: None,
+        band_edge: None,
+        bitrate_estimate: Some(crate::analysis::bitrate_estimate::BitrateEstimate {
+            kbps: 1412,
+            basis: crate::analysis::bitrate_estimate::EstimateBasis::Untested,
+            lowpass_hz: None,
+        }),
         modified_unix: Some(1_700_000_000),
         modified_subsec_nanos: None,
         detections: Detections {
@@ -1008,6 +1014,8 @@ fn csv_keeps_a_fixed_measurement_suffix_and_distinguishes_zero_from_missing() {
         "stereo_mid_energy",
         "stereo_side_energy",
         "noise_floor_dbfs",
+        "est_bitrate_kbps",
+        "est_bitrate_basis",
     ];
     let start = columns.len() - suffix.len();
     assert_eq!(&columns[start..], suffix);
@@ -1026,10 +1034,11 @@ fn csv_keeps_a_fixed_measurement_suffix_and_distinguishes_zero_from_missing() {
         &["0", "0", "0", "", "", "0", "0"]
     );
     assert_eq!(&rows[3][start + 4..start + 8], &[""; 4]);
-    assert_eq!(&rows[4][start + 1..], &[""; 8]);
+    assert_eq!(&rows[0][start + 9..], &["1412", "untested"]);
+    assert_eq!(&rows[4][start + 1..], &[""; 10]);
     assert_eq!(&rows[5][start + 1..start + 6], &[""; 5]);
-    assert_eq!(&rows[5][start + 7..], &[""; 2]);
-    assert_eq!(&rows[6][start..], &[""; 9]);
+    assert_eq!(&rows[5][start + 7..start + 9], &[""; 2]);
+    assert_eq!(&rows[6][start..], &[""; 11]);
     assert_eq!(
         build_csv(&FolderReport {
             files: vec![],

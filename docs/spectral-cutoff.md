@@ -30,6 +30,52 @@ The result reports the averaged response of the decoded material. It can help di
 
 A cutoff near Nyquist says only that the measured spectrum has bins above the content floor. A cutoff well below Nyquist says only that the averaged spectrum did not. Neither statement proves how a file was recorded, converted or encoded.
 
+## Estimated bitrate
+
+**Bitrate** and **Est. bitrate** are hidden by default. Enable the two columns from the table header menu. FlacCompagnon remembers their visibility across launches. The estimate uses the spectral edge to compare the track with reference encodes. A lossy encoder removes the treble above a limit that depends on its bitrate; saving the result at a higher bitrate does not bring it back, so a 320 kbps MP3 made from a 128 kbps one still stops where the 128 did.
+
+| Est. bitrate                | Meaning                                                                                                                                         |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Same as Bitrate             | Nothing suggests a lower one. The number is repeated, not measured separately                                                                   |
+| Lower, with ⚠               | The file was probably made from a lower-quality encode                                                                                          |
+| Lower, without ⚠            | A lossless file with a sharp cut that no codec trace confirms; a filter in the recording can do the same                                        |
+| Same as Bitrate, greyed out | Not tested: Opus (same bandwidth from about 64 kbps up), codecs without references, mono and multichannel files, DSD, or a report saved earlier |
+
+Hover the cell for the cutoff and the reason.
+
+### Bitrate without the cover
+
+**Bitrate** counts the audio packets, not the file. A 1 MB cover adds about 40 kbps to a three-and-a-half-minute track, which would make an honest 320 kbps MP3 look inflated next to its estimate. FLAC files leave out their metadata blocks, which hold the cover and padding. APE, WavPack, Musepack and DSD decoders do not report their packets, so those files use size × 8 ÷ duration.
+
+### An encoder's cut or fading treble
+
+A low cutoff is not enough: a dark recording has one too. The estimate compares the mean level from 6% to 2% below the cutoff with the mean from 2% to 6% above it. These bands scale with the frequency, so the drop measures a slope. The reference encodes drop by 42 to 102 dB and MP3 or AAC decoded to 16-bit FLAC by 66 to 68 dB, while a steep 48 dB/octave roll-off drops by about 6 dB. Below 20 dB the cutoff is ignored and the estimate repeats the bitrate.
+
+### Comparison with reference encodes
+
+The estimate is the highest bitrate whose reference cutoff is at most 300 Hz above the measured one. For MP3, AAC and Vorbis it replaces the bitrate only when the file has at least 1.2 times as much, which leaves room for VBR tracks above their preset's average. Its analysis then also reports an unusually narrow bandwidth for the bitrate. References apply to stereo files at 44.1 or 48 kHz.
+
+Lossless files, from 44.1 kHz up, are compared with the MP3 and AAC references together, because the transcoding search does not reliably tell the two apart. When that search found a codec trace, the estimate is marked ⚠ and reaches at most 320 kbps, also when the source kept the full band. Without the trace, only cuts typical of 256 kbps or less lower the number: converters and mastering filters also cut at 20 kHz.
+
+The references were measured by FlacCompagnon itself on the synthetic source built by `tools/test-corpus/make.sh` (pink noise, tones and a sweep, 44.1 kHz stereo), not taken from another tool:
+
+| Encoder                             | Bitrate → cutoff                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| LAME 3.100 and 4.1, CBR (identical) | 96 → 15.2 kHz, 112 → 15.5, 128 → 16.8, 160 → 17.5, 192 → 18.9, 224/256 → 19.6, 320 → 20.3 |
+| LAME 3.100, VBR                     | V3 → 18.2 kHz, counted as 192; the other presets share a CBR cutoff, V0 keeps full band   |
+| FFmpeg 9.1 AAC                      | 96 → 16.5 kHz, 128 → 16.6, 160 → 19.2, 192 and 256 → full band                            |
+| FFmpeg 6.1 AAC                      | 96 → 16.6 kHz, 128 → 17.3, 160 → 19.2, 192 → 19.4, 224 and up → full band                 |
+| Apple AAC (`afconvert`)             | 96 → 15.8 kHz, 128 → 18.7, 160 → 19.2, 192 → 19.8, 256 → full band                        |
+| libvorbis, nominal bitrate          | 64 → 15.2 kHz, 80 → 15.9, 96 → 16.6, 112 → 17.3, 128 → 19.0                               |
+
+### What it cannot tell
+
+- A source that kept the full band leaves no cut. An Opus file saved again as a 320 kbps MP3 reads 320.
+- Encoders choose their own cutoff. The two AAC families disagree by 2 kHz at 128 kbps, and Fraunhofer, older LAME presets and streaming services were not measured.
+- The threshold was set on synthetic audio. Very quiet treble can hide a real cut below the content floor; the estimate then repeats the bitrate.
+
+Treat a lower number as a reason to listen, never as proof.
+
 ## Limits
 
 The threshold is relative to the strongest spectral bin, so a small amount of high-frequency noise can extend the reported cutoff. Conversely, a genuine recording with natural roll-off, filtering or no ultrasonic instruments can read low. The average cannot locate changes in time. A cutoff also includes the spread of energy around a tone, so it can exceed the frequency of the tone itself.
@@ -40,6 +86,7 @@ Regression tests compare identical and opposite channels, treble in opposite pha
 
 ```sh
 cargo test -p flaccompagnon-core analysis::spectrum
+cargo test -p flaccompagnon-core analysis::bitrate_estimate
 cargo test -p flaccompagnon-core analysis::analyzer
 ```
 

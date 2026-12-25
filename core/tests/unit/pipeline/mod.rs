@@ -23,6 +23,8 @@ fn hires_pcm(codec: Option<&str>) -> FileAnalysis {
         bitrate_kbps: None,
         lossy_bandwidth_checked: false,
         lossy_bandwidth_hint: None,
+        band_edge: None,
+        bitrate_estimate: None,
         modified_unix: None,
         modified_subsec_nanos: None,
         detections: Detections {
@@ -173,6 +175,85 @@ fn bandwidth_hint_uses_both_codec_bitrate_and_the_measured_cutoff() {
 }
 
 #[test]
+fn a_320_kbps_mp3_with_a_16_khz_bandwidth_is_estimated_lower() {
+    use crate::analysis::bitrate_estimate::EstimateBasis;
+    // The fixtures' README records the encoder lowpass: 16 kHz for both
+    // limited files, 20.5 kHz for the full one.
+    for (name, bitrate, estimate) in [
+        ("limited-320.mp3", 320, None),
+        ("limited-128.mp3", 128, Some(128)),
+        ("full-320.mp3", 320, Some(320)),
+    ] {
+        let file = analyze_file(
+            &lossy_fixture(&format!("lossy-bandwidth/{name}")),
+            &ScanOptions::default(),
+        );
+        assert_eq!(file.bitrate_kbps, Some(bitrate), "{name}");
+        let found = file.bitrate_estimate.expect(name);
+        if let Some(kbps) = estimate {
+            assert_eq!(found.kbps, kbps, "{name}: {:?}", file.band_edge);
+            assert_eq!(found.basis, EstimateBasis::Consistent, "{name}");
+        } else {
+            assert!(found.kbps <= 128, "{name}: {found:?} {:?}", file.band_edge);
+            assert_eq!(found.basis, EstimateBasis::Lower, "{name}");
+        }
+    }
+}
+
+/// Every format gets a pair of numbers, and they agree on genuine files.
+#[test]
+fn every_format_has_a_bitrate_and_an_estimate() {
+    for name in [
+        "native-aac/stereo48.m4a",
+        "native-aac/mono441.aac",
+        "native-opus/opus-stereo.opus",
+        "native-extra/tone-sv8.mpc",
+        "native-extra/ramp.ape",
+        "native-extra/track.wv",
+        "native-alac/stereo24.m4a",
+        "native-disc/stereo64.dff",
+        "flac-integrity/spectrogram-24-streaminfo.flac",
+    ] {
+        let file = analyze_file(&lossy_fixture(name), &ScanOptions::default());
+        assert_eq!(file.error, None, "{name}");
+        let bitrate = file.bitrate_kbps.expect(name);
+        assert!(bitrate > 0, "{name}");
+        let estimate = file.bitrate_estimate.expect(name);
+        assert_eq!(estimate.kbps, bitrate, "{name}: {estimate:?}");
+    }
+}
+
+/// A cover used to raise the bitrate, so an honest file next to its estimate
+/// looked inflated.
+#[test]
+fn a_large_flac_cover_does_not_raise_the_bitrate() {
+    let source = std::fs::read(lossy_fixture(
+        "flac-integrity/spectrogram-24-streaminfo.flac",
+    ))
+    .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("cover.flac");
+    let plain = dir.path().join("plain.flac");
+    std::fs::write(&plain, &source).unwrap();
+    // Slip a 1 MiB PICTURE block in right behind STREAMINFO (4 + 4 + 34).
+    let picture = 1 << 20;
+    let mut covered = source[..42].to_vec();
+    let last = covered[4] & 0x80;
+    covered[4] &= 0x7f;
+    covered.push(6 | last);
+    covered.extend_from_slice(&u32::to_be_bytes(picture)[1..]);
+    covered.resize(covered.len() + picture as usize, 0);
+    covered.extend_from_slice(&source[42..]);
+    std::fs::write(&path, covered).unwrap();
+
+    let expected = analyze_file(&plain, &ScanOptions::default());
+    let file = analyze_file(&path, &ScanOptions::default());
+    assert_eq!(file.error, None);
+    assert!(expected.bitrate_kbps.is_some());
+    assert_eq!(file.bitrate_kbps, expected.bitrate_kbps);
+}
+
+#[test]
 fn id3_padding_cannot_turn_a_low_bitrate_stream_into_a_bandwidth_hint() {
     let source = std::fs::read(lossy_fixture("lossy-bandwidth/limited-128.mp3")).unwrap();
     assert_eq!(&source[..3], b"ID3");
@@ -189,7 +270,9 @@ fn id3_padding_cannot_turn_a_low_bitrate_stream_into_a_bandwidth_hint() {
 
     let file = analyze_file(&path, &ScanOptions::default());
     assert_eq!(file.error, None);
-    assert!(file.bitrate_kbps.unwrap() >= 320);
+    // The padding triples the file, not the bitrate of its audio.
+    assert_eq!(file.bitrate_kbps, Some(128));
+    assert!(file.size_bytes as f64 * 8.0 / file.duration_secs / 1000.0 >= 320.0);
     assert!(file.lossy_bandwidth_hint.is_none());
 }
 

@@ -1,6 +1,7 @@
 import { Activity, X } from "lucide-solid";
 import { For, Show, onCleanup, onMount } from "solid-js";
-import { analysisWasRun, audioMimeType, fmtMeasurement, fmtPcmEnergy } from "../format";
+import { bitrateEstimateView } from "../bitrateEstimate";
+import { analysisWasRun, audioMimeType, fmtBitrate, fmtMeasurement, fmtPcmEnergy } from "../format";
 import { type Track } from "./evidence";
 import { useLanguage } from "./translation";
 import "./ReportDetails.css";
@@ -34,6 +35,8 @@ export function ReportDetails(props: {
     : undefined;
   const rows = [
     [t("MIME type", "Type MIME"), (f.error ? undefined : audioMimeType(f.format)) ?? "—"],
+    [t("Bitrate", "Débit"), f.error ? "—" : fmtBitrate(f.bitrate_kbps ?? null)],
+    [t("Est. bitrate", "Débit estimé"), <EstimatedBitrate track={f} />],
     [t("Mid energy", "Énergie Mid"), fmtPcmEnergy(midSide?.mid)],
     [t("Side energy", "Énergie Side"), fmtPcmEnergy(midSide?.side)],
     [
@@ -111,5 +114,15 @@ export function ReportDetails(props: {
         <pre>{JSON.stringify(f, null, 2)}</pre>
       </details>
     </section>
+  );
+}
+
+function EstimatedBitrate(props: { track: Track }) {
+  const estimate = () => bitrateEstimateView(props.track);
+  return (
+    <Show when={!props.track.error && analysisWasRun(props.track, "spectrum")} fallback="—">
+      <span class="has-tip" classList={{ "c-warn": estimate().tone === "warn", "c-muted": estimate().tone === "muted" }}
+        title={estimate().tip}>{estimate().text}</span>
+    </Show>
   );
 }

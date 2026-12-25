@@ -34,6 +34,7 @@
 
 pub mod analyzer;
 pub mod bitdepth;
+pub mod bitrate_estimate;
 pub mod clipping;
 mod compensated_sum;
 pub mod dc_offset;

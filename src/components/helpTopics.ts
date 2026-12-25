@@ -97,6 +97,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         term: "Possible upsampling",
         text: "Above 48 kHz, the detector can compare both the shape of a spectral drop and the noise floor above it across channels. Each active channel still needs at least 70% agreement across its own windows. A sharp filter on the original can give the same result.",
       },
+      {
+        term: "Bitrate and Est. bitrate",
+        text: "Both columns start hidden. Right-click a table header to enable them. The app remembers your choices across launches. Matching values mean the spectral cutoff gives no indication of a lower bitrate. 320 kbps next to ⚠ 128 kbps means the file was probably a 128 kbps track saved again as 320. A greyed number was not tested, for example Opus or mono. Hover Est. bitrate for the reason. It is a reason to listen, not proof.",
+      },
       { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file. The preview and inspector show a green shield for a match and a red shield for a mismatch or verification error. Hover over the shield for the result. Missing or unverified signatures show no shield." },
       {
         term: "Signal",
@@ -110,8 +114,41 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "columns",
     title: "Columns and measurements",
     intro:
-      "Every column the table can show. Right-click the header row to show hidden columns. The CSV exports its own fixed set of analysis columns.",
-    entries: [],
+      "Right-click the header row to show hidden columns. The app remembers your layout and visibility choices. The CSV exports its own fixed set of analysis columns.",
+    entries: [
+      {
+        term: "Lossless and lossy",
+        text: "Lossless formats (FLAC, ALAC, WAV) keep every sample. Lossy formats (MP3, AAC, Ogg, Opus) discard sound you are unlikely to hear to save space. What was discarded cannot come back: a FLAC made from an MP3 still has MP3 quality.",
+      },
+      {
+        term: "Sample",
+        text: "One stored measurement of the sound wave. A CD has 44,100 of them per second for each channel.",
+      },
+      {
+        term: "16-bit and 24-bit",
+        text: "How finely each sample is stored, like the marks on a ruler: 16-bit has 65,536 steps, 24-bit about 16.7 million. More bits lower the background noise. They do not add treble.",
+      },
+      {
+        term: "Float",
+        text: "Samples stored as numbers with a decimal point instead of fixed steps. Quiet sounds stay precise and peaks above the maximum are not cut off, so audio software uses it for processing. An MP3, AAC, Ogg or Opus file holds a description of the sound rather than samples; the samples are calculated on playback, usually as float. That is why Bits shows float for them. It is neither better nor worse quality.",
+      },
+      {
+        term: "kbps",
+        text: "Kilobits per second: how much data each second of audio takes. Compare it only within one format. An Opus file can sound better than an MP3 of the same size.",
+      },
+      {
+        term: "dB and dBFS",
+        text: "dB compares two levels. dBFS measures down from the loudest value a file can store, which is 0, so most levels are negative: −3 is louder than −20.",
+      },
+      {
+        term: "LUFS and LU",
+        text: "LUFS measures loudness as the ear hears it, over time. LU is a difference between two loudness values; 1 LU equals 1 dB.",
+      },
+      {
+        term: "Correlation",
+        text: "How alike the left and right channels are, from +1 (the same movement) through 0 (unrelated) to −1 (opposite).",
+      },
+    ],
   },
   {
     id: "inspector",

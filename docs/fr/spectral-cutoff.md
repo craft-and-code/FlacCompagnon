@@ -32,12 +32,34 @@ Une coupure près de Nyquist indique seulement des cases au-dessus du plancher. 
 
 Le seuil relatif permet à un faible bruit aigu de prolonger la coupure. Un enregistrement natif sombre peut au contraire la réduire. Le spectre moyen ne localise pas les changements de fréquence dans le temps. La coupure peut dépasser la fréquence d’un son pur en raison de l’étalement de son énergie sur les cases voisines.
 
+## Estimation du bitrate
+
+**Bitrate** et **Est. bitrate** sont masqués par défaut. Activez les deux colonnes depuis le menu des en-têtes. FlacCompagnon mémorise leur visibilité entre les lancements. Le débit estimé repose sur la comparaison de la coupure spectrale avec des encodages de référence. Un encodeur avec perte supprime les aigus au-dessus d’une limite qui dépend de son débit, et un réenregistrement à un débit supérieur ne les rétablit pas : un MP3 à 320 kbps tiré d’un 128 kbps s’arrête toujours là où s’arrêtait le 128.
+
+| Est. bitrate               | Signification                                                                                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identique à Bitrate        | Rien n’indique un débit inférieur. Le nombre est répété, pas mesuré séparément                                                                              |
+| Inférieur, avec ⚠          | Le fichier a probablement été créé à partir d’un encodage de moindre qualité                                                                                |
+| Inférieur, sans ⚠          | Fichier sans perte à la coupure nette qu’aucune trace de codec ne confirme ; un filtre de l’enregistrement peut produire le même effet                      |
+| Identique à Bitrate, grisé | Non testé : Opus (même bande dès 64 kbps environ), codecs sans référence, fichiers mono ou multicanaux, DSD, ou rapport enregistré par une ancienne version |
+
+Survolez la cellule pour connaître la coupure et la raison.
+
+**Bitrate** compte les paquets audio, pas le fichier : une pochette de 1 Mo ajouterait environ 40 kbps à une piste de trois minutes et demie. Pour FLAC, les blocs de métadonnées sont exclus. APE, WavPack, Musepack et DSD utilisent la taille du fichier × 8 ÷ la durée.
+
+Une coupure basse ne suffit pas : un enregistrement sombre en a une aussi. Le calcul compare le niveau moyen de part et d’autre de la coupure, entre 2 % et 6 % de distance. Les encodages de référence chutent de 42 à 102 dB, contre environ 6 dB pour une pente de 48 dB par octave. Sous 20 dB, la coupure est ignorée.
+
+L’estimation est le débit le plus élevé dont la coupure de référence dépasse d’au plus 300 Hz la coupure mesurée. Pour MP3, AAC et Vorbis en stéréo à 44,1 ou 48 kHz, elle remplace le débit seulement s’il vaut au moins 1,2 fois cette borne ; l’analyse signale alors aussi une bande passante inhabituellement étroite. Un fichier sans perte est comparé aux références MP3 et AAC réunies. Si la recherche de transcodage a trouvé une trace de codec, l’estimation porte ⚠ et ne dépasse pas 320 kbps. Sans cette trace, seules les coupures typiques de 256 kbps ou moins abaissent le nombre, car des convertisseurs et des filtres de mastering coupent aussi à 20 kHz.
+
+Les références ont été mesurées par FlacCompagnon sur le corpus synthétique de `tools/test-corpus/make.sh` (voir le tableau de la [version anglaise](../spectral-cutoff.md#comparison-with-reference-encodes)). Une source qui a gardé toute la bande ne laisse aucune coupure : un fichier Opus réenregistré en MP3 à 320 kbps affiche 320. Les encodeurs Fraunhofer, les anciens préréglages LAME et les services de streaming n’ont pas été mesurés. Un nombre inférieur est une raison d’écouter, jamais une preuve.
+
 ## Vérification et exemple visuel
 
 Les tests comparent des canaux identiques puis inversés, des aigus en opposition sur une basse commune et un troisième canal plus faible.
 
 ```sh
 cargo test -p flaccompagnon-core analysis::spectrum
+cargo test -p flaccompagnon-core analysis::bitrate_estimate
 cargo test -p flaccompagnon-core analysis::analyzer
 ffmpeg -n -f lavfi -i 'anoisesrc=color=white:amplitude=0.2:sample_rate=48000:duration=10:seed=42' -c:a pcm_s24le broadband-fixture.wav
 ffmpeg -n -i broadband-fixture.wav -af 'lowpass=f=8000' -c:a pcm_s24le lowpass-fixture.wav

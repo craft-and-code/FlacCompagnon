@@ -90,6 +90,8 @@ pub(super) fn analyze(
                 if result.duration_secs == 0.0 {
                     result.duration_secs = outcome.duration_secs;
                 }
+                result.bitrate_kbps =
+                    super::record::bitrate_kbps(result.size_bytes, result.duration_secs);
                 let summary = outcome.analyzer.finish(decoded_rate, None);
                 if !admit(result, cancelled) {
                     return;

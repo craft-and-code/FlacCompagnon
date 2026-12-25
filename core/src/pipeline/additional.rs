@@ -45,10 +45,10 @@ pub(super) fn analyze(
             Err(error) => result.error = Some(error.to_string()),
         }
     }
+    result.bitrate_kbps = super::record::bitrate_kbps(result.size_bytes, result.duration_secs);
     result.restrict_to(applicable);
     if selection.enabled(AnalysisKind::Authenticity) && !result.detections.lossy {
         result.detections = Detections::not_analyzed();
         result.detections.detail = "Signal measurements use decoded PCM. Original integer bit-depth and full authenticity checks are unavailable for this codec profile.".into();
     }
-    result.bitrate_kbps = super::record::bitrate_kbps(result.size_bytes, result.duration_secs);
 }

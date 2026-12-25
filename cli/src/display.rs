@@ -41,6 +41,9 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
                 hint.cutoff_hz / 1000.0
             );
         }
+        if let Some(text) = bitrate_text(file) {
+            println!("  Bitrate: {text}");
+        }
     }
     if args.selected("stereo") {
         println!(
@@ -121,6 +124,26 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
             file.file_crc32.as_deref().unwrap_or("N/A")
         );
     }
+}
+
+/// "320 kbps, estimated 128 kbps (lower: …)": the file's own bitrate next to
+/// the one its audio is worth.
+fn bitrate_text(file: &FileAnalysis) -> Option<String> {
+    use flaccompagnon_core::analysis::bitrate_estimate::EstimateBasis as Basis;
+    let bitrate = file.bitrate_kbps?;
+    let Some(estimate) = file.bitrate_estimate else {
+        return Some(format!("{bitrate} kbps"));
+    };
+    let basis = match estimate.basis {
+        Basis::Consistent => "nothing suggests a lower one",
+        Basis::Lower => "lower than the file claims",
+        Basis::LowerUnconfirmed => "sharp treble cut, no codec trace to confirm it",
+        Basis::Untested => "not tested",
+    };
+    Some(format!(
+        "{bitrate} kbps, estimated {} kbps ({basis})",
+        estimate.kbps
+    ))
 }
 
 #[cfg(test)]

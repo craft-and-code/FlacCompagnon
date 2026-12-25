@@ -52,7 +52,11 @@ fn mean_band(spectrum_db: &[f32], bin_hz: f64, lo: f64, hi: f64, min_span: usize
         .iter()
         .filter(|v| v.is_finite())
         .fold((0.0f32, 0usize), |(s, n), v| (s + v, n + 1));
-    (n > 0).then(|| sum / n as f32)
+    if n > 0 {
+        Some(sum / n as f32)
+    } else {
+        None
+    }
 }
 
 /// Inspect the averaged spectrum (from the analyzer, computed on the decoded

@@ -1,7 +1,7 @@
 //! Decoder and measurement generations for reuse, separate from the JSON report schema.
 
-/// First generation to retain raw Mid and Side energies.
-pub const SIGNAL_REVISION: u32 = 5;
+/// First generation with the band edge for bitrate estimation and audio-only bitrates.
+pub const SIGNAL_REVISION: u32 = 6;
 
 /// Reuse measurements from older generations if they cover the requested values.
 pub fn signal_is_current(
@@ -13,8 +13,12 @@ pub fn signal_is_current(
     if revision == Some(SIGNAL_REVISION) || !selection.audio() {
         return true;
     }
+    if selection.enabled(AnalysisKind::Spectrum) {
+        return false;
+    }
     let needs_mid_side_energy = channels == 2 && selection.enabled(AnalysisKind::Stereo);
     match revision {
+        Some(5) => true,
         Some(4) => !needs_mid_side_energy,
         Some(3) => !needs_mid_side_energy && !selection.enabled(AnalysisKind::NoiseFloor),
         _ => false,
