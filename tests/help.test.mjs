@@ -24,3 +24,9 @@ test("the Help window describes every column the table can show", () => {
   for (const column of ALL_COLUMNS)
     assert.ok(COLUMN_HELP[column.key]?.length > 5, `${column.key} needs a description`);
 });
+
+test("the columns topic explains the terms its descriptions rely on", () => {
+  const terms = HELP_TOPICS.find((topic) => topic.id === "columns").entries.map((e) => e.term);
+  for (const term of ["Float", "dB and dBFS", "LUFS and LU", "Correlation"])
+    assert.ok(terms.includes(term), `${term} needs an explanation`);
+});

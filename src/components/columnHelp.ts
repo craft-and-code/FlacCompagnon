@@ -14,10 +14,12 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
     "A quality badge (Hi-Res, CD, lossy…) from the file’s specifications and any explicit quality tag, compared with the checks that ran.",
   codec:
     "The codec inside a container that can hold several (ALAC or AAC in M4A, Vorbis or Opus in OGG). Blank for single-codec formats such as FLAC.",
-  rate: "Declared sample rate in kHz. A high rate alone says nothing about the source: compare it with Cutoff.",
-  bits: "Declared bit depth, or float for floating-point files.",
+  rate:
+    "How many times per second the sound was measured, in kHz: 44.1k is CD quality. It sets the highest pitch a file can hold, half the rate. A high rate alone says nothing about the source: compare it with Cutoff.",
+  bits:
+    "Bit depth the file declares: how finely each sample is stored. CD uses 16-bit, studio files often 24-bit. MP3, AAC, Ogg and Opus store no samples and so declare no depth; they show float, as do real floating-point WAV files. Float says nothing about quality.",
   realBits:
-    "Effective bit depth measured from the samples. The ≈ symbol marks a grid estimate, including when shaped export noise occupies the low bits. Digital silence leaves the depth unknown (—).",
+    "Bit depth the samples really use. 24-bit in Bits next to 16-bit here suggests a 16-bit recording saved in a larger file. The ≈ symbol marks an estimate, including when shaped export noise occupies the low bits. A dash means there is nothing to measure: lossy, float and DSD files, formats whose original samples are not available (APE, WavPack), digital silence, or a check that did not run.",
   bitrate:
     "Average bitrate of the audio, without tags or cover art. Formats whose decoder does not count its packets, such as APE, WavPack and DSD, use the whole file: size × 8 ÷ duration.",
   estBitrate:
@@ -28,35 +30,40 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   detections:
     "Checks for Upscaling (unused precision), Upsampling (a persistent spectral drop on every active channel at a high sample rate) and Transcoding (a lossy codec’s quantization lattice inside a lossless file). Digital silence means every sample on all channels is zero. Clean means the checks found no issues in the signal.",
   cutoff:
-    "Highest frequency with appreciable content after combining channel powers. Opposite polarities cannot cancel. A sharp cutoff near 16–20 kHz is typical of lossy sources, but a cutoff alone never names a codec.",
+    "Where the treble ends. CD audio can reach about 22 kHz; MP3 and AAC often stop between 16 and 20 kHz. Highest frequency with appreciable content after combining channel powers. Opposite polarities cannot cancel. A dark recording can also end early, so a cutoff alone never names a codec.",
   channels: "Number of audio channels.",
   stereo:
-    "Relationship between left and right: Fake stereo for identical or near-identical channels, the whole-track correlation, and a likely polarity inversion.",
+    "Relationship between left and right: Fake stereo when both channels are the same or nearly so, the whole-track correlation, and a likely polarity inversion. +1 means both channels move together, 0 that they are unrelated or widely spread, −1 that they are opposite and can cancel out on a mono speaker.",
   localPhase:
-    "Lowest left/right correlation over short windows: finds passages in opposite phase that a positive whole-track average hides.",
-  bandPhase: "The same short-window phase check in four frequency bands.",
+    "The lowest left/right correlation in any short passage, from +1 (together) to −1 (opposite). Around −0.5 or below, that passage can lose volume on a mono speaker. The whole-track average can hide it. Hover for the time.",
+  bandPhase:
+    "The same check in four frequency bands, for example to find opposite treble hidden under aligned bass. Read it like Local phase.",
   balance: "Level difference between left and right (RMS), or a silent channel.",
   hfStereo:
-    "Width of the 6–20 kHz range compared with 1.5–5 kHz. Persistent narrowing can come from a lossy codec’s intensity stereo, or be intentional.",
+    "Whether the treble (6–20 kHz) is much narrower in stereo than the range below it (1.5–5 kHz). Low-bitrate encoders can cause this to save space, but it can also be intentional.",
   dcOffset:
-    "Largest constant offset of a channel, as a percentage of full scale. Hover for each channel’s signed value.",
+    "How far the waveform’s average sits from zero, as a percentage of full scale. Close to 0 is normal. A large offset wastes headroom and can click at edits. Hover for each channel’s signed value.",
   clicks:
     "Conservative candidates for short click-like impulses, with times on hover. Places to listen to, not proof of damage.",
   dropouts: "Exact-zero gaps inside the audio, which can come from a damaged rip or edit.",
   clipping:
-    "Clipping events (3 or more consecutive samples at full scale) and the sample peak in dBFS.",
+    "Clipping happens when the sound is too loud for the file and its peaks are cut flat, which can sound distorted. Counts events (3 or more consecutive samples at full scale) and shows the sample peak in dBFS.",
   truePeak:
-    "Inter-sample peak in dBTP (4× oversampling). Above 0 dBTP some players and converters may overload; common on loud masters.",
-  loudness: "Integrated loudness in LUFS (EBU R128).",
+    "The highest level the sound reaches once played, including between the stored samples (4× oversampling), in dBTP. Above 0 some players and converters may distort; common on loud masters.",
+  loudness:
+    "How loud the whole track sounds, in LUFS (EBU R128). Closer to 0 is louder: −8 is louder than −14. It is not a quality score.",
   albumLoudness:
     "Integrated loudness of the album the track belongs to, from Analysis › Measure Album Loudness.",
   momentary: "Loudest 400 ms window, in LUFS; hover for where it is.",
   shortTerm: "Loudest 3-second window, in LUFS; hover for where it is.",
-  lra: "Loudness range in LU: how much the loudness varies across the track.",
+  lra:
+    "Loudness range in LU: the difference between the quiet and loud parts of the track. A low value means an even level throughout; a high one means quiet and loud passages.",
   dynamics:
-    "Dynamic range (DR): peak against the RMS of the loudest passages. Low values mean heavy compression; it says nothing about losslessness.",
-  trackRms: "Unweighted RMS level in dBFS across the entire track, including all channels and silent passages.",
-  crestFactor: "Sample peak above the RMS of the entire track in dB. Dynamics (DR) uses only the loudest passages.",
+    "Dynamic range (DR), in dB: how far the peaks rise above the loudest passages. 12 or more is shown in green. Below 8 usually means heavily compressed, “loud” mastering. It says nothing about losslessness.",
+  trackRms:
+    "Average signal level of the entire track in dBFS, including all channels and silent passages. Closer to 0 is higher. Unlike LUFS, it does not follow how the ear hears different pitches.",
+  crestFactor:
+    "How far the highest sample rises above the average level (RMS) of the entire track, in dB. Dynamics (DR) uses only the loudest passages.",
   artist: "Artist tag.",
   album: "Album tag.",
   title: "Title tag.",
@@ -67,6 +74,8 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   md5: "FLAC only: whether the decoded audio matches the MD5 stored in the file. Mismatch means the audio is damaged.",
   folder: "Name of the folder holding the track; hover for the full path.",
   path: "Full folder path of the track.",
-  fileMd5: "MD5 of the file’s bytes, tags included: for comparing copies and downloads.",
-  fileCrc32: "CRC32 of the file’s bytes, as used by .sfv files; searchable.",
+  fileMd5:
+    "A fingerprint of the whole file, tags included: two files with the same one are identical. Editing a tag changes it.",
+  fileCrc32:
+    "A short checksum of the file’s bytes, as used by .sfv files; searchable.",
 };

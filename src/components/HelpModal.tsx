@@ -15,7 +15,10 @@ export function HelpModal(props: {
   const topic = () => HELP_TOPICS.find((t) => t.id === props.topic) ?? HELP_TOPICS[0];
   const entries = (): HelpEntry[] =>
     topic().id === "columns"
-      ? ALL_COLUMNS.map((c) => ({ term: c.label, text: COLUMN_HELP[c.key] }))
+      ? [
+          ...topic().entries,
+          ...ALL_COLUMNS.map((c) => ({ term: c.label, text: COLUMN_HELP[c.key] })),
+        ]
       : topic().entries;
   return (
     <Modal

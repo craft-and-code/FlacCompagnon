@@ -114,8 +114,41 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "columns",
     title: "Columns and measurements",
     intro:
-      "Every column the table can show. Hidden ones can be turned on by right-clicking the header row; the CSV report always contains all of them in a fixed order.",
-    entries: [],
+      "Common terms first, then every column the table can show. Hidden ones can be turned on by right-clicking the header row; the CSV report always contains all of them in a fixed order.",
+    entries: [
+      {
+        term: "Lossless and lossy",
+        text: "Lossless formats (FLAC, ALAC, WAV) keep every sample. Lossy formats (MP3, AAC, Ogg, Opus) discard sound you are unlikely to hear to save space. What was discarded cannot come back: a FLAC made from an MP3 still has MP3 quality.",
+      },
+      {
+        term: "Sample",
+        text: "One stored measurement of the sound wave. A CD has 44,100 of them per second for each channel.",
+      },
+      {
+        term: "16-bit and 24-bit",
+        text: "How finely each sample is stored, like the marks on a ruler: 16-bit has 65,536 steps, 24-bit about 16.7 million. More bits lower the background noise. They do not add treble.",
+      },
+      {
+        term: "Float",
+        text: "Samples stored as numbers with a decimal point instead of fixed steps. Quiet sounds stay precise and peaks above the maximum are not cut off, so audio software uses it for processing. An MP3, AAC, Ogg or Opus file holds a description of the sound rather than samples; the samples are calculated on playback, usually as float. That is why Bits shows float for them. It is neither better nor worse quality.",
+      },
+      {
+        term: "kbps",
+        text: "Kilobits per second: how much data each second of audio takes. Compare it only within one format. An Opus file can sound better than an MP3 of the same size.",
+      },
+      {
+        term: "dB and dBFS",
+        text: "dB compares two levels. dBFS measures down from the loudest value a file can store, which is 0, so most levels are negative: −3 is louder than −20.",
+      },
+      {
+        term: "LUFS and LU",
+        text: "LUFS measures loudness as the ear hears it, over time. LU is a difference between two loudness values; 1 LU equals 1 dB.",
+      },
+      {
+        term: "Correlation",
+        text: "How alike the left and right channels are, from +1 (the same movement) through 0 (unrelated) to −1 (opposite).",
+      },
+    ],
   },
   {
     id: "inspector",
