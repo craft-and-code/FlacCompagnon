@@ -49,7 +49,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Save and export",
-        text: "Save… writes a CSV and a JSON report you can reload later. File › Export writes M3U playlists, CSV or JSON in the table’s order.",
+        text: "Save… writes a CSV and a JSON report you can reload later. File › Export writes M3U playlists, CSV or JSON in the table’s track order. CSV columns are fixed. Missing PCM, Side/Mid and noise floor measurements leave their cells empty.",
       },
       {
         term: "PDF report",
@@ -110,7 +110,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "columns",
     title: "Columns and measurements",
     intro:
-      "Every column the table can show. Hidden ones can be turned on by right-clicking the header row; the CSV report always contains all of them in a fixed order.",
+      "Every column the table can show. Right-click the header row to show hidden columns. The CSV exports its own fixed set of analysis columns.",
     entries: [],
   },
   {

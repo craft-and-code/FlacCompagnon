@@ -8,6 +8,8 @@ FlacCompagnon découpe le PCM décodé en fenêtres complètes d’une demi-seco
 
 Une fenêtre est admissible si sa puissance est positive et qu’au moins 90 % de ses trames contiennent un échantillon non nul sur au moins un canal. Le silence numérique, un décalage continu constant et les passages remplis de zéros sont ainsi écartés. Dès 20 fenêtres admissibles, FlacCompagnon prend leur dixième percentile par rang et affiche la valeur si elle se situe au moins 20 dB sous le niveau médian. Ces seuils de couverture et d’écart sont des conventions prudentes propres à cette mesure. Un extrait court ou une piste de niveau régulier peut donc afficher **Cannot estimate** même s’il contient du bruit audible.
 
+Le CSV indique l’estimation dans `noise_floor_dbfs`. La cellule reste vide quand aucune estimation n’est disponible.
+
 ## Rapport JSON
 
 L’objet facultatif `noise_floor` conserve la valeur et les données de calcul. Exemple mesuré :

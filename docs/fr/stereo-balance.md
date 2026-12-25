@@ -34,6 +34,8 @@ Des canaux identiques donnent `−∞ dB`. Des canaux égaux en opposition donne
 
 **Mid energy** et **Side energy** affichent `somme(Mid²)` et `somme(Side²)` avant le calcul du rapport en dB. Les valeurs dépendent de la durée, du niveau et de la fréquence d’échantillonnage de la piste. Le JSON enregistre les deux sommes sous `mid` et `side` dans `stereo_mid_side_energy`. Une piste stéréo silencieuse donne zéro des deux côtés. L’objet est absent lorsque le contrôle stéréo est indisponible.
 
+Le CSV enregistre les deux sommes dans `stereo_mid_energy` et `stereo_side_energy`. Pour l’état `measured`, `stereo_side_to_mid_db` contient une valeur numérique. Quand `stereo_side_mid_state` vaut `mid_only` (canaux identiques) ou `side_only` (annulation exacte en mono), la cellule numérique reste vide. Si le ratio est indisponible, les deux cellules restent vides.
+
 ## Vérification et exemples
 
 ```sh

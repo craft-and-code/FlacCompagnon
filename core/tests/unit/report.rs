@@ -653,11 +653,8 @@ fn the_json_keeps_the_given_file_order() {
     assert!(first < second, "the report reordered the files");
 }
 
-/// The two fingerprint columns are appended at the end, and both hold
-/// the file's own hash — not FLAC's `md5` column, which sits earlier and
-/// means something else entirely.
 #[test]
-fn the_file_fingerprints_are_the_last_two_columns() {
+fn the_file_fingerprints_stay_between_rolloff_and_album_loudness() {
     let report = FolderReport {
         root: "/music".into(),
         files: vec![sample_file()],
@@ -666,12 +663,21 @@ fn the_file_fingerprints_are_the_last_two_columns() {
     let csv = build_csv(&report);
     let lines: Vec<&str> = csv.lines().collect();
     let cols: Vec<&str> = lines[0].trim_end().split(',').collect();
-    assert_eq!(&cols[cols.len() - 2..], &["file_md5", "file_crc32"]);
     let row: Vec<&str> = lines[1].trim_end().split(',').collect();
-    assert_eq!(row[cols.len() - 1], "0a1b2c3d");
+    let rolloff = cols
+        .iter()
+        .position(|&col| col == "spectral_rolloff_85_hz")
+        .unwrap();
+    assert_eq!(
+        &cols[rolloff + 1..rolloff + 4],
+        &["file_md5", "file_crc32", "album_integrated_lufs"]
+    );
+    assert_eq!(row[rolloff + 1], "0123456789abcdef0123456789abcdef");
+    assert_eq!(row[rolloff + 2], "0a1b2c3d");
+    assert_eq!(row[rolloff + 3], "");
     // The FLAC signature column is still its own thing, further left.
     let md5_at = cols.iter().position(|c| *c == "md5").expect("md5 column");
-    assert!(md5_at < cols.len() - 2);
+    assert!(md5_at < rolloff);
     assert_eq!(row[md5_at], "ok");
 }
 
@@ -707,9 +713,6 @@ fn the_three_detection_columns_share_one_spelling() {
     assert_eq!(at("transcoding"), "true");
 }
 
-/// Locks in the maintainer's explicit request to move `codec` and
-/// `bitrate_kbps` out of their original "appended at the end" spot —
-/// see `build_csv`'s doc comment for why that's a deliberate exception.
 #[test]
 fn csv_places_codec_after_format_and_bitrate_before_sample_rate() {
     let report = FolderReport {
@@ -934,9 +937,107 @@ fn whole_track_levels_round_trip_and_old_reports_keep_empty_cells() {
             ("rms_dbfs", "-16.25"),
             ("crest_factor_db", "15.35"),
             ("spectral_rolloff_85_hz", "2500.00"),
+            ("samples_per_channel", "34259071"),
+            ("pcm_min", "-0.5"),
+            ("pcm_max", "0.75"),
+            ("raw_pcm_peak", "0.75"),
+            ("stereo_side_mid_state", "side_only"),
+            ("stereo_mid_energy", "0"),
+            ("stereo_side_energy", "0.00000000000000000001"),
+            ("noise_floor_dbfs", "-63.25"),
         ] {
             let at = header.iter().position(|&s| s == name).unwrap();
             assert_eq!(row[at], if expected.is_some() { value } else { "" });
         }
     }
+}
+
+#[test]
+fn csv_keeps_a_fixed_measurement_suffix_and_distinguishes_zero_from_missing() {
+    use crate::analysis::stereo::StereoSideMid;
+    use crate::types::PcmRange;
+    let mut measured = sample_file();
+    measured.pcm_range = Some(PcmRange {
+        min: -1.25,
+        max: 0.75,
+    });
+    measured.stereo_side_mid = Some(StereoSideMid::Measured {
+        side_to_mid_db: 0.0,
+    });
+
+    let mut identical = measured.clone();
+    identical.stereo_side_mid = Some(StereoSideMid::MidOnly);
+    identical.noise_floor.as_mut().unwrap().estimate_dbfs = None;
+    let mut silent = measured.clone();
+    silent.pcm_range = Some(PcmRange { min: 0.0, max: 0.0 });
+    silent.stereo_side_mid = None;
+    silent.stereo_mid_side_energy.as_mut().unwrap().side = 0.0;
+    let mut mono = measured.clone();
+    mono.channels = 1;
+    let mut skipped = measured.clone();
+    skipped.analyses_run = Some(vec!["dynamics".into()]);
+    let mut invalid = measured.clone();
+    invalid.pcm_range = Some(PcmRange {
+        min: f32::NAN,
+        max: 0.5,
+    });
+    invalid.stereo_side_mid = Some(StereoSideMid::Measured {
+        side_to_mid_db: f32::INFINITY,
+    });
+    invalid.stereo_mid_side_energy.as_mut().unwrap().side = f64::INFINITY;
+    invalid.noise_floor.as_mut().unwrap().estimate_dbfs = Some(f32::NAN);
+    let mut failed = measured.clone();
+    failed.error = Some("Decode failed".into());
+
+    let report = FolderReport {
+        root: "/music".into(),
+        files: vec![measured, identical, silent, mono, skipped, invalid, failed],
+        has_flac: true,
+    };
+    let csv = build_csv(&report);
+    let mut lines = csv.lines();
+    let header = lines.next().unwrap();
+    let columns: Vec<_> = header.split(',').collect();
+    let suffix = [
+        "samples_per_channel",
+        "pcm_min",
+        "pcm_max",
+        "raw_pcm_peak",
+        "stereo_side_to_mid_db",
+        "stereo_side_mid_state",
+        "stereo_mid_energy",
+        "stereo_side_energy",
+        "noise_floor_dbfs",
+    ];
+    let start = columns.len() - suffix.len();
+    assert_eq!(&columns[start..], suffix);
+    let rows: Vec<_> = lines
+        .map(|line| line.split(',').collect::<Vec<_>>())
+        .collect();
+    assert!(rows.iter().all(|row| row.len() == columns.len()));
+    assert_eq!(
+        &rows[0][start + 1..start + 6],
+        &["-1.25", "0.75", "1.25", "0.00", "measured"]
+    );
+    assert_eq!(&rows[1][start + 4..start + 6], &["", "mid_only"]);
+    assert_eq!(rows[1][start + 8], "");
+    assert_eq!(
+        &rows[2][start + 1..start + 8],
+        &["0", "0", "0", "", "", "0", "0"]
+    );
+    assert_eq!(&rows[3][start + 4..start + 8], &[""; 4]);
+    assert_eq!(&rows[4][start + 1..], &[""; 8]);
+    assert_eq!(&rows[5][start + 1..start + 6], &[""; 5]);
+    assert_eq!(&rows[5][start + 7..], &[""; 2]);
+    assert_eq!(&rows[6][start..], &[""; 9]);
+    assert_eq!(
+        build_csv(&FolderReport {
+            files: vec![],
+            ..report
+        })
+        .lines()
+        .next()
+        .unwrap(),
+        header
+    );
 }

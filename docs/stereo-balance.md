@@ -34,6 +34,8 @@ Advanced describes the stereo width as **Narrow** below −12 dB, **Normal** fro
 
 **Mid energy** and **Side energy** show `sum(Mid²)` and `sum(Side²)` before the dB ratio. They depend on the track’s length, sample rate and level. The JSON object `stereo_mid_side_energy` stores the two sums as `mid` and `side`. A silent stereo track has zero energy on both sides. A track with unavailable stereo measurements omits the object.
 
+The CSV stores the two sums in `stereo_mid_energy` and `stereo_side_energy`. It includes a numeric `stereo_side_to_mid_db` for the `measured` state. When `stereo_side_mid_state` is `mid_only` (identical channels) or `side_only` (exact cancellation in mono), the ratio cell stays empty. Both ratio cells stay empty when the ratio is unavailable.
+
 ## Tests and manual fixtures
 
 ```sh

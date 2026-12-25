@@ -10,6 +10,8 @@ The inspector distinguishes detected clipping, short peaks near the ceiling and 
 
 **PCM min / max** gives the signed minimum and maximum of the decoded, normalized samples across all channels. The two values can differ in magnitude. `−1` and `+1` represent full scale. Floating-point samples can exceed those bounds and the range preserves their actual values. Digital silence reads `0 / 0`. If clipping was skipped or the sample stream could not be measured, the range is unavailable.
 
+The CSV columns `pcm_min`, `pcm_max` and `raw_pcm_peak` use the measured range. When a report has no range, all three cells stay empty.
+
 ## Calculation
 
 Every decoded sample in every channel is tested against an absolute normalized threshold of `0.9997`. The analyzer counts all samples at or above that magnitude. A run on one channel becomes one clip event only when it reaches three consecutive threshold-crossing samples on that channel; longer runs remain one event. This prevents a single legitimate peak sample from being labelled as a clipped plateau.

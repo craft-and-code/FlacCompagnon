@@ -8,6 +8,8 @@ FlacCompagnon divides decoded PCM into complete, non-overlapping half-second win
 
 A window is eligible when it has positive power and at least 90% of its frames contain a nonzero sample in at least one channel. This keeps digital silence, constant DC and heavily zero-padded passages from setting the floor. With at least 20 eligible windows, the estimate uses their tenth percentile by nearest rank. FlacCompagnon reports it only if it is at least 20 dB below the median window level. The coverage and separation thresholds are conservative conventions for this feature. A steady track or a short clip can therefore show **Cannot estimate** even when it contains audible noise.
 
+CSV includes the estimate in `noise_floor_dbfs` and leaves the cell empty if there is no estimate.
+
 ## JSON report
 
 The optional `noise_floor` object records the evidence. A measured example is:

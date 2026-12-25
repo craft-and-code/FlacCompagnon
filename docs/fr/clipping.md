@@ -10,6 +10,8 @@ Le résumé distingue l’écrêtage détecté, les crêtes brèves proches du p
 
 **PCM min / max** donne les valeurs extrêmes signées des échantillons décodés et normalisés, tous canaux confondus. Leurs amplitudes peuvent différer. `−1` et `+1` représentent la pleine échelle. Les échantillons flottants peuvent dépasser ces bornes et la mesure conserve leurs valeurs. Le silence numérique donne `0 / 0`. La plage reste indisponible si le contrôle d’écrêtage a été ignoré ou si la mesure a échoué.
 
+Le CSV utilise cette plage pour `pcm_min`, `pcm_max` et `raw_pcm_peak`. Si le rapport ne contient pas la plage mesurée, les trois cellules restent vides.
+
 ## Calcul
 
 Tous les échantillons de tous les canaux sont comparés au seuil absolu normalisé `0.9997`. Tous ceux qui l’atteignent sont comptés. Une suite sur un canal devient un événement de clipping à partir de trois échantillons consécutifs sur ce même canal ; une suite plus longue reste un seul événement. Un sommet isolé ne suffit donc pas à créer un plateau détecté.

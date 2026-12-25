@@ -1,35 +1,27 @@
 //! Spreadsheet-safe CSV serialization of analysis reports.
 
 use super::phase;
-use crate::{FlacMd5Status, FolderReport};
+use crate::analysis::stereo::StereoSideMid;
+use crate::{AnalysisKind, AnalysisSelection, FileAnalysis, FlacMd5Status, FolderReport};
 
 /// Default file name suggested when saving a report.
 pub const CSV_FILE_NAME: &str = "FlacCompagnon.csv";
 
-/// Build the CSV text for a folder report.
+const TRACK_MEASUREMENT_COLUMNS: [&str; 9] = [
+    "samples_per_channel",
+    "pcm_min",
+    "pcm_max",
+    "raw_pcm_peak",
+    "stereo_side_to_mid_db",
+    "stereo_side_mid_state",
+    "stereo_mid_energy",
+    "stereo_side_energy",
+    "noise_floor_dbfs",
+];
+
+/// Build CSV with a fixed column order and the tracks in the supplied report order.
 ///
-/// Column order mirrors the results table left-to-right (`ResultsTable.tsx`'s
-/// `headers`), not the order fields were originally added to this struct —
-/// so a column's position here means the same thing it means on screen.
-/// Fields the table folds into a single cell (Detections: `status` +
-/// `upscaling`/`upsampling`/`transcoding`/`lattice_score`; Clipping: `clipped` +
-/// `clip_events`/`peak_dbfs`) are grouped together at that cell's position
-/// rather than split across the row. No column is dropped — every field the
-/// old order exported is still here, just reordered.
-///
-/// `file_md5` and `file_crc32` are the exception to that mirroring: they are
-/// appended at the end because their columns are hidden by default in the
-/// table, so there is no on-screen position to mirror.
-///
-/// `codec` and `bitrate_kbps` are deliberately slotted mid-row — right after
-/// `format` and right before `sample_rate` respectively — rather than at the
-/// end, on the maintainer's explicit request, even though the table's own
-/// column order is otherwise just a display preference (`useColumnPrefs.ts`)
-/// this file doesn't follow. This *is* a breaking change for any script or
-/// spreadsheet already reading the CSV by position: those two columns moved.
-/// `modified_unix` stays appended at the end — nobody asked to move that one,
-/// and there's no natural mid-row spot for it the way there is for the other
-/// two.
+/// Append columns so existing spreadsheet imports keep their field positions.
 pub fn build_csv(report: &FolderReport) -> String {
     let mut out = String::new();
     out.push_str(
@@ -39,15 +31,10 @@ pub fn build_csv(report: &FolderReport) -> String {
          md5,bit_depth_method,stored_bits,balance_right_minus_left_db,balance_silent_channel,hf_side_to_mid_db,hf_reference_side_to_mid_db,hf_narrowed_block_fraction,hf_stereo_narrowed,suspected_clicks,suspected_dropouts,click_locations,dropout_locations,modified_unix,dc_offset_max_abs,dc_offset_channel_means,",
     );
     out.push_str(&phase::headers().join(","));
-    let album_column = report
-        .files
-        .iter()
-        .any(|file| file.album_loudness.is_some());
     let album_values = crate::album_loudness::integrated_by_source(&report.files);
-    out.push_str(",spectral_rolloff_85_hz,file_md5,file_crc32");
-    if album_column {
-        out.push_str(",album_integrated_lufs");
-    }
+    let album_values = (!album_values.is_empty()).then_some(&album_values);
+    out.push_str(",spectral_rolloff_85_hz,file_md5,file_crc32,album_integrated_lufs,");
+    out.push_str(&TRACK_MEASUREMENT_COLUMNS.join(","));
     out.push('\n');
     for f in &report.files {
         let md5 = f
@@ -180,23 +167,69 @@ pub fn build_csv(report: &FolderReport) -> String {
         );
         row.push(csv_text(f.file_md5.as_deref().unwrap_or_default()));
         row.push(csv_text(f.file_crc32.as_deref().unwrap_or_default()));
-        if album_column {
-            row.push(
-                album_values
-                    .get(std::path::Path::new(&f.path))
-                    .or_else(|| {
+        row.push(
+            album_values
+                .and_then(|values| {
+                    values.get(std::path::Path::new(&f.path)).or_else(|| {
                         std::path::absolute(&f.path)
                             .ok()
-                            .and_then(|p| album_values.get(&p))
+                            .and_then(|p| values.get(&p))
                     })
-                    .map(|v| format!("{v:.1}"))
-                    .unwrap_or_default(),
-            );
-        }
+                })
+                .map(|v| format!("{v:.1}"))
+                .unwrap_or_default(),
+        );
+        row.extend(track_measurements(f));
         out.push_str(&row.join(","));
         out.push('\n');
     }
     out
+}
+
+fn track_measurements(file: &FileAnalysis) -> [String; TRACK_MEASUREMENT_COLUMNS.len()] {
+    if file.error.is_some() {
+        return Default::default();
+    }
+
+    let selection = file.analyses_run.as_ref().map_or_else(
+        || Ok(AnalysisSelection::all()),
+        AnalysisSelection::from_names,
+    );
+    let checked = |kind| selection.as_ref().is_ok_and(|s| s.enabled(kind));
+    let range = file.pcm_range.filter(|range| {
+        checked(AnalysisKind::Clipping)
+            && range.min.is_finite()
+            && range.max.is_finite()
+            && range.min <= range.max
+    });
+    let stereo = file.channels == 2 && checked(AnalysisKind::Stereo);
+    let ratio = file.stereo_side_mid.filter(|_| stereo);
+    let (ratio_db, ratio_state) = match ratio {
+        Some(StereoSideMid::Measured { side_to_mid_db }) if side_to_mid_db.is_finite() => {
+            (format!("{side_to_mid_db:.2}"), "measured")
+        }
+        Some(StereoSideMid::MidOnly) => (String::new(), "mid_only"),
+        Some(StereoSideMid::SideOnly) => (String::new(), "side_only"),
+        _ => (String::new(), ""),
+    };
+    let energy = file.stereo_mid_side_energy.filter(|_| stereo);
+    let power = |value: &f64| value.is_finite() && *value >= 0.0;
+    let noise = file
+        .noise_floor
+        .filter(|_| checked(AnalysisKind::NoiseFloor))
+        .and_then(|noise| noise.estimate_dbfs)
+        .filter(|dbfs| dbfs.is_finite());
+    [
+        opt(file.samples_per_channel.filter(|&count| count > 0)),
+        opt(range.map(|range| range.min)),
+        opt(range.map(|range| range.max)),
+        opt(range.map(|range| range.min.abs().max(range.max.abs()))),
+        ratio_db,
+        ratio_state.into(),
+        opt(energy.map(|energy| energy.mid).filter(power)),
+        opt(energy.map(|energy| energy.side).filter(power)),
+        noise.map(|dbfs| format!("{dbfs:.2}")).unwrap_or_default(),
+    ]
 }
 
 fn discontinuity_locations(
