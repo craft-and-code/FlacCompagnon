@@ -99,7 +99,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Bitrate and Est. bitrate",
-        text: "Both columns start hidden. Right-click a table header to enable them. The app remembers your choices across launches. Matching values mean the spectral cutoff gives no indication of a lower bitrate. 320 kbps next to ⚠ 128 kbps means the file was probably a 128 kbps track saved again as 320. A greyed number was not tested, for example Opus or mono. Hover Est. bitrate for the reason. It is a reason to listen, not proof.",
+        text: "Both columns start hidden. Right-click a table header to enable them. The app remembers your choices across launches. Both values also appear in Full analysis results → Source & integrity, with Est. bitrate directly below Bitrate. Matching values mean the spectral cutoff gives no indication of a lower bitrate. 320 kbps next to ⚠ 128 kbps means the file was probably a 128 kbps track saved again as 320. A greyed number was not tested, for example Opus or mono. Hover Est. bitrate for the reason. It is a reason to listen, not proof.",
       },
       { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file. The preview and inspector show a green shield for a match and a red shield for a mismatch or verification error. Hover over the shield for the result. Missing or unverified signatures show no shield." },
       {

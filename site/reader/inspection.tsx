@@ -214,6 +214,7 @@ function Reader(props: { host: Host; t: Translator }) {
               {/* Shared results already handle silence, which the pinned renderer labels "Not analyzed". */}
               <ReportDetails
                 track={f}
+                showBitrates
                 albumLufs={f.path ? albumLevels().get(f.path)?.lufs ?? null : undefined}
                 render={f.detections?.summary === DIGITAL_SILENCE
                   ? undefined

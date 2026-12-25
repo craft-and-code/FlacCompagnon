@@ -11,6 +11,7 @@ export type RenderReport = (element: HTMLElement, track: Track) => () => void;
 export function ReportDetails(props: {
   track: Track;
   render?: RenderReport;
+  showBitrates?: boolean;
   albumLufs?: number | null;
   onMeasureAlbum?: () => void;
   albumTask?: { cancel: () => void; cancelling: boolean };
@@ -35,8 +36,10 @@ export function ReportDetails(props: {
     : undefined;
   const rows = [
     [t("MIME type", "Type MIME"), (f.error ? undefined : audioMimeType(f.format)) ?? "—"],
-    [t("Bitrate", "Débit"), f.error ? "—" : fmtBitrate(f.bitrate_kbps ?? null)],
-    [t("Est. bitrate", "Débit estimé"), <EstimatedBitrate track={f} />],
+    ...(props.showBitrates ? [
+      [t("Bitrate", "Débit"), f.error ? "—" : fmtBitrate(f.bitrate_kbps ?? null)],
+      [t("Est. bitrate", "Débit estimé"), <EstimatedBitrate track={f} />],
+    ] as const : []),
     [t("Mid energy", "Énergie Mid"), fmtPcmEnergy(midSide?.mid)],
     [t("Side energy", "Énergie Side"), fmtPcmEnergy(midSide?.side)],
     [

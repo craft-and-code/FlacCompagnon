@@ -1254,6 +1254,42 @@ test("the advanced inspector shows available whole-track PCM, spectrum and stere
   }
 });
 
+test("the full analysis shows the estimated bitrate directly below the bitrate", async () => {
+  const dispose = await inspectionFixture({ fileCount: 2 });
+  try {
+    const bitrate = { bitrate_kbps: 320, bitrate_estimate: { kbps: 128, basis: "lower", lowpass_hz: 16000 } };
+    files[0] = { ...files[0], ...bitrate, analyses_run: ["spectrum"] };
+    files[1] = { ...files[1], ...bitrate, analyses_run: [] };
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    const report = () => root.querySelector(".track-inspector .inspect-report");
+    click(report().querySelector("summary"));
+
+    const bitrateRow = () => {
+      const source = [...report().querySelectorAll("caption")]
+        .find((caption) => caption.textContent === "Source & integrity").closest("table");
+      return [...source.rows].find((row) => row.cells[0].textContent === "Bitrate");
+    };
+    const estimateRow = bitrateRow().nextElementSibling;
+    assert.equal(bitrateRow().cells[1].textContent, "320 kbps");
+    assert.equal(estimateRow.cells[0].textContent, "Est. bitrate");
+    assert.equal(estimateRow.cells[1].textContent, "⚠ 128 kbps");
+    assert.ok(estimateRow.cells[1].classList.contains("c-warn"));
+    assert.match(estimateRow.cells[1].title, /16\.0 kHz/);
+    assert.ok(![...report().querySelectorAll(".reader-measurements dt")]
+      .some((label) => ["Bitrate", "Est. bitrate"].includes(label.textContent)));
+
+    click(button("Inspect next track"));
+    await tick();
+    click(report().querySelector("summary"));
+    assert.equal(bitrateRow().nextElementSibling.cells[1].textContent, "—");
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("the full analysis copies exact file hashes and explains missing album loudness", async (t) => {
   const dispose = await inspectionFixture();
   const styles = document.createElement("style");

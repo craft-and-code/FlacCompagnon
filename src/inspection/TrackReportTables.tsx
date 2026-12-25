@@ -51,6 +51,7 @@ const groups = [
     "bits",
     "realBits",
     "bitrate",
+    "estBitrate",
     "length",
     "modified",
     "size",

@@ -293,6 +293,7 @@ test("the web report shares integrity controls and updates them with the selecte
     const first = {
       ...track("A.flac"), path: "/album/A.flac", channels: 2,
       sample_rate: 44100, declared_bits: 16,
+      bitrate_kbps: 900, bitrate_estimate: { kbps: 320, basis: "lower" },
       detections: { summary: "Clean", detail: "No alerts" },
       file_md5: "56f05ed35615d6b985848e6382572d34", file_crc32: "f9d1cda8",
     };
@@ -315,8 +316,8 @@ test("the web report shares integrity controls and updates them with the selecte
       select.selectedIndex = index;
       select.dispatchEvent(new window.Event("change", { bubbles: true }));
     };
-    const albumValue = () => [...root.querySelectorAll(".reader-details dt")]
-      .find((term) => term.textContent === "Album loudness").nextElementSibling.textContent;
+    const measurement = (label) => [...root.querySelectorAll(".reader-details dt")]
+      .find((term) => term.textContent === label).nextElementSibling.textContent;
     const shield = () => root.querySelector(".track-title .track-md5-shield");
     const copy = (label) => root.querySelector(`.track-report-table button[aria-label="${label}"]`);
     assert.equal(shield().getAttribute("aria-label"), "FLAC MD5 verified");
@@ -325,6 +326,8 @@ test("the web report shares integrity controls and updates them with the selecte
     assert.equal(clean.title, "No alerts");
     assert.equal(window.getComputedStyle(clean).cursor, "help");
     assert.equal(root.querySelector(".track-report-table caption").textContent, "Source & integrity");
+    assert.equal(measurement("Bitrate"), "900 kbps");
+    assert.equal(measurement("Est. bitrate"), "⚠ 320 kbps");
     copy("Copy File MD5").click();
     copy("Copy File CRC32").click();
     await Promise.resolve();
@@ -332,7 +335,7 @@ test("the web report shares integrity controls and updates them with the selecte
     assert.deepEqual(copied, [first.file_md5, first.file_crc32]);
     assert.equal(legacyTrack.file_md5, undefined);
     assert.equal(legacyTrack.file_crc32, undefined);
-    assert.equal(albumValue(), "-19.25 LUFS");
+    assert.equal(measurement("Album loudness"), "-19.25 LUFS");
     pick(1);
     assert.equal(shield().getAttribute("aria-label"), "FLAC MD5 mismatch");
     assert.equal(shield().classList.contains("track-md5-shield-error"), true);
@@ -340,10 +343,10 @@ test("the web report shares integrity controls and updates them with the selecte
     assert.equal(window.getComputedStyle(upsampled).cursor, "help");
     assert.match(upsampled.title, /signs of upsampling/);
     assert.equal(copy("Copy File MD5"), null);
-    assert.equal(albumValue(), "-19.25 LUFS");
+    assert.equal(measurement("Album loudness"), "-19.25 LUFS");
     pick(2);
     assert.equal(shield(), null);
-    assert.equal(albumValue(), "Not measured");
+    assert.equal(measurement("Album loudness"), "Not measured");
 
     // The pinned parser accepts old flat MD5 states and passes through the quality badge.
     importer.show(JSON.stringify({

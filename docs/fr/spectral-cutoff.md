@@ -34,7 +34,9 @@ Le seuil relatif permet à un faible bruit aigu de prolonger la coupure. Un enre
 
 ## Estimation du bitrate
 
-**Bitrate** et **Est. bitrate** sont masqués par défaut. Activez les deux colonnes depuis le menu des en-têtes. FlacCompagnon mémorise leur visibilité entre les lancements. Le débit estimé repose sur la comparaison de la coupure spectrale avec des encodages de référence. Un encodeur avec perte supprime les aigus au-dessus d’une limite qui dépend de son débit, et un réenregistrement à un débit supérieur ne les rétablit pas : un MP3 à 320 kbps tiré d’un 128 kbps s’arrête toujours là où s’arrêtait le 128.
+**Bitrate** et **Est. bitrate** sont masqués par défaut. Activez les deux colonnes depuis le menu des en-têtes. FlacCompagnon mémorise leur visibilité entre les lancements. Dans **Full analysis results → Source & integrity**, **Est. bitrate** figure juste sous **Bitrate**.
+
+Le débit estimé repose sur la comparaison de la coupure spectrale avec des encodages de référence. Un encodeur avec perte supprime les aigus au-dessus d’une limite qui dépend de son débit, et un réenregistrement à un débit supérieur ne les rétablit pas : un MP3 à 320 kbps tiré d’un 128 kbps s’arrête toujours là où s’arrêtait le 128.
 
 | Est. bitrate               | Signification                                                                                                                                               |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |

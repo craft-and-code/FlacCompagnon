@@ -32,7 +32,9 @@ A cutoff near Nyquist says only that the measured spectrum has bins above the co
 
 ## Estimated bitrate
 
-**Bitrate** and **Est. bitrate** are hidden by default. Enable the two columns from the table header menu. FlacCompagnon remembers their visibility across launches. The estimate uses the spectral edge to compare the track with reference encodes. A lossy encoder removes the treble above a limit that depends on its bitrate; saving the result at a higher bitrate does not bring it back, so a 320 kbps MP3 made from a 128 kbps one still stops where the 128 did.
+**Bitrate** and **Est. bitrate** are hidden by default. Enable the two columns from the table header menu. FlacCompagnon remembers their visibility across launches. In **Full analysis results → Source & integrity**, **Est. bitrate** appears directly below **Bitrate**.
+
+The estimate uses the spectral edge to compare the track with reference encodes. A lossy encoder removes the treble above a limit that depends on its bitrate; saving the result at a higher bitrate does not bring it back, so a 320 kbps MP3 made from a 128 kbps one still stops where the 128 did.
 
 | Est. bitrate                | Meaning                                                                                                                                         |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
