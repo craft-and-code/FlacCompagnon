@@ -71,6 +71,10 @@ flac-report-viewer {
 .reader-details .flac-analysis-report {
   border-radius: var(--radius-card);
 }
+/* The shared Source & integrity table owns the MD5 presentation. */
+.reader-details .far-integrity {
+  display: none;
+}
 .reader-details .far-measures {
   gap: 12px;
 }
