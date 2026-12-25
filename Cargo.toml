@@ -16,8 +16,8 @@ authors = ["FlacCompagnon contributors"]
 
 [workspace.dependencies]
 # One immutable shared source for decoding, playback and lossless FLAC encoding.
-aede-audio = { git = "https://github.com/craft-and-code/aede", rev = "9811f2cf2024a96d5058a4d615b727902f374603", default-features = false }
-aede-autoeq = { git = "https://github.com/craft-and-code/aede", rev = "9811f2cf2024a96d5058a4d615b727902f374603", default-features = false }
+aede-audio = { git = "https://github.com/craft-and-code/aede", rev = "bdd30955a5d129fb4bc833c0ebe5d833911d46c1", default-features = false }
+aede-autoeq = { git = "https://github.com/craft-and-code/aede", rev = "bdd30955a5d129fb4bc833c0ebe5d833911d46c1", default-features = false }
 
 [profile.release]
 opt-level = 3
