@@ -18,3 +18,18 @@ fn failed_flac_md5_checks_keep_the_core_verdict() {
         "check error: read failed"
     );
 }
+
+#[test]
+fn a_fake_320_prints_both_bitrates() {
+    let fixture = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../core/tests/fixtures/lossy-bandwidth/limited-320.mp3"
+    );
+    let file = flaccompagnon_core::analyze_file(
+        std::path::Path::new(fixture),
+        &flaccompagnon_core::ScanOptions::default(),
+    );
+    let text = bitrate_text(&file).unwrap();
+    assert!(text.starts_with("320 kbps, estimated "), "{text}");
+    assert!(text.ends_with("(lower than the file claims)"), "{text}");
+}

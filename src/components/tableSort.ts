@@ -8,7 +8,6 @@
 // reports clicks; this module only knows how to compare two `FileAnalysis`
 // values for a given column.
 import type { AlbumLoudness } from "../albumEvidence";
-import { sourceEstimateView } from "../sourceEstimate";
 import {
   baseName,
   dcOffsetMagnitude,
@@ -34,7 +33,7 @@ type FileSortColumn =
   | "bits"
   | "realBits"
   | "bitrate"
-  | "estSource"
+  | "estBitrate"
   | "length"
   | "modified"
   | "size"
@@ -140,8 +139,8 @@ function sortValue(
       return f.file_crc32;
     case "bitrate":
       return f.bitrate_kbps;
-    case "estSource":
-      return sourceEstimateView(f).sortKbps;
+    case "estBitrate":
+      return f.bitrate_estimate?.kbps ?? null;
     case "length":
       return f.duration_secs;
     case "modified":

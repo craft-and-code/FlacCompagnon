@@ -87,6 +87,8 @@ impl SpectrumMeter {
     }
 }
 
+use serde::{Deserialize, Serialize};
+
 /// Level, in dB relative to the spectral peak, above which a bin is treated as
 /// carrying real content rather than noise / encoder dead-zone.
 pub const CONTENT_FLOOR_DB: f32 = -90.0;
@@ -185,6 +187,52 @@ pub fn cutoff_context(
         0.0
     };
     (cliff, above)
+}
+
+/// The band edge a bitrate estimate reads: where the content stops, and how
+/// abruptly.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct BandEdge {
+    /// Frequency of the edge, in Hz.
+    pub hz: f64,
+    /// Fall in level across the edge, in dB (see [`edge_drop`]).
+    pub drop_db: f32,
+}
+
+/// Level drop across `edge_hz`: the mean from 6% to 2% below it minus the
+/// mean from 2% to 6% above it.
+///
+/// The bands scale with the frequency so the drop measures a slope in
+/// dB/octave: their centres are 0.115 octave apart wherever the edge is. That
+/// separates an encoder's lowpass from treble that merely fades, which
+/// [`cutoff_context`]'s fixed 3 kHz bands do not: over 3 kHz a dark recording
+/// falls far enough to look like a cliff. The 2% gap skips the transition
+/// band of the filter itself. `0.0` when no band is left above the edge.
+pub(crate) fn edge_drop(
+    spectrum_db: &[f32],
+    sample_rate: u32,
+    fft_size: usize,
+    edge_hz: f64,
+) -> f32 {
+    let nyquist = f64::from(sample_rate) / 2.0;
+    if spectrum_db.len() < 8 || sample_rate == 0 || edge_hz * 1.02 >= nyquist {
+        return 0.0;
+    }
+    let mean = |lo: f64, hi: f64| {
+        band_mean_db(
+            spectrum_db,
+            sample_rate,
+            fft_size,
+            edge_hz * lo,
+            (edge_hz * hi).min(nyquist),
+        )
+    };
+    let (below, above) = (mean(0.94, 0.98), mean(1.02, 1.06));
+    if below.is_finite() && above.is_finite() {
+        below - above
+    } else {
+        0.0
+    }
 }
 
 /// Mean of the finite dB values in the `[f_lo, f_hi]` band. `NEG_INFINITY` if

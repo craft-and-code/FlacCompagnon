@@ -41,8 +41,8 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
                 hint.cutoff_hz / 1000.0
             );
         }
-        if let Some(estimate) = file.source_estimate.as_ref() {
-            println!("  Est. source: {}", source_estimate_text(estimate));
+        if let Some(text) = bitrate_text(file) {
+            println!("  Bitrate: {text}");
         }
     }
     if args.selected("stereo") {
@@ -111,28 +111,26 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
     }
 }
 
+/// "320 kbps, estimated 128 kbps (lower: …)": the file's own bitrate next to
+/// the one its audio is worth.
+fn bitrate_text(file: &FileAnalysis) -> Option<String> {
+    use flaccompagnon_core::analysis::bitrate_estimate::EstimateBasis as Basis;
+    let bitrate = file.bitrate_kbps?;
+    let Some(estimate) = file.bitrate_estimate else {
+        return Some(format!("{bitrate} kbps"));
+    };
+    let basis = match estimate.basis {
+        Basis::Consistent => "nothing suggests a lower one",
+        Basis::Lower => "lower than the file claims",
+        Basis::LowerUnconfirmed => "sharp treble cut, no codec trace to confirm it",
+        Basis::Untested => "not tested",
+    };
+    Some(format!(
+        "{bitrate} kbps, estimated {} kbps ({basis})",
+        estimate.kbps
+    ))
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/display.rs"]
 mod tests;
-
-/// "MP3, at most about 192 kbps (cutoff 18.9 kHz; declared 320 kbps, inflated)".
-fn source_estimate_text(
-    estimate: &flaccompagnon_core::analysis::source_estimate::SourceEstimate,
-) -> String {
-    use flaccompagnon_core::analysis::source_estimate::SourceBound;
-    let bound = match estimate.bound {
-        SourceBound::AtMost(kbps) => format!("at most about {kbps} kbps"),
-        SourceBound::AtLeast(kbps) => format!("about {kbps} kbps or more"),
-        SourceBound::FullBand => "full band, bitrate not readable from the bandwidth".to_string(),
-    };
-    let declared = match (estimate.declared_kbps, estimate.inflated) {
-        (Some(kbps), true) => format!("; declared {kbps} kbps, likely inflated"),
-        (Some(kbps), false) => format!("; declared {kbps} kbps"),
-        (None, _) => String::new(),
-    };
-    format!(
-        "{}, {bound} (cutoff {:.1} kHz{declared})",
-        estimate.codec,
-        estimate.cutoff_hz / 1000.0
-    )
-}

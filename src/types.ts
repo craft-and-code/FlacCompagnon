@@ -57,22 +57,20 @@ export interface LossyBandwidthHint {
   cutoff_hz: number;
 }
 
-/// Mirrors `core::analysis::source_estimate::SourceBound`.
-export type SourceBound =
-  | { kind: "at_most"; kbps: number }
-  | { kind: "at_least"; kbps: number }
-  | { kind: "full_band" };
+/// Mirrors `core::analysis::spectrum::BandEdge`: where the spectrum stops and
+/// how abruptly.
+export interface BandEdge {
+  hz: number;
+  drop_db: number;
+}
 
-/// Mirrors `core::analysis::source_estimate::SourceEstimate`: the bitrate a
-/// file's bandwidth is typical of. A hint, never a measurement.
-export interface SourceEstimate {
-  /// "MP3"/"AAC" for a lossy file's own codec, "MP3 or AAC" for a lossless
-  /// file the transcoding search flagged.
-  codec: string;
-  cutoff_hz: number;
-  bound: SourceBound;
-  declared_kbps?: number | null;
-  inflated: boolean;
+/// Mirrors `core::analysis::bitrate_estimate::BitrateEstimate`: what the audio
+/// is worth, never above the file's own bitrate.
+export interface BitrateEstimate {
+  kbps: number;
+  basis: "consistent" | "lower" | "lower_unconfirmed" | "untested";
+  /// The lowpass that set a lower number.
+  lowpass_hz?: number | null;
 }
 
 export interface ClippingInfo {
@@ -194,12 +192,13 @@ export interface FileAnalysis {
   // On-disk size in bytes, read from the filesystem by the Rust side so it
   // matches what the OS reports (never derived from bitrate × duration).
   size_bytes: number;
-  // Average bitrate in kbps (`size_bytes * 8 / duration_secs`) — `null` when
-  // the duration isn't known.
+  // Average bitrate of the audio in kbps, tags and cover art excluded where
+  // the decoder counts its packets — `null` when the duration isn't known.
   bitrate_kbps: number | null;
   lossy_bandwidth_checked?: boolean;
   lossy_bandwidth_hint?: LossyBandwidthHint | null;
-  source_estimate?: SourceEstimate | null;
+  band_edge?: BandEdge | null;
+  bitrate_estimate?: BitrateEstimate | null;
   // Filesystem modification time, Unix seconds — `null` if unreadable.
   modified_unix: number | null;
   modified_subsec_nanos?: number | null;

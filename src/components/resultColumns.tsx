@@ -30,12 +30,12 @@ import {
 } from "../format";
 import type { FileAnalysis, TagSet } from "../types";
 import { COLUMN_HELP } from "./columnHelp";
+import { BitrateEstimateCell } from "./BitrateEstimateCell";
 import { DcOffsetCell } from "./DcOffsetCell";
 import { DiscontinuityCell } from "./DiscontinuityCell";
 import { HighFrequencyStereoCell } from "./HighFrequencyStereoCell";
 import { LocalPhaseCell } from "./LocalPhaseCell";
 import { LoudnessPeakCell } from "./LoudnessPeakCell";
-import { SourceEstimateCell } from "./SourceEstimateCell";
 import { ChecksCell, SignalCell } from "./AnalysisCells";
 import type { Finding } from "../inspection/evidence";
 import {
@@ -61,7 +61,7 @@ export type ColumnKey =
   | "bits"
   | "realBits"
   | "bitrate"
-  | "estSource"
+  | "estBitrate"
   | "length"
   | "modified"
   | "size"
@@ -111,6 +111,9 @@ export interface ColumnDef {
   defaultVisible: boolean;
   /// Position a newly introduced column after this neighbour; later user moves persist.
   initialAfter?: ColumnKey;
+  /// A neighbour this column is read against: shown once, along with it, when
+  /// the column is new to an existing install. Later user choices persist.
+  reveals?: ColumnKey;
   /// Quality/MD5 only: an extra, data-driven condition ResultsTable applies
   /// on top of the user's own visibility choice — see the module doc
   /// comment. `undefined` for every other column, which is shown/hidden by
@@ -209,18 +212,20 @@ const columns: ColumnDef[] = [
     key: "bitrate",
     label: "Bitrate",
     sort: "bitrate",
-    defaultVisible: false,
+    defaultVisible: true,
     render: (f) => (
       <td class={f.bitrate_kbps ? undefined : "c-muted"}>{fmtBitrate(f.bitrate_kbps)}</td>
     ),
   },
   {
-    key: "estSource",
-    label: "Est. source",
-    sort: "estSource",
+    key: "estBitrate",
+    label: "Est. bitrate",
+    sort: "estBitrate",
     defaultVisible: true,
-    initialAfter: "cutoff",
-    render: (f) => <SourceEstimateCell f={f} />,
+    initialAfter: "bitrate",
+    // Only readable next to the bitrate it questions, which used to start hidden.
+    reveals: "bitrate",
+    render: (f) => <BitrateEstimateCell f={f} />,
   },
   {
     key: "length",
@@ -505,7 +510,7 @@ const measurementNames: Partial<Record<ColumnKey, string>> = {
   quality: "authenticity",
   detections: "authenticity",
   cutoff: "spectrum",
-  estSource: "spectrum",
+  estBitrate: "spectrum",
   realBits: "bit-depth",
   stereo: "stereo",
   balance: "stereo",

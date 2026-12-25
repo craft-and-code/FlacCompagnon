@@ -36,6 +36,7 @@ impl FileAnalysis {
         if !selection.enabled(Kind::Spectrum) {
             self.cutoff_hz = None;
             self.cutoff_ratio = None;
+            self.band_edge = None;
             self.lossy_bandwidth_checked = false;
             self.lossy_bandwidth_hint = None;
         }
@@ -90,6 +91,6 @@ impl FileAnalysis {
             self.file_crc32 = None;
         }
         self.mark_lossy_codec();
-        self.refresh_source_estimate(None);
+        self.refresh_bitrate_estimate();
     }
 }

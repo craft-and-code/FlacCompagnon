@@ -21,7 +21,12 @@ fn sample_file() -> FileAnalysis {
         bitrate_kbps: Some(1412),
         lossy_bandwidth_checked: false,
         lossy_bandwidth_hint: None,
-        source_estimate: None,
+        band_edge: None,
+        bitrate_estimate: Some(crate::analysis::bitrate_estimate::BitrateEstimate {
+            kbps: 1412,
+            basis: crate::analysis::bitrate_estimate::EstimateBasis::Untested,
+            lowpass_hz: None,
+        }),
         modified_unix: Some(1_700_000_000),
         modified_subsec_nanos: None,
         detections: Detections {
@@ -629,11 +634,11 @@ fn the_json_keeps_the_given_file_order() {
     assert!(first < second, "the report reordered the files");
 }
 
-/// The two fingerprint columns are appended at the end, and both hold
-/// the file's own hash — not FLAC's `md5` column, which sits earlier and
+/// The two fingerprint columns are appended near the end, before the estimated
+/// bitrate that was added after them, and both hold the file's own hash — not FLAC's `md5` column, which sits earlier and
 /// means something else entirely.
 #[test]
-fn the_file_fingerprints_are_the_last_two_columns() {
+fn the_file_fingerprints_and_estimated_bitrate_close_the_row() {
     let report = FolderReport {
         root: "/music".into(),
         files: vec![sample_file()],
@@ -642,12 +647,20 @@ fn the_file_fingerprints_are_the_last_two_columns() {
     let csv = build_csv(&report);
     let lines: Vec<&str> = csv.lines().collect();
     let cols: Vec<&str> = lines[0].trim_end().split(',').collect();
-    assert_eq!(&cols[cols.len() - 2..], &["file_md5", "file_crc32"]);
+    assert_eq!(
+        &cols[cols.len() - 4..],
+        &[
+            "file_md5",
+            "file_crc32",
+            "est_bitrate_kbps",
+            "est_bitrate_basis"
+        ]
+    );
     let row: Vec<&str> = lines[1].trim_end().split(',').collect();
-    assert_eq!(row[cols.len() - 1], "0a1b2c3d");
+    assert_eq!(&row[cols.len() - 3..], &["0a1b2c3d", "1412", "untested"]);
     // The FLAC signature column is still its own thing, further left.
     let md5_at = cols.iter().position(|c| *c == "md5").expect("md5 column");
-    assert!(md5_at < cols.len() - 2);
+    assert!(md5_at < cols.len() - 4);
     assert_eq!(row[md5_at], "ok");
 }
 

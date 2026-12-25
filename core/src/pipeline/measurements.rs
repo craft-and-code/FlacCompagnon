@@ -1,5 +1,5 @@
 //! Map decoded measurements and requested authenticity evidence into a record.
-use crate::analysis::{detections, lossy};
+use crate::analysis::{detections, lossy, spectrum};
 use crate::decode;
 use crate::dsd as dsd_format;
 use crate::types::FileAnalysis;
@@ -26,8 +26,10 @@ pub(super) fn apply_outcome(
     apply_signal(result, &summary);
     let audio_duration = packets.untrimmed_frames as f64 / f64::from(outcome.sample_rate);
     let audio_bitrate = super::record::bitrate_kbps(packets.audio_bytes, audio_duration);
+    result.bitrate_kbps = audio_bitrate;
     result.lossy_bandwidth_checked = lossy::supports_bandwidth_check(result.codec.as_deref());
     result.lossy_bandwidth_hint = lossy::bandwidth_hint(result, &summary, audio_bitrate);
+    result.band_edge = band_edge(result, &summary);
     // The *old* detector's `summary.requant_rate` is no longer surfaced: it
     // came from the spectral machinery this rewrite replaced. What the column
     // shows now is the lattice search's own score.
@@ -53,9 +55,6 @@ pub(super) fn apply_outcome(
     // means "no answer" (unsupported rate, too short, undecodable), never
     // "clean": an un-run test must leave the flag down and say why, which is
     // what carrying the reason all the way here buys.
-    // Only the decode knows the audio-packet bitrate; the lossless estimate
-    // is completed once the verdict exists (`restrict_to`).
-    result.refresh_source_estimate(audio_bitrate);
     let transcoded = transcoded?;
     result.detections = detections::classify(
         &summary,
@@ -70,6 +69,25 @@ pub(super) fn apply_outcome(
         outcome.sample_rate,
         summary.fft_size(),
     )
+}
+
+/// The edge a bitrate estimate reads, or `None` when there is no spectrum or
+/// nothing but silence in it.
+fn band_edge(
+    result: &FileAnalysis,
+    summary: &crate::analysis::analyzer::AnalysisSummary,
+) -> Option<spectrum::BandEdge> {
+    // The bandwidth hint reads its cutoff at a higher floor that ignores weak
+    // AAC residue; when it found one, that is the edge to judge.
+    let hz = result
+        .lossy_bandwidth_hint
+        .as_ref()
+        .map(|hint| hint.cutoff_hz)
+        .or(result.cutoff_hz)
+        .filter(|hz| *hz > 0.0 && !summary.digital_silence)?;
+    let fft_size = summary.fft_size();
+    let drop_db = spectrum::edge_drop(&summary.spectrum_db, result.sample_rate, fft_size, hz);
+    Some(spectrum::BandEdge { hz, drop_db })
 }
 
 /// Both PCM and decoded DSD report levels and channel evidence on decoded frames.

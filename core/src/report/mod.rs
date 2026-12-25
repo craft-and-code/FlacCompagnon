@@ -199,7 +199,7 @@ pub fn parse_json(text: &str) -> Result<FolderReport, String> {
             file.badge = None;
         }
         file.mark_lossy_codec();
-        file.refresh_source_estimate(None);
+        file.refresh_bitrate_estimate();
     }
     Ok(wrapped.report)
 }

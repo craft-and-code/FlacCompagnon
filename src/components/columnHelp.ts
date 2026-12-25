@@ -18,9 +18,10 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   bits: "Declared bit depth, or float for floating-point files.",
   realBits:
     "Effective bit depth measured from the samples. The ≈ symbol marks a grid estimate, including when shaped export noise occupies the low bits. Digital silence leaves the depth unknown (—).",
-  bitrate: "Average bitrate of the whole file: size × 8 ÷ duration.",
-  estSource:
-    "The lossy bitrate the bandwidth is typical of, read from Cutoff against reference MP3 and AAC encodes: ~192 kbps means about 192 or less. ⚠ marks a lossy file that declares far more than its bandwidth suggests (for example a 320 kbps MP3 made from a 192). Not tested where the references do not apply. A hint, never proof.",
+  bitrate:
+    "Average bitrate of the audio, without tags or cover art. Formats whose decoder does not count its packets, such as APE, WavPack and DSD, use the whole file: size × 8 ÷ duration.",
+  estBitrate:
+    "The bitrate the audio is worth, to compare with Bitrate. The same number means nothing suggests a lower one. A lower number with ⚠ means the file was probably made from a lower-quality MP3 or AAC: 320 next to ⚠ 128 is a 128 kbps track saved again as 320. A lower number without ⚠ in a lossless file is a sharp treble cut no codec trace confirms. Grey means not tested (Opus, mono, DSD). Hover for the reason. An estimate, never proof.",
   length: "Playing time.",
   modified: "The file’s modification date on disk.",
   size: "File size on disk in decimal units (1 kB = 1000 bytes); hover for the exact byte count.",

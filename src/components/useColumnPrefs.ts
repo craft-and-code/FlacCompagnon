@@ -5,6 +5,7 @@ interface ColumnPreference {
   key: string;
   defaultVisible: boolean;
   initialAfter?: string;
+  reveals?: string;
 }
 
 interface StoredPrefs {
@@ -38,6 +39,7 @@ export function reconcile(stored: StoredPrefs, columns: readonly ColumnPreferenc
       const anchor = column.initialAfter ? order.indexOf(column.initialAfter) : -1;
       order.splice(anchor < 0 ? order.length : anchor + 1, 0, column.key);
       if (!column.defaultVisible) hidden.add(column.key);
+      if (column.reveals) hidden.delete(column.reveals);
     }
   }
   return { order, hidden };

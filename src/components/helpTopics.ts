@@ -97,6 +97,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         term: "Possible upsampling",
         text: "Above 48 kHz, the detector can compare both the shape of a spectral drop and the noise floor above it across channels. Each active channel still needs at least 70% agreement across its own windows. A sharp filter on the original can give the same result.",
       },
+      {
+        term: "Bitrate and Est. bitrate",
+        text: "Compare the two numbers. The same one twice means nothing suggests a lower quality. 320 kbps next to ⚠ 128 kbps means the file was probably a 128 kbps track saved again as 320. A greyed number was not tested, for example Opus or mono. Hover Est. bitrate for the reason. It is a reason to listen, not proof.",
+      },
       { term: "MD5", text: "OK means the decoded FLAC samples match the MD5 stored in the file. The preview and inspector show a green shield for a match and a red shield for a mismatch or verification error. Hover over the shield for the result. Missing or unverified signatures show no shield." },
       {
         term: "Signal",

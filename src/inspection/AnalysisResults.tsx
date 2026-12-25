@@ -1,8 +1,8 @@
 import { createMemo, For, Show, type JSX } from "solid-js";
 import { ChevronRight, CircleCheck, TriangleAlert, CircleHelp } from "lucide-solid";
-import { analysisWasRun, DIGITAL_SILENCE, effectiveDepthLabel, fmtTrackLevel } from "../format";
+import { analysisWasRun, DIGITAL_SILENCE, effectiveDepthLabel, fmtBitrate, fmtTrackLevel } from "../format";
 import type { TagSet } from "../types";
-import { sourceEstimateView } from "../sourceEstimate";
+import { bitrateEstimateView } from "../bitrateEstimate";
 import { fileWarnings, missingChecks, signalFindings, signalLabel, trackNotes, trackWarnings } from "./coverage";
 import type { Track } from "./evidence";
 import { SourceQuality } from "./SourceQuality";
@@ -53,7 +53,8 @@ export function AnalysisMetrics(props: { track: Track; compact?: boolean }) {
       measurement(checked("clipping") && f.clipping?.clip_events, "", 0),
     ],
     // Last, so the compact view's slice of four stays the same.
-    [t("Est. source", "Source estimée"), checked("spectrum") ? sourceEstimateView(f).text : "—"],
+    [t("Bitrate", "Débit"), fmtBitrate(f.bitrate_kbps ?? null)],
+    [t("Est. bitrate", "Débit estimé"), checked("spectrum") ? bitrateEstimateView(f).text : "—"],
   ];
   return (
     <dl class="inspect-metrics">

@@ -45,5 +45,5 @@ fn every_untrusted_string_column_is_escaped_without_changing_numeric_cells() {
     assert!(csv.contains("\n'=1+1,\"format,with comma\",\"\"\"quoted\"\" codec\",'@SUM(1),"));
     assert!(csv.contains(",\"status\rline\","));
     assert!(csv.contains(",-23.0,"));
-    assert!(csv.ends_with(",'=1+1,'+1+1\n"));
+    assert!(csv.ends_with(",'=1+1,'+1+1,,\n"));
 }

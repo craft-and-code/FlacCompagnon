@@ -21,6 +21,9 @@ pub const CSV_FILE_NAME: &str = "FlacCompagnon.csv";
 /// appended at the end because their columns are hidden by default in the
 /// table, so there is no on-screen position to mirror.
 ///
+/// `est_bitrate_kbps` and `est_bitrate_basis` follow them there, away from
+/// `bitrate_kbps`, so that adding them moved no existing column.
+///
 /// `codec` and `bitrate_kbps` are deliberately slotted mid-row — right after
 /// `format` and right before `sample_rate` respectively — rather than at the
 /// end, on the maintainer's explicit request, even though the table's own
@@ -44,7 +47,7 @@ pub fn build_csv(report: &FolderReport) -> String {
         .iter()
         .any(|file| file.album_loudness.is_some());
     let album_values = crate::album_loudness::integrated_by_source(&report.files);
-    out.push_str(",file_md5,file_crc32");
+    out.push_str(",file_md5,file_crc32,est_bitrate_kbps,est_bitrate_basis");
     if album_column {
         out.push_str(",album_integrated_lufs");
     }
@@ -175,6 +178,10 @@ pub fn build_csv(report: &FolderReport) -> String {
         row.extend(phase::values(f.local_phase.as_ref()));
         row.push(csv_text(f.file_md5.as_deref().unwrap_or_default()));
         row.push(csv_text(f.file_crc32.as_deref().unwrap_or_default()));
+        row.push(opt(f.bitrate_estimate.map(|estimate| estimate.kbps)));
+        row.push(opt(f
+            .bitrate_estimate
+            .map(|estimate| estimate.basis.name())));
         if album_column {
             row.push(
                 album_values

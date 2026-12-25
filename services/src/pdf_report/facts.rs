@@ -1,6 +1,7 @@
 //! The measurements of one track as labeled table rows.
 
 use super::format::{clock, measured, number, rate, size, MISSING};
+use flaccompagnon_core::analysis::bitrate_estimate::EstimateBasis;
 use flaccompagnon_core::analysis::stereo::StereoBalance;
 use flaccompagnon_core::{FileAnalysis, FlacMd5Status};
 
@@ -90,12 +91,24 @@ pub(super) fn file_table(file: &FileAnalysis) -> Table {
                 false,
             ),
             row(
+                "Est. bitrate",
+                file.bitrate_estimate
+                    .map_or(MISSING.into(), |estimate| format!("{} kbps", estimate.kbps)),
+                lower_bitrate(file),
+            ),
+            row(
                 "Size",
                 known(file.size_bytes > 0, size(file.size_bytes)),
                 false,
             ),
         ],
     }
+}
+
+/// Whether the audio is worth less than the bitrate the file has.
+fn lower_bitrate(file: &FileAnalysis) -> bool {
+    file.bitrate_estimate
+        .is_some_and(|estimate| estimate.basis == EstimateBasis::Lower)
 }
 
 fn authenticity(file: &FileAnalysis) -> Table {
@@ -123,7 +136,7 @@ fn authenticity(file: &FileAnalysis) -> Table {
     } else {
         "Not found"
     };
-    let narrow = file.lossy_bandwidth_hint.is_some();
+    let narrow = file.lossy_bandwidth_hint.is_some() || (found.lossy && lower_bitrate(file));
     let bandwidth = if narrow {
         "Narrow"
     } else if file.lossy_bandwidth_checked {

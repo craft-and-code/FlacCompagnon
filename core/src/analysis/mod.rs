@@ -34,6 +34,7 @@
 
 pub mod analyzer;
 pub mod bitdepth;
+pub mod bitrate_estimate;
 pub mod clipping;
 mod compensated_sum;
 pub mod dc_offset;
@@ -47,7 +48,6 @@ pub mod loudness;
 pub mod loudness_peaks;
 pub mod mdct;
 pub mod requant;
-pub mod source_estimate;
 pub mod spectrum;
 pub mod stereo;
 pub mod truepeak;

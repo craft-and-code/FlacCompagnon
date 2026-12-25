@@ -1,7 +1,8 @@
 //! Decoder and measurement generations for reuse, separate from the JSON report schema.
 
-/// First generation with per-channel spectral power and whole-track levels.
-pub const SIGNAL_REVISION: u32 = 1;
+/// 1: per-channel spectral power and whole-track levels.
+/// 2: band edge behind the estimated bitrate, and a bitrate without cover art.
+pub const SIGNAL_REVISION: u32 = 2;
 
 /// A legacy row still answers unrelated checks. Authenticity also consumes
 /// the spectrum (e.g. DSD source evidence), even if the cutoff column is hidden.

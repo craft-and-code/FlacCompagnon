@@ -32,6 +32,7 @@ pub mod dsd;
 pub mod dsd_native;
 pub mod flac;
 pub mod flac_md5;
+mod flac_metadata;
 pub mod pcm;
 pub mod playback;
 pub mod probe;
@@ -43,6 +44,7 @@ use std::process::Command;
 
 pub(crate) use dsd_native::decode_and_analyze_dsd_selected;
 pub(crate) use flac::{decode_and_analyze_flac_selected, verify_flac_md5_cancellable};
+pub(crate) use flac_metadata::flac_packet_stats;
 pub(crate) use playback::decode_to_pcm_cancellable;
 pub(crate) use probe::PacketStats;
 pub(crate) use stream::decode_and_analyze_selected;

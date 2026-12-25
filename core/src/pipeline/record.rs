@@ -59,7 +59,8 @@ pub(super) fn skeleton(
         bitrate_kbps: None, // filled in once `duration_secs` is known — see `analyze_file`
         lossy_bandwidth_checked: false,
         lossy_bandwidth_hint: None,
-        source_estimate: None,
+        band_edge: None,
+        bitrate_estimate: None,
         modified_unix: modified.map(|(seconds, _)| seconds),
         modified_subsec_nanos: modified.map(|(_, nanos)| nanos),
         detections: Detections::not_analyzed(),
@@ -99,9 +100,9 @@ pub(super) fn skeleton(
     (result, meta)
 }
 
-/// Average bitrate in kbps from the file's own size and duration — see
-/// [`FileAnalysis::bitrate_kbps`] for why this (not a codec-reported figure)
-/// is what's shown.
+/// Average bitrate in kbps of `size_bytes` played over `duration_secs` — the
+/// audio packets when a decoder counted them, else the whole file. See
+/// [`FileAnalysis::bitrate_kbps`].
 pub(super) fn bitrate_kbps(size_bytes: u64, duration_secs: f64) -> Option<u32> {
     if duration_secs <= 0.0 {
         return None;
