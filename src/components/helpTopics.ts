@@ -168,6 +168,26 @@ export const HELP_TOPICS: HelpTopic[] = [
         text: "Below Waveform, Peak and RMS are in dBFS and Crest factor is in dB. These values follow zoom and pan. Full analysis results → Levels & dynamics shows Track RMS and Crest factor for the entire track. Right-click a table header to show either column. JSON, CSV and each PDF track page include both measurements.",
       },
       {
+        term: "File quality, clipping and dynamics",
+        text: "File quality shows the declared resolution, source evidence and the comparison with any quality tag. The other cards explain clipping and available headroom, and describe dynamics using DR and the whole-track crest factor when available. The numbers remain in Levels & dynamics and Full analysis results.",
+      },
+      {
+        term: "Track measurements",
+        text: "Advanced shows the Container, the current encoding, source Nyquist and actual decoded samples per channel. Clipping provides signed PCM min / max and Raw PCM peak in Full analysis results. Global Side/Mid includes a descriptive stereo width guide. Full analysis results also shows the raw Mid and Side energies and the inferred MIME type. Spectral rolloff (85%) shows where cumulative spectral power reaches 85% and appears in CSV, JSON and PDF. Analyze the audio files again to fill measurements missing from older reports.",
+      },
+      {
+        term: "Authenticity and fingerprints",
+        text: "No alerts means the available authenticity checks found no signs of bit-depth upscaling, upsampling or transcoding. Use the buttons beside File MD5 and File CRC32 under Full analysis results → Source & integrity to copy the complete fingerprints.",
+      },
+      {
+        term: "Channel mode and album loudness",
+        text: "Stereo & signal shows the channel mode and L/R balance. The decoder supplies the channel count. On two-channel tracks, Dual mono means the analysis found nearly identical audio on both channels. Use Measure album under Full analysis results → Additional measurements to measure the open track's album.",
+      },
+      {
+        term: "Noise floor estimate",
+        text: "Advanced estimates the level of quiet passages in dBFS. Cannot estimate means the check ran and found too few eligible windows or quiet levels close to the track's median. Not run or Not measured indicates that the report has no measurement. JSON retains the window counts and levels.",
+      },
+      {
         term: "Saved images",
         text: "The preview and inspector show the track’s quality and detection badges. A PNG matching the track name in spectrograms/ or spectres/ can fill the preview. Advanced opens on the live signal. Open Saved images to browse spectrograms, waveforms and versions with notes. Click a thumbnail to enlarge it. With several images, the viewer shows the current position and total. Use the side buttons or arrow keys to browse adjacent images.",
       },

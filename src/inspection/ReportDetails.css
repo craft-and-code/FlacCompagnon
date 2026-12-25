@@ -11,6 +11,15 @@
 .reader-details > details > summary {
   cursor: pointer;
 }
+.reader-details > .reader-measurements {
+  padding-block: 10px;
+}
+.reader-measurements > dl {
+  margin-block: 8px 0;
+}
+.reader-measurements > dl > div:last-child {
+  padding-block-end: 0;
+}
 .reader-details pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -30,4 +39,17 @@
   margin: 0;
   color: var(--accent);
   font-family: var(--mono);
+}
+.reader-album-progress,
+.reader-album-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: top;
+}
+.reader-details .reader-album-action {
+  padding: 0;
+  font: inherit;
+  font-family: var(--sans);
+  font-weight: 600;
 }

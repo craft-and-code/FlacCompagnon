@@ -16,6 +16,14 @@ A moving average includes up to five neighboring bins on each side to suppress i
 
 For tracks shorter than one window, the analyzer pads each channel with zeros. This is useful for display but gives the usual reduced frequency certainty of a short observation.
 
+**Source Nyquist** in the inspector is half the source sample rate. For DSD, it describes the DSD clock. The cutoff and its percentage of Nyquist are calculated on the decoded PCM spectrum.
+
+## Spectral rolloff (85%)
+
+The rolloff is the first FFT bin at which accumulated power from 0 Hz reaches 85% of the total. It uses the same unsmoothed channel and window powers as the cutoff calculation, before conversion to decibels. Interior bins count twice because their negative-frequency counterparts carry equal power. DC and Nyquist count once. A quiet high-frequency band can extend the cutoff far beyond the rolloff.
+
+The Advanced inspector shows the result for the track and keeps it fixed during zoom or pan. A silent or unavailable spectrum leaves the field empty. CSV and JSON reports store `spectral_rolloff_85_hz` in hertz. The PDF track page shows **Spectral rolloff (85%)** in kHz. Run **Spectral cutoff** again for tracks from older reports to obtain the value.
+
 ## Interpretation
 
 The result reports the averaged response of the decoded material. It can help direct visual inspection in the spectrogram and explain a bandwidth observation. FlacCompagnon keeps it separate from `Transcoded`; transcoding uses codec re-quantization evidence instead. The [upsampling check](upsampling.md) measures the stability of the spectral transition and residual power on each channel.

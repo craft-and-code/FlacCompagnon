@@ -65,6 +65,7 @@ flaccompagnon "Music/Album" -a clipping,clicks,dropouts
 | `clipping`     | Événements de clipping, crête des échantillons et true peak         |
 | `loudness`     | LUFS intégré, maxima M/S et LRA                                     |
 | `dynamics`     | DR, RMS (dBFS) et facteur de crête (dB) de la piste entière         |
+| `noise-floor`  | [Bruit de fond estimé et couverture des fenêtres](noise-floor.md)   |
 | `clicks`       | Nombre d’impulsions suspectes (colonne Impulses dans l’application) |
 | `dropouts`     | Nombre de coupures suspectes                                        |
 | `dc-offset`    | Décalage continu des canaux                                         |

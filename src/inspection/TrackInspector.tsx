@@ -1,20 +1,21 @@
 import { Button, IconButton } from "@phemios/ui";
 import { ChevronLeft, ChevronRight, ArrowLeft } from "lucide-solid";
-import { createEffect, createMemo, createSignal, For, Show, onMount, onCleanup } from "solid-js";
+import { createEffect, createMemo, createSignal, Show, onMount, onCleanup } from "solid-js";
 import type { createAppState } from "../components/createAppState";
 import { Modal } from "../components/Modal";
-import { ALL_COLUMNS, type ColumnKey } from "../components/resultColumns";
 import type { FileAnalysis } from "../types";
 import { fmtDuration } from "../format";
 import type { Finding } from "./evidence";
 import { AnalysisResults } from "./AnalysisResults";
 import { ReportDetails } from "./ReportDetails";
+import { TrackReportTables } from "./TrackReportTables";
 import { AudioPanel } from "./AudioPanel";
 import type { FindingRequest } from "./Inspector";
 import { OpeningStatus } from "./OpeningStatus";
 import type { useInspection } from "./useInspection";
 import { SavedTrackImages } from "./SavedTrackImages";
 import { BadgedTrackTitle } from "./TrackBadges";
+import { audioEncoding } from "./qualityEvidence";
 import "./inspection.css";
 import "./TrackInspector.css";
 
@@ -35,6 +36,12 @@ export default function TrackInspector(
   const index = createMemo(() => files().findIndex((f) => f.path === props.path));
   const track = () => files()[index()];
   const [advanced, setAdvanced] = createSignal(true);
+  const [reportOpen, setReportOpen] = createSignal(false);
+  const [measurementsOpen, setMeasurementsOpen] = createSignal(false);
+  const findingRequest = createMemo(() => {
+    const finding = props.initialFinding;
+    return finding ? { finding } : undefined;
+  });
   let back!: HTMLButtonElement;
   onMount(() => {
     const origin = document.activeElement;
@@ -45,11 +52,15 @@ export default function TrackInspector(
     });
   });
   createEffect(() => {
-    if (index() < 0 || props.app.appBusy()) props.close();
+    if (index() < 0 || (props.app.appBusy() && !props.app.analysis.measuringAlbum)) props.close();
   });
   function step(delta: number) {
     const file = files()[index() + delta];
-    if (file) props.choose(file.path);
+    if (file) {
+      setReportOpen(false);
+      setMeasurementsOpen(false);
+      props.choose(file.path);
+    }
   }
   return (
     <Modal
@@ -87,82 +98,95 @@ export default function TrackInspector(
           </Button>
         </div>
       </div>
-      <Show when={track()} keyed>
-        {(file) => (
-          <TrackBody
-            app={props.app}
-            audio={props.audio}
-            initialFinding={props.initialFinding}
-            track={file}
-            advanced={advanced()}
-          />
-        )}
-      </Show>
+      <div class="track-body">
+        <Show when={track()} keyed>
+          {(file) => (
+            <TrackBody
+              app={props.app}
+              audio={props.audio}
+              track={file}
+              advanced={advanced()}
+              reportOpen={reportOpen()}
+              onReportToggle={setReportOpen}
+              measurementsOpen={measurementsOpen()}
+              onMeasurementsToggle={setMeasurementsOpen}
+            />
+          )}
+        </Show>
+        <Show when={advanced() && track()}>
+          {(file) => (
+            <Show when={!file().error}>
+              <Show
+                when={!props.app.presence.missing.has(file().path)}
+                fallback={
+                  <p role="status">
+                    Audio file missing. Relocate the file from the table to inspect its signal.
+                  </p>
+                }
+              >
+                <Show when={props.audio} keyed>
+                  {(audio) => <NativePanel audio={audio} track={file()} findingRequest={findingRequest()} />}
+                </Show>
+              </Show>
+            </Show>
+          )}
+        </Show>
+      </div>
     </Modal>
   );
 }
 
-function TrackBody(props: Context & {
+function TrackBody(props: Pick<Context, "app" | "audio"> & {
   track: FileAnalysis;
   advanced: boolean;
+  reportOpen: boolean;
+  onReportToggle: (open: boolean) => void;
+  measurementsOpen: boolean;
+  onMeasurementsToggle: (open: boolean) => void;
 }) {
   const file = props.track;
-  const findingRequest = props.initialFinding ? { finding: props.initialFinding } : undefined;
+  const album = () => props.app.albumLevels().get(file.path);
+  const encoding = audioEncoding(file);
+  const compression = encoding && { lossless: "Lossless", lossy: "Lossy", pcm: "Uncompressed PCM" }[encoding];
+  const measureAlbum = () => {
+    if (!props.app.appBusy() && !props.app.presence.missing.has(file.path)) {
+      void props.app.analysis.measureAlbumLoudness([file.path]);
+    }
+  };
 
   return (
-    <div class="track-body">
+    <>
       <div class="inspect-line">
         <BadgedTrackTitle file={file} />
         <small>
-          {file.format} · {fmtDuration(file.duration_secs)}
+          Container: {[file.format, compression, fmtDuration(file.duration_secs)].filter(Boolean).join(" · ")}
         </small>
       </div>
       <AnalysisResults
         track={file}
         tags={props.app.cache.tags.get(file.path)}
+        reportOpen={props.reportOpen}
+        onReportToggle={props.onReportToggle}
       >
         <Show when={!file.error}>
-          <p>{file.detections?.detail}</p>
-          <div class="track-groups">
-            <For each={groups}>
-              {(group) => (
-                <table>
-                  <caption>{group.title}</caption>
-                  <tbody>
-                    <For each={group.columns}>
-                      {(column) => (
-                        <tr>
-                          <th scope="row">{column.label}</th>
-                          {column.render(file, null, props.app.albumLevels().get(file.path))}
-                        </tr>
-                      )}
-                    </For>
-                  </tbody>
-                </table>
-              )}
-            </For>
-          </div>
+          <TrackReportTables track={file} album={album()} onToast={props.app.toastState.showToast} />
         </Show>
-        <ReportDetails track={file} />
+        <ReportDetails
+          track={file}
+          albumLufs={album()?.lufs ?? null}
+          measurementsOpen={props.measurementsOpen}
+          onMeasurementsToggle={props.onMeasurementsToggle}
+          onMeasureAlbum={!file.error && !props.app.presence.missing.has(file.path) ? measureAlbum : undefined}
+          albumTask={props.app.analysis.measuringAlbum ? {
+            cancel: props.app.analysis.cancelTask,
+            cancelling: props.app.analysis.cancelling,
+          } : undefined}
+        />
       </AnalysisResults>
       <Show when={props.advanced && !props.app.presence.missing.has(file.path)}>
         <SavedTrackImages track={file} revision={props.audio?.savedRevision() ?? 0} />
       </Show>
-      <Show when={props.advanced && !file.error}>
-        <Show
-          when={!props.app.presence.missing.has(file.path)}
-          fallback={
-            <p role="status">
-              Audio file missing. Relocate the file from the table to inspect its signal.
-            </p>
-          }
-        >
-          <Show when={props.audio} keyed>
-            {(audio) => <NativePanel audio={audio} track={file} findingRequest={findingRequest} />}
-          </Show>
-        </Show>
-      </Show>
-    </div>
+    </>
   );
 }
 
@@ -193,50 +217,3 @@ function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useI
     </>
   );
 }
-
-// Reuse the table's exact formatting and analysis availability checks, including hidden columns.
-function group(title: string, keys: ColumnKey[]) {
-  return { title, columns: ALL_COLUMNS.filter((c) => keys.includes(c.key)) };
-}
-const groups = [
-  group("Source & integrity", [
-    "format",
-    "quality",
-    "codec",
-    "rate",
-    "bits",
-    "realBits",
-    "bitrate",
-    "length",
-    "modified",
-    "size",
-    "detections",
-    "cutoff",
-    "fileMd5",
-    "fileCrc32",
-    "md5",
-  ]),
-  group("Levels & dynamics", [
-    "clipping",
-    "truePeak",
-    "dynamics",
-    "trackRms",
-    "crestFactor",
-    "loudness",
-    "albumLoudness",
-    "momentary",
-    "shortTerm",
-    "lra",
-  ]),
-  group("Channels & defects", [
-    "channels",
-    "stereo",
-    "balance",
-    "hfStereo",
-    "dcOffset",
-    "localPhase",
-    "bandPhase",
-    "clicks",
-    "dropouts",
-  ]),
-];

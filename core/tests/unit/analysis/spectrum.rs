@@ -1,6 +1,27 @@
 use super::*;
 
 #[test]
+fn rolloff_counts_positive_and_negative_power_without_doubling_dc_or_nyquist() {
+    // At 8 kHz the five bins span 0 through 4 kHz in 1 kHz steps.
+    // Reuniting conjugates puts the DC-heavy example at 2 kHz (106/110),
+    // and the Nyquist-heavy example also at 2 kHz (100/110).
+    assert_eq!(
+        rolloff_85_hz(&[86.0, 0.0, 10.0, 0.0, 4.0], 8_000),
+        Some(2_000.0)
+    );
+    assert_eq!(
+        rolloff_85_hz(&[0.0, 0.0, 50.0, 0.0, 10.0], 8_000),
+        Some(2_000.0)
+    );
+}
+
+#[test]
+fn rolloff_is_unavailable_without_finite_spectral_energy() {
+    assert_eq!(rolloff_85_hz(&[0.0; 5], 8_000), None);
+    assert_eq!(rolloff_85_hz(&[0.0, f64::NAN, 1.0], 8_000), None);
+}
+
+#[test]
 fn cutoff_of_full_band_noise_is_near_nyquist() {
     let spec = vec![0.0f32; 4097];
     let (hz, ratio) = detect_cutoff(&spec, 44100, 8192);

@@ -1,4 +1,4 @@
-import { analysisWasRun, DIGITAL_SILENCE } from "../format";
+import { analysisWasRun, DIGITAL_SILENCE, isDsdFormat } from "../format";
 import type { TagSet } from "../types";
 import type { Track } from "./evidence";
 
@@ -13,15 +13,24 @@ type Claim = {
 };
 const lossyFormats = /^(AAC(?:\/MP4)?|MP[123]|OPUS|VORBIS|SPEEX|MUSEPACK|ADPCM|A-LAW|MU-LAW)$/i;
 
+/** Classify the current encoding using the decoder's format or codec label. */
+export function audioEncoding(track: Track): "lossy" | "lossless" | "pcm" | undefined {
+  if (track.error) return undefined;
+  const name = (track.codec ?? track.format).toUpperCase();
+  if (track.detections?.lossy || lossyFormats.test(name)) return "lossy";
+  if (name === "PCM") return "pcm";
+  if (name === "FLAC" || name === "ALAC" || name === "APE") return "lossless";
+}
+
 /** Present the format declared by the decoder separately from the evidence about its source. */
 export function sourceQuality(track: Track): { quality: Quality; evidence: Evidence } {
   const { detections, sample_rate: rate, declared_bits: bits } = track;
   if (track.error || detections?.summary === DIGITAL_SILENCE)
     return { quality: "unknown", evidence: "unchecked" };
-  if (detections?.lossy || lossyFormats.test(track.codec ?? track.format))
+  if (audioEncoding(track) === "lossy")
     return { quality: "lossy", evidence: "consistent" };
 
-  const dsd = /^DSD(?:\d|\b)/i.test(track.format);
+  const dsd = isDsdFormat(track.format);
   // Use the PCM Hi-Res threshold already used for the Rust quality badge.
   const quality = dsd
     ? "dsd"

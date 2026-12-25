@@ -46,6 +46,7 @@ pub mod lossy;
 pub mod loudness;
 pub mod loudness_peaks;
 pub mod mdct;
+pub mod noise_floor;
 pub mod requant;
 pub mod spectrum;
 pub mod stereo;

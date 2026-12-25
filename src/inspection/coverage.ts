@@ -1,4 +1,4 @@
-import { analysisWasRun, DIGITAL_SILENCE } from "../format";
+import { analysisWasRun, DIGITAL_SILENCE, isDsdFormat } from "../format";
 import { CHECK_GROUPS } from "../preferences/checkCatalog";
 import { findings, type Finding, type Track } from "./evidence";
 import { seconds } from "./geometry";
@@ -28,6 +28,7 @@ export function missingChecks(f: Track, t: Translator): MissingCheck[] {
     ];
 
   const flac = f.format.toUpperCase() === "FLAC";
+  const dsd = isDsdFormat(f.format);
   const checks: MissingCheck[] = [];
   for (const { name, label, labelFr } of CHECKS) {
     if ((name !== "flac-md5" || flac) && !analysisWasRun(f, name)) {
@@ -49,7 +50,17 @@ export function missingChecks(f: Track, t: Translator): MissingCheck[] {
         ),
         kind: "unavailable",
       });
+    } else if (dsd && f.badge?.endsWith(" (unverified)")) {
+      checks.push({
+        label: t("DSD content", "Contenu DSD"),
+        detail: t(
+          "The DSD header was verified. Content analysis is unavailable for this source profile.",
+          "L’en-tête DSD a été vérifié. L’analyse du contenu est indisponible pour ce profil source.",
+        ),
+        kind: "unavailable",
+      });
     } else if (
+      !dsd &&
       f.detections.summary !== DIGITAL_SILENCE &&
       f.lattice_score == null &&
       !f.detections.transcoding

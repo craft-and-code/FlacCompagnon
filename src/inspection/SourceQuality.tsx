@@ -1,20 +1,21 @@
-import { Show } from "solid-js";
+import { Show, createMemo } from "solid-js";
 import type { TagSet } from "../types";
 import type { Track } from "./evidence";
 import { compareQualityTags, sourceQuality } from "./qualityEvidence";
+import { SummaryCard, type SummaryTone } from "./SummaryCard";
 import { useLanguage } from "./translation";
 import "./SourceQuality.css";
 
 export function SourceQuality(props: { track: Track; tags?: TagSet | null }) {
   const t = useLanguage();
-  const source = () => sourceQuality(props.track);
-  const tag = () => compareQualityTags(props.track, props.tags);
+  const source = createMemo(() => sourceQuality(props.track));
+  const tag = createMemo(() => compareQualityTags(props.track, props.tags));
   const labels = {
     cd: t("CD quality", "Qualité CD"),
     hires: "Hi-Res",
-    dsd: props.track.format,
+    get dsd() { return props.track.format; },
     lossy: t("Lossy audio", "Audio avec perte"),
-    other: props.track.format,
+    get other() { return props.track.format; },
     unknown: t("Unknown quality", "Qualité inconnue"),
   };
   const assessment = {
@@ -34,6 +35,12 @@ export function SourceQuality(props: { track: Track; tags?: TagSet | null }) {
     differs: t("Does not match", "Écart détecté"),
     unverified: t("Not confirmed", "Non confirmé"),
   };
+  const evidenceTones: Record<keyof typeof assessment, SummaryTone> = {
+    consistent: "positive",
+    transcode: "notice",
+    resolution: "notice",
+    unchecked: "neutral",
+  };
   const specs = () => {
     const { declared_bits: bits, sample_rate: rate } = props.track;
     const khz =
@@ -43,28 +50,25 @@ export function SourceQuality(props: { track: Track; tags?: TagSet | null }) {
       .join(" / ");
   };
   return (
-    <dl class="inspect-source-quality">
-      <div>
-        <dt>{t("File quality", "Qualité du fichier")}</dt>
-        <dd>
-          <strong>{labels[source().quality]}</strong>
-          <Show when={specs()}>{(value) => <span> · {value()}</span>}</Show>
-          <Show when={source().quality !== "lossy"}>
-            <span data-evidence={source().evidence}> · {assessment[source().evidence]}</span>
-          </Show>
-        </dd>
-      </div>
+    <SummaryCard
+      label={t("File quality", "Qualité du fichier")}
+      tone={source().quality === "lossy" ? "neutral" : evidenceTones[source().evidence]}
+    >
+      <p>
+        {labels[source().quality]}
+        <Show when={specs()}>{(value) => <> · {value()}</>}</Show>
+      </p>
+      <Show when={source().quality !== "lossy"}>
+        <p>{assessment[source().evidence]}</p>
+      </Show>
       <Show when={tag()} keyed>
         {(claim) => (
-          <div>
-            <dt>{t("Quality tag", "Qualité dans les tags")}</dt>
-            <dd>
-              <strong>{claim.label}</strong>
-              <span data-evidence={claim.match}> · {comparisons[claim.match]}</span>
-            </dd>
-          </div>
+          <p>
+            {t("Quality tag", "Qualité dans les tags")} · {claim.label} ·{" "}
+            <span class="source-quality-tag" data-evidence={claim.match}>{comparisons[claim.match]}</span>
+          </p>
         )}
       </Show>
-    </dl>
+    </SummaryCard>
   );
 }

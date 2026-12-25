@@ -23,6 +23,52 @@ pub enum StereoBalance {
     RightSilent,
 }
 
+/// Full-band Side/Mid power ratio. Zero denominators are explicit JSON states.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "state")]
+pub enum StereoSideMid {
+    /// Both Mid and Side have measurable energy.
+    Measured {
+        /// Ten times the base-10 logarithm of the Side/Mid energy ratio.
+        side_to_mid_db: f32,
+    },
+    /// The channels are identical, so the ratio is negative infinity.
+    MidOnly,
+    /// The channels cancel exactly in mono, so the ratio is positive infinity.
+    SideOnly,
+}
+
+/// Sum of squared normalized PCM samples in each Mid/Side channel.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct StereoMidSideEnergy {
+    /// Energy of `(L + R) / 2` across the track.
+    pub mid: f64,
+    /// Energy of `(L - R) / 2` across the track.
+    pub side: f64,
+}
+
+impl StereoMidSideEnergy {
+    pub(super) fn from_sum_and_difference(sum: f64, difference: f64) -> Option<Self> {
+        (sum.is_finite() && difference.is_finite() && sum >= 0.0 && difference >= 0.0).then_some(
+            Self {
+                mid: sum * 0.25,
+                side: difference * 0.25,
+            },
+        )
+    }
+
+    pub(super) fn ratio(self) -> Option<StereoSideMid> {
+        match (self.mid > 0.0, self.side > 0.0) {
+            (false, false) => None,
+            (true, false) => Some(StereoSideMid::MidOnly),
+            (false, true) => Some(StereoSideMid::SideOnly),
+            (true, true) => Some(StereoSideMid::Measured {
+                side_to_mid_db: (10.0 * (self.side.log10() - self.mid.log10())) as f32,
+            }),
+        }
+    }
+}
+
 /// Compare channel energy over the same frames. Since RMS = sqrt(E / N),
 /// the level difference is 20 log10(RMS_R / RMS_L) = 10 log10(E_R / E_L).
 /// Separate logarithms avoid overflow for very unequal energies. This is a

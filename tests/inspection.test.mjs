@@ -505,7 +505,10 @@ test("starting inspection playback at a chart cue opens at that time and tracks 
 });
 
 test("a partial analysis names the checks that gave no result", async () => {
-  const { missingChecks } = await loadSolid(`export { missingChecks } from "./src/inspection/coverage";`);
+  const { missingChecks, CHECK_GROUPS } = await loadSolid(`
+    export { missingChecks } from "./src/inspection/coverage";
+    export { CHECK_GROUPS } from "./src/preferences/checkCatalog";
+  `);
   const t = (english) => english;
   const clean = {
     file_name: "a.flac", format: "FLAC", sample_rate: 44100,
@@ -517,14 +520,29 @@ test("a partial analysis names the checks that gave no result", async () => {
   assert.equal(hiRes.length, 1);
   assert.equal(hiRes[0].kind, "unsupported-rate");
   assert.match(hiRes[0].detail, /96 kHz/);
+  const dsd = {
+    ...clean, format: "DSD64", sample_rate: 2822400, lattice_score: null,
+    badge: "DSD64",
+  };
+  assert.deepEqual(missingChecks(dsd, t), []);
+  const headerOnly = missingChecks({
+    ...dsd, badge: "DSD64 (unverified)",
+    detections: { summary: "Clean", detail: "Content analysis is unavailable for this source profile." },
+  }, t);
+  assert.equal(headerOnly[0].label, "DSD content");
+  assert.equal(headerOnly[0].kind, "unavailable");
+  assert.match(headerOnly[0].detail, /Content analysis is unavailable/);
   assert.match(missingChecks({ ...clean, lattice_score: null }, t)[0].detail, /too short/);
   const selected = missingChecks({
     ...clean, analyses_run: ["spectrum"], sample_rate: 96000, lattice_score: null, clipping: undefined,
   }, t);
-  assert.equal(selected.length, 13);
+  const omitted = CHECK_GROUPS.flatMap(({ checks }) => checks).filter(({ name }) => name !== "spectrum");
+  assert.deepEqual(selected.map(({ label }) => label), omitted.map(({ label }) => label));
   assert.ok(selected.some(({ label }) => label === "FLAC MD5 signature"));
+  assert.ok(selected.some(({ label }) => label === "Noise floor estimate"));
   assert.ok(selected.every(({ kind }) => kind === "skipped"));
-  assert.equal(missingChecks({ ...clean, format: "WAV", analyses_run: ["spectrum"] }, t).length, 12);
+  const wav = missingChecks({ ...clean, format: "WAV", analyses_run: ["spectrum"] }, t);
+  assert.deepEqual(wav.map(({ label }) => label), omitted.filter(({ name }) => name !== "flac-md5").map(({ label }) => label));
   assert.match(missingChecks({ ...clean, clipping: undefined }, t)[0].detail, /older version/);
 
 });

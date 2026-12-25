@@ -1,4 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import type { FileAnalysis } from "../types";
 import type { createAppState } from "./createAppState";
 import { useInspection } from "../inspection/useInspection";
 import type { Finding } from "../inspection/evidence";
@@ -7,6 +8,21 @@ import { SpectrumCache } from "../inspection/spectrumCache";
 
 export const RENAME_CLICK_GAP_MS = 500;
 const TAGS_HIDDEN_KEY = "tagPanelHidden";
+
+// Album loudness updates replace a report row without changing the opened audio.
+function sameInspectionSource(previous: FileAnalysis | undefined, next: FileAnalysis | undefined) {
+  return previous === next || (
+    !!previous && !!next &&
+    previous.path === next.path &&
+    previous.file_name === next.file_name &&
+    previous.declared_bits === next.declared_bits &&
+    previous.size_bytes === next.size_bytes &&
+    previous.modified_unix === next.modified_unix &&
+    previous.modified_subsec_nanos === next.modified_subsec_nanos &&
+    previous.file_crc32 === next.file_crc32 &&
+    previous.file_md5 === next.file_md5
+  );
+}
 
 // Same wrapped-localStorage pattern as useColumnPrefs.ts.
 function readHidden(): boolean {
@@ -90,11 +106,12 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
     const current = path();
     // Rust keeps one active inspection session. Reopen this track after the
     // one-file viewer closes so neither view uses a retired session.
-    if (app.analysis.tagsOnly() || app.appBusy() || app.oneFile.view()) return;
+    if (app.analysis.tagsOnly() || app.oneFile.view()) return;
+    if (app.appBusy() && !(current && app.analysis.measuringAlbum)) return;
     const file = current ? app.displayedFiles().find((f) => f.path === current) : preview();
     if (!file || file.error || app.presence.missing.has(file.path)) return;
     return file;
-  });
+  }, undefined, { equals: sameInspectionSource });
   // Keep the decode alive while expanding the preview into the full inspector.
   const audio = createMemo(() => {
     const file = source();

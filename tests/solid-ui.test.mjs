@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 import { loadSolid } from "./solid-build.mjs";
@@ -1097,6 +1098,317 @@ test("the overview resizes either edge independently and still pans from the cen
   }
 });
 
+test("the track summary groups file quality, clipping and dynamics from available measurements", async () => {
+  const dispose = await inspectionFixture({ fileCount: 6 });
+  const cards = () => [...root.querySelectorAll(".track-inspector .track-summary > li")];
+  const reading = (index) => cards()[index]?.textContent;
+  try {
+    const change = (index, levels, clipping) => {
+      files[index] = {
+        ...files[index],
+        ...levels,
+        clipping: { ...files[index].clipping, ...clipping },
+      };
+    };
+    change(0, { dr_db: 13, crest_factor_db: 11.8 }, { true_peak_dbtp: -1.24 });
+    change(1, { dr_db: 6, crest_factor_db: 18 }, { true_peak_dbtp: 0.25 });
+    change(2, { dr_db: 10, crest_factor_db: 12 }, { true_peak_dbtp: -0.7 });
+    change(3, { dr_db: null, crest_factor_db: 9 }, {
+      clipped: true, clip_events: 2, clipped_samples: 10, true_peak_dbtp: 1.2,
+    });
+    change(4, { dr_db: null, crest_factor_db: null }, { clipped_samples: 1, true_peak_dbtp: 0 });
+    change(5, { analyses_run: ["stereo"] }, { true_peak_dbtp: -6 });
+
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    assert.deepEqual(cards().map((card) => card.querySelector("strong").textContent), [
+      "File quality", "No clipping detected", "Good dynamic range",
+    ]);
+    assert.match(reading(0), /CD quality · 16-bit \/ 44\.1 kHz/);
+    assert.match(reading(1), /No clipping detected.*Good headroom.*1\.24 dB/);
+    assert.match(reading(2), /Good dynamic range.*Crest factor of 11\.8 dB/);
+    click(button("Simple"));
+    assert.match(reading(0), /File quality/);
+    assert.match(reading(1), /No clipping detected/);
+    assert.match(reading(2), /Good dynamic range/);
+
+    for (const [clip, dynamics] of [
+      [/Peaks above the ceiling.*0\.25 dB/, /Limited dynamic range/],
+      [/No clipping detected.*0\.70 dB of headroom/, /Moderate dynamic range/],
+      [/Clipping detected.*2 passages/, /Peak-to-average contrast/],
+      [/Peaks close to the ceiling/, null],
+      [null, null],
+    ]) {
+      click(button("Inspect next track"));
+      await tick();
+      assert.match(reading(0), /File quality/);
+      assert.equal(cards().length, 1 + Number(Boolean(clip)) + Number(Boolean(dynamics)));
+      if (clip) assert.match(reading(1), clip);
+      if (dynamics) assert.match(reading(2), dynamics);
+    }
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the advanced inspector shows available whole-track PCM, spectrum and stereo measurements", async () => {
+  const dispose = await inspectionFixture();
+  const metrics = () => Object.fromEntries(
+    [...root.querySelectorAll(".track-inspector .inspect-metrics > div")].map((row) => [
+      row.querySelector("dt").textContent,
+      row.querySelector("dd").textContent,
+    ]),
+  );
+  const details = () => Object.fromEntries(
+    [...root.querySelectorAll(".track-inspector .reader-details dl > div")].map((row) => [
+      row.querySelector("dt").textContent,
+      row.querySelector("dd").textContent,
+    ]),
+  );
+  try {
+    files[0] = {
+      ...files[0],
+      spectral_rolloff_85_hz: 2500,
+      sample_rate: 96000,
+      fake_stereo: false,
+      stereo_balance: { state: "Measured", right_minus_left_db: -1.75 },
+      phase_correlation: 0.5425,
+      samples_per_channel: 34259071,
+      pcm_range: { min: -0.5, max: 1.25 },
+      stereo_side_mid: { state: "Measured", side_to_mid_db: -6.0206 },
+      stereo_mid_side_energy: { mid: 93.5666, side: 23.39165 },
+      noise_floor: { window_secs: 0.5, complete_windows: 100, eligible_windows: 96,
+        quiet_percentile_dbfs: -63.25, median_dbfs: -18, estimate_dbfs: -63.25 },
+    };
+    files[1] = { ...files[1], format: "AAC/MP4", codec: "AAC",
+      spectral_rolloff_85_hz: 825, stereo_side_mid: { state: "SideOnly" },
+      noise_floor: { ...files[0].noise_floor, median_dbfs: -52, estimate_dbfs: null } };
+    files[2] = {
+      ...files[2],
+      channels: 1,
+      clipping: {
+        clipped: false, clip_events: 0, clipped_samples: 0, peak: 0, true_peak: 0,
+        peak_dbfs: null, true_peak_dbtp: null,
+      },
+    };
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    assert.deepEqual(
+      [...root.querySelectorAll(".track-inspector .inspect-metric-group h3")].map((heading) => heading.textContent),
+      ["Source & spectrum", "Levels & dynamics", "Stereo & signal"],
+    );
+    assert.deepEqual(
+      [...root.querySelectorAll(".track-inspector .inspect-metric-group")].map((group) => group.querySelectorAll("dt").length),
+      [6, 6, 6],
+    );
+    assert.match(root.querySelector(".track-body > .inspect-line small").textContent, /Container: FLAC · Lossless/);
+    assert.equal(metrics().Authenticity, "No alerts");
+    assert.equal(metrics()["Source Nyquist"], "48 kHz");
+    assert.equal(metrics()["Spectral rolloff (85%)"], "2.5 kHz");
+    assert.equal(metrics()["Global stereo correlation"], "0.5425");
+    assert.equal(metrics()["Samples per channel"], (34259071).toLocaleString());
+    assert.equal(metrics()["PCM min / max"], "-0.5000 / 1.2500");
+    assert.equal(metrics()["Channel mode"], "Stereo");
+    assert.equal(metrics()["L/R balance"], "L +1.8 dB");
+    assert.equal(metrics()["Global Side/Mid"], "-6.02 dB · Normal");
+    assert.equal(metrics()["Noise floor estimate"], "-63.3 dBFS");
+    click(root.querySelector(".track-inspector .inspect-report > summary"));
+    assert.ok(root.querySelector(".track-inspector .inspect-report").open);
+    const measurements = root.querySelector(".track-inspector .reader-measurements");
+    assert.equal(measurements.open, false);
+    click(measurements.querySelector("summary"));
+    assert.ok(measurements.open);
+    assert.equal(details()["MIME type"], "audio/flac");
+    assert.equal(details()["Raw PCM peak"], "1.250000");
+    assert.equal(details()["Mid energy"], "93.5666");
+    assert.equal(details()["Side energy"], "23.39165");
+
+    click(button("Inspect next track"));
+    await tick();
+    assert.equal(metrics()["Spectral rolloff (85%)"], "825 Hz");
+    assert.equal(metrics()["Global stereo correlation"], "—");
+    assert.equal(metrics()["Global Side/Mid"], "+∞ dB");
+    assert.equal(metrics()["Noise floor estimate"], "Cannot estimate");
+    assert.equal(metrics()["Channel mode"], "Stereo");
+    assert.match(root.querySelector(".track-body > .inspect-line small").textContent, /AAC\/MP4 · Lossy/);
+    assert.equal(details()["MIME type"], "audio/mp4");
+    assert.equal(details()["Raw PCM peak"], "0.900000");
+    assert.equal(details()["Mid energy"], "—");
+    assert.ok(root.querySelector('.track-inspector dd[title*="typical level"]'));
+
+    click(button("Inspect next track"));
+    await tick();
+    assert.equal(metrics()["Spectral rolloff (85%)"], "—");
+    assert.equal(metrics()["Samples per channel"], "—");
+    assert.equal(metrics()["PCM min / max"], "—");
+    assert.equal(metrics()["Global Side/Mid"], "—");
+    assert.equal(metrics()["Channel mode"], "Mono");
+    assert.equal(metrics()["Noise floor estimate"], "Not measured");
+    assert.equal(details()["Raw PCM peak"], "—", "an unmeasured legacy peak is missing rather than zero");
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the full analysis copies exact file hashes and explains missing album loudness", async (t) => {
+  const dispose = await inspectionFixture();
+  const styles = document.createElement("style");
+  const stylesheets = await Promise.all([
+    "../src/inspection/TrackReportTables.css",
+    "../src/components/ResultsTable.css",
+  ].map((file) => readFile(new URL(file, import.meta.url), "utf8")));
+  // JSDOM cannot resolve the color variable inside a border shorthand.
+  styles.textContent = stylesheets.join("\n").replaceAll("var(--border)", "currentColor");
+  document.head.appendChild(styles);
+  t.after(() => styles.remove());
+  const copied = [];
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (hash) => copied.push(hash) },
+  });
+  t.after(() => {
+    if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
+    else delete navigator.clipboard;
+  });
+  const value = (label) =>
+    [...root.querySelectorAll(".track-inspector .reader-details dl > div")]
+      .find((row) => row.querySelector("dt").textContent === label).querySelector("dd").textContent;
+  const codec = () => [...root.querySelectorAll(".track-groups th")]
+    .find((header) => header.textContent === "Codec").nextElementSibling.textContent;
+  try {
+    const md5 = "56f05ed35615d6b985848e6382572d34";
+    const crc32 = "f9d1cda8";
+    files[0] = { ...files[0], file_md5: md5, file_crc32: crc32, fake_stereo: null };
+    files[1] = { ...files[1], format: "AAC/MP4", codec: "AAC", fake_stereo: true };
+    files[2] = { ...files[2], album_loudness: {
+      complete: true,
+      files: [files[1], files[2]].map(({ path }) => ({ path })),
+      measurement: { integrated_lufs: -19.25 },
+    } };
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    click(root.querySelector(".track-inspector .inspect-report > summary"));
+    assert.equal(codec(), "FLAC");
+    assert.equal(value("Album loudness"), "Measure album");
+    assert.ok(root.querySelector('.track-inspector dd[title="No stereo check result in this report."]'));
+    const bottomCells = [...root.querySelectorAll(".track-groups tbody tr:last-child > *")];
+    assert.equal(bottomCells.length, 6);
+    for (const cell of bottomCells) {
+      assert.equal(getComputedStyle(cell).borderBottomStyle, "solid");
+    }
+    click(button("Copy File MD5"));
+    click(button("Copy File CRC32"));
+    await tick();
+    assert.deepEqual(copied, [md5, crc32]);
+
+    click(button("Inspect next track"));
+    await tick();
+    assert.equal(codec(), "AAC");
+    assert.equal(value("Album loudness"), "-19.25 LUFS");
+    assert.ok(root.querySelector('.track-inspector dd[title^="Fake stereo"]'));
+    assert.equal(button("Copy File MD5"), undefined);
+    assert.equal(button("Copy File CRC32"), undefined);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the Side/Mid width guide distinguishes stereo width from mono cancellation and silent channels", async () => {
+  const cases = [
+    [{ state: "Measured", side_to_mid_db: -12.1 }, {}, "-12.10 dB · Narrow"],
+    [{ state: "Measured", side_to_mid_db: -12 }, {}, "-12.00 dB · Normal"],
+    [{ state: "Measured", side_to_mid_db: -3 }, {}, "-3.00 dB · Wide"],
+    [{ state: "MidOnly" }, { fake_stereo: true }, "−∞ dB · Narrow"],
+    [{ state: "SideOnly" }, {}, "+∞ dB"],
+    [{ state: "Measured", side_to_mid_db: 0 }, { stereo_balance: { state: "LeftSilent" } }, "0.00 dB"],
+    [{ state: "Measured", side_to_mid_db: 20 }, { phase_inverted: true }, "20.00 dB"],
+  ];
+  const dispose = await inspectionFixture({ fileCount: cases.length });
+  try {
+    files = files.map((file, index) => {
+      const [ratio, properties] = cases[index];
+      return { ...file, stereo_side_mid: ratio, ...properties };
+    });
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    for (const [index, [, , expected]] of cases.entries()) {
+      if (index > 0) {
+        click(button("Inspect next track"));
+        await tick();
+      }
+      const reading = [...root.querySelectorAll(".track-inspector .inspect-metrics dt")]
+        .find((metric) => metric.textContent === "Global Side/Mid");
+      assert.equal(reading.nextElementSibling.textContent, expected);
+    }
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the inspector keeps the expanded report and live graph when album loudness arrives", async () => {
+  const dispose = await inspectionFixture();
+  let finishAlbum;
+  albumGate = new Promise((resolve) => (finishAlbum = resolve));
+  const report = () => root.querySelector(".track-inspector .inspect-report");
+  const measurements = () => report().querySelector(".reader-measurements");
+  const graph = () => root.querySelector(".track-inspector .inspect-plot");
+  try {
+    await drop(["/fixture"]);
+    click(root.querySelector("tr[data-path] .fname"));
+    click(button("Full analysis"));
+    await tick();
+    click(button("Inspect next track"));
+    await tick();
+    const liveGraph = graph();
+    assert.ok(liveGraph);
+    const openings = calls.filter(([name]) => name === "open_inspection").length;
+    click(report().querySelector("summary"));
+    assert.equal(measurements().open, false);
+    click(measurements().querySelector("summary"));
+    await tick();
+    click(button("Measure album"));
+    await tick();
+    const request = calls.find(([name]) => name === "measure_album_loudness")[1];
+    assert.deepEqual(request.selected, [files[1].path]);
+    assert.ok(report().open);
+    assert.ok(measurements().open);
+    assert.ok(button("Cancel album measurement"));
+    assert.match(report().textContent, /Measuring…/);
+
+    albumResult = {
+      album_updates: {
+        [files[1].path]: {
+          version: 1,
+          files: [{ path: files[1].path }],
+          measurement: { integrated_lufs: -19.25 },
+        },
+      },
+      measured: 1, errors: [], cancelled: false,
+    };
+    finishAlbum();
+    await tick();
+    assert.ok(report().open);
+    assert.ok(measurements().open);
+    assert.match(report().textContent, /-19\.25 LUFS/);
+    assert.equal(button("Cancel album measurement"), undefined);
+    assert.equal(calls.filter(([name]) => name === "open_inspection").length, openings);
+    assert.ok(graph() === liveGraph, "updating the report keeps the mounted signal graph");
+  } finally {
+    finishAlbum();
+    dispose();
+    await tick();
+  }
+});
+
 test("the waveform readout follows the visible interval when zooming and panning", async (t) => {
   const dispose = await inspectionFixture();
   const intervals = [];
@@ -1135,7 +1447,7 @@ test("the waveform readout follows the visible interval when zooming and panning
     assert.ok(intervals[2][0] > intervals[1][0]);
     assert.equal(intervals[2][1] - intervals[2][0], 90);
     assert.equal(readout(), "Peak -12.04 dBFS · RMS -18.06 dBFS · Crest factor 6.02 dB");
-    for (const selector of [".track-inspector .inspect-metrics", ".track-groups"]) {
+    for (const selector of [".track-inspector .inspect-metric-groups", ".track-groups"]) {
       const text = root.querySelector(selector).textContent;
       assert.match(text, /Track RMS-16\.25 dBFS/);
       assert.match(text, /Crest factor15\.25 dB/);
@@ -1485,8 +1797,9 @@ test("track inspection keeps the table, exposes the report and seeks without pau
     const report = root.querySelector(".inspect-report");
     click(button("Simple"));
     assert.match(root.querySelector(".inspect-results").textContent, /12.0 dB/);
-    assert.match(root.querySelector(".inspect-source-quality").textContent, /CD quality/);
-    assert.match(root.querySelector(".inspect-source-quality").textContent, /Hi-Res.*Does not match/);
+    const quality = root.querySelector(".track-summary > li").textContent;
+    assert.match(quality, /CD quality/);
+    assert.match(quality, /Quality tag · Hi-Res · Does not match/);
     click(report.querySelector("summary"));
     assert.ok(report.open);
     click(button("Advanced"));

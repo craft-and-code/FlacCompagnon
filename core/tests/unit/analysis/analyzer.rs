@@ -1,6 +1,121 @@
 use super::*;
 use crate::analysis::dynamics::BLOCK_FRAMES as DYN_BLOCK_FRAMES;
 
+#[test]
+fn decoded_sample_extrema_are_signed_and_preserve_float_headroom() {
+    let selection = crate::AnalysisSelection::from_names(["clipping"]).unwrap();
+    let mut analyzer = StreamAnalyzer::new_selected(2, 48_000, selection);
+    for frame in [[0.125, 1.25], [0.25, 0.75], [0.5, 0.25]] {
+        analyzer.push_frame(&frame, None);
+    }
+    let summary = analyzer.finish(48_000, None);
+    assert_eq!(summary.samples_per_channel, Some(3));
+    assert_eq!(
+        summary.pcm_range,
+        Some(PcmRange {
+            min: 0.125,
+            max: 1.25
+        })
+    );
+    assert_eq!(summary.clipping.peak, 1.0);
+}
+
+#[test]
+fn malformed_frames_cannot_report_a_complete_sample_count_or_pcm_range() {
+    let selection = crate::AnalysisSelection::from_names(["clipping", "stereo"]).unwrap();
+    for malformed in [&[0.8][..], &[0.4, f32::NAN][..]] {
+        let mut analyzer = StreamAnalyzer::new_selected(2, 48_000, selection);
+        analyzer.push_frame(&[-0.5, 0.5], None);
+        analyzer.push_frame(malformed, None);
+        let summary = analyzer.finish(48_000, None);
+        assert_eq!(summary.samples_per_channel, None);
+        assert_eq!(summary.pcm_range, None);
+        assert_eq!(summary.stereo_side_mid, None);
+        assert_eq!(summary.stereo_mid_side_energy, None);
+    }
+}
+
+#[test]
+fn raw_mid_side_energy_uses_half_sum_and_half_difference() {
+    let selection = crate::AnalysisSelection::from_names(["stereo"]).unwrap();
+    let mut analyzer = StreamAnalyzer::new_selected(2, 48_000, selection);
+    analyzer.push_frame(&[0.75, 0.25], None);
+    analyzer.push_frame(&[0.5, -0.5], None);
+    assert_eq!(
+        analyzer.finish(48_000, None).stereo_mid_side_energy,
+        Some(StereoMidSideEnergy {
+            mid: 0.25,
+            side: 0.3125
+        })
+    );
+
+    let mut silence = StreamAnalyzer::new_selected(2, 48_000, selection);
+    silence.push_frame(&[0.0, 0.0], None);
+    let summary = silence.finish(48_000, None);
+    assert_eq!(
+        summary.stereo_mid_side_energy,
+        Some(StereoMidSideEnergy {
+            mid: 0.0,
+            side: 0.0
+        })
+    );
+    assert_eq!(summary.stereo_side_mid, None);
+}
+
+#[test]
+fn broadband_side_mid_preserves_mono_cancellation_and_silence_states() {
+    use StereoSideMid::{Measured, MidOnly, SideOnly};
+    let selection = crate::AnalysisSelection::from_names(["stereo"]).unwrap();
+    let measure = |frame: &[f32]| {
+        let mut analyzer = StreamAnalyzer::new_selected(frame.len(), 48_000, selection);
+        analyzer.push_frame(frame, None);
+        analyzer.finish(48_000, None).stereo_side_mid
+    };
+    assert_eq!(measure(&[0.5, 0.5]), Some(MidOnly));
+    assert_eq!(measure(&[0.5, -0.5]), Some(SideOnly));
+    assert_eq!(measure(&[0.0, 0.0]), None);
+    assert_eq!(measure(&[0.5]), None);
+    assert_eq!(measure(&[0.5, 0.0, 0.5]), None);
+    assert_eq!(
+        measure(&[0.5, 0.0]),
+        Some(Measured {
+            side_to_mid_db: 0.0
+        })
+    );
+    let Some(Measured { side_to_mid_db }) = measure(&[0.75, 0.25]) else {
+        panic!("expected a finite Side/Mid ratio");
+    };
+    // The difference is half the sum, so there is one quarter as much power.
+    assert!((side_to_mid_db + 6.0206).abs() < 0.0001);
+}
+
+#[test]
+fn spectral_rolloff_retains_out_of_phase_tones_and_uses_power() {
+    let sample_rate = 48_000;
+    let selection = crate::AnalysisSelection::from_names(["spectrum"]).expect("known analysis");
+    // Bin-aligned tones contribute power in proportion to amplitude squared.
+    // At 0.25 amplitude the high tone contributes 11% of power, while at
+    // 0.4 it contributes 25%. In a mono mix either high tone would vanish.
+    for (high_amplitude, expected_bin) in [(0.25, 200), (0.4, 1600)] {
+        let mut analyzer = StreamAnalyzer::new_selected(2, sample_rate, selection);
+        for frame in 0..FFT_SIZE {
+            let angle = std::f64::consts::TAU * frame as f64 / FFT_SIZE as f64;
+            let low = (angle * 200.0).sin() as f32 * 0.7;
+            let high = (angle * 1600.0).sin() as f32 * high_amplitude;
+            analyzer.push_frame(&[low + high, low - high], None);
+        }
+        let bin_hz = f64::from(sample_rate) / FFT_SIZE as f64;
+        let rolloff = analyzer
+            .finish(sample_rate, None)
+            .spectral_rolloff_85_hz
+            .unwrap();
+        assert!(
+            (rolloff - expected_bin as f64 * bin_hz).abs() <= bin_hz,
+            "{rolloff}"
+        );
+    }
+}
+
 /// A pure sine has a crest factor of exactly sqrt(2) == 3.01 dB; the DR
 /// estimate on a steady full-scale sine must land there.
 #[test]

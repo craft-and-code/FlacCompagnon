@@ -1,0 +1,35 @@
+.track-groups {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  margin-top: 12px;
+}
+.track-groups table {
+  background: var(--surface);
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+}
+.track-groups caption {
+  font-weight: 600;
+  padding: 8px;
+  text-align: left;
+  color: var(--muted);
+}
+.track-groups th,
+.track-groups td {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 7px;
+  border-bottom: 1px solid var(--border);
+}
+.track-groups th {
+  width: 39%;
+  font-weight: 500;
+  color: var(--muted);
+}
+.track-groups .file-hash-value {
+  white-space: normal;
+}

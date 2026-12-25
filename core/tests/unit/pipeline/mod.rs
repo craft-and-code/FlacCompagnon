@@ -19,6 +19,7 @@ fn hires_pcm(codec: Option<&str>) -> FileAnalysis {
         declared_bits: Some(24),
         duration_secs: 200.0,
         size_bytes: 40_000_000,
+        samples_per_channel: None,
         bitrate_kbps: None,
         lossy_bandwidth_checked: false,
         lossy_bandwidth_hint: None,
@@ -35,6 +36,7 @@ fn hires_pcm(codec: Option<&str>) -> FileAnalysis {
         signal_revision: Some(crate::provenance::SIGNAL_REVISION),
         cutoff_hz: None,
         cutoff_ratio: None,
+        spectral_rolloff_85_hz: None,
         real_bit_depth: Some(24),
         bit_depth_evidence: None,
         bit_depth_revision: None,
@@ -43,12 +45,16 @@ fn hires_pcm(codec: Option<&str>) -> FileAnalysis {
         phase_correlation: Some(0.8),
         phase_inverted: Some(false),
         stereo_balance: None,
+        stereo_side_mid: None,
+        stereo_mid_side_energy: None,
         high_frequency_stereo: None,
         dc_offset: None,
         local_phase: None,
         badge: None,
         clipping: ClippingInfo::unmeasured(),
         rms_dbfs: None,
+        pcm_range: None,
+        noise_floor: None,
         crest_factor_db: None,
         dr_db: Some(14.0),
         integrated_lufs: Some(-23.0),
@@ -60,6 +66,19 @@ fn hires_pcm(codec: Option<&str>) -> FileAnalysis {
         file_crc32: None,
         error: None,
     }
+}
+
+#[test]
+fn malformed_stereo_has_no_channel_mode_in_the_report() {
+    let selection = crate::AnalysisSelection::from_names(["stereo"]).unwrap();
+    let mut analyzer =
+        crate::analysis::analyzer::StreamAnalyzer::new_selected(2, 96_000, selection);
+    analyzer.push_frame(&[0.5, 0.125], None);
+    analyzer.push_frame(&[f32::NAN, 0.0], None);
+    let mut file = hires_pcm(None);
+    measurements::apply_signal(&mut file, &analyzer.finish(96_000, None));
+    assert!(file.samples_per_channel.is_none());
+    assert!(file.fake_stereo.is_none());
 }
 
 /// The bug this backstop exists for: an AAC stream sitting in an `.m4a`

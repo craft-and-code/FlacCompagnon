@@ -2,6 +2,14 @@
 
 Cette analyse recherche des suites d’échantillons PCM stockés à pleine échelle ou très proches. Le [true peak](true-peak.md) estime séparément les dépassements entre les échantillons lors de la reconstruction.
 
+Le résumé distingue l’écrêtage détecté, les crêtes brèves proches du plafond et les dépassements estimés entre les échantillons. Lorsque la mesure le permet, **Aucun écrêtage détecté** indique aussi la marge restante. Le libellé **Bonne marge** s’affiche à partir de 1 dB de marge en crête vraie.
+
+## Plage des échantillons PCM
+
+**Raw PCM peak**, dans **Full analysis results → Additional measurements**, donne l’amplitude maximale d’un échantillon normalisé sur l’ensemble des canaux. C’est la plus grande des valeurs absolues du minimum et du maximum. Elle peut dépasser 1 pour un fichier flottant. Un ancien rapport sans ces extrêmes donne la crête brute si sa crête d’écrêtage enregistrée est sous la pleine échelle.
+
+**PCM min / max** donne les valeurs extrêmes signées des échantillons décodés et normalisés, tous canaux confondus. Leurs amplitudes peuvent différer. `−1` et `+1` représentent la pleine échelle. Les échantillons flottants peuvent dépasser ces bornes et la mesure conserve leurs valeurs. Le silence numérique donne `0 / 0`. La plage reste indisponible si le contrôle d’écrêtage a été ignoré ou si la mesure a échoué.
+
 ## Calcul
 
 Tous les échantillons de tous les canaux sont comparés au seuil absolu normalisé `0.9997`. Tous ceux qui l’atteignent sont comptés. Une suite sur un canal devient un événement de clipping à partir de trois échantillons consécutifs sur ce même canal ; une suite plus longue reste un seul événement. Un sommet isolé ne suffit donc pas à créer un plateau détecté.

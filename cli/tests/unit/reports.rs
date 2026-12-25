@@ -100,13 +100,18 @@ fn legacy_wavpack_float_and_multichannel_alac_results_are_not_automatically_reus
 }
 
 #[test]
-fn cached_stereo_spectrum_and_dynamics_require_current_signal_measurements() {
+fn cached_audio_requires_current_signal_measurements() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../core/tests/fixtures/lossy-bandwidth/full-320.mp3");
     let mut file = core::analyze_file(&path, &core::ScanOptions::default());
     assert!(matches_requested(&file, &path, &Args::default()));
     file.signal_revision = None;
-    for (kind, reuse) in [("dynamics", false), ("spectrum", false), ("phase", true)] {
+    for (kind, reuse) in [
+        ("dynamics", false),
+        ("spectrum", false),
+        ("phase", false),
+        ("fingerprints", true),
+    ] {
         let args = Args {
             analyses: vec![kind.into()],
             ..Args::default()

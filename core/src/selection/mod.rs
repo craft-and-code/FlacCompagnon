@@ -18,6 +18,7 @@ pub const ANALYSES: &[&str] = &[
     "dc-offset",
     "flac-md5",
     "fingerprints",
+    "noise-floor",
 ];
 
 /// One independently selectable measurement group.
@@ -51,6 +52,8 @@ pub enum AnalysisKind {
     FlacMd5,
     /// Whole-file MD5 and CRC32.
     Fingerprints,
+    /// Noise-floor estimate from quiet passages.
+    NoiseFloor,
 }
 
 /// Explicit requested measurements; dependencies are derived separately.
@@ -126,7 +129,9 @@ impl AnalysisSelection {
             || self.enabled(AnalysisKind::Authenticity)
     }
     pub(crate) fn audio(self) -> bool {
-        self.0 & ((1 << AnalysisKind::FlacMd5 as u16) - 1) != 0
+        let file_checks =
+            (1 << AnalysisKind::FlacMd5 as u16) | (1 << AnalysisKind::Fingerprints as u16);
+        self.0 & !file_checks != 0
     }
 
     pub(crate) fn normalized_pcm(self) -> Self {

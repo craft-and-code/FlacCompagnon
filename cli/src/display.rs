@@ -81,6 +81,21 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
             }
         }
     }
+    if args.selected("noise-floor") {
+        match file.noise_floor {
+            Some(noise) => match noise.estimate_dbfs {
+                Some(level) => println!(
+                    "  Noise floor estimate: {level:.2} dBFS ({} eligible windows)",
+                    noise.eligible_windows
+                ),
+                None => println!(
+                    "  Noise floor estimate: unavailable ({} eligible windows)",
+                    noise.eligible_windows
+                ),
+            },
+            None => println!("  Noise floor estimate: unavailable"),
+        }
+    }
     if args.selected("clicks") {
         println!(
             "  Suspected clicks: {:?}",

@@ -16,6 +16,8 @@ A sine with a sample peak of 0.5 and complete periods measures −9.03 dBFS RMS 
 
 The **Dynamic range** check provides both values even on short tracks. They appear in **Levels & dynamics**, optional table columns and PDF track pages. CSV and JSON use `rms_dbfs` and `crest_factor_db`. Digital silence has no finite RMS in dBFS and no defined crest factor. Silence, skipped checks and unavailable data show a dash, empty CSV cells and JSON `null`. The two fields may be absent from older reports.
 
+The inspector uses the existing DR bands for the plain-language summary. It shows **Good dynamic range** from 12 dB, **Moderate dynamic range** from 8 to below 12 dB, and **Limited dynamic range** below 8 dB. The accompanying crest factor gives the difference between the highest peak and the overall track level. When only the crest factor is available, the summary gives that difference on its own.
+
 ## Calculation
 
 The decoder accumulates the mean square of each frame into blocks of 131,072 frames, roughly three seconds at 44.1 kHz. A trailing partial block is included only when it contains at least one quarter of that size. At the end, blocks are sorted by energy; the loudest 20%, rounded up to at least one block, are averaged. The output is:

@@ -6,6 +6,8 @@ Le DR estime un facteur de crête : le rapport entre la crête des échantillons
 
 **Track RMS** mesure le niveau non pondéré de tous les échantillons décodés. Les canaux ont le même poids. Le calcul inclut les canaux muets, les pauses, la composante continue et le dernier bloc incomplet. **Crest factor** compare la plus grande amplitude absolue sur l’ensemble des canaux à ce RMS. La crête tient compte des valeurs flottantes qui dépassent la pleine échelle.
 
+Le résumé de l’inspecteur reprend les seuils du DR. Il indique une **bonne plage dynamique** à partir de 12 dB, une **dynamique modérée** de 8 à moins de 12 dB et une **dynamique resserrée** sous 8 dB. Le facteur de crête indique l’écart entre le pic le plus haut et le niveau moyen de la piste. Si seul le facteur de crête est disponible, le résumé donne cet écart sans libellé de DR.
+
 ```text
 Puissance = somme(échantillon²) / (trames × canaux)
 RMS de la piste (dBFS) = 10 × log10(puissance)

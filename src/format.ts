@@ -20,6 +20,11 @@ export function formatSampleRate(rate: number): string {
   return `${rate} Hz`;
 }
 
+/** Recognize the DSD labels used by the decoder and saved reports. */
+export function isDsdFormat(format: string): boolean {
+  return /^(?:DSD(?:\d|\b)|DSF\b|DFF\b|SACD\b)/i.test(format);
+}
+
 /// Audio extensions, stripped when suggesting a file name from a dropped
 /// file and used by [`isAudioPath`]. Mirrors `SUPPORTED_EXTENSIONS` in
 /// `core/src/scan.rs` — the backend decides what it can actually decode, this
@@ -157,6 +162,34 @@ export function fmtCutoff(f: FileAnalysis): string {
   return `${(f.cutoff_hz / 1000).toFixed(1)} kHz (${Math.round(f.cutoff_ratio * 100)}%)`;
 }
 
+/** Infer the MIME type from the audio container shown in the analysis. */
+export function audioMimeType(format: string): string | undefined {
+  const container = format.toUpperCase();
+  if (container.endsWith("/MP4")) return "audio/mp4";
+  switch (container) {
+    case "FLAC": return "audio/flac";
+    case "WAV": return "audio/vnd.wave";
+    case "MP4": return "audio/mp4";
+    case "OGG":
+    case "OPUS": return "audio/ogg";
+    case "AAC": return "audio/aac";
+    case "MP1":
+    case "MP2":
+    case "MP3": return "audio/mpeg";
+  }
+}
+
+/** Include a unit only when the measurement is available. */
+export function fmtMeasurement(value: unknown, unit = "", digits = 1): string {
+  return typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) + unit : "—";
+}
+
+export function fmtPcmEnergy(value: number | undefined): string {
+  return value == null || !Number.isFinite(value) || value < 0
+    ? "—"
+    : String(Number(value.toPrecision(7)));
+}
+
 export function fmtBitrate(kbps: number | null): string {
   if (kbps == null) return "—";
   return `${kbps} kbps`;
@@ -209,12 +242,12 @@ export function pictureTypeLabel(raw: string): string {
 const PHASE_RISK_CORRELATION = -0.2;
 
 export function stereoStatus(
-  f: FileAnalysis,
+  f: Partial<Pick<FileAnalysis, "channels" | "fake_stereo" | "phase_inverted" | "phase_correlation">>,
 ): "mono" | "unknown" | "dual-mono" | "polarity" | "phase-risk" | "stereo" | "multi" {
   if (f.channels === 1) return "mono";
   if (f.fake_stereo == null) return "unknown";
   if (f.fake_stereo) return "dual-mono";
-  if (f.channels > 2) return "multi";
+  if ((f.channels ?? 0) > 2) return "multi";
   if (f.phase_inverted) return "polarity";
   if (f.phase_correlation != null && f.phase_correlation <= PHASE_RISK_CORRELATION)
     return "phase-risk";
@@ -498,6 +531,15 @@ export function analysisWasRun(file: Pick<FileAnalysis, "analyses_run">, name: s
 }
 
 type TrackLevel = "rms_dbfs" | "crest_factor_db";
+
+/** Headroom cue shared by the true peak column and the track summary. */
+export const TRUE_PEAK_HEADROOM_DBTP = -1;
+
+/** Describe the same DR bands used to colour the result table. */
+export function dynamicRangeBand(dr: number | null | undefined): "good" | "moderate" | "limited" | undefined {
+  if (dr == null || !Number.isFinite(dr)) return undefined;
+  return dr >= 12 ? "good" : dr >= 8 ? "moderate" : "limited";
+}
 
 export function trackLevel(file: Partial<FileAnalysis>, key: TrackLevel) {
   const value = file[key];

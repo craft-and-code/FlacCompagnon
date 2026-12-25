@@ -308,18 +308,32 @@ fn reanalyzing_real_audio_adds_loudness_and_keeps_the_previous_fingerprint() {
 }
 
 #[test]
-fn older_reports_need_new_track_levels_and_multichannel_spectra() {
+fn older_reports_redecode_audio_for_the_new_sample_count() {
     let dir = tempfile::tempdir().unwrap();
     let track = dir.path().join("track.flac");
     std::fs::write(&track, []).unwrap();
     let mut row = evidence(&track, false);
-    row.signal_revision = None;
     let check = |name| AnalysisSelection::from_names([name]).unwrap();
-    for kind in ["spectrum", "dynamics", "authenticity"] {
-        assert!(!row.can_reuse_analysis(&track, check(kind)));
+    for version in [None, Some(1), Some(2)] {
+        row.signal_revision = version;
+        for channels in [1, 2] {
+            row.channels = channels;
+            for kind in ["spectrum", "dynamics", "authenticity", "loudness", "stereo"] {
+                assert!(!row.can_reuse_analysis(&track, check(kind)));
+            }
+        }
+        assert!(row.can_reuse_analysis(&track, check("fingerprints")));
     }
-    assert!(row.can_reuse_analysis(&track, check("loudness")));
-    row.channels = 1;
+    row.signal_revision = Some(3);
     assert!(row.can_reuse_analysis(&track, check("spectrum")));
-    assert!(!row.can_reuse_analysis(&track, check("dynamics")));
+    assert!(!row.can_reuse_analysis(&track, check("noise-floor")));
+    row.signal_revision = Some(4);
+    row.channels = 2;
+    assert!(row.can_reuse_analysis(&track, check("noise-floor")));
+    assert!(!row.can_reuse_analysis(&track, check("stereo")));
+    row.channels = 1;
+    assert!(row.can_reuse_analysis(&track, check("stereo")));
+    row.signal_revision = Some(core::provenance::SIGNAL_REVISION);
+    assert!(row.can_reuse_analysis(&track, check("spectrum")));
+    assert!(row.can_reuse_analysis(&track, check("noise-floor")));
 }

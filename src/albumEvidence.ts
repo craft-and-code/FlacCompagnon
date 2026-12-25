@@ -29,7 +29,9 @@ export function albumEvidencePaths(value: unknown): string[] | null {
 }
 
 /** Project each saved measurement onto its member rows for display and sorting. */
-export function albumLoudnessByPath(files: FileAnalysis[]): Map<string, AlbumLoudness> {
+export function albumLoudnessByPath(
+  files: readonly Pick<FileAnalysis, "album_loudness">[],
+): Map<string, AlbumLoudness> {
   const values = new Map<string, AlbumLoudness>();
   for (const { album_loudness: evidence } of files) {
     if (typeof evidence !== "object" || evidence === null || !("measurement" in evidence)) continue;

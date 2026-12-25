@@ -44,7 +44,7 @@ pub fn build_csv(report: &FolderReport) -> String {
         .iter()
         .any(|file| file.album_loudness.is_some());
     let album_values = crate::album_loudness::integrated_by_source(&report.files);
-    out.push_str(",file_md5,file_crc32");
+    out.push_str(",spectral_rolloff_85_hz,file_md5,file_crc32");
     if album_column {
         out.push_str(",album_integrated_lufs");
     }
@@ -173,6 +173,11 @@ pub fn build_csv(report: &FolderReport) -> String {
                 .unwrap_or_default(),
         ];
         row.extend(phase::values(f.local_phase.as_ref()));
+        row.push(
+            f.spectral_rolloff_85_hz
+                .map(|v| format!("{v:.2}"))
+                .unwrap_or_default(),
+        );
         row.push(csv_text(f.file_md5.as_deref().unwrap_or_default()));
         row.push(csv_text(f.file_crc32.as_deref().unwrap_or_default()));
         if album_column {

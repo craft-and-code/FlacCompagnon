@@ -2,6 +2,7 @@
 // tooltip explaining the reasoning, or both. Grouped here so a row stays
 // readable and each cell's colour rules live next to the text that explains
 // them.
+import { dynamicRangeBand, TRUE_PEAK_HEADROOM_DBTP } from "../format";
 import "./ResultCells.css";
 const DR_TIP =
   "Dynamic range (crest of the loud passages): peak level vs the RMS of the loudest 20% of ~3 s blocks. " +
@@ -14,7 +15,8 @@ export function DynamicRangeCell(props: { dr: number | null }) {
       {(() => {
         const { dr } = props;
         if (dr == null || !Number.isFinite(dr)) return <td class="c-muted">—</td>;
-        const cls = dr >= 12 ? "c-ok" : dr >= 8 ? "" : "c-warn";
+        const band = dynamicRangeBand(dr);
+        const cls = band === "good" ? "c-ok" : band === "limited" ? "c-warn" : "";
         return (
           <td class={`${cls} has-tip`} title={DR_TIP}>
             {dr.toFixed(1)} dB
@@ -112,14 +114,14 @@ export function TruePeakCell(props: { dbtp: number }) {
         // the color.
         const rounded = Number(dbtp.toFixed(1));
         const over = rounded > 0;
-        const cls = rounded > 1 ? "c-bad" : over ? "c-mid" : rounded <= -1 ? "c-ok" : "";
+        const cls = rounded > 1 ? "c-bad" : over ? "c-mid" : rounded <= TRUE_PEAK_HEADROOM_DBTP ? "c-ok" : "";
         const text = `${over ? "+" : ""}${rounded.toFixed(1)} dBTP`;
         const title =
           rounded > 1
             ? `True peak ${text}: the waveform a DAC reconstructs between samples overshoots full scale by more than 1 dB. Lossy encoders add overshoot of their own, so converting this file can push it well past the point of audible distortion. Independent of whether the file is lossless.`
             : over
               ? `Inter-sample over: no stored sample reaches full scale, but the true peak (4x-oversampled, BS.1770-style) reaches ${text}. Common on modern masters and benign at this size — it only becomes a problem past +1 dBTP, where re-encoding to a lossy format can distort.`
-              : rounded <= -1
+              : rounded <= TRUE_PEAK_HEADROOM_DBTP
                 ? `True peak ${text}: at or below the −1 dBTP ceiling of EBU R128, which Spotify, Apple Music and Tidal all adopted. Enough headroom to survive lossy encoding intact.`
                 : `True peak ${text}: below full scale, so no inter-sample clipping — but without the −1 dBTP of headroom broadcast and streaming delivery ask for.`;
         return (

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { JSDOM } from "jsdom";
+import { loadSolid } from "./solid-build.mjs";
 import { createReportImport, MAX_REPORT_BYTES } from "../site/report-import.js";
 import { reportPage } from "../scripts/site/report-page.mjs";
 import { reportTranslate } from "../site/report-copy.js";
@@ -237,6 +238,60 @@ test("the web report presents measured values without slider rails", async () =>
     view?.dispose();
     delete globalThis.window;
     delete globalThis.document;
+    window.close();
+  }
+});
+
+test("the web report displays album loudness for each covered track", async () => {
+  const { window } = new JSDOM('<div id="reader"></div>');
+  const globalKeys = ["window", "document", "Node", "HTMLElement"];
+  const previous = Object.fromEntries(globalKeys.map((key) => [key, globalThis[key]]));
+  for (const key of globalKeys) globalThis[key] = window[key];
+  let dispose;
+  try {
+    const { mountReader } = await loadSolid(
+      'export { mountReader } from "./site/reader/inspection.tsx";', {}, "dom",
+    );
+    let importer;
+    const root = window.document.querySelector("#reader");
+    dispose = mountReader(root, {
+      french: false,
+      parse: parseAnalysisDocument,
+      render: () => () => {},
+      translate: (message) => message,
+      reportImport: (callbacks) => {
+        importer = callbacks;
+        return { open: async () => {}, cancel: () => {}, reset: () => {} };
+      },
+    });
+    const first = { ...track("A.flac"), path: "/album/A.flac" };
+    const second = { ...track("B.flac"), path: "/album/B.flac" };
+    importer.show(envelope([
+      { ...first, album_loudness: {
+        files: [{ path: first.path }, { path: second.path }],
+        measurement: { integrated_lufs: -19.25 },
+      } },
+      second,
+      { ...track("C.flac"), path: "/other/C.flac" },
+    ]), () => true);
+    const pick = (index) => {
+      const select = root.querySelector(".reader-name select");
+      select.selectedIndex = index;
+      select.dispatchEvent(new window.Event("change", { bubbles: true }));
+    };
+    const albumValue = () => [...root.querySelectorAll(".reader-details dt")]
+      .find((term) => term.textContent === "Album loudness").nextElementSibling.textContent;
+    assert.equal(albumValue(), "-19.25 LUFS");
+    pick(1);
+    assert.equal(albumValue(), "-19.25 LUFS");
+    pick(2);
+    assert.equal(albumValue(), "Not measured");
+  } finally {
+    dispose?.();
+    for (const key of globalKeys) {
+      if (previous[key] === undefined) delete globalThis[key];
+      else globalThis[key] = previous[key];
+    }
     window.close();
   }
 });

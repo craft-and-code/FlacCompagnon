@@ -5,6 +5,7 @@ import { escapeHtml as esc, externalDocumentationPrefixes, pages, repository } f
 
 const aliases = {
   README: "index.html",
+  index: "index.html",
   "../../project-statistics.json": "../../project-statistics.json",
   "audio-measurements": "index.html#loudness",
   discontinuities: "index.html#integrity",
@@ -24,7 +25,8 @@ export function renderMarkdown(source, language = "en") {
       if (token.type !== "link" || /^(https?:|mailto:|#)/.test(token.href)) return;
       const [file, hash] = token.href.split("#");
       const slug = file.replace(/\.md$/, "");
-      if (aliases[slug]) token.href = aliases[slug];
+      const alias = aliases[slug];
+      if (alias) token.href = hash && !alias.includes("#") ? `${alias}#${hash}` : alias;
       else if (/^(?:\.\.\/)?research\/(?:upscaling|upsampling)\//.test(file))
         token.href = `../${file.replace(/^\.\.\//, "")}${hash ? `#${hash}` : ""}`;
       else if (pages.some((p) => p.slug === slug))

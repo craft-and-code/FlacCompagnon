@@ -104,7 +104,7 @@ tbody td {
   white-space: nowrap;
 }
 /* The footer's top border also closes the last row at the end of the list. */
-tbody tr:last-child td {
+.table-wrap > table > tbody > tr:last-child > td {
   border-bottom: none;
 }
 tbody tr:hover {

@@ -2,6 +2,8 @@
 // tooltip explaining the reasoning, or both. Grouped here so a row stays
 // readable and each cell's colour rules live next to the text that explains
 // them.
+import { IconButton } from "@phemios/ui";
+import { Copy } from "lucide-solid";
 import type { ClippingInfo, FileAnalysis, FlacMd5Status } from "./../types";
 import { DIGITAL_SILENCE, effectiveDepthLabel } from "../format";
 import "./ResultCells.css";
@@ -12,15 +14,28 @@ import "./ResultCells.css";
 /// a user who turned one on wants the hash, not an abbreviation they then
 /// have to hover to complete. The `title` repeats it anyway, for the case
 /// where the column has been narrowed.
-export function FileHashCell(props: { hash: string | null }) {
+export function FileHashCell(props: {
+  hash: string | null;
+  copy?: { label: string; run: (hash: string) => void };
+}) {
   return (
     <>
       {(() => {
-        const { hash } = props;
+        const { hash, copy } = props;
         if (!hash) return <td class="c-muted">—</td>;
         return (
           <td class="file-hash" title={hash}>
-            {hash}
+            {copy ? (
+              <span class="file-hash-value">
+                <span>{hash}</span>
+                <IconButton
+                  label={copy.label}
+                  size="compact"
+                  icon={<Copy size={13} strokeWidth={1.7} />}
+                  onClick={() => copy.run(hash)}
+                />
+              </span>
+            ) : hash}
           </td>
         );
       })()}

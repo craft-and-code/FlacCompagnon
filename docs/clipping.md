@@ -2,6 +2,14 @@
 
 The clipping analysis finds runs of stored PCM samples at or very near full scale. It describes clipping in the file's sample values. It is separate from [true peak](true-peak.md), which estimates overshoot between samples after reconstruction.
 
+The inspector distinguishes detected clipping, short peaks near the ceiling and estimated peaks above it between samples. If the clipping check finds clear headroom, **No clipping detected** also gives the measured distance from the ceiling. At least 1 dB of true-peak headroom earns the **Good headroom** description.
+
+## PCM sample range
+
+**Raw PCM peak**, under **Full analysis results → Additional measurements**, shows the largest absolute normalized sample across all channels. It uses the larger magnitude of the signed minimum and maximum, so values above 1 remain visible in floating-point audio. Older reports without the range can provide the raw peak when their stored clipping peak is below full scale.
+
+**PCM min / max** gives the signed minimum and maximum of the decoded, normalized samples across all channels. The two values can differ in magnitude. `−1` and `+1` represent full scale. Floating-point samples can exceed those bounds and the range preserves their actual values. Digital silence reads `0 / 0`. If clipping was skipped or the sample stream could not be measured, the range is unavailable.
+
 ## Calculation
 
 Every decoded sample in every channel is tested against an absolute normalized threshold of `0.9997`. The analyzer counts all samples at or above that magnitude. A run on one channel becomes one clip event only when it reaches three consecutive threshold-crossing samples on that channel; longer runs remain one event. This prevents a single legitimate peak sample from being labelled as a clipped plateau.

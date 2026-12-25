@@ -81,6 +81,10 @@ fn stabilize_report_floats(report: &mut FolderReport) {
         file.duration_secs = stable_float(file.duration_secs);
         file.cutoff_hz = file.cutoff_hz.map(stable_float);
         file.cutoff_ratio = file.cutoff_ratio.map(stable_float);
+        file.spectral_rolloff_85_hz = file.spectral_rolloff_85_hz.map(stable_float);
+        if let Some(noise) = &mut file.noise_floor {
+            noise.window_secs = stable_float(noise.window_secs);
+        }
         if let Some(hint) = &mut file.lossy_bandwidth_hint {
             hint.cutoff_hz = stable_float(hint.cutoff_hz);
         }

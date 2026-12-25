@@ -13,6 +13,15 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Signed extrema of the decoded, normalized PCM samples across all channels.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PcmRange {
+    /// Lowest sample value, including any excursions below negative full scale.
+    pub min: f32,
+    /// Highest sample value, including any excursions above positive full scale.
+    pub max: f32,
+}
+
 /// Information about digital clipping found in a file.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ClippingInfo {
@@ -108,6 +117,9 @@ pub struct FileAnalysis {
     pub declared_bits: Option<u32>,
     /// Track length in seconds.
     pub duration_secs: f64,
+    /// Actual decoded PCM frame count (one sample per channel per frame).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub samples_per_channel: Option<u64>,
     /// On-disk size in bytes, straight from the filesystem metadata — the same
     /// number the OS itself reports, never derived from bitrate × duration
     /// (which would drift from what the file manager shows). `0` if the size
@@ -142,13 +154,16 @@ pub struct FileAnalysis {
 
     /// The three authenticity detections (upscaling / upsampling / transcoding).
     pub detections: crate::analysis::detections::Detections,
-    /// Generation of the channel-power spectrum and whole-track levels.
+    /// Generation of the spectrum and whole-track level measurements.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signal_revision: Option<u32>,
     /// Detected spectral cutoff frequency in Hz.
     pub cutoff_hz: Option<f64>,
     /// Cutoff frequency as a ratio of Nyquist (cutoff / (sample_rate/2)).
     pub cutoff_ratio: Option<f64>,
+    /// Frequency at which the cumulative spectral power reaches 85%, in Hz.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spectral_rolloff_85_hz: Option<f64>,
 
     /// Estimated *effective* bit depth (integer sources only).
     pub real_bit_depth: Option<u32>,
@@ -187,6 +202,12 @@ pub struct FileAnalysis {
     /// silence, unsupported layouts, invalid samples and older saved reports.
     #[serde(default)]
     pub stereo_balance: Option<crate::analysis::stereo::StereoBalance>,
+    /// Broadband ratio of Side power to Mid power, for two-channel audio.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stereo_side_mid: Option<crate::analysis::stereo::StereoSideMid>,
+    /// Whole-track Mid and Side sums of squared normalized PCM samples.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stereo_mid_side_energy: Option<crate::analysis::stereo::StereoMidSideEnergy>,
     /// High-frequency Side/Mid measurement for qualifying stereo streams.
     /// Missing from mono, unsupported-rate, silent and older reports.
     #[serde(default)]
@@ -210,9 +231,15 @@ pub struct FileAnalysis {
     /// Unavailable for silence, invalid input and older reports.
     #[serde(default)]
     pub rms_dbfs: Option<f32>,
+    /// Extreme normalized samples measured during the clipping check.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pcm_range: Option<PcmRange>,
     /// Unclamped sample peak relative to whole-track RMS, in dB.
     #[serde(default)]
     pub crest_factor_db: Option<f32>,
+    /// Quiet-passage levels and the evidence for a noise-floor estimate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub noise_floor: Option<crate::analysis::noise_floor::NoiseFloor>,
     /// Dynamic-range estimate in dB (peak vs loudest-20% RMS, DR-meter style).
     /// High (>= 12 dB) == dynamic master (Full Dynamic Range editions);
     /// low (< 8 dB) == loudness-war master. `None` when not measurable.

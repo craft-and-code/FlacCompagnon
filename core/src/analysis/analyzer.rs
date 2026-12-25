@@ -33,10 +33,13 @@ use super::dynamics::DynamicsMeter;
 use super::intensity_stereo::{HighFrequencyStereo, HighFrequencyStereoMeter};
 use super::local_phase::{LocalPhase, LocalPhaseMeter};
 use super::loudness_peaks::LoudnessPeaks;
+use super::noise_floor::{NoiseFloor, NoiseFloorMeter};
 use super::spectrum::{SpectrumMeter, FFT_SIZE};
+use super::stereo::{StereoMidSideEnergy, StereoSideMid};
 use super::truepeak::TruePeak;
 use super::upsampling::UpsamplingMeter;
 use super::{bitdepth, clipping, loudness::LoudnessMeter, spectrum};
+use crate::types::PcmRange;
 use crate::{AnalysisKind as Kind, AnalysisSelection, ClippingInfo};
 
 /// Full-scale detection threshold (normalized). Samples with |value| at or
@@ -46,10 +49,14 @@ pub(crate) const CLIP_THRESHOLD: f32 = 0.9997;
 /// Aggregated results produced by [`StreamAnalyzer::finish`].
 #[derive(Debug, Clone)]
 pub struct AnalysisSummary {
+    /// Actual decoded PCM frame count for a complete stream.
+    pub samples_per_channel: Option<u64>,
     /// Estimated frequency-response cutoff, in Hz.
     pub cutoff_hz: f64,
     /// [`cutoff_hz`](Self::cutoff_hz) as a fraction of Nyquist (0..1).
     pub cutoff_ratio: f64,
+    /// First bin whose cumulative spectral power reaches 85%, in Hz.
+    pub spectral_rolloff_85_hz: Option<f64>,
     /// How sharply the level drops at the cutoff (dB). Large == a brick wall.
     pub cliff_db: f32,
     /// Mean level just above the cutoff (dB rel. peak) — the dead-zone depth.
@@ -58,6 +65,8 @@ pub struct AnalysisSummary {
     pub spectrum_db: Vec<f32>,
     /// Clipping / true-peak-ish statistics accumulated over the stream.
     pub clipping: ClippingInfo,
+    /// Signed extrema measured during the clipping check.
+    pub pcm_range: Option<PcmRange>,
     /// `true` when the left and right channels were identical (or near
     /// enough) for long enough to suggest a mono source duplicated to stereo.
     pub fake_stereo: bool,
@@ -67,6 +76,10 @@ pub struct AnalysisSummary {
     pub phase_inverted: bool,
     /// Unweighted RMS balance, available only for two-channel streams.
     pub stereo_balance: Option<super::stereo::StereoBalance>,
+    /// Broadband Side/Mid power ratio for two-channel audio.
+    pub stereo_side_mid: Option<StereoSideMid>,
+    /// Whole-track sums of squares in normalized Mid/Side PCM.
+    pub stereo_mid_side_energy: Option<StereoMidSideEnergy>,
     /// High-frequency Side/Mid measurement for qualifying stereo streams.
     pub high_frequency_stereo: Option<HighFrequencyStereo>,
     /// Whole-stream mean measured independently on each channel.
@@ -85,6 +98,8 @@ pub struct AnalysisSummary {
     pub rms_dbfs: Option<f32>,
     /// Unclamped sample peak relative to whole-track RMS, in dB.
     pub crest_factor_db: Option<f32>,
+    /// Quiet-passage levels and the evidence for a noise-floor estimate.
+    pub noise_floor: Option<NoiseFloor>,
     /// Dynamic-range estimate in dB: peak level vs the RMS of the loudest 20%
     /// of ~3 s blocks (crest factor of the loud passages, DR-meter style).
     /// High values (>= 12 dB) indicate a dynamic master; low values (< 8 dB)
@@ -132,6 +147,7 @@ pub struct StreamAnalyzer {
 
     spectrum: Option<SpectrumMeter>,
     dynamics: Option<DynamicsMeter>,
+    noise_floor: Option<NoiseFloorMeter>,
 
     // --- clipping ---
     clip_state: clipping::ClipState,
@@ -144,12 +160,13 @@ pub struct StreamAnalyzer {
 
     // --- stereo relationship ---
     diff_energy: f64,
+    mid_energy: f64,
     l_energy: f64,
     r_energy: f64,
     cross_energy: f64,
     identical_frames: u64,
     total_frames: u64,
-    stereo_valid: bool,
+    stream_valid: bool,
 
     // --- bit depth ---
     all_zero: bool,
@@ -175,6 +192,10 @@ impl StreamAnalyzer {
             dynamics: selection
                 .enabled(Kind::Dynamics)
                 .then(DynamicsMeter::default),
+            noise_floor: selection
+                .enabled(Kind::NoiseFloor)
+                .then(|| NoiseFloorMeter::new(sample_rate, channels))
+                .flatten(),
             clip_state: clipping::ClipState::new(CLIP_THRESHOLD),
             true_peak: (selection.enabled(Kind::Clipping)).then(|| TruePeak::new(channels.max(1))),
             loudness: (selection.enabled(Kind::Loudness))
@@ -200,12 +221,13 @@ impl StreamAnalyzer {
                 .then(|| LocalPhaseMeter::new(sample_rate, channels))
                 .flatten(),
             diff_energy: 0.0,
+            mid_energy: 0.0,
             l_energy: 0.0,
             r_energy: 0.0,
             cross_energy: 0.0,
             identical_frames: 0,
             total_frames: 0,
-            stereo_valid: true,
+            stream_valid: true,
             all_zero: true,
             bit_depth: selection
                 .bit_depth()
@@ -229,15 +251,16 @@ impl StreamAnalyzer {
                     frame.len() == self.channels && frame.iter().all(|&sample| sample == 0)
                 });
         }
-        // A malformed tail invalidates whole-track channel evidence. Other
+        // A malformed tail invalidates whole-track PCM and channel evidence. Other
         // measurements handle missing samples independently.
-        if (self.selection.stereo() || self.spectrum.is_some() || self.dynamics.is_some())
+        if self.stream_valid
             && (samples.len() != self.channels || samples.iter().any(|s| !s.is_finite()))
         {
-            self.stereo_valid = false;
+            self.stream_valid = false;
             self.upsampling = None;
             self.spectrum = None;
             self.dynamics = None;
+            self.noise_floor = None;
         }
         if let Some(loudness) = &mut self.loudness {
             loudness.push_frame(samples);
@@ -266,6 +289,9 @@ impl StreamAnalyzer {
         if let Some(meter) = &mut self.dynamics {
             meter.push_frame(samples);
         }
+        if let Some(meter) = &mut self.noise_floor {
+            meter.push_frame(samples);
+        }
         if let Some(true_peak) = &mut self.true_peak {
             true_peak.push_frame(samples);
         }
@@ -285,6 +311,12 @@ impl StreamAnalyzer {
             if self.selection.enabled(Kind::Stereo) {
                 let d = l - r;
                 self.diff_energy += d * d;
+                if self.channels == 2 {
+                    // Sum the squared Mid samples directly so near-perfect
+                    // cancellation does not lose precision in the energies.
+                    let mid = l + r;
+                    self.mid_energy += mid * mid;
+                }
                 if l == r {
                     self.identical_frames += 1;
                 }
@@ -306,7 +338,10 @@ impl StreamAnalyzer {
     /// `declared_bits` is the container's stated integer bit depth (if any) and
     /// is used to bound the effective bit-depth estimate.
     pub fn finish(mut self, sample_rate: u32, declared_bits: Option<u32>) -> AnalysisSummary {
-        let spectrum_db = self.spectrum.map(SpectrumMeter::finish).unwrap_or_default();
+        let (spectrum_db, spectral_rolloff_85_hz) = self
+            .spectrum
+            .map(|meter| meter.finish(sample_rate))
+            .unwrap_or_default();
         let (cutoff_hz, cutoff_ratio, cliff_db, above_db) = if !spectrum_db.is_empty() {
             let (hz, ratio) = spectrum::detect_cutoff(&spectrum_db, sample_rate, FFT_SIZE);
             let (cliff, above) = spectrum::cutoff_context(&spectrum_db, sample_rate, FFT_SIZE, hz);
@@ -319,6 +354,7 @@ impl StreamAnalyzer {
             .dynamics
             .map(|meter| meter.finish(self.clip_state.unclamped_peak(), self.total_frames))
             .unwrap_or_default();
+        let pcm_range = self.clip_state.pcm_range().filter(|_| self.stream_valid);
         let mut clipping = if self.selection.sample_peak() {
             self.clip_state.finish(self.channels, self.total_frames)
         } else {
@@ -334,7 +370,7 @@ impl StreamAnalyzer {
         }
 
         let fake_stereo =
-            if self.stereo_valid && self.selection.enabled(Kind::Stereo) && self.channels >= 2 {
+            if self.stream_valid && self.selection.enabled(Kind::Stereo) && self.channels >= 2 {
                 super::stereo::is_fake(
                     self.diff_energy,
                     self.l_energy,
@@ -345,7 +381,7 @@ impl StreamAnalyzer {
             } else {
                 false
             };
-        let phase = (self.stereo_valid && self.selection.enabled(Kind::Phase))
+        let phase = (self.stream_valid && self.selection.enabled(Kind::Phase))
             .then(|| super::stereo::analyze_phase(self.l_energy, self.r_energy, self.cross_energy));
         let high_frequency_stereo = self
             .high_frequency_stereo
@@ -373,24 +409,35 @@ impl StreamAnalyzer {
             .take()
             .and_then(LoudnessMeter::loudness_range_lu);
 
+        let stereo =
+            self.stream_valid && self.selection.enabled(Kind::Stereo) && self.channels == 2;
+        let stereo_mid_side_energy = if stereo && self.total_frames > 0 {
+            StereoMidSideEnergy::from_sum_and_difference(self.mid_energy, self.diff_energy)
+        } else {
+            None
+        };
+
         AnalysisSummary {
+            samples_per_channel: (self.stream_valid && self.total_frames > 0)
+                .then_some(self.total_frames),
             cutoff_hz,
             cutoff_ratio,
+            spectral_rolloff_85_hz,
             cliff_db,
             above_db,
             spectrum_db,
             clipping,
+            pcm_range,
             fake_stereo,
             phase_correlation: phase.as_ref().and_then(|phase| phase.correlation),
             phase_inverted: phase.is_some_and(|phase| phase.likely_inverted),
-            stereo_balance: if self.stereo_valid
-                && self.selection.enabled(Kind::Stereo)
-                && self.channels == 2
-            {
+            stereo_balance: if stereo {
                 super::stereo::analyze_balance(self.l_energy, self.r_energy)
             } else {
                 None
             },
+            stereo_side_mid: stereo_mid_side_energy.and_then(StereoMidSideEnergy::ratio),
+            stereo_mid_side_energy,
             high_frequency_stereo,
             dc_offset: self.dc_offset.take().and_then(DcOffsetMeter::finish),
             local_phase: self.local_phase.take().and_then(LocalPhaseMeter::finish),
@@ -400,6 +447,7 @@ impl StreamAnalyzer {
             dr_db: dynamics.dr_db,
             rms_dbfs: dynamics.rms_dbfs,
             crest_factor_db: dynamics.crest_factor_db,
+            noise_floor: self.noise_floor.map(NoiseFloorMeter::finish),
             integrated_lufs,
             loudness_peaks,
             loudness_range_lu,

@@ -16,6 +16,14 @@ Une moyenne mobile inclut jusqu’à cinq cases voisines de chaque côté pour r
 
 Si la piste est plus courte qu’une fenêtre, le calcul complète chaque canal par des zéros. La précision fréquentielle reste limitée par la durée réellement observée.
 
+**Source Nyquist** dans l’inspecteur donne la moitié de la fréquence d’échantillonnage de la source. Pour le DSD, cette valeur correspond à son horloge. La coupure et son pourcentage de Nyquist sont calculés sur le spectre PCM décodé.
+
+## Rolloff spectral (85 %)
+
+Le rolloff est la première case de la FFT où la puissance cumulée depuis 0 Hz atteint 85 % du total. Il utilise les mêmes puissances par canal et par fenêtre que le calcul de la coupure, avant lissage et conversion en décibels. La puissance des cases intermédiaires est doublée pour compter les fréquences négatives correspondantes. Les cases 0 Hz et Nyquist comptent une seule fois. Une bande d’aigus peu énergétique peut repousser la coupure bien au-delà du rolloff.
+
+La valeur affichée dans la vue avancée décrit la piste et reste fixe pendant le zoom ou le déplacement. Le champ reste vide pour un spectre silencieux ou indisponible. Le CSV et le JSON enregistrent `spectral_rolloff_85_hz` en hertz. La page de chaque piste dans le PDF affiche **Spectral rolloff (85%)** en kHz. Relancez **Spectral cutoff** sur les fichiers d’un ancien rapport pour obtenir cette valeur.
+
 ## Interprétation et limites
 
 La mesure décrit une réponse moyenne et oriente l’inspection du spectrogramme. Elle reste distincte du [transcodage](transcoding.md), fondé sur les grilles de codecs, et de l’[upsampling](upsampling.md), fondé sur la stabilité de la coupure et la puissance résiduelle mesurées par canal.

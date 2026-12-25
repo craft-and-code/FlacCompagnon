@@ -162,6 +162,11 @@ fn authenticity(file: &FileAnalysis) -> Table {
                 measured(file.cutoff_hz.map(|hz| hz / 1e3), 1, "kHz"),
                 found.upsampling || narrow,
             ),
+            row(
+                "Spectral rolloff (85%)",
+                measured(file.spectral_rolloff_85_hz.map(|hz| hz / 1e3), 2, "kHz"),
+                false,
+            ),
             row("Bandwidth for bitrate", bandwidth, narrow),
             row("FLAC MD5", md5, bad_md5),
         ],

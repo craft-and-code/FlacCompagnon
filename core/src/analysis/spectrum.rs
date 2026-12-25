@@ -76,15 +76,46 @@ impl SpectrumMeter {
         self.samples.clear();
     }
 
-    pub(super) fn finish(mut self) -> Vec<f32> {
+    pub(super) fn finish(mut self, sample_rate: u32) -> (Vec<f32>, Option<f64>) {
         // Pad only when there was no complete window. A hard zero tail
         // otherwise adds broadband leakage to a band-limited track.
         if self.transforms == 0 && !self.samples.is_empty() {
             self.samples.resize(FFT_SIZE * self.channels, 0.0);
             self.process_window();
         }
-        average_to_db(&self.power, self.transforms)
+        (
+            average_to_db(&self.power, self.transforms),
+            rolloff_85_hz(&self.power, sample_rate),
+        )
     }
+}
+
+fn rolloff_85_hz(power: &[f64], sample_rate: u32) -> Option<f64> {
+    let nyquist_bin = power.len().checked_sub(1)?;
+    if nyquist_bin == 0 || sample_rate == 0 {
+        return None;
+    }
+    // Interior bins have a conjugate partner. DC and Nyquist occur only once.
+    let one_sided_power = || {
+        power.iter().enumerate().map(|(bin, &value)| {
+            if bin == 0 || bin == nyquist_bin {
+                value
+            } else {
+                2.0 * value
+            }
+        })
+    };
+    let total: f64 = one_sided_power().sum();
+    if !total.is_finite() || total <= 0.0 {
+        return None;
+    }
+    let threshold = 0.85 * total;
+    let mut cumulative = 0.0;
+    let bin = one_sided_power().position(|power| {
+        cumulative += power;
+        cumulative >= threshold
+    })?;
+    Some(bin as f64 * f64::from(sample_rate) / (2.0 * nyquist_bin as f64))
 }
 
 /// Level, in dB relative to the spectral peak, above which a bin is treated as

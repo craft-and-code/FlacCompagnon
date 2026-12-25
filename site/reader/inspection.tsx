@@ -1,10 +1,11 @@
 import "@phemios/ui/tokens.css";
 import { render } from "solid-js/web";
-import { createSignal, Show } from "solid-js";
+import { createMemo, createSignal, Show } from "solid-js";
 import { Button, IconButton } from "@phemios/ui";
 import { AudioLines, FileJson, FolderOpen, Upload, X } from "lucide-solid";
 import { Language } from "../../src/inspection/translation";
 import { DIGITAL_SILENCE } from "../../src/format";
+import { albumLoudnessByPath } from "../../src/albumEvidence";
 import type { Translator } from "../../src/inspection/model";
 import { useReader, type Host } from "./useReader";
 import { SelectField } from "../../src/inspection/SelectField";
@@ -53,6 +54,7 @@ function Reader(props: { host: Host; t: Translator }) {
     numbers,
     switchTrack,
   } = useReader(host, t);
+  const albumLevels = createMemo(() => albumLoudnessByPath(tracks()));
   const [dragging, drag] = createSignal(false);
   let depth = 0;
   function chooseFile(accept: string) {
@@ -206,6 +208,7 @@ function Reader(props: { host: Host; t: Translator }) {
                   Use the desktop detail view for fully silent tracks. */}
               <ReportDetails
                 track={f}
+                albumLufs={f.path ? albumLevels().get(f.path)?.lufs ?? null : undefined}
                 render={f.detections?.summary === DIGITAL_SILENCE ? undefined : host.render}
               />
             </AnalysisResults>

@@ -26,6 +26,7 @@ fn absent_measurements_are_never_shown_as_results() {
     assert_eq!(value(&tables, "Upsampling").value, "Not checked");
     for label in [
         "Cutoff",
+        "Spectral rolloff (85%)",
         "Integrated",
         "Track RMS",
         "Crest factor",
@@ -36,6 +37,16 @@ fn absent_measurements_are_never_shown_as_results() {
         assert_eq!(value(&tables, label).value, MISSING, "{label}");
     }
     assert!(tables.iter().flat_map(|t| &t.rows).all(|row| !row.bad));
+}
+
+#[test]
+fn spectral_rolloff_keeps_its_label_and_units_on_the_track_page() {
+    let mut file = empty();
+    file.spectral_rolloff_85_hz = Some(2_500.0);
+    let tables = tables(&file);
+    let row = value(&tables, "Spectral rolloff (85%)");
+    assert_eq!(row.value, "2.50 kHz");
+    assert!(!row.bad);
 }
 
 #[test]

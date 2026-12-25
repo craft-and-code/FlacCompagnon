@@ -45,6 +45,8 @@ phase and timed discontinuities need a report from FlacCompagnon.
 Choose **Link report** above the graph to associate the app's JSON with an
 open recording. The advanced view now puts the verdict and key readings
 first. Expand **Full analysis results** to read the complete report.
+When the JSON includes an album loudness measurement, **Additional measurements**
+shows it for every track covered by that measurement.
 
 The browser decodes mono or stereo FLAC and PCM WAV at the source rate
 (8–192 kHz, up to 384 MiB and 90 million samples total). Decoder availability

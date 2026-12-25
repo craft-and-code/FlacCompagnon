@@ -44,6 +44,8 @@ Select **Cancel** to stop a scan, even while the app is listing files. Any track
 
 Each row represents one track. Visible columns can show the format, sample rate, bit depth, a detection and level measurements. A result calls attention to a measured property; it does not replace listening. **Folder** and **Path** show where each track lives, which helps when the list gathers several folders; hover either one for the full folder. To move a column, hold its header for a moment and drag it left or right; right-click the header row to show or hide columns.
 
+**Format** shows the container found when reading the file. The inspector labels it **Container**. A mismatch with the filename extension is flagged. **Codec** identifies the encoded audio when the container can hold several codecs. **Bits** is the declared integer precision and **Real bits** is measured. **Rate** is the sample rate, **Ch** is the channel count, and **Bitrate** is the file size in bits divided by duration, including headers and metadata. **Quality** describes the detected format and available authenticity evidence. [Analysis index](index.md#authenticity)
+
 Drag a row by its handle (the dots at the start of the row) to change the order of the list. Keep dragging past the edge of the window to hand the files to another app instead: drop them on a Finder window, a tag editor or any app that accepts files. File copying also works while a column sort is active. When the row is part of a selection, the whole selection goes. Switching away before releasing the row cancels the drag. The files are always copied, never moved, and files missing from disk are left out.
 
 New lists start grouped by album folder, with the stacked icon beside **File**. Click **File** to cycle through all filenames from A to Z, all filenames from Z to A, and album order. Numbered folders such as `CD 1` and `Disc 2` stay in the same album in disc order. Right-click a header and choose **Manual order** to return to the manual list. Reopened reports keep their saved order.
@@ -74,11 +76,15 @@ After an album scan, the findings and measurements for the first available track
 
 Click the spectrogram or **Full analysis**, or double-click a row. Two spaced clicks on the filename still start a rename. The arrows in the inspector follow the current sort and filter. **Back to table** or **Escape** returns to the list.
 
-The inspector lists findings and incomplete checks. **AAC/MP3 · unsupported rate** means the file is outside the 32, 44.1 and 48 kHz rates covered by the AAC and MP3 signature search. Other applicable checks, including upsampling and bit depth, remain available. [Transcoding detection](transcoding.md)
+The inspector lists findings and incomplete checks. For PCM, **AAC/MP3 · unsupported rate** means the file is outside the 32, 44.1 and 48 kHz rates covered by the AAC and MP3 signature search. Other applicable checks, including upsampling and bit depth, remain available. DSD has a separate content check. **DSD content** appears when only the header could be verified. [Transcoding detection](transcoding.md)
 
 While a track opens in **Advanced**, a compact indicator takes the place of the spectrogram. It shows the current step, its progress and the estimated time left when available. The step list, speeds and elapsed time appear below the bar. The preview above the table shows the current step on one line. The gallery loads saved images when opened.
 
-Both views show the file quality, alerts and key measurements. **Advanced** adds the graph and its tools. Expand **Full analysis results** to see measurements even if their columns are hidden. If an explicit quality tag is present, FlacCompagnon compares it with the file specifications and the available checks. A missing recording leaves its report readable. If the file checksum has changed, analyze the track again before comparing it with the graph.
+Both views show alerts and key measurements. **Advanced** adds the graph and its tools. Expand **Full analysis results** to see measurements even if their columns are hidden. A missing recording leaves its report readable. If the file checksum has changed, analyze the track again before comparing it with the graph.
+
+Above the measurements, the **File quality** card shows the declared resolution, evidence about the source and the quality tag comparison when available. The clipping card gives the margin before the ceiling when measured. The dynamics card describes the loud passages using DR and gives the crest factor for the entire track when available. [Clipping](clipping.md) · [Dynamic range](dynamic-range.md)
+
+The summary groups measurements under **Source & spectrum**, **Levels & dynamics** and **Stereo & signal**. **Authenticity → No alerts** means that the available checks found no evidence of bit-depth upscaling, upsampling or transcoding. In **Full analysis results → Source & integrity**, use the copy buttons to copy the complete **File MD5** or **File CRC32** when available. Both cover the file’s bytes. The separate **MD5** row shows the verification status of the FLAC audio signature.
 
 Choose **Spectrogram** or **Waveform**. Click a finding in the **Inspect** panel to see the relevant view. Some findings describe a whole track. Only timed events have a location. Drag on the graph to zoom, then drag the frame in **Overview** to pan. A click on the playback bar moves the native player without changing its play or pause state. In Advanced and in the results footer, drag the playback slider to preview a position and release it to seek there. In both places, the cursor holds the requested position until the native player confirms the seek. In **Advanced**, the timestamp beside the right end of the slider shows the end of the visible passage. When the full track is visible, it shows the track duration. **Loop** follows the timestamp and repeats the passage. Its icon stays blue while active. The channel setting changes the graph. Playback follows the configured output.
 
@@ -104,11 +110,23 @@ The line below **Waveform** shows the sample peak and RMS level in dBFS, followe
 
 For the entire track, open **Full analysis results → Levels & dynamics**. **Track RMS** (dBFS) and **Crest factor** (dB) include every channel and silent passage. They stay fixed while you zoom. **Dynamics** uses only the loudest blocks for its RMS. See [how the levels are calculated](dynamic-range.md).
 
+The Advanced inspector labels the detected **Container** above the analysis. Known encodings display a label such as **FLAC · Lossless**. This describes the current encoding. The authenticity checks separately report evidence about the source. **Source Nyquist** gives half the source sample rate, or 48 kHz for a 96 kHz file. The inspector also shows **Global stereo correlation** for two-channel tracks when the phase check is available, and [**Spectral rolloff (85%)**](spectral-cutoff.md#spectral-rolloff-85) when **Spectral cutoff** was measured. Both describe the track across its duration.
+
+Open **Full analysis results → Additional measurements** to see the inferred **MIME type** for recognized containers, such as `audio/flac`. **Mid energy** and **Side energy** are the raw sums of squares in normalized stereo PCM. They are also stored in JSON when measured. [Media type registry](https://www.iana.org/assignments/media-types/media-types.xhtml#audio) · [Mid and Side definitions](stereo-balance.md#full-band-side-mid)
+
+**Samples per channel** counts the frames actually decoded, including the final partial analysis window. A stereo frame has one sample per channel. When analyzing a DSD source, the count describes the decoded PCM used for measurement. **PCM min / max** gives the signed sample range across all channels. **Global Side/Mid** compares lateral and central power on the whole stereo track in dB. Enable **Clipping and true peak** for the range and **Stereo and balance** for the ratio. Reanalyze the audio from older reports to fill these fields. [PCM sample range](clipping.md#pcm-sample-range) · [Full-band Side/Mid](stereo-balance.md#full-band-side-mid)
+
+**Stereo & signal** shows the channel mode and L/R balance. **Mono** and **Multichannel** give the channel layout reported by the decoder. On a two-channel track, **Stereo**, **Dual mono** and **One active channel** describe the analyzed signal. **Dual mono** means the two channels carry nearly identical audio. **2 channels** means the report gives the channel count without a stereo check result. The **Global Side/Mid** value has a descriptive width label when the ratio is suitable. The raw sample amplitude is listed under **Full analysis results → Additional measurements → Raw PCM peak**. [Stereo width guide](stereo-balance.md#full-band-side-mid) · [PCM peak](clipping.md#pcm-sample-range)
+
+**Noise floor estimate** describes the level of quiet passages, in dBFS. **Cannot estimate** means the check ran with insufficient coverage or level separation. **Not run** or **Not measured** means the report does not contain this check's measurement. Hold the pointer over the value for details. The JSON includes the number of eligible windows and their levels. [Method and JSON example](noise-floor.md)
+
 Right-click a table header to show either optional column. CSV and JSON include both values as `rms_dbfs` and `crest_factor_db`. Each track page in a PDF includes them too. For an older report, analyze the audio again with **Dynamic range** and **Spectral cutoff** enabled. The [cutoff](spectral-cutoff.md) now preserves content even when the channels have opposite polarity.
 
 ### Measure album loudness
 
 Choose **Analysis → Measure Album Loudness**. Selecting tracks chooses their albums. With no selection, the command measures every album in the list. Each measurement uses all listed tracks in the album’s folder, including those in numbered disc subfolders. Import every track before measuring an album for use in Phémios.
+
+In **Full analysis results → Additional measurements**, use **Measure album** in the **Album loudness** row to measure the open track's album. The live graph stays in place and the inspector shows the value when the measurement completes. Available album loudness is separate from integrated loudness for the track alone.
 
 The **Album LUFS** column shows the measurement on each track it covers. It shows a dash when a track has no album reading. You can sort or filter by the album value. Removing a track from the list keeps the measurement on its remaining tracks.
 
@@ -227,6 +245,14 @@ Enter several words to keep tracks containing each word in one piece of informat
 ## Save and resume later
 
 Use **Save…** to save a CSV and a JSON report. Report updates and exports run one at a time so their writes cannot overlap. If the CSV is saved and the JSON export fails, FlacCompagnon reports both outcomes. The JSON keeps analysis results and the displayed track order; you can drop it back into FlacCompagnon later without running the analysis again. If a saved report fails to open, the current list and the error message stay visible. Identical repeated rows are combined. If two rows for the same path contain different measurements, the error names that path.
+
+| Format | Contents                                                                                                                                                                                                                                       |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CSV    | One row per track with selected measurements and flags, including `spectral_rolloff_85_hz`. For sample count, PCM range, global Side/Mid, clipped sample count, check coverage, detailed findings or full paths, use JSON.                     |
+| JSON   | Reloadable whole-track report with audio file characteristics, structured measurements, selected checks, finding details, fingerprints and saved album loudness. It includes the PCM and stereo measurements shown in Advanced when available. |
+| PDF    | A printable selection of results and charts. Each track page includes the spectral rolloff when available.                                                                                                                                     |
+
+The CSV and JSON capture analysis results. Tags and cover art are read from the audio files. Spectrogram and waveform images and inspector annotations use separate storage and exports. For measurements of a zoomed passage, use the inspector readout.
 
 Extended M3U waits for pending tag reads, keeps tag labels on one line and uses the filename when the title tag is empty or unavailable. If a file path contains a line break, FlacCompagnon reports it and preserves any existing playlist at the destination.
 

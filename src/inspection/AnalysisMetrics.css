@@ -1,0 +1,41 @@
+.inspect-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.inspect-metrics dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.inspect-metrics dd {
+  font: 600 14px var(--mono);
+  margin: 3px 0 0;
+}
+
+.inspect-metric-group {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.inspect-metric-group h3 {
+  margin: 0 0 8px;
+  font: 600 13px var(--sans);
+}
+.inspect-metric-group .inspect-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(124px, 40%)), 1fr));
+  gap: 8px 12px;
+  margin: 0;
+}
+.inspect-metric-group dt {
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.inspect-metric-group dd {
+  overflow-wrap: anywhere;
+}
+.inspect-metric-qualifier {
+  color: var(--muted);
+  font: 500 12px var(--sans);
+}

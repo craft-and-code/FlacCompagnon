@@ -24,6 +24,16 @@ DC is deliberately included: `mean square = variance + mean²`. Equal AC energy 
 
 Equal RMS does not imply identical channels, equal perceived loudness, or mono cancellation. Those questions need the waveform relationship, frequency content and the [phase measurements](local-phase.md). This column has no good/bad balance threshold. Accumulation requires constant memory and one energy sum per channel in the existing decode pass; the two logarithms are evaluated once at the end.
 
+## Full-band Side/Mid
+
+**Global Side/Mid** describes the stereo relationship across the whole decoded track. For each frame, Mid is `(L + R) / 2` and Side is `(L − R) / 2`. The result is `10 × log10(sum(Side²) / sum(Mid²))` in dB. The stereo check measures the two energies directly so that small residuals remain measurable near exact cancellation.
+
+Identical channels give `−∞ dB`. Equal and opposite channels give `+∞ dB` and cancel in a mono sum. One silent channel gives `0 dB` because the Mid and Side have equal power. Silence, non-stereo streams and unavailable checks show a dash. Compare with [HF Stereo](high-frequency-stereo.md) to see how width changes by frequency. Panning affects this measurement, so interpret it with the [stereo balance](#calculation) and [correlation](stereo-polarity.md).
+
+Advanced describes the stereo width as **Narrow** below −12 dB, **Normal** from −12 dB up to −3 dB excluded, and **Wide** at −3 dB or above. The FlacCompagnon thresholds put the boundaries near one-sixteenth and one-half as much Side power as Mid power. They describe the mix. A single active channel, exact mono cancellation or a likely polarity inversion is shown with its dB value alone.
+
+**Mid energy** and **Side energy** show `sum(Mid²)` and `sum(Side²)` before the dB ratio. They depend on the track’s length, sample rate and level. The JSON object `stereo_mid_side_energy` stores the two sums as `mid` and `side`. A silent stereo track has zero energy on both sides. A track with unavailable stereo measurements omits the object.
+
 ## Tests and manual fixtures
 
 ```sh

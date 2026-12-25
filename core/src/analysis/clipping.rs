@@ -1,5 +1,6 @@
 //! Clipping detection over normalized samples, with independent channel runs.
 
+use crate::types::PcmRange;
 use crate::ClippingInfo;
 
 /// Minimum run of consecutive full-scale samples that counts as one clip event.
@@ -12,6 +13,8 @@ pub struct ClipState {
     clip_events: u64,
     current_runs: Vec<u32>,
     peak: f32,
+    min: f32,
+    max: f32,
 }
 
 impl ClipState {
@@ -24,6 +27,8 @@ impl ClipState {
             clip_events: 0,
             current_runs: vec![0],
             peak: 0.0,
+            min: f32::INFINITY,
+            max: f32::NEG_INFINITY,
         }
     }
 
@@ -49,6 +54,8 @@ impl ClipState {
         for (channel, (&sample, run)) in samples.iter().zip(&mut self.current_runs).enumerate() {
             let magnitude = sample.abs();
             self.peak = self.peak.max(magnitude);
+            self.min = self.min.min(sample);
+            self.max = self.max.max(sample);
             if magnitude >= self.threshold {
                 self.clipped_samples += 1;
                 if *run == MIN_RUN - 1 {
@@ -74,6 +81,13 @@ impl ClipState {
     /// may exceed full scale; its peak must use the same gain as its RMS.
     pub(crate) fn unclamped_peak(&self) -> f32 {
         self.peak
+    }
+
+    pub(crate) fn pcm_range(&self) -> Option<PcmRange> {
+        (self.min.is_finite() && self.max.is_finite()).then_some(PcmRange {
+            min: self.min,
+            max: self.max,
+        })
     }
 
     /// Consume the accumulated state into a final [`ClippingInfo`].

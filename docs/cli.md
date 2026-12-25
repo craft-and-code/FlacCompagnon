@@ -54,22 +54,23 @@ flaccompagnon "Music/Album" -a clipping,clicks,dropouts
 
 **Without a JSON export, selection controls execution as well as terminal output.** Only the requested measurements and their necessary dependencies run. Commas and repeated `--analysis` options combine any number of measurements. For example, `-a flac-md5,loudness` decodes once to verify audio integrity and measure loudness, without spectral or transcoding analysis. A scan with no selection runs every analysis unless only PNGs are requested. `--json` and `--json-layout` require every analysis and cannot be combined with `--analysis` (`-a`). The CLI rejects this combination before scanning with exit code 2; it does not silently expand your selection.
 
-| Name           | Terminal results                                            |
-| -------------- | ----------------------------------------------------------- |
-| `authenticity` | Authenticity summary and detection details                  |
-| `bit-depth`    | Declared and effective bit depth                            |
-| `spectrum`     | Spectral cutoff                                             |
-| `stereo`       | Dual mono and channel balance                               |
-| `phase`        | Global correlation, polarity and local/band phase           |
-| `hf-stereo`    | High-frequency stereo measurement                           |
-| `clipping`     | Clip events, sample peak and true peak                      |
-| `loudness`     | Integrated LUFS, M/S maxima and LRA                         |
-| `dynamics`     | DR, whole-track RMS (dBFS) and crest factor (dB)            |
-| `clicks`       | Suspected impulse count (the app column is called Impulses) |
-| `dropouts`     | Suspected dropout count                                     |
-| `dc-offset`    | Channel DC offsets                                          |
-| `flac-md5`     | FLAC audio signature status                                 |
-| `fingerprints` | Whole-file MD5 and CRC32                                    |
+| Name           | Terminal results                                                   |
+| -------------- | ------------------------------------------------------------------ |
+| `authenticity` | Authenticity summary and detection details                         |
+| `bit-depth`    | Declared and effective bit depth                                   |
+| `spectrum`     | Spectral cutoff                                                    |
+| `stereo`       | Dual mono and channel balance                                      |
+| `phase`        | Global correlation, polarity and local/band phase                  |
+| `hf-stereo`    | High-frequency stereo measurement                                  |
+| `clipping`     | Clip events, sample peak and true peak                             |
+| `loudness`     | Integrated LUFS, M/S maxima and LRA                                |
+| `dynamics`     | DR, whole-track RMS (dBFS) and crest factor (dB)                   |
+| `noise-floor`  | [Quiet-passage noise estimate and window coverage](noise-floor.md) |
+| `clicks`       | Suspected impulse count (the app column is called Impulses)        |
+| `dropouts`     | Suspected dropout count                                            |
+| `dc-offset`    | Channel DC offsets                                                 |
+| `flac-md5`     | FLAC audio signature status                                        |
+| `fingerprints` | Whole-file MD5 and CRC32                                           |
 
 ## Export PNG spectrograms
 

@@ -174,6 +174,7 @@ export interface FileAnalysis {
   channels: number;
   declared_bits: number | null;
   duration_secs: number;
+  samples_per_channel?: number | null;
   // On-disk size in bytes, read from the filesystem by the Rust side so it
   // matches what the OS reports (never derived from bitrate × duration).
   size_bytes: number;
@@ -188,6 +189,7 @@ export interface FileAnalysis {
   detections: Detections;
   cutoff_hz: number | null;
   cutoff_ratio: number | null;
+  spectral_rolloff_85_hz?: number | null;
   real_bit_depth: number | null;
   bit_depth_revision?: number | null;
   signal_revision?: number | null;
@@ -199,6 +201,11 @@ export interface FileAnalysis {
   fake_stereo: boolean | null;
   // Older JSON reports omit these measurements.
   phase_correlation?: number | null;
+  stereo_side_mid?:
+    | { state: "Measured"; side_to_mid_db: number }
+    | { state: "MidOnly" | "SideOnly" }
+    | null;
+  stereo_mid_side_energy?: { mid: number; side: number } | null;
   phase_inverted?: boolean | null;
   stereo_balance?: StereoBalance | null;
   high_frequency_stereo?: HighFrequencyStereo | null;
@@ -206,10 +213,19 @@ export interface FileAnalysis {
   local_phase?: LocalPhase | null;
   badge: string | null;
   clipping: ClippingInfo;
+  pcm_range?: { min: number; max: number } | null;
   dr_db: number | null;
   // Whole-track levels, absent in older JSON reports.
   rms_dbfs?: number | null;
   crest_factor_db?: number | null;
+  noise_floor?: {
+    window_secs: number;
+    complete_windows: number;
+    eligible_windows: number;
+    quiet_percentile_dbfs: number | null;
+    median_dbfs: number | null;
+    estimate_dbfs: number | null;
+  } | null;
   integrated_lufs?: number | null;
   loudness_peaks?: LoudnessPeaks | null;
   loudness_range_lu?: number | null;

@@ -36,6 +36,7 @@ impl FileAnalysis {
         if !selection.enabled(Kind::Spectrum) {
             self.cutoff_hz = None;
             self.cutoff_ratio = None;
+            self.spectral_rolloff_85_hz = None;
             self.lossy_bandwidth_checked = false;
             self.lossy_bandwidth_hint = None;
         }
@@ -46,6 +47,8 @@ impl FileAnalysis {
         if !selection.enabled(Kind::Stereo) {
             self.fake_stereo = None;
             self.stereo_balance = None;
+            self.stereo_side_mid = None;
+            self.stereo_mid_side_energy = None;
         }
         if !selection.enabled(Kind::Phase) {
             self.phase_correlation = None;
@@ -60,6 +63,7 @@ impl FileAnalysis {
         }
         if !selection.enabled(Kind::Clipping) {
             self.clipping = ClippingInfo::unmeasured();
+            self.pcm_range = None;
         }
         if !selection.enabled(Kind::Dynamics) {
             self.dr_db = None;
@@ -71,6 +75,9 @@ impl FileAnalysis {
             self.integrated_lufs = None;
             self.loudness_peaks = None;
             self.loudness_range_lu = None;
+        }
+        if !selection.enabled(Kind::NoiseFloor) {
+            self.noise_floor = None;
         }
         if !selection.enabled(Kind::Clicks) && !selection.enabled(Kind::Dropouts) {
             self.discontinuities = None;

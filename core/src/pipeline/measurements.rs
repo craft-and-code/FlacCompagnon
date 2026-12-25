@@ -74,25 +74,30 @@ pub(super) fn apply_signal(
     result: &mut FileAnalysis,
     summary: &crate::analysis::analyzer::AnalysisSummary,
 ) {
+    result.samples_per_channel = summary.samples_per_channel;
     if !summary.spectrum_db.is_empty() {
         result.cutoff_hz = Some(summary.cutoff_hz);
         result.cutoff_ratio = Some(summary.cutoff_ratio);
     }
+    result.spectral_rolloff_85_hz = summary.spectral_rolloff_85_hz;
     result.rms_dbfs = summary.rms_dbfs;
     result.crest_factor_db = summary.crest_factor_db;
+    result.noise_floor = summary.noise_floor;
     result.clipping = summary.clipping.clone();
+    result.pcm_range = summary.pcm_range;
     result.dr_db = summary.dr_db;
     result.integrated_lufs = summary.integrated_lufs;
     result.loudness_peaks = summary.loudness_peaks;
     result.loudness_range_lu = summary.loudness_range_lu;
     result.stereo_balance = summary.stereo_balance;
+    result.stereo_side_mid = summary.stereo_side_mid;
+    result.stereo_mid_side_energy = summary.stereo_mid_side_energy;
     result.high_frequency_stereo = summary.high_frequency_stereo;
     // At most 32 means; retain the summary for classification below.
     result.dc_offset = summary.dc_offset.clone();
     result.local_phase = summary.local_phase;
-    if result.channels >= 2 {
-        result.fake_stereo = Some(summary.fake_stereo);
-    }
+    result.fake_stereo = (result.channels >= 2 && summary.samples_per_channel.is_some())
+        .then_some(summary.fake_stereo);
     if result.channels == 2 {
         result.phase_correlation = summary.phase_correlation;
         result.phase_inverted = summary.phase_correlation.map(|_| summary.phase_inverted);

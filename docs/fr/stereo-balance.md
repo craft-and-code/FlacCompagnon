@@ -24,6 +24,16 @@ Le DC est volontairement inclus : `moyenne des carrés = variance + moyenne²`. 
 
 Un RMS égal ne prouve ni des canaux identiques, ni un loudness égal, ni une annulation mono. Il faut examiner la relation des formes d’onde, leur contenu fréquentiel et les [mesures de phase](local-phase.md). Aucun seuil bon/mauvais n’est appliqué. L’accumulation garde une mémoire constante et deux sommes d’énergie dans le décodage existant ; les deux logarithmes ne sont calculés qu’à la fin.
 
+## Side/Mid sur toute la bande
+
+**Global Side/Mid** décrit la relation stéréo sur toute la piste décodée. À chaque instant, le signal central Mid vaut `(L + R) / 2` et le signal latéral Side vaut `(L − R) / 2`. La mesure en dB vaut `10 × log10(somme(Side²) / somme(Mid²))`. Le contrôle stéréo mesure directement les deux énergies pour conserver les faibles résidus près d’une annulation exacte.
+
+La vue avancée indique **Narrow** (étroite) sous −12 dB, **Normal** (normale) de −12 dB à −3 dB exclu et **Wide** (large) à partir de −3 dB. FlacCompagnon place ces seuils près d’un seizième et de la moitié de la puissance centrale. Ils décrivent le mixage. Si un seul canal contient du signal, si les deux s’annulent en mono ou si une inversion de polarité est probable, seule la valeur en dB est affichée.
+
+Des canaux identiques donnent `−∞ dB`. Des canaux égaux en opposition donnent `+∞ dB` et s’annulent en mono. Un canal muet donne `0 dB` car Mid et Side ont la même puissance. Le silence, les fichiers sans deux canaux et les contrôles indisponibles donnent un tiret. Comparez avec [HF Stereo](high-frequency-stereo.md) pour observer la relation dans les aigus. Le panoramique influence le résultat, à lire avec la [balance](#calcul) et la [corrélation](stereo-polarity.md).
+
+**Mid energy** et **Side energy** affichent `somme(Mid²)` et `somme(Side²)` avant le calcul du rapport en dB. Les valeurs dépendent de la durée, du niveau et de la fréquence d’échantillonnage de la piste. Le JSON enregistre les deux sommes sous `mid` et `side` dans `stereo_mid_side_energy`. Une piste stéréo silencieuse donne zéro des deux côtés. L’objet est absent lorsque le contrôle stéréo est indisponible.
+
 ## Vérification et exemples
 
 ```sh

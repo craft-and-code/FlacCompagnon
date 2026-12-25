@@ -1,0 +1,30 @@
+.track-summary-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.track-summary-card > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.track-summary-card[data-tone="positive"] > svg {
+  color: var(--success);
+}
+.track-summary-card[data-tone="notice"] > svg {
+  color: var(--warning);
+}
+.track-summary-card strong {
+  font-size: 13px;
+}
+.track-summary-card > div > p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}

@@ -34,6 +34,7 @@ fn sample_file() -> FileAnalysis {
         signal_revision: Some(crate::provenance::SIGNAL_REVISION),
         cutoff_hz: Some(21000.0),
         cutoff_ratio: Some(0.95),
+        spectral_rolloff_85_hz: Some(2_500.0),
         real_bit_depth: Some(16),
         bit_depth_evidence: None,
         bit_depth_revision: None,
@@ -42,6 +43,12 @@ fn sample_file() -> FileAnalysis {
         phase_correlation: Some(0.8),
         phase_inverted: Some(false),
         stereo_balance: None,
+        samples_per_channel: Some(34_259_071),
+        stereo_side_mid: Some(crate::analysis::stereo::StereoSideMid::SideOnly),
+        stereo_mid_side_energy: Some(crate::analysis::stereo::StereoMidSideEnergy {
+            mid: 0.0,
+            side: 1e-20,
+        }),
         high_frequency_stereo: None,
         dc_offset: None,
         local_phase: None,
@@ -56,7 +63,19 @@ fn sample_file() -> FileAnalysis {
             clipped: false,
         },
         rms_dbfs: Some(-16.25),
+        pcm_range: Some(crate::types::PcmRange {
+            min: -0.5,
+            max: 0.75,
+        }),
         crest_factor_db: Some(15.35),
+        noise_floor: Some(crate::analysis::noise_floor::NoiseFloor {
+            window_secs: 0.5,
+            complete_windows: 100,
+            eligible_windows: 96,
+            quiet_percentile_dbfs: Some(-63.25),
+            median_dbfs: Some(-18.0),
+            estimate_dbfs: Some(-63.25),
+        }),
         dr_db: Some(12.3),
         integrated_lufs: Some(-23.0),
         loudness_peaks: None,
@@ -516,18 +535,22 @@ fn the_json_carries_every_analysis_field() {
         "channels",
         "declared_bits",
         "duration_secs",
+        "samples_per_channel",
         "size_bytes",
         "bitrate_kbps",
         "modified_unix",
         "detections",
         "cutoff_hz",
         "cutoff_ratio",
+        "spectral_rolloff_85_hz",
         "real_bit_depth",
         "lattice_score",
         "fake_stereo",
         "phase_correlation",
         "phase_inverted",
         "stereo_balance",
+        "stereo_side_mid",
+        "stereo_mid_side_energy",
         "high_frequency_stereo",
         "dc_offset",
         "local_phase",
@@ -535,6 +558,8 @@ fn the_json_carries_every_analysis_field() {
         "clipping",
         "dr_db",
         "rms_dbfs",
+        "pcm_range",
+        "noise_floor",
         "crest_factor_db",
         "signal_revision",
         "integrated_lufs",
@@ -866,18 +891,50 @@ fn whole_track_levels_round_trip_and_old_reports_keep_empty_cells() {
     let json = build_json(&report).unwrap();
     let mut previous: serde_json::Value = serde_json::from_str(&json).unwrap();
     let file = previous["report"]["files"][0].as_object_mut().unwrap();
-    for key in ["signal_revision", "rms_dbfs", "crest_factor_db"] {
+    for key in [
+        "signal_revision",
+        "rms_dbfs",
+        "crest_factor_db",
+        "spectral_rolloff_85_hz",
+        "samples_per_channel",
+        "pcm_range",
+        "stereo_side_mid",
+        "stereo_mid_side_energy",
+        "noise_floor",
+    ] {
         file.remove(key);
     }
     for (doc, expected) in [(json, Some((-16.25, 15.35))), (previous.to_string(), None)] {
         let parsed = parse_json(&doc).unwrap();
         let file = &parsed.files[0];
         assert_eq!(file.rms_dbfs.zip(file.crest_factor_db), expected);
+        assert_eq!(file.spectral_rolloff_85_hz, expected.map(|_| 2_500.0));
+        assert_eq!(file.samples_per_channel, expected.map(|_| 34_259_071));
+        assert_eq!(file.noise_floor, expected.and(report.files[0].noise_floor));
+        assert_eq!(
+            file.stereo_mid_side_energy,
+            expected.and(report.files[0].stereo_mid_side_energy)
+        );
+        assert_eq!(
+            file.pcm_range,
+            expected.map(|_| crate::types::PcmRange {
+                min: -0.5,
+                max: 0.75
+            })
+        );
+        assert_eq!(
+            file.stereo_side_mid,
+            expected.map(|_| crate::analysis::stereo::StereoSideMid::SideOnly)
+        );
         let csv = build_csv(&parsed);
         let mut lines = csv.lines();
         let header: Vec<_> = lines.next().unwrap().split(',').collect();
         let row: Vec<_> = lines.next().unwrap().split(',').collect();
-        for (name, value) in [("rms_dbfs", "-16.25"), ("crest_factor_db", "15.35")] {
+        for (name, value) in [
+            ("rms_dbfs", "-16.25"),
+            ("crest_factor_db", "15.35"),
+            ("spectral_rolloff_85_hz", "2500.00"),
+        ] {
             let at = header.iter().position(|&s| s == name).unwrap();
             assert_eq!(row[at], if expected.is_some() { value } else { "" });
         }

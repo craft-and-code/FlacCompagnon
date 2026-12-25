@@ -14,3 +14,14 @@
   white-space: nowrap;
   user-select: all;
 }
+.file-hash-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.file-hash-value > button.phemios-icon-button {
+  align-self: stretch;
+  height: auto;
+  user-select: none;
+}
