@@ -74,7 +74,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { term: "To review", text: "Show files with a finding or an analysis error." },
       {
         term: "Checks without results",
-        text: "Show files with a check that was skipped or gave no result.",
+        text: "Show files with a check that was skipped, is not available for the format or gave no result.",
       },
       { term: "Missing files", text: "Show files the app could not find at the listed path." },
       {

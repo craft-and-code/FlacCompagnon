@@ -38,6 +38,22 @@ fn additional_formats_produce_reimportable_reports_without_external_tools() {
 }
 
 #[test]
+fn a_wavpack_file_does_not_claim_its_authenticity_check_was_not_requested() {
+    let track = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../core/tests/fixtures/native-extra")
+        .join("track.wv");
+    let result = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+        .arg("--show-results")
+        .arg(track)
+        .output()
+        .unwrap();
+    let shown = String::from_utf8_lossy(&result.stdout);
+    assert!(result.status.success(), "{shown}");
+    assert!(shown.contains("checks are unavailable"), "{shown}");
+    assert!(!shown.contains("not requested"), "{shown}");
+}
+
+#[test]
 fn dst_and_sacd_cli_reports_need_no_external_decoder() {
     let directory = tempfile::tempdir().unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/fixtures/native-disc");

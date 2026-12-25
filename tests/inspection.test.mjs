@@ -529,6 +529,30 @@ test("a partial analysis names the checks that gave no result", async () => {
 
 });
 
+test("a check WavPack, APE and Musepack cannot run is not reported as unselected", async () => {
+  const { missingChecks } = await loadSolid(`export { missingChecks } from "./src/inspection/coverage";`);
+  const t = (label) => label;
+  const track = {
+    file_name: "a.wv", sample_rate: 44100, clipping: { clipped: false },
+    detections: { summary: "Not analyzed", detail: "" },
+    analyses_run: [
+      "spectrum", "stereo", "phase", "hf-stereo", "clipping", "loudness", "dynamics", "clicks", "dropouts",
+      "dc-offset", "fingerprints",
+    ],
+  };
+  for (const format of ["WavPack", "APE", "Musepack"]) {
+    const missing = missingChecks({ ...track, format }, t);
+    assert.equal(missing.length, 2);
+    for (const { detail, kind } of missing) {
+      assert.equal(kind, "unavailable");
+      assert.equal(detail, `Not available for ${format} files.`);
+    }
+  }
+  const spectrumOnly = missingChecks({ ...track, format: "WavPack", analyses_run: ["spectrum"] }, t);
+  assert.equal(spectrumOnly.filter(({ kind }) => kind === "unavailable").length, 2);
+  assert.ok(spectrumOnly.filter(({ kind }) => kind === "skipped").every(({ detail }) => /Not selected/.test(detail)));
+});
+
 test("waveform level weights the original samples even at high zoom", () => {
   for (const width of [2, 2048]) {
     const signal = Float32Array.of(0, 0, 1);

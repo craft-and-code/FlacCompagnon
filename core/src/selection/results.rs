@@ -14,6 +14,7 @@ impl FileAnalysis {
     /// Retain only requested measurements, including when reusing a richer
     /// cache. Dependencies used internally are not advertised as requested analyses.
     pub fn restrict_to(&mut self, selection: AnalysisSelection) {
+        let requested = selection;
         let selection = if let Some(names) = &self.analyses_run {
             selection
                 .intersection(AnalysisSelection::from_names(names).unwrap_or(AnalysisSelection(0)))
@@ -22,13 +23,19 @@ impl FileAnalysis {
         };
         self.analyses_run = (!selection.is_full()).then(|| selection.names());
         if !selection.enabled(Kind::Authenticity) {
+            let not_analyzed = Detections::not_analyzed();
+            // Requested, but the record has no result: its own reason (a codec
+            // profile that cannot run the check) must survive this pass.
+            let keeps_reason = requested.enabled(Kind::Authenticity)
+                && self.detections.summary == not_analyzed.summary;
+            let detail = if keeps_reason {
+                std::mem::take(&mut self.detections.detail)
+            } else {
+                "Authenticity analysis was not requested.".into()
+            };
             self.detections = Detections {
-                upscaling: false,
-                upsampling: false,
-                transcoding: false,
-                lossy: false,
-                summary: "Not analyzed".into(),
-                detail: "Authenticity analysis was not requested.".into(),
+                detail,
+                ..not_analyzed
             };
             self.lattice_score = None;
             self.badge = None;

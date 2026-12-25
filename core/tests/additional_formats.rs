@@ -141,6 +141,20 @@ fn cancelled_native_analysis_skips_fingerprints_and_completed_results() {
     }
 }
 #[test]
+fn a_requested_authenticity_check_is_not_reported_as_unrequested() {
+    let everything = flaccompagnon_core::AnalysisSelection::all();
+    for name in ["track.wv", "ramp.ape"] {
+        let mut file = analyze_file(&fixture(name), &ScanOptions::default());
+        // The CLI narrows every record to its own selection before printing it.
+        file.restrict_to(everything);
+        assert!(file.detections.detail.contains("unavailable"), "{file:?}");
+
+        let spectrum = flaccompagnon_core::AnalysisSelection::from_names(["spectrum"]).unwrap();
+        file.restrict_to(spectrum);
+        assert!(file.detections.detail.contains("not requested"), "{file:?}");
+    }
+}
+#[test]
 fn unavailable_only_requests_do_not_claim_unrequested_signal_measurements() {
     let selection = flaccompagnon_core::AnalysisSelection::from_names([
         "authenticity",

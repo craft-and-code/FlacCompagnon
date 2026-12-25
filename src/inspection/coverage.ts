@@ -7,6 +7,11 @@ import type { Translator } from "./model";
 // Sample rates the codec-lattice search has tables for; see `core/src/transcode/mod.rs`.
 const LATTICE_RATES = [32_000, 44_100, 48_000];
 
+// Codecs decoded to float only, so the core cannot run checks that need the
+// original integer samples; see `normalized_pcm` in `core/src/selection/mod.rs`.
+const FLOAT_ONLY_FORMATS = ["WAVPACK", "MUSEPACK", "APE"];
+const INTEGER_CHECKS = ["authenticity", "bit-depth"];
+
 export type MissingCheck = {
   label: string;
   detail: string;
@@ -28,13 +33,20 @@ export function missingChecks(f: Track, t: Translator): MissingCheck[] {
     ];
 
   const flac = f.format.toUpperCase() === "FLAC";
+  const floatOnly = FLOAT_ONLY_FORMATS.includes(f.format.toUpperCase());
   const checks: MissingCheck[] = [];
   for (const { name, label, labelFr } of CHECKS) {
     if ((name !== "flac-md5" || flac) && !analysisWasRun(f, name)) {
+      const unsupported = floatOnly && INTEGER_CHECKS.includes(name);
       checks.push({
         label: t(label, labelFr),
-        detail: t("Not selected for this analysis.", "Non sélectionné pour cette analyse."),
-        kind: "skipped",
+        detail: unsupported
+          ? t(
+              `Not available for ${f.format} files.`,
+              `Non disponible pour les fichiers ${f.format}.`,
+            )
+          : t("Not selected for this analysis.", "Non sélectionné pour cette analyse."),
+        kind: unsupported ? "unavailable" : "skipped",
       });
     }
   }
