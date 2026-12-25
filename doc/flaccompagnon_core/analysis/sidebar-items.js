@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["analyzer","bitdepth","clipping","dc_offset","detections","discontinuities","intensity_stereo","local_phase","lossy","loudness","loudness_peaks","mdct","requant","spectrum","stereo","truepeak"]};
+window.SIDEBAR_ITEMS = {"mod":["analyzer","bitdepth","clipping","dc_offset","detections","discontinuities","intensity_stereo","local_phase","lossy","loudness","loudness_peaks","mdct","noise_floor","requant","spectrum","stereo","truepeak"]};
