@@ -181,6 +181,7 @@ function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useI
             <OpeningStatus
               step={props.audio.step()}
               since={props.audio.since()}
+              stageSince={props.audio.stageSince()}
               track={props.track}
               fast={props.audio.fast()}
             />

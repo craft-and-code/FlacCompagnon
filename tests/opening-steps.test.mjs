@@ -12,6 +12,9 @@ test("reading the file fills the same bar as decoding", () => {
   assert.equal(stepShare({ stage: "decoding", done: 1, total: 4 }), 0.25);
   assert.equal(stepShare({ stage: "measuring" }), null);
   assert.equal(openingLine(reading), "Reading the file · 25%");
+  const unknown = { stage: "decoding", done: 50, total: 0 };
+  assert.equal(stepShare(unknown), null);
+  assert.equal(openingLine(unknown), "Decoding audio…");
 });
 
 test("the read speed waits for a second of reading, then gives time left", () => {

@@ -1,44 +1,72 @@
-/* Fills the inspector's signal area while a track opens; the step list
-   itself is the shared .stage-list. */
 .opening-status {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-width: 640px;
-  padding: 14px 16px;
+  display: grid;
+  place-items: center;
+  min-block-size: 124px;
+  padding: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  background: var(--bg-elev);
+  background: var(--surface);
   font-size: 13px;
 }
-.opening-status-head {
+.opening-status-content {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 400px);
+}
+.opening-status-head,
+.opening-status-footer {
   display: flex;
-  align-items: center;
+  justify-content: space-between;
+  align-items: baseline;
   gap: 8px;
 }
-.opening-status-head .muted {
-  margin-left: auto;
+.opening-status-percent,
+.opening-status-timing,
+.opening-status-footer > .muted,
+.opening-status .stage-list > li > .muted {
   font-variant-numeric: tabular-nums;
+}
+.opening-status-details {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.opening-status-details > .opening-status-footer {
+  flex-wrap: wrap;
+  margin-bottom: 8px;
 }
 .opening-status-facts {
-  margin: 0;
-  color: var(--muted);
-  font-family: ui-monospace, Menlo, monospace;
-  font-size: 12px;
+  font: 12px var(--mono);
+  overflow-wrap: anywhere;
 }
-.opening-status .stage-list .muted {
-  font-variant-numeric: tabular-nums;
+.opening-status .stage-list {
+  margin-bottom: 0;
 }
-/* Same track colour and fill as the app's other progress bars. */
 .opening-status-bar {
-  height: 6px;
+  height: 5px;
   border-radius: var(--radius-sm);
   background: var(--track);
   overflow: hidden;
 }
-.opening-status-bar span {
+.opening-status-bar > span {
   display: block;
   height: 100%;
   background: var(--accent);
   transition: width 0.1s linear;
+}
+.opening-status-bar:not([aria-valuenow]) > span {
+  width: 30%;
+  animation: opening-status-slide 1.4s ease-in-out infinite;
+}
+@keyframes opening-status-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(334%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opening-status-bar > span {
+    transition: none;
+  }
+  .opening-status-bar:not([aria-valuenow]) > span {
+    animation: none;
+    transform: translateX(115%);
+  }
 }

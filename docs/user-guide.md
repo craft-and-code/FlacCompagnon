@@ -76,7 +76,7 @@ Click the spectrogram or **Full analysis**, or double-click a row. Two spaced cl
 
 The inspector lists findings and incomplete checks. **AAC/MP3 · unsupported rate** means the file is outside the 32, 44.1 and 48 kHz rates covered by the AAC and MP3 signature search. Other applicable checks, including upsampling and bit depth, remain available. [Transcoding detection](transcoding.md)
 
-While a track opens, the inspector shows progress for reading and fingerprinting the file, decoding every sample, and measuring peaks and clipping. The preview above the table shows the current step on one line. The gallery loads saved images when opened.
+While a track opens in **Advanced**, a compact indicator takes the place of the spectrogram. It shows the current step, its progress and the estimated time left when available. The step list, speeds and elapsed time appear below the bar. The preview above the table shows the current step on one line. The gallery loads saved images when opened.
 
 Both views show the file quality, alerts and key measurements. **Advanced** adds the graph and its tools. Expand **Full analysis results** to see measurements even if their columns are hidden. If an explicit quality tag is present, FlacCompagnon compares it with the file specifications and the available checks. A missing recording leaves its report readable. If the file checksum has changed, analyze the track again before comparing it with the graph.
 

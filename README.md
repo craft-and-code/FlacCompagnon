@@ -88,6 +88,8 @@ Use **Saved images** in **Advanced** to view the track’s saved spectra and wav
 
 Open **Full analysis results** to expand the report. Use the **Inspect** panel beside the graph to jump to a finding. The readout to the right of the playback slider shows the end of the visible interval, followed by **Loop**. Use **Clear selection** beside **Area** to discard an unsaved area or undo a zoom made by dragging on the graph.
 
+While the spectrogram opens, its panel shows the current step, progress and an estimate of the time remaining when available. The step list and speeds appear below the bar.
+
 The **Waveform** readout shows the sample peak, RMS level and crest factor for the visible interval. All three follow zoom and pan.
 
 Drag the centre of the **Overview** frame to move along the track. Drag either edge to adjust the visible interval while keeping the opposite edge fixed.

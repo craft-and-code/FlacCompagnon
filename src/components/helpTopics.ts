@@ -149,7 +149,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Opening a track",
-        text: "The inspector shows progress for fingerprinting the file, decoding (with speed and time left), and measuring peaks. Open Saved images to load the gallery.",
+        text: "The spectrogram area shows the current step, its progress and the estimated time left when available. The step list, speeds and elapsed time appear below the bar. Open Saved images to load the gallery.",
       },
       {
         term: "Graph tools",

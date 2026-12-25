@@ -467,6 +467,55 @@ async function inspectionFixture(options) {
   };
 }
 
+test("the advanced graph shows compact opening progress with the step details visible", async (t) => {
+  const dispose = await inspectionFixture();
+  const invoke = native.invoke.bind(native);
+  let finishOpening;
+  const gate = new Promise((resolve) => (finishOpening = resolve));
+  let openingRequest;
+  t.mock.method(native, "invoke", async (command, args) => {
+    if (command === "open_inspection") {
+      openingRequest = args;
+      await gate;
+    }
+    return invoke(command, args);
+  });
+  const status = () => root.querySelector(".track-inspector .opening-status");
+  const progress = () => status().querySelector('[role="progressbar"]');
+  try {
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    assert.ok(openingRequest);
+    openingRequest.preview.onmessage({ stage: "decoding", done: 25, total: 100 });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+
+    assert.equal(status().querySelector('[role="status"]').textContent, "Decoding audio");
+    assert.equal(progress().getAttribute("aria-valuenow"), "25");
+    assert.match(status().textContent, /0:45 \/ 3:00 · About \d+ s left/);
+    const details = status().querySelector(".opening-status-details");
+    assert.equal(details.hidden, false);
+    assert.equal(status().querySelector("button"), null);
+    assert.match(details.textContent, /Read and fingerprint the file/);
+    assert.match(details.querySelector('[aria-current="step"]').textContent, /real time/);
+
+    openingRequest.preview.onmessage({ stage: "measuring" });
+    await tick();
+    assert.equal(progress().getAttribute("aria-label"), "Measuring peaks and clipping");
+    assert.equal(progress().hasAttribute("aria-valuenow"), false);
+    assert.equal(status().querySelector(".opening-status-timing"), null);
+
+    finishOpening();
+    await tick();
+    assert.equal(status(), null);
+    assert.ok(root.querySelector(".track-inspector .inspect-plot"));
+  } finally {
+    finishOpening();
+    dispose();
+    await tick();
+  }
+});
+
 test("the loading label has no collapsed spinner before a deferred panel appears", async () => {
   const dispose = actual.mountDeferredPanel(root);
   try {

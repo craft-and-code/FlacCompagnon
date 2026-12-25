@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import * as api from "../api";
 import type { FileAnalysis, InspectionOverview } from "../types";
 import type { Session } from "./AudioPanel";
@@ -34,6 +34,9 @@ export function useInspection(
   const [views, setViews] = createSignal<OpenStep>();
   const [since, setSince] = createSignal(performance.now());
   const step = (): OpenStep => views() ?? stream.stage() ?? { stage: "waiting" };
+  // The compact preview may already be decoding when the inspector opens.
+  const stage = createMemo(() => step().stage);
+  const stageSince = createMemo(() => stage() === "waiting" ? since() : performance.now());
   function accepted(info: InspectionOverview) {
     if (closed) return false;
     if (track.file_crc32 && info.crc !== track.file_crc32.toLowerCase()) {
@@ -181,5 +184,5 @@ export function useInspection(
     closed = true;
     if (decoding) void api.closeInspection(id).catch(() => {});
   });
-  return { session, error, start, started, inspectSignal, savedPreview, rejectPreview, savedRevision, growing: stream.growing, step, since, fast };
+  return { session, error, start, started, inspectSignal, savedPreview, rejectPreview, savedRevision, growing: stream.growing, step, since, stageSince, fast };
 }
