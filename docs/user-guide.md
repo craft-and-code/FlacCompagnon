@@ -140,7 +140,7 @@ The table displays the standard tags in the order of the tag panel, followed by 
 
 Select a track and click a tag cell again to edit it in place. You can also tab to a cell and press **Enter**. Leave the field or press **Enter** to prepare the change. **Escape** cancels the current edit, and **Shift+Enter** inserts a line break in a comment. A blank value clears the tag when saved. Columns highlight pending values and offer an undo button to restore the original value. **Save tags** writes all pending changes, including changes on tracks hidden by the current filter.
 
-Select one or more tracks and click **Edit selected tags…** to open the left panel. **Apply** prepares the changes for every selected track. Fields you leave untouched keep their individual values. You can review or undo the changes in the table before choosing **Save tags**.
+Selecting one or more tracks opens the left tag panel. Use **Edit selected tags…** to reopen a panel you have hidden. **Apply** prepares the changes for every selected track. Fields you leave untouched keep their individual values. You can review or undo the changes in the table before choosing **Save tags**.
 
 **Search online…** stages tags and artwork from the selected release. Select one track and choose **Spectrogram…** to see it in the same viewer as **Preview one file**. For conversion or compression, choose **Convert files…**, then **Add N selected**. Empty the list to return to the start screen. You can also drop a saved JSON report on the table to reopen it. The app asks before discarding pending tag edits.
 

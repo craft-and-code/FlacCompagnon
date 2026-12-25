@@ -25,7 +25,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Open without analysis",
-        text: "On the start screen, drop files or folders on Open without analysis, or click it to open the native picker. On Windows and Linux, File → Open Folder Without Analysis… opens the folder picker. Click a tag cell again after selecting its track to edit it. Enter or leaving the cell prepares a change and Escape cancels the current edit. Select one or more tracks and choose Edit selected tags… to open the left panel. Apply prepares only fields you edited. Use a changed cell’s undo button to restore its original value, or Save tags to write all pending changes. Search online… stages tags from MusicBrainz or Discogs. Select one track and choose Spectrogram… to see it in the same viewer as Preview one file.",
+        text: "On the start screen, drop files or folders on Open without analysis, or click it to open the native picker. On Windows and Linux, File → Open Folder Without Analysis… opens the folder picker. Click a tag cell again after selecting its track to edit it. Enter or leaving the cell prepares a change and Escape cancels the current edit. Selecting tracks opens the left tag panel. Use Edit selected tags… to reopen a panel you have hidden. Apply prepares only fields you edited. Use a changed cell’s undo button to restore its original value, or Save tags to write all pending changes. Search online… stages tags from MusicBrainz or Discogs. Select one track and choose Spectrogram… to see it in the same viewer as Preview one file.",
       },
       {
         term: "Read the results",

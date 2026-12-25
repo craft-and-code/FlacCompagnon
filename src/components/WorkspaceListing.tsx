@@ -30,13 +30,7 @@ export function WorkspaceListing(props: {
         tagsOnly={tagsOnly()}
         filterControls={app.resultFilter}
         onToast={app.toastState.showToast}
-        onShowTags={
-          (tagsOnly()
-            ? inspection.canShowBatchTags() && !inspection.batchTagsOpen()
-            : inspection.tagsHidden())
-            ? inspection.openTags
-            : undefined
-        }
+        onShowTags={inspection.canReopenTags() ? inspection.openTags : undefined}
       />
       {!tagsOnly() && <TrackPreview inspection={inspection} />}
       <ResultsTable
@@ -62,7 +56,7 @@ export function WorkspaceListing(props: {
         renameBusy={app.appBusy()}
         trackActionsDisabled={app.appBusy()}
         missing={app.presence.missing}
-        onSelectRow={tagsOnly() ? app.guardedSelectRow : inspection.select}
+        onSelectRow={inspection.select}
         onInspect={tagsOnly() ? undefined : inspection.open}
         onGeneratePdf={tagsOnly() ? undefined : app.generatePdf}
         onCompareSelectedFiles={

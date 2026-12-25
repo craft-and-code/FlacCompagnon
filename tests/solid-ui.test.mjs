@@ -3929,6 +3929,8 @@ test("the tags list opens files without analysis and adds its selection to conve
     assert.equal(button("Save…"), undefined);
     click(button("Select all tracks"));
     assert.equal(button("Search online…").disabled, false);
+    await tick();
+    assert.ok(root.querySelector("#tag-sidebar"));
     click(button("Convert files…"));
     await tick();
     click(button("Add 2 selected"));
@@ -3939,7 +3941,7 @@ test("the tags list opens files without analysis and adds its selection to conve
     menu("generate_spectrograms");
     await drop(["/fixture"]);
     assert.equal(root.querySelectorAll("tr[data-path]").length, 2, "repeat imports keep one row per path");
-    assert.equal(root.querySelector("#tag-sidebar"), null);
+    assert.ok(root.querySelector("#tag-sidebar"));
     assert.ok(!calls.some(([command]) =>
       /^(analyze_paths|open_inspection|generate_spectrograms|save_report_pdf)$/.test(command)));
     menu("reset");
@@ -4150,8 +4152,9 @@ test("the left panel applies only edited tags to the selected tracks before the 
     await drop(["/fixture"], 330);
     const row = (path) => root.querySelector(`tr[data-path="${path}"]`);
     const value = (path, field) => row(path).querySelector(`[data-tag-field="${field}"] .tag-table-value`).textContent;
-    click(row(first).querySelector(".fname"));
-    click(button("Edit selected tags…"));
+    click(row(first).querySelector(".fname"), { detail: 1 });
+    assert.equal(root.querySelector("#tag-sidebar"), null, "the table stays put for a second click");
+    await new Promise((resolve) => setTimeout(resolve, 550));
     await tick();
     assert.ok(root.querySelector("#tag-sidebar"));
     assert.ok(button("Apply").disabled);

@@ -32,19 +32,24 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
   const [hold, delay] = createSignal(false);
   // Closing the tag panel only hides it; the selection stays, and the
   // summary strip offers a Tags button to bring it back. Remembered.
-  const [tagsHidden, setTagsHidden] = createSignal(readHidden());
+  const [analysisTagsHidden, setAnalysisTagsHidden] = createSignal(readHidden());
+  const [batchTagsHidden, setBatchTagsHidden] = createSignal(false);
+  const hasSelection = () => app.selection.selectedPaths.length > 0;
+  const tagsHidden = () => app.analysis.tagsOnly() ? batchTagsHidden() : analysisTagsHidden();
   const hideTags = (hidden: boolean) => {
-    setTagsHidden(hidden);
+    if (app.analysis.tagsOnly()) {
+      setBatchTagsHidden(hidden);
+      return;
+    }
+    setAnalysisTagsHidden(hidden);
     try {
       localStorage.setItem(TAGS_HIDDEN_KEY, hidden ? "1" : "0");
     } catch {
       /* ignore */
     }
   };
-  const [batchTagsOpen, setBatchTagsOpen] = createSignal(false);
-  const canShowBatchTags = () => app.analysis.tagsOnly() && app.selection.selectedPaths.length > 0;
   createEffect(() => {
-    if (!canShowBatchTags()) setBatchTagsOpen(false);
+    if (!app.analysis.tagsOnly() || !hasSelection()) setBatchTagsHidden(false);
   });
   const drafts = new Map<string, ViewDraft>();
   const spectra = new SpectrumCache();
@@ -111,21 +116,11 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
     choose,
     select,
     open,
-    showTags: () => app.analysis.tagsOnly()
-      ? canShowBatchTags() && batchTagsOpen()
-      : !hold() && !tagsHidden() && app.selection.selectedPaths.length > 0,
-    tagsHidden,
-    canShowBatchTags,
-    batchTagsOpen,
+    showTags: () => !hold() && !tagsHidden() && hasSelection(),
+    canReopenTags: () => tagsHidden() && (!app.analysis.tagsOnly() || hasSelection()),
     // Unapplied panel edits belong to the selection. Changes already applied
     // to the table stay available when this panel closes.
-    closeTags: () => app.guardTagDraft(() => {
-      if (app.analysis.tagsOnly()) setBatchTagsOpen(false);
-      else hideTags(true);
-    }),
-    openTags: () => {
-      if (app.analysis.tagsOnly()) setBatchTagsOpen(true);
-      else hideTags(false);
-    },
+    closeTags: () => app.guardTagDraft(() => hideTags(true)),
+    openTags: () => hideTags(false),
   };
 }
