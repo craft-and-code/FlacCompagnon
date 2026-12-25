@@ -8,9 +8,16 @@ const { pan, resizeSpan, windowAt, position, frequency, timeAt, timeFraction, vi
   new URL("../src/inspection/geometry.ts", import.meta.url),
 );
 
-const { sourceQuality, compareQualityTags } = await loadSolid(
-  'export { sourceQuality, compareQualityTags } from "./src/inspection/qualityEvidence.ts";',
+const { audioEncoding, sourceQuality, compareQualityTags } = await loadSolid(
+  'export { audioEncoding, sourceQuality, compareQualityTags } from "./src/inspection/qualityEvidence.ts";',
 );
+
+test("the inspector labels WavPack lossless only with integer source evidence", () => {
+  const file = { format: "WavPack", codec: "WavPack", declared_bits: 24 };
+  assert.equal(audioEncoding(file), "lossless");
+  assert.equal(audioEncoding({ ...file, declared_bits: null }), undefined);
+  assert.equal(audioEncoding({ ...file, error: "CRC" }), undefined);
+});
 
 test("the quality summary distinguishes CD, Hi-Res, lossy codecs and flagged conversions", () => {
   const cd = {
@@ -501,6 +508,25 @@ test("starting inspection playback at a chart cue opens at that time and tracks 
     assert.deepEqual(session.calls.at(-1), ["stop", "track.flac"]);
   } finally {
     session.dispose();
+  }
+});
+
+test("Checks distinguishes unavailable integer evidence from disabled checks", async () => {
+  const { missingChecks } = await loadSolid('export { missingChecks } from "./src/inspection/coverage";');
+  for (const format of ["APE", "WavPack", "Musepack"]) {
+    const file = { format, codec: format, declared_bits: null, analyses_run: ["spectrum"] };
+    const missing = missingChecks(file, (en) => en);
+    const unavailable = missing.filter((item) => item.kind === "unavailable");
+    assert.deepEqual(unavailable.map((item) => item.label), [
+      "Upscaling, upsampling, transcoding", "Real bit depth",
+    ]);
+    assert.match(unavailable[0].detail, /original integer samples/);
+    assert.match(missingChecks(file, (_, fr) => fr)[0].detail, /Indisponible/);
+    if (format === "Musepack") continue;
+    for (const profile of [{ declared_bits: 24 }, { codec: null }]) {
+      const partial = missingChecks({ ...file, ...profile }, (en) => en);
+      assert.ok(partial.every((item) => item.kind === "skipped"));
+    }
   }
 });
 

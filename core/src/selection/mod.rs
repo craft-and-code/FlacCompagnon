@@ -100,6 +100,16 @@ impl AnalysisSelection {
         self.0 & other.0 == other.0
     }
 
+    /// Full native PCM reports omit FLAC-only integrity. Still require the
+    /// newly available depth and authenticity checks when reusing older rows.
+    pub fn covers_for_codec(self, requested: Self, codec: Option<&str>) -> bool {
+        let required = match codec {
+            Some("APE" | "WavPack") => requested.native_pcm(true),
+            _ => requested,
+        };
+        self.covers(required)
+    }
+
     /// Every measurement requested by either selection.
     pub const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)
@@ -134,13 +144,13 @@ impl AnalysisSelection {
         self.0 & !file_checks != 0
     }
 
-    pub(crate) fn normalized_pcm(self) -> Self {
-        // This adapter exposes f32 only. Original integer precision and a full
-        // authenticity verdict cannot be certified from reconstructed floats.
-        let unsupported = (1 << AnalysisKind::Authenticity as u16)
-            | (1 << AnalysisKind::BitDepth as u16)
-            | (1 << AnalysisKind::FlacMd5 as u16);
-        Self(self.0 & !unsupported)
+    pub(crate) fn native_pcm(self, integer_lossless: bool) -> Self {
+        let mut checks = self.0 & !(1 << AnalysisKind::FlacMd5 as u16);
+        if !integer_lossless {
+            checks &=
+                !((1 << AnalysisKind::Authenticity as u16) | (1 << AnalysisKind::BitDepth as u16));
+        }
+        Self(checks)
     }
 
     pub(crate) fn dsd_pcm(self) -> Self {

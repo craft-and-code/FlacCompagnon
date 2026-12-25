@@ -30,6 +30,17 @@ fn invalid_selection_is_rejected() {
 }
 
 #[test]
+fn reusing_lossless_native_results_requires_new_checks_but_not_flac_md5() {
+    let all = AnalysisSelection::all();
+    let current = all.native_pcm(true);
+    for codec in ["WavPack", "APE"] {
+        assert!(current.covers_for_codec(all, Some(codec)));
+        assert!(!all.native_pcm(false).covers_for_codec(all, Some(codec)));
+    }
+    assert!(!current.covers_for_codec(all, Some("FLAC")));
+}
+
+#[test]
 fn dsd_authenticity_needs_spectrum_without_pcm_only_detectors() {
     let selection = AnalysisSelection::from_names(["authenticity", "loudness", "clicks"])
         .expect("known names")

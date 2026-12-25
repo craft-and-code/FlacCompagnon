@@ -44,6 +44,24 @@ pub(crate) fn decode_to_pcm_cancellable(
     if cancelled() {
         return Err(AnalysisError::Decode("cancelled".into()));
     }
+    // The lattice sweep needs the same amplitude as the signal pass, including
+    // WavPack with fewer valid bits than the original storage word.
+    if super::detect_container(path) == Some("WavPack") {
+        let mut samples = Vec::new();
+        let (info, _) = super::visit_pcm(
+            path,
+            &mut |block| {
+                samples.extend_from_slice(block);
+                Ok(())
+            },
+            cancelled,
+        )?;
+        return Ok(PcmAudio {
+            samples,
+            sample_rate: info.sample_rate,
+            channels: info.channels,
+        });
+    }
     let is_flac = path
         .extension()
         .and_then(|e| e.to_str())

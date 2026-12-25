@@ -7,7 +7,8 @@ impl FileAnalysis {
     /// coverage metadata denotes a complete report from the legacy API.
     pub fn covers_selection(&self, selection: AnalysisSelection) -> bool {
         self.analyses_run.as_ref().is_none_or(|names| {
-            AnalysisSelection::from_names(names).is_ok_and(|saved| saved.covers(selection))
+            AnalysisSelection::from_names(names)
+                .is_ok_and(|saved| saved.covers_for_codec(selection, self.codec.as_deref()))
         })
     }
 

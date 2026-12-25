@@ -3,10 +3,48 @@ use crate::analysis::{detections, lossy, spectrum};
 use crate::decode;
 use crate::dsd as dsd_format;
 use crate::types::FileAnalysis;
+use crate::{AnalysisKind, AnalysisSelection};
+use std::path::Path;
+
+/// Run the same requested checks and quality rules for all PCM decoders.
+pub(super) fn finish_pcm(
+    path: &Path,
+    outcome: decode::DecodeOutcome,
+    packets: decode::PacketStats,
+    result: &mut FileAnalysis,
+    selection: AnalysisSelection,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) {
+    use crate::transcode::{supported_rate_khz, AacParams, LatticeSkip, Mp3Params};
+
+    let check = selection.enabled(AnalysisKind::Authenticity)
+        && !outcome.codec.as_deref().is_some_and(lossy::is_lossy_codec);
+    let transcoded = check.then(|| {
+        // Avoid allocating a second, whole-track decode for untabulated rates.
+        if supported_rate_khz(outcome.sample_rate).is_none() {
+            return Err(LatticeSkip::UnsupportedRate(outcome.sample_rate));
+        }
+        super::stage::enter(super::stage::Stage::TranscodingSearch);
+        super::transcode::detect(
+            path,
+            &AacParams::default(),
+            &Mp3Params::default(),
+            cancelled,
+        )
+    });
+    if matches!(transcoded, Some(Err(LatticeSkip::Cancelled))) || cancelled() {
+        result.error = Some("decode error: cancelled".into());
+        return;
+    }
+    let dsd_heritage = apply_outcome(outcome, result, transcoded, packets);
+    if check {
+        result.badge = super::hires_badge(result, dsd_heritage);
+    }
+}
 
 /// Fold a successful decode into `result`, and return the DSD-heritage rise
 /// (in dB) if the ultrasonic content shows one.
-pub(super) fn apply_outcome(
+fn apply_outcome(
     outcome: decode::DecodeOutcome,
     result: &mut FileAnalysis,
     transcoded: Option<crate::transcode::LatticeResult>,

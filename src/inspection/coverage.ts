@@ -29,9 +29,25 @@ export function missingChecks(f: Track, t: Translator): MissingCheck[] {
 
   const flac = f.format.toUpperCase() === "FLAC";
   const dsd = isDsdFormat(f.format);
+  // A fingerprint-only scan has no decoder metadata to identify the profile.
+  const codec = f.codec?.toUpperCase();
+  const lacksIntegerSource =
+    f.format.toUpperCase() === "MUSEPACK" ||
+    ((codec === "APE" || codec === "WAVPACK") && f.declared_bits == null);
   const checks: MissingCheck[] = [];
   for (const { name, label, labelFr } of CHECKS) {
     if ((name !== "flac-md5" || flac) && !analysisWasRun(f, name)) {
+      if (lacksIntegerSource && (name === "authenticity" || name === "bit-depth")) {
+        checks.push({
+          label: t(label, labelFr),
+          detail: t(
+            "Unavailable because this audio profile lacks the original integer samples.",
+            "Indisponible car ce profil audio ne fournit pas les échantillons entiers d’origine.",
+          ),
+          kind: "unavailable",
+        });
+        continue;
+      }
       checks.push({
         label: t(label, labelFr),
         detail: t("Not selected for this analysis.", "Non sélectionné pour cette analyse."),

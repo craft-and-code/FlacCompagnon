@@ -95,7 +95,7 @@ impl ListedEvidence {
                 || !selection.enabled(core::AnalysisKind::Spectrum))
             && self
                 .coverage()
-                .is_some_and(|coverage| coverage.covers(selection))
+                .is_some_and(|coverage| coverage.covers_for_codec(selection, self.codec.as_deref()))
             && self.is_current(path)
     }
 }

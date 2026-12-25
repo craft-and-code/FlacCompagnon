@@ -1,13 +1,26 @@
 {
+  "alternating24.ape": "26ff2aa496a9b1058dfc600fc40e9cfcbd94d9be36d596d96a3492571ead642a",
+  "alternating24.flac": "c7fdfca601f0b7f073ceb991e720b0ce6741ddbd4fc940aa12e90b9e84ca8cfb",
+  "alternating24.wv": "7e0c5481bab3ebcecbb8e29f71da543ebaa3b437e797a15adebc96d20bcb1fe4",
   "float32.wv": "5e206927a50d7e94aecfc4174d8457c019ae47215ce193fa2a512491ecb942bf",
   "hybrid-lossy.wv": "979adab2ca88ee861200245ca8274474c3aa8f692e18044091fe033ad83ac4ee",
+  "last32.ape": "882cc3b537665137bd3ec9def5a4954839f6971629a99bee6846962e846015a4",
+  "last32.flac": "adbe4061a06699d857a0ba7aff65eb7ae51f85eda8596d268a65a0db7976e9dc",
+  "last32.wv": "0d22e26da4b4fb03db06ff357f62dd39cfa16fae2299c2ff1b28f9f6dd3bdfaa",
   "musepack-invalid-seek.mpc": "6b815c92a01eacd4834a2b66af6fb0382044cb7a38a14e528bac72da04028324",
+  "padded24.ape": "8659d0e5703bf4a036b18cca25fab86b71aa4b0c2419a8fdde38d25ea63a0db5",
+  "padded24.flac": "30ad10dec9d435598a8cfa6e711a80b4b61fc8f1c6f45547c7daeb12cede4761",
+  "padded24.wv": "e9aa2f1d716bfb1c8942ec0a30992530ba92ed6939a24bf3c398ff8ad0374b61",
   "ramp.ape": "23d0f508e31284d6e89d4a4e8ee72269dfc90ff7f0aa14c93a0c4e61ec83e8d7",
   "silence-3950.ape": "01bb7a90eb95e5a5d04be7d5018860ab1c59b876006a77599883ee797c796ded",
   "silence-3970.ape": "b43b570ed78cbb40dd5924a9e59db25150093fc1278181c99d1ed6bed4e59249",
   "speex-nb.spx": "4daab1ffd4adba9f96886465446671b5e725f74c0ca1cd49e0be82705ac6d27f",
   "speex-uwb.spx": "7ad8b16ac1279dfb657e2edc7b1cabe296e1d5a8fef9f0756ad8a3428d316ff3",
   "speex-wb.spx": "b25e1ff4dd1d54e4b6e899fdd9f886ce0b481b6000fdc8b4ed9cc67cb9077267",
+  "stereo32-wide.ape": "efdf16f1ff76d44c50e8eac3a32ed7e86d26095c296b55f9e052a73304b1ab3f",
+  "stereo32-wide.flac": "cfda09a891e2500713de011e34461a5458c3e637c58caf46e89c317fca5a8210",
+  "stereo32-wide.wv": "ad4d868e7cd38d7ae932c8dee12e828ff1afba99f88663d1e980723766830de0",
   "tone-sv8.mpc": "078632a9ee9d18fbab02fbb0be7fb94a9700d19a2fc4f41b30fa852a3d54e521",
-  "track.wv": "f946a48dcf4cc96b2d310b749df0e392b996136394f7ebaffd0fa0837763236f"
+  "track.wv": "f946a48dcf4cc96b2d310b749df0e392b996136394f7ebaffd0fa0837763236f",
+  "valid24.wv": "bbf24f4cab1b54f0ac2a8917610b8bc16eae59af03e71a7d9adc36c6a611a693"
 }

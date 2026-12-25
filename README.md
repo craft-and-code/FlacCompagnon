@@ -50,7 +50,7 @@ The **File** column supports Mp3tag/Finder-style inline renaming: select a singl
 
 Renaming never replaces an existing destination, including when two requests choose the same name at the same time.
 
-WavPack, Musepack and admitted APE profiles also use the shared native decoder for import, playback, spectrograms and applicable PCM signal measurements. This normalized-PCM adapter exposes the applicable signal measurements. Original integer depth and the dedicated authenticity checks are unavailable. See [shared format support and measurement limits](docs/shared-audio.md#imported-additional-formats-and-applicable-analyses).
+**APE and lossless WavPack with integer PCM** use the same effective depth, upscaling, upsampling and MP3/AAC source checks as FLAC, with the same sample-rate limits. Floating-point profiles, hybrid WavPack base streams and Musepack support signal measurements and spectrograms. [Supported profiles and limits](docs/shared-audio.md#imported-additional-formats-and-applicable-analyses)
 
 SACD `.iso` input represents the complete preferred programme, stereo where available. Native DST and SACD reuse the same shared decoder for analysis and PNG generation; source files remain unchanged. Checked per-track waveform and spectral APIs are also available to library consumers. Speex remains withdrawn from the selected shared reader.
 
@@ -604,7 +604,7 @@ Lookup requests carry a descriptive `User-Agent`, time out after 20 s and remain
 
 - **Upsampling** remains a heuristic and can misfire on unusual material; a spectrogram cannot prove the original sample rate. **Transcoding** is a statistical test with known tonal false positives and a provisional calibration. **Upscaling** measures unused integer bits exactly; its additional grid estimate can miss processed sources or flag deliberately grid-like material.
 - **AAC and MP3 transcode detection use separate codec-lattice searches** at their supported rates. Their calibration is preliminary; the synthetic and encoder regression suites do not establish recall or false-positive rates for a real music library. See [the method and its limits](docs/transcoding.md).
-- Integer bit-depth analysis preserves decoded PCM through 32 bits without a float round-trip. Floating-point sources have no integer precision verdict.
+- Integer bit-depth analysis preserves every decoded bit through 32 bits. Floating-point sources have no integer precision verdict.
 - FLAC files are decoded **once**: a fused pass feeds the analysis and hashes the MD5 from the same raw integer samples (bit-identical to `flac -t`), so MD5 verification adds only a negligible hashing cost on top of the analysis.
 - The desktop analyzes files **in parallel** with one worker per CPU core minus one, capped by the batch size. The standalone CLI and `core::analyze_folder` process files sequentially. Runtime scaling depends on the detection workload, storage and available memory.
 - **Extended tags only offer a curated list of fields to add**, not a free-text custom key. lofty (the tagging library) can only write one of its own known tag keys, not an arbitrary made-up frame the way some tools' TXXX editors can, so a free-text field would silently do nothing for a name it doesn't recognize.

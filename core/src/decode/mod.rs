@@ -37,6 +37,7 @@ pub mod pcm;
 pub mod playback;
 pub mod probe;
 pub mod stream;
+mod wavpack;
 
 use crate::analysis::analyzer::StreamAnalyzer;
 use std::ffi::OsStr;

@@ -8,7 +8,7 @@ Every decoded integer sample, on every channel and through the end of the file, 
 
 **Digital silence** means every sample on every channel is zero throughout a nonempty track. The declared depth stays visible. **Real bits** shows a dash, and exports leave the effective and occupied depths empty. Silence alone gives no evidence of upscaling or Hi-Res quality. An empty or damaged stream remains a decoding error.
 
-Integer values must remain integers for this calculation, including 32-bit PCM. Float samples still feed spectral analysis, but must not be used to reconstruct the integer low bits. Floating-point sources have no integer depth measurement.
+The detector checks exact signed integers through 32 bits. For integer APE and lossless integer WavPack, the shared decoder scales integer codes by a power of two in 64-bit floating point. FlacCompagnon reverses that scaling exactly, checks the range and verifies that every code is integral before the signal is reduced to 32-bit float for the spectrum. WavPack storage padding is excluded from the declared precision. A floating-point source has no effective integer depth measurement.
 
 ## A grid surviving low-level export noise
 

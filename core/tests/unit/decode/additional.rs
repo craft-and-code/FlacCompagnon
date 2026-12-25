@@ -4,6 +4,67 @@ fn fixture(name: &str) -> std::path::PathBuf {
         .join("tests/fixtures/native-extra")
         .join(name)
 }
+
+#[test]
+fn native_integer_codes_are_exact_or_rejected() {
+    let scale = 2.0_f64.powi(31);
+    for code in [i32::MIN, -16_777_217, -1, 0, 1, 16_777_217, i32::MAX] {
+        assert_eq!(
+            integer_sample(f64::from(code) / scale, scale).unwrap(),
+            code
+        );
+    }
+    for sample in [-1.1, 0.5 / scale, 1.0, f64::NAN] {
+        assert!(integer_sample(sample, scale).is_err());
+    }
+}
+
+#[test]
+fn loud_ape24_prediction_preserves_every_sample_in_debug_builds() {
+    let path = fixture("alternating24.ape");
+    let mut samples = Vec::new();
+    crate::decode::visit_pcm(
+        &path,
+        &mut |block| {
+            samples.extend_from_slice(block);
+            Ok(())
+        },
+        &|| false,
+    )
+    .unwrap();
+    assert_eq!(samples.len(), 2048);
+    for (i, sample) in samples.iter().enumerate() {
+        let expected = if i % 2 == 0 { 7_800_001 } else { -7_800_001 };
+        assert_eq!(*sample, expected as f32 / 8_388_608.0);
+    }
+}
+
+#[test]
+fn wavpack_storage_padding_is_not_upscaling_or_extra_gain() {
+    let path = fixture("valid24.wv");
+    let file = crate::analyze_file(&path, &crate::ScanOptions::default());
+    assert_eq!(file.error, None);
+    assert_eq!(file.real_bit_depth, Some(24));
+    assert!(!file.detections.upscaling);
+    let pcm = crate::decode::decode_to_pcm(&path).unwrap();
+    assert_eq!(pcm.samples.len(), 2048);
+    for (sample, integer) in pcm.samples.iter().zip(-1024..1024) {
+        assert_eq!(*sample, integer as f32 / 8_388_608.0);
+    }
+}
+
+#[test]
+fn a_late_hybrid_block_or_truncated_header_cannot_supply_integer_evidence() {
+    let mut bytes = std::fs::read(fixture("track.wv")).unwrap();
+    let second = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize + 8;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("partial.wv");
+    bytes[second + 24] |= 8;
+    for data in [&bytes[..], &bytes[..second + 31]] {
+        std::fs::write(&path, data).unwrap();
+        assert!(crate::decode::wavpack::normalization(&path, 16, &|| false).is_err());
+    }
+}
 #[test]
 fn shared_additional_spectral_decoders_count_actual_frames_and_preserve_the_source() {
     for (name, rate, channels, frames) in [

@@ -26,7 +26,9 @@ You can drop one audio file or a whole folder. Subfolders are scanned, and files
 
 Analysis never changes your files. Writing to disk always requires a clear action: saving tags or artwork, renaming or renumbering a track, converting, generating spectrograms or saving a report.
 
-WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) and admitted APE files can also be imported, played and measured without FFmpeg. Signal measurements and spectrograms use decoded PCM. Effective integer depth, the complete authenticity verdict and FLAC audio MD5 are unavailable for these profiles and appear as a dash; file MD5/CRC32 still identify the original file bytes. Not every codec profile is supported.
+**APE** (`.ape`) and **lossless WavPack** (`.wv`) with integer samples get the same **Real bits**, **Upscaled**, **Upsampled** and **Transcoded** checks as FLAC. The upsampling check runs above 48 kHz. The MP3/AAC signature search runs at 32, 44.1 and 48 kHz when the track is long enough. A missing signature score at 96 kHz still allows a depth and upsampling verdict.
+
+For floating-point APE or WavPack, hybrid WavPack base streams and Musepack (`.mpc`, `.mp+`, `.mpp`), you can inspect the decoded signal and spectrogram. These profiles lack the original integer evidence required for the depth and full authenticity checks. The **Checks** column and inspector explain when these checks are unavailable for the decoded profile. FlacCompagnon reads the `.wv` alone. File MD5 and CRC32 identify the stored bytes. Only FLAC files have a FLAC audio MD5 check.
 
 ## Analyze files by drag and drop
 

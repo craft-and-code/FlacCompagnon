@@ -21,7 +21,6 @@ mod measurements;
 mod record;
 mod source;
 pub mod stage;
-use measurements::apply_outcome;
 pub mod transcode;
 
 use std::path::Path;
@@ -161,7 +160,7 @@ fn analyze_contents(
     match native {
         Ok(Some(source)) => {
             stage::enter(stage::Stage::Decoding);
-            additional::analyze(source, &mut result, selection, cancelled);
+            additional::analyze(path, source, &mut result, selection, cancelled);
             flag_container_mismatch(path, &mut result, false);
             return result;
         }
@@ -209,32 +208,9 @@ fn analyze_contents(
         decode::decode_and_analyze_selected(path, selection, cancelled)
     };
 
-    // Sigma-delta noise heritage of a DSD master, when found in hi-res PCM.
-    let mut dsd_heritage: Option<f32> = None;
     match decoded {
         Ok((outcome, packets)) => {
-            // Computed here, not inside `apply_outcome`: that function maps a
-            // finished decode onto the result and has no business opening a
-            // file. This is the only caller that knows the path.
-            //
-            // Two similar names on the next line, deliberately spelled out:
-            // `transcode::detect` is this module's own bridge (decode, then
-            // ask), while `crate::transcode` is the detector crate-module it
-            // bridges to.
-            let transcoded = if selection.enabled(Kind::Authenticity)
-                && !outcome.codec.as_deref().is_some_and(is_lossy_codec)
-            {
-                stage::enter(stage::Stage::TranscodingSearch);
-                Some(transcode::detect(
-                    path,
-                    &crate::transcode::AacParams::default(),
-                    &crate::transcode::Mp3Params::default(),
-                    cancelled,
-                ))
-            } else {
-                None
-            };
-            dsd_heritage = apply_outcome(outcome, &mut result, transcoded, packets);
+            measurements::finish_pcm(path, outcome, packets, &mut result, selection, cancelled);
         }
         Err(e) => result.error = Some(e.to_string()),
     }
@@ -247,9 +223,6 @@ fn analyze_contents(
         result.flac_md5 = flac_md5_status;
     }
 
-    if selection.enabled(Kind::Authenticity) {
-        result.badge = hires_badge(&result, dsd_heritage);
-    }
     result.bitrate_kbps = result
         .bitrate_kbps
         .or_else(|| bitrate_kbps(result.size_bytes, result.duration_secs));

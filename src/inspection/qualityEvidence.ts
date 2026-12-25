@@ -19,6 +19,7 @@ export function audioEncoding(track: Track): "lossy" | "lossless" | "pcm" | unde
   const name = (track.codec ?? track.format).toUpperCase();
   if (track.detections?.lossy || lossyFormats.test(name)) return "lossy";
   if (name === "PCM") return "pcm";
+  if (name === "WAVPACK" && (track.declared_bits ?? 0) > 0) return "lossless";
   if (name === "FLAC" || name === "ALAC" || name === "APE") return "lossless";
 }
 

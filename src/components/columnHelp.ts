@@ -19,7 +19,7 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   bits:
     "Bit depth the file declares: how finely each sample is stored. CD uses 16-bit, studio files often 24-bit. MP3, AAC, Ogg and Opus store no samples and so declare no depth; they show float, as do real floating-point WAV files. Float says nothing about quality.",
   realBits:
-    "Bit depth the samples really use. 24-bit in Bits next to 16-bit here suggests a 16-bit recording saved in a larger file. The ≈ symbol marks an estimate, including when shaped export noise occupies the low bits. A dash means there is nothing to measure: lossy, float and DSD files, formats whose original samples are not available (APE, WavPack), digital silence, or a check that did not run.",
+    "Bit depth the samples really use. 24-bit in Bits next to 16-bit here suggests a 16-bit recording saved in a larger file. The ≈ symbol marks an estimate. Integer APE and lossless integer WavPack use the same check as FLAC. A dash can mean digital silence, a skipped check, or unavailable integer samples such as float, DSD, hybrid WavPack or lossy audio.",
   bitrate:
     "Average bitrate of the audio, without tags or cover art. Formats whose decoder does not count its packets, such as APE, WavPack and DSD, use the whole file: size × 8 ÷ duration.",
   estBitrate:

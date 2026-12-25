@@ -87,7 +87,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Estimated bit depth",
-        text: "On a 24-bit export, ≈16-bit can indicate a 16-bit grid under shaped dither. Quiet audio can resemble export noise. Keep the original file even when the estimate is lower.",
+        text: "Integer APE and lossless integer WavPack use the same depth and authenticity checks as FLAC. Checks explains when a profile lacks the original integer samples. On a 24-bit export, ≈16-bit can indicate a 16-bit grid under shaped dither. Quiet audio can resemble export noise. Keep the original file even when the estimate is lower.",
       },
       {
         term: "Digital silence",

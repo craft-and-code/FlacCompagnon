@@ -30,11 +30,31 @@ fn additional_formats_produce_reimportable_reports_without_external_tools() {
         assert!(file.error.is_none(), "{file:?}");
         let coverage = file.analyses_run.as_ref().unwrap();
         assert!(coverage.iter().any(|a| a == "loudness"));
-        assert!(!coverage.iter().any(|a| a == "authenticity"));
-        assert!(file.real_bit_depth.is_none() && file.flac_md5.is_none() && file.badge.is_none());
+        let integer = file.format != "Musepack";
+        for check in ["authenticity", "bit-depth"] {
+            assert_eq!(coverage.iter().any(|a| a == check), integer);
+        }
+        assert_eq!(file.real_bit_depth, integer.then_some(16));
+        assert!(file.flac_md5.is_none() && file.badge.is_none());
+        if file.format == "APE" {
+            assert!(file.lattice_score.is_some());
+        }
         let roundtrip = Path::new(&file.path);
         assert!(roundtrip.is_file());
     }
+}
+
+#[test]
+fn hybrid_wavpack_keeps_the_reason_requested_checks_were_unavailable() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../core/tests/fixtures/native-extra/hybrid-lossy.wv");
+    let result = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+        .args(["--force", "-a", "authenticity"])
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(result.status.success());
+    assert!(String::from_utf8_lossy(&result.stdout).contains("unavailable"));
 }
 
 #[test]

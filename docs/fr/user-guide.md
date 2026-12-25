@@ -12,7 +12,9 @@ Vous pouvez déposer un fichier audio ou un dossier entier. Les sous-dossiers so
 
 L’analyse ne modifie jamais vos fichiers. Les écritures sur le disque demandent une action claire de votre part : enregistrer des tags ou une image, renommer ou renuméroter une piste, convertir, générer des spectrogrammes ou enregistrer un rapport.
 
-WavPack (`.wv`), Musepack (`.mpc`, `.mp+`, `.mpp`) et les profils APE admis peuvent aussi être importés, lus et mesurés sans FFmpeg. Les mesures du signal et les spectrogrammes utilisent le PCM décodé. La profondeur entière effective, le verdict global d’authenticité et le MD5 audio FLAC sont indisponibles pour ces profils et affichés par un tiret ; les empreintes MD5/CRC32 du fichier identifient toujours ses octets d’origine. Toutes les variantes de ces codecs ne sont pas prises en charge.
+Les fichiers **APE** (`.ape`) et **WavPack sans perte** (`.wv`) à échantillons entiers bénéficient des mêmes contrôles que le FLAC pour **Real bits**, **Upscaled**, **Upsampled** et **Transcoded**. La détection du suréchantillonnage s’applique au-delà de 48 kHz. La recherche de signatures MP3 et AAC s’applique à 32, 44,1 et 48 kHz si la piste est assez longue. À 96 kHz, la profondeur effective et le suréchantillonnage restent donc analysés.
+
+Pour l’APE ou le WavPack en virgule flottante, le WavPack hybride et Musepack (`.mpc`, `.mp+`, `.mpp`), vous pouvez examiner le signal décodé et le spectrogramme. Ces profils ne fournissent pas les échantillons entiers d’origine nécessaires à la mesure de profondeur et au verdict complet d’authenticité. La colonne **Checks** et la vue avancée expliquent pourquoi ces contrôles sont indisponibles pour le profil décodé. FlacCompagnon lit le `.wv` seul. Les empreintes MD5 et CRC32 du fichier portent sur les octets enregistrés. La vérification du MD5 audio FLAC reste propre au FLAC.
 
 ## Analyser des fichiers par glisser-déposer
 

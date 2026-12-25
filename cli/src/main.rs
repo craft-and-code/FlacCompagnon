@@ -115,14 +115,18 @@ fn analyze(mut args: Args) -> Result<(), String> {
             let existing = cached
                 .get(&reports::path_key(path))
                 .filter(|file| reports::matches_requested(file, path, &args));
-            let mut file = if let Some(file) = existing {
+            let file = if let Some(saved) = existing {
                 eprintln!(
                     "  ▸ [{}/{}] Reusing {}",
                     index + 1,
                     paths.len(),
                     path.display()
                 );
-                let mut file = file.clone();
+                let mut file = saved.clone();
+                // Fresh analyses already have profile-specific coverage and
+                // explanations. Only a cached report may need narrowing.
+                file.restrict_to(args.selection());
+                changed |= file.analyses_run != saved.analyses_run;
                 if destination.is_some() {
                     file.path = path.to_string_lossy().into_owned();
                     file.file_name = path
@@ -138,9 +142,6 @@ fn analyze(mut args: Args) -> Result<(), String> {
                     core::analyze_file_selected(path, &options, args.selection())
                 })
             };
-            let original_coverage = file.analyses_run.clone();
-            file.restrict_to(args.selection());
-            changed |= original_coverage != file.analyses_run;
             failed |= file.error.is_some() || integrity::check_failed(file.flac_md5.as_ref());
             if args.show_results || !args.analyses.is_empty() {
                 display::display(&file, &args);

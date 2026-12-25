@@ -313,6 +313,12 @@ fn decode_flac_with_sink(
             Err(claxon::Error::Unsupported(feature)) => {
                 return Err(AnalysisError::Unsupported(format!("FLAC: {feature}")));
             }
+            // claxon predates the 32-bit frame-header code (RFC 9639 §9.1.4).
+            // Route this profile through the shared verifier, which still
+            // requires complete frames, valid CRCs and the original MD5.
+            Err(claxon::Error::FormatError(_)) if bits == 32 => {
+                return Err(AnalysisError::Unsupported("FLAC: 32-bit frames".into()));
+            }
             Err(e) => return Err(AnalysisError::Decode(format!("flac decode error: {e}"))),
         };
         validate_block_channels(&block, channels)?;
