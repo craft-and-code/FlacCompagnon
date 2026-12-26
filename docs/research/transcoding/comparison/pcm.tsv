@@ -1,0 +1,15 @@
+id	flaccompagnon_initial	flaccompagnon_current	derrien	lac_verdict	wav_sha256	in_main_corpus
+pulse44100_regular	A	A	A	Clean	e6de83483f416efcb63bec8ddaa643bb8c25e03a9f7277bf7be66f72f4247642	no
+pulse44100_jitter	A	A	A	Clean	568e867cedfbe0e4fd7ce8af6258c82c39243deb48606fb0f08b221e124f0cd8	no
+pulse44100_unique	A	A	A	Clean	20c981b1ee8913b39732525ae86abb5cbf6bf666285201782e39586509937e5b	no
+pulse44100_ramp	-	-	M	Clean	53137decc1c840b5ac4679b2983c9128c8be98ae3c9317a01a9db1d2a760ce19	no
+pulse44100_smooth	-	-	-	Clean	5ae99d66a767ea090c0d547b0cd064c82cae9a7b6400dffe3c54f69e9dd8771c	no
+pulse44100_flat	A	-	M	Clean	aab7ae4636b293e2ad2281893cfcb655b1033245053eba3daa58f5b992f195cc	no
+pulse48000_regular	MA	A	MA	Clean	146aeb4fdb04d5d58e7d67900b33898562ff74e3138d666f83519410782ed576	no
+pulse48000_jitter	A	A	A	Clean	cd65ed141b093b7fb4bb64366f03898281079120817952dbf87395e5c691caa9	no
+pulse48000_unique	A	-	A	Clean	28c7ab4c7fc233cb5a1c2bd57ac17e59d51cfc40694c5e2ee3f275f7335aa891	no
+pulse48000_ramp	M	-	M	Clean	32cdf5516dc90a85f907e6715faf02f60123bf21cb9ff3f5dd22853abc9ab4d4	no
+pulse48000_smooth	-	-	-	Clean	05539e8636a522faa9e9758840b4c584b788fb9c1defff06fee3c7cad8445fab	no
+pulse48000_flat	A	A	MA	Clean	943bad09e0511b9ebd181f6e6d9fe49d2fd17ca7e637643fd4f927c409b559b2	no
+noise1	-	-			1c6898d617947d664128d98c72f68380e31bcd02a4785ca092b799fc4d3f062a	yes
+noise256	-	-			872b4cc1d73b9ed24d7ca443d4aef93f38c85290f28546e64e8411afa807a54d	yes
