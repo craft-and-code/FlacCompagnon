@@ -1,0 +1,19 @@
+.start-dropzones {
+  flex: 1;
+  min-block-size: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--app-pane-gap);
+}
+.start-dropzones > [data-drop-zone="list"] {
+  flex: 2 1 19rem;
+}
+.start-dropzones-side {
+  flex: 1 1 12rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-pane-gap);
+}
+.start-dropzones-side > .dropzone-frame {
+  flex: 1;
+}

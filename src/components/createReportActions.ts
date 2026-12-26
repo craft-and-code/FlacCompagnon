@@ -1,12 +1,26 @@
 import { onCleanup } from "solid-js";
 import { open } from "@tauri-apps/plugin-dialog";
 import * as api from "../api";
+import { AUDIO_FILE_FILTER } from "../format";
 import { LatestRequest } from "./latestRequest";
 import type { useAnalysis } from "./useAnalysis";
 import type { useMissingFiles } from "./useMissingFiles";
 import type { useSelection } from "./useSelection";
 import type { useTagCache } from "./useTagCache";
 import type { useToast } from "./useToast";
+const REPORT_FILE_FILTER = { name: "Analysis report", extensions: ["json"] };
+/// What each native picker offers. The dialog plugin selects either folders or
+/// files, never both, which is why the start screen has a button for each.
+const PICKERS = {
+  folder: { directory: true, multiple: true },
+  file: { directory: false, multiple: true, filters: [AUDIO_FILE_FILTER] },
+  "audio-folder": {
+    directory: true,
+    multiple: false,
+    title: "Open audio folder without analysis",
+  },
+  report: { directory: false, multiple: false, filters: [REPORT_FILE_FILTER] },
+};
 interface Options {
   analysis: ReturnType<typeof useAnalysis>;
   busy: () => boolean;
@@ -101,7 +115,7 @@ export function createReportActions({
       if (!busy()) void analysis.loadReport(path);
     }));
 
-  const pick = async (kind: "folder" | "report" | "audio" | "audio-folder") => {
+  const pick = async (kind: "audio" | keyof typeof PICKERS) => {
     const canOpenAudio = () => !analysis.orderedFiles.length || analysis.tagsOnly();
     const forTags = kind === "audio" || kind === "audio-folder";
     if (busy() || picking) return;
@@ -110,28 +124,20 @@ export function createReportActions({
       return;
     }
     const report = analysis.report;
-    const directory = kind === "folder" || kind === "audio-folder";
     picking = true;
-    const result = await reportPicker.run<string | string[] | null>(() => kind === "audio"
-      ? api.pickAudioTargets()
-      : open({
-          directory,
-          multiple: false,
-          title: kind === "audio-folder" ? "Open audio folder without analysis" : undefined,
-          filters: kind === "report" ? [{ name: "Analysis report", extensions: ["json"] }] : undefined,
-        }),
+    const result = await reportPicker.run<string | string[] | null>(() =>
+      kind === "audio" ? api.pickAudioTargets() : open(PICKERS[kind]),
     );
     picking = false;
     if (!result.isCurrent() || busy() || analysis.report !== report) return;
     if (result.status === "error") {
       toastState.showToast(`Unable to open the ${kind} picker. ${String(result.error)}`, "error");
-    } else if (result.status === "success" && result.value != null) {
-      if (forTags) {
-        await analysis.openFiles(Array.isArray(result.value) ? result.value : [result.value]);
-      } else if (typeof result.value === "string") {
-        if (directory) await analysis.analyze([result.value]);
-        else loadReport(result.value);
-      }
+    } else if (result.status === "success" && result.value) {
+      const paths = [result.value].flat();
+      if (paths.length === 0) return;
+      if (forTags) await analysis.openFiles(paths);
+      else if (kind === "report") loadReport(paths[0]);
+      else await analysis.analyze(paths);
     }
   };
   return {
@@ -139,7 +145,8 @@ export function createReportActions({
     loadReport,
     pickAudioTargets: () => pick("audio"),
     pickAudioFolder: () => pick("audio-folder"),
-    pickFolder: () => pick("folder"),
+    pickFolders: () => pick("folder"),
+    pickFiles: () => pick("file"),
     pickReport: () => pick("report"),
   };
 }

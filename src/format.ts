@@ -55,6 +55,9 @@ export const AUDIO_EXTS = [
   "ape",
 ];
 
+/// The native file dialog filter shared by every audio file picker.
+export const AUDIO_FILE_FILTER = { name: "Audio files", extensions: AUDIO_EXTS };
+
 /// Image extensions a dropped cover may have — see [`isImagePath`].
 const IMAGE_EXTS = ["png", "jpg", "jpeg", "gif", "bmp", "webp"];
 
