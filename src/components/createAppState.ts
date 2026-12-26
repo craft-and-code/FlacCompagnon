@@ -141,7 +141,7 @@ export function createAppState() {
     if (tagTable.dirty(paths)) setPendingAction(() => run);
     else run();
   };
-  const { relocateMissing, loadReport, pickFolder, pickReport, pickAudioTargets, pickAudioFolder } =
+  const { relocateMissing, loadReport, pickFolders, pickFiles, pickReport, pickAudioTargets, pickAudioFolder } =
     createReportActions({
       analysis,
       busy: appBusy,
@@ -346,7 +346,8 @@ export function createAppState() {
     guardedInvertSelection,
     guardTagDraft,
     renumberTracks,
-    pickFolder,
+    pickFolders,
+    pickFiles,
     pickAudioTargets,
     tagTable,
     exports,

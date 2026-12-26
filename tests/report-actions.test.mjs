@@ -71,7 +71,7 @@ test("a folder picker failure leaves the list intact and tells the user", async 
     open: async () => { throw new Error("picker unavailable"); },
   };
   try {
-    await f.actions.pickFolder();
+    await f.actions.pickFolders();
     assert.deepEqual(f.calls, [["toast", "Unable to open the folder picker. Error: picker unavailable", "error"]]);
   } finally {
     f.dispose();
@@ -86,18 +86,51 @@ test("the open folder picker owns its choice until dismissal and a replacement r
   const f = fixture();
   globalThis.__reportNative = { open: () => dialogs[opened++].promise };
   try {
-    const first = f.actions.pickFolder();
-    const second = f.actions.pickFolder();
+    const first = f.actions.pickFolders();
+    const second = f.actions.pickFolders();
     assert.equal(opened, 1);
     chosen.resolve("/chosen");
     await Promise.all([first, second]);
 
-    const pending = f.actions.pickFolder();
+    const pending = f.actions.pickFolders();
     assert.equal(opened, 2);
     f.replace();
     retired.resolve("/different-report");
     await pending;
     assert.deepEqual(f.calls, [["analyze", ["/chosen"]]]);
+  } finally {
+    f.dispose();
+  }
+});
+
+test("the file picker offers several audio files and the folder picker several folders", async () => {
+  const f = fixture();
+  const dialogs = [];
+  const answers = [["/a.flac", "/b.wav"], ["/one", "/two"], null, []];
+  globalThis.__reportNative = {
+    open: async (options) => {
+      dialogs.push(options);
+      return answers[dialogs.length - 1];
+    },
+  };
+  try {
+    await f.actions.pickFiles();
+    await f.actions.pickFolders();
+    await f.actions.pickFiles();
+    await f.actions.pickFiles();
+    assert.deepEqual(
+      dialogs.slice(0, 2).map(({ directory, multiple }) => ({ directory, multiple })),
+      [
+        { directory: false, multiple: true },
+        { directory: true, multiple: true },
+      ],
+    );
+    assert.ok(dialogs[0].filters[0].extensions.includes("flac"));
+    assert.equal(dialogs[1].filters, undefined);
+    assert.deepEqual(f.calls, [
+      ["analyze", ["/a.flac", "/b.wav"]],
+      ["analyze", ["/one", "/two"]],
+    ]);
   } finally {
     f.dispose();
   }

@@ -1,7 +1,7 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { batch, createSignal, onCleanup } from "solid-js";
 import * as api from "../api";
-import { AUDIO_EXTS } from "../format";
+import { AUDIO_FILE_FILTER } from "../format";
 import type { Channel, Spectrum } from "../inspection/model";
 import { previewStream, type GrowingPreview, type OpenStage } from "../inspection/previewStream";
 import { FAST_FFT } from "../inspection/spectrogramPrefs";
@@ -118,7 +118,7 @@ export function useOneFileSpectrogram() {
     const chosen = await open({
       multiple: false,
       directory: false,
-      filters: [{ name: "Audio files", extensions: AUDIO_EXTS }],
+      filters: [AUDIO_FILE_FILTER],
     }).catch(() => null);
     if (typeof chosen === "string") await show(chosen);
   }

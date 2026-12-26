@@ -1,4 +1,18 @@
 /* --- Drop zone (fills all remaining space) --- */
+.dropzone-frame {
+  position: relative;
+  display: flex;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+.dropzone-actions {
+  position: absolute;
+  inset-block-end: 16px;
+  inset-inline-start: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .dropzone {
   position: relative;
   flex: 1;
