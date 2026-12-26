@@ -17,7 +17,7 @@ const actual = await loadSolid(
             loader: "js",
             contents:
               path === "../api"
-                ? "export const relocatePaths = (...args) => globalThis.__reportNative.relocatePaths(...args);"
+                ? "export const relocatePaths = (...args) => globalThis.__reportNative.relocatePaths(...args); export const pickAudioTargets = (...args) => globalThis.__reportNative.pickAudioTargets(...args);"
                 : "export const open = (...args) => globalThis.__reportNative.open(...args);",
           }));
         },
@@ -89,7 +89,7 @@ test("the open folder picker owns its choice until dismissal and a replacement r
     const first = f.actions.pickFolder();
     const second = f.actions.pickFolder();
     assert.equal(opened, 1);
-    chosen.resolve("/chosen");
+    chosen.resolve(["/chosen", "/another-folder"]);
     await Promise.all([first, second]);
 
     const pending = f.actions.pickFolder();
@@ -97,7 +97,27 @@ test("the open folder picker owns its choice until dismissal and a replacement r
     f.replace();
     retired.resolve("/different-report");
     await pending;
-    assert.deepEqual(f.calls, [["analyze", ["/chosen"]]]);
+    assert.deepEqual(f.calls, [["analyze", ["/chosen", "/another-folder"]]]);
+  } finally {
+    f.dispose();
+  }
+});
+
+test("the shared audio picker sends mixed selections to analysis and ignores cancellation", async () => {
+  const f = fixture();
+  const targets = ["/one.flac", "/another-album"];
+  const results = [[], targets];
+  globalThis.__reportNative = {
+    pickAudioTargets: async (analyze) => {
+      assert.equal(analyze, true);
+      return results.shift();
+    },
+  };
+  try {
+    await f.actions.pickAnalysisTargets();
+    assert.deepEqual(f.calls, []);
+    await f.actions.pickAnalysisTargets();
+    assert.deepEqual(f.calls, [["analyze", targets]]);
   } finally {
     f.dispose();
   }

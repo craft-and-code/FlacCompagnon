@@ -32,6 +32,7 @@ const APP_ACTIONS: &[&str] = &[
     "export_pdf",
     "open_report",
     "open_audio_folder",
+    "analyze_folders",
     "measure_album_loudness",
     "reset",
     "add_flac_md5",
@@ -85,7 +86,9 @@ pub fn build(app: &tauri::App) -> tauri::Result<()> {
     // platform-dependent "does not need to be mutable" warning on macOS.
     let file_menu = SubmenuBuilder::new(handle, "File").text("open_report", "Open Report…");
     #[cfg(not(target_os = "macos"))]
-    let file_menu = file_menu.text("open_audio_folder", "Open Folder Without Analysis…");
+    let file_menu = file_menu
+        .text("analyze_folders", "Analyze Folders…")
+        .text("open_audio_folder", "Open Folder Without Analysis…");
     #[allow(unused_mut)]
     let mut file_menu = file_menu
         .separator()

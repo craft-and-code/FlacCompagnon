@@ -38,6 +38,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
     if (paths.length === 1 && !props.app.presence.missing.has(paths[0])) return paths[0];
   };
   const pickAudio = () => void props.app.pickAudioTargets();
+  const pickAnalysis = () => void props.app.pickAnalysisTargets();
   return (
     <div id="app">
       <TopBar
@@ -59,7 +60,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
         tagsOnly={tagsOnly()}
         canLookup={canLookup()}
         onSearchTags={() => { if (canLookup()) setLookupOpen(true); }}
-        onPick={tagsOnly() ? pickAudio : () => void props.app.pickFolder()}
+        onPick={tagsOnly() ? pickAudio : pickAnalysis}
         tagActions={{
           canPreview: !!previewPath(),
           onPreview: () => {
@@ -99,7 +100,7 @@ export function AppView(props: { app: ReturnType<typeof createAppState> }) {
               <Dropzone
                 kind="list"
                 dragOver={props.app.drop.overList}
-                onPick={() => void props.app.pickFolder()}
+                onPick={pickAnalysis}
               />
               <div class="start-dropzones-side">
                 <Dropzone

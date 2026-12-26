@@ -81,7 +81,7 @@ const listedTrack = (file: FileAnalysis) => ({
 export const analyzePaths = (targets: string[], files: FileAnalysis[], analyses: string[] | null) =>
   invoke<AnalysisBatch>("analyze_paths", { targets, listed: files.map(listedTrack), analyses });
 
-export const pickAudioTargets = () => invoke<string[]>("pick_audio_targets");
+export const pickAudioTargets = (analyze: boolean) => invoke<string[]>("pick_audio_targets", { analyze });
 
 export const openAudioPaths = (targets: string[]) =>
   invoke<FolderReport>("open_audio_paths", { targets });

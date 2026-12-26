@@ -99,8 +99,10 @@ const native = {
       case "plugin:notification|notify":
         if (notificationError) throw notificationError;
         return;
-      case "pick_audio_targets":
-        return Array.isArray(openResult) ? openResult : openResult ? [openResult] : [];
+      case "pick_audio_targets": {
+        const chosen = await openResult;
+        return Array.isArray(chosen) ? chosen : chosen ? [chosen] : [];
+      }
       case "open_audio_paths":
         return {
           root: "/fixture",
@@ -2033,7 +2035,7 @@ test("the launch drop zones fit complete dash and gap pairs as they resize", asy
 test("Solid startup preserves native drop, report loading and the single palette", async () => {
   const dispose = await inspectionFixture();
   try {
-    assert.match(root.textContent, /Drop a folder/);
+    assert.match(root.textContent, /Drop files or folders here/);
     assert.equal(root.querySelector('[title*="Switch theme"]'), null);
     assert.equal(calls.filter(([name]) => name === "stop_playback").length, 1);
     await drop(["/fixture/report.json"]);
@@ -2344,7 +2346,7 @@ test("the Dock stays clear at 0% and shows the imported count after background a
   }
 });
 
-test("the empty screen and toolbar share one folder dialog until it is dismissed", async () => {
+test("the empty screen and toolbar share one mixed analysis picker until dismissed", async () => {
   const dispose = await appFixture();
   let dismiss;
   openResult = new Promise((resolve) => (dismiss = resolve));
@@ -2352,20 +2354,37 @@ test("the empty screen and toolbar share one folder dialog until it is dismissed
     click(root.querySelector(".dropzone"));
     click(root.querySelector(".dropzone"));
     click(button("Add titles…"));
-    assert.equal(folderDialogs, 1);
+    const pickers = () => calls.filter(([command]) => command === "pick_audio_targets");
+    assert.deepEqual(pickers(), [["pick_audio_targets", { analyze: true }]]);
     dismiss(null);
     await tick();
     assert.equal(calls.some(([command]) => command === "analyze_paths"), false);
 
-    openResult = "/fixture";
+    openResult = ["/fixture", "/another/file.flac"];
     click(button("Analyze files or folders"));
     await tick();
-    assert.equal(folderDialogs, 2);
+    assert.equal(pickers().length, 2);
+    assert.equal(folderDialogs, 0);
     assert.deepEqual(calls.find(([command]) => command === "analyze_paths")?.[1].targets, [
       "/fixture",
+      "/another/file.flac",
     ]);
   } finally {
     dismiss(null);
+    dispose();
+    await tick();
+  }
+});
+
+test("the native Analyze Folders menu forwards multiple directories to analysis", async () => {
+  const dispose = await appFixture();
+  try {
+    openResult = ["/first-album", "/second-album"];
+    menu("analyze_folders");
+    await tick();
+    assert.equal(folderDialogs, 1);
+    assert.deepEqual(calls.find(([command]) => command === "analyze_paths")?.[1].targets, openResult);
+  } finally {
     dispose();
     await tick();
   }
@@ -2712,7 +2731,7 @@ test("a failed first import explains the empty list and a retry clears the error
     analysisResult = new Error("No supported audio files found.");
     await drop(["/fixture"]);
     assert.match(root.querySelector('[role="alert"]').textContent, /No supported audio files/);
-    assert.match(root.textContent, /Drop a folder/);
+    assert.match(root.textContent, /Drop files or folders here/);
     assert.equal(root.querySelectorAll("tr[data-path]").length, 0);
 
     analysisResult = undefined;
@@ -3817,7 +3836,7 @@ test("the toolbar trash action stays visible and clears only the loaded listing"
     click(trash());
     await tick();
     assert.equal(root.querySelectorAll("tr[data-path]").length, 0);
-    assert.match(root.textContent, /Drop a folder/);
+    assert.match(root.textContent, /Drop files or folders here/);
     assert.equal(trash().disabled, true);
     assert.equal(
       calls.some(([name]) => /delete|remove/.test(name)),

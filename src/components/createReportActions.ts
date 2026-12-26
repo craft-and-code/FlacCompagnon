@@ -101,7 +101,7 @@ export function createReportActions({
       if (!busy()) void analysis.loadReport(path);
     }));
 
-  const pick = async (kind: "folder" | "report" | "audio" | "audio-folder") => {
+  const pick = async (kind: "analysis" | "folder" | "report" | "audio" | "audio-folder") => {
     const canOpenAudio = () => !analysis.orderedFiles.length || analysis.tagsOnly();
     const forTags = kind === "audio" || kind === "audio-folder";
     if (busy() || picking) return;
@@ -112,12 +112,13 @@ export function createReportActions({
     const report = analysis.report;
     const directory = kind === "folder" || kind === "audio-folder";
     picking = true;
-    const result = await reportPicker.run<string | string[] | null>(() => kind === "audio"
-      ? api.pickAudioTargets()
+    const result = await reportPicker.run<string | string[] | null>(() => kind === "audio" || kind === "analysis"
+      ? api.pickAudioTargets(kind === "analysis")
       : open({
           directory,
-          multiple: false,
-          title: kind === "audio-folder" ? "Open audio folder without analysis" : undefined,
+          multiple: kind === "folder",
+          title: kind === "folder" ? "Choose folders to analyze"
+            : kind === "audio-folder" ? "Open audio folder without analysis" : undefined,
           filters: kind === "report" ? [{ name: "Analysis report", extensions: ["json"] }] : undefined,
         }),
     );
@@ -126,17 +127,18 @@ export function createReportActions({
     if (result.status === "error") {
       toastState.showToast(`Unable to open the ${kind} picker. ${String(result.error)}`, "error");
     } else if (result.status === "success" && result.value != null) {
+      const paths = Array.isArray(result.value) ? result.value : [result.value];
+      if (!paths.length) return;
       if (forTags) {
-        await analysis.openFiles(Array.isArray(result.value) ? result.value : [result.value]);
-      } else if (typeof result.value === "string") {
-        if (directory) await analysis.analyze([result.value]);
-        else loadReport(result.value);
-      }
+        await analysis.openFiles(paths);
+      } else if (kind === "report") loadReport(paths[0]);
+      else await analysis.analyze(paths);
     }
   };
   return {
     relocateMissing,
     loadReport,
+    pickAnalysisTargets: () => pick("analysis"),
     pickAudioTargets: () => pick("audio"),
     pickAudioFolder: () => pick("audio-folder"),
     pickFolder: () => pick("folder"),

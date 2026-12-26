@@ -1,4 +1,4 @@
-//! Native selection for the workspace opened without analysis.
+//! Shared native selection for analysis and tag editing.
 
 use tauri::{async_runtime, WebviewWindow};
 
@@ -6,9 +6,9 @@ type Selection = Result<Vec<String>, String>;
 
 /// Pick audio targets, leaving supported-format checks to the file listing.
 #[tauri::command]
-pub async fn pick_audio_targets(window: WebviewWindow) -> Selection {
+pub async fn pick_audio_targets(window: WebviewWindow, analyze: bool) -> Selection {
     let (send, mut receive) = async_runtime::channel(1);
-    choose(window, send)?;
+    choose(window, analyze, send)?;
     receive
         .recv()
         .await
@@ -16,7 +16,11 @@ pub async fn pick_audio_targets(window: WebviewWindow) -> Selection {
 }
 
 #[cfg(target_os = "macos")]
-fn choose(window: WebviewWindow, send: async_runtime::Sender<Selection>) -> Result<(), String> {
+fn choose(
+    window: WebviewWindow,
+    analyze: bool,
+    send: async_runtime::Sender<Selection>,
+) -> Result<(), String> {
     use block2::RcBlock;
     use objc2::MainThreadMarker;
     use objc2_app_kit::{NSModalResponseCancel, NSModalResponseOK, NSOpenPanel, NSWindow};
@@ -40,9 +44,12 @@ fn choose(window: WebviewWindow, send: async_runtime::Sender<Selection>) -> Resu
                 return;
             };
             let panel = NSOpenPanel::openPanel(main_thread);
-            panel.setMessage(Some(&NSString::from_str(
-                "Open audio files or folders without analysis",
-            )));
+            let message = if analyze {
+                "Choose audio files or folders to analyze"
+            } else {
+                "Open audio files or folders without analysis"
+            };
+            panel.setMessage(Some(&NSString::from_str(message)));
             panel.setCanChooseFiles(true);
             panel.setCanChooseDirectories(true);
             panel.setAllowsMultipleSelection(true);
@@ -73,16 +80,25 @@ fn choose(window: WebviewWindow, send: async_runtime::Sender<Selection>) -> Resu
 }
 
 #[cfg(not(target_os = "macos"))]
-fn choose(window: WebviewWindow, send: async_runtime::Sender<Selection>) -> Result<(), String> {
+fn choose(
+    window: WebviewWindow,
+    analyze: bool,
+    send: async_runtime::Sender<Selection>,
+) -> Result<(), String> {
     use tauri_plugin_dialog::DialogExt;
 
     // These platforms expose file and folder selection as separate dialogs.
-    // The File menu opens the native folder picker.
+    // The File menu offers the folder picker for each workflow.
+    let title = if analyze {
+        "Choose audio files to analyze"
+    } else {
+        "Open audio files without analysis"
+    };
     window
         .dialog()
         .file()
         .set_parent(&window)
-        .set_title("Open audio files without analysis")
+        .set_title(title)
         .pick_files(move |paths| {
             let result = paths
                 .unwrap_or_default()

@@ -14,7 +14,7 @@ const targets = {
   list: {
     icon: Download,
     title: "Analyze files or folders",
-    instruction: "Drop a folder or audio files here, or click to choose a folder.",
+    instruction: "Drop files or folders here, or click to open the audio picker.",
   },
   preview: {
     icon: AudioLines,

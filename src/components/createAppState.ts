@@ -141,7 +141,7 @@ export function createAppState() {
     if (tagTable.dirty(paths)) setPendingAction(() => run);
     else run();
   };
-  const { relocateMissing, loadReport, pickFolder, pickReport, pickAudioTargets, pickAudioFolder } =
+  const { relocateMissing, loadReport, pickAnalysisTargets, pickFolder, pickReport, pickAudioTargets, pickAudioFolder } =
     createReportActions({
       analysis,
       busy: appBusy,
@@ -267,6 +267,7 @@ export function createAppState() {
     exportJson: () => { if (!analysis.tagsOnly()) void exports.exportReport("json"); },
     exportPdf: () => generatePdf(selection.selectedPaths),
     openReport: () => void pickReport(),
+    analyzeFolders: () => { if (!analysis.tagsOnly()) void pickFolder(); },
     openAudioFolder: () => void pickAudioFolder(),
     openFileSpectrogram: () => void oneFile.pick(),
     generateSpectrograms: () => {
@@ -346,7 +347,7 @@ export function createAppState() {
     guardedInvertSelection,
     guardTagDraft,
     renumberTracks,
-    pickFolder,
+    pickAnalysisTargets,
     pickAudioTargets,
     tagTable,
     exports,
