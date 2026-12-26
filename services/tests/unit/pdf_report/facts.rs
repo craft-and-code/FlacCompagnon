@@ -118,3 +118,19 @@ fn whole_track_levels_keep_units_and_zero_crest_on_the_track_page() {
     assert_eq!(value(&tables, "Track RMS").value, "−6.02 dBFS");
     assert_eq!(value(&tables, "Crest factor").value, "0.00 dB");
 }
+
+#[test]
+fn the_pdf_keeps_mp3_when_aac_is_uncertain() {
+    use flaccompagnon_core::transcode::{AacConfidence, Signatures};
+    let mut file = empty();
+    file.detections =
+        flaccompagnon_core::Detections::from_findings(false, false, true, "Both".into());
+    file.detections.transcode_signatures = Some(Signatures {
+        mp3: true,
+        aac: Some(AacConfidence::Uncertain),
+    });
+    let report = tables(&file);
+    let source = value(&report, "AAC or MP3 source");
+    assert_eq!(source.value, "MP3 + AAC (uncertain)");
+    assert!(source.bad);
+}

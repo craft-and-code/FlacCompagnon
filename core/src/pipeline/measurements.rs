@@ -25,8 +25,9 @@ pub(super) fn finish_pcm(
             return Err(LatticeSkip::UnsupportedRate(outcome.sample_rate));
         }
         super::stage::enter(super::stage::Stage::TranscodingSearch);
-        super::transcode::detect(
+        super::transcode::detect_with_depth(
             path,
+            outcome.declared_bits,
             &AacParams::default(),
             &Mp3Params::default(),
             cancelled,
@@ -36,7 +37,19 @@ pub(super) fn finish_pcm(
         result.error = Some("decode error: cancelled".into());
         return;
     }
-    let dsd_heritage = apply_outcome(outcome, result, transcoded, packets);
+    let signatures = transcoded
+        .as_ref()
+        .and_then(|res| res.as_ref().ok())
+        .and_then(|(_, s)| *s);
+    let evidence = transcoded.map(|r| r.map(|(e, _)| e));
+    let dsd_heritage = apply_outcome(outcome, result, evidence, packets);
+    if let Some(signatures) = signatures.filter(|_| result.detections.transcoding) {
+        result.detections.transcode_signatures = Some(signatures);
+        result
+            .detections
+            .detail
+            .push_str(&format!(". Signature evidence — {}.", signatures.label()));
+    }
     if check {
         result.badge = super::hires_badge(result, dsd_heritage);
     }

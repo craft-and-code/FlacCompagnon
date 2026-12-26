@@ -17,20 +17,24 @@
 //! the MATLAB aggregation, whose relation to the paper's pseudocode still
 //! needs author confirmation. A maximum does not rule out false positives.
 //!
-//! This file is one algorithm read top to bottom — the sweep, the per-frame
-//! measurement it drives, and the buffers both need. Splitting it would put
-//! the loop in one file and the thing it loops over in another, which is a
-//! split by layer, not by responsibility.
+//! This module keeps the four window shapes and their shared scratch
+//! buffers together. Splitting the frame kernel would scatter its
+//! normalization and band counts. Passage ranking lives in submodules.
 
 use crate::transcode::aac_tables::{
-    long_bands, short_bands, Windows, LONG_LEN, SF_BIAS, SHORT_COUNT, SHORT_LEN, SHORT_OFFSET,
+    long_bands, short_bands, Windows, LONG_LEN, SHORT_COUNT, SHORT_LEN, SHORT_OFFSET,
 };
 use crate::transcode::criterion::{
-    scalefactor_grid, subband_thresholds, PreparedSubband, TARGET_PROBABILITY,
+    subband_thresholds, AacGrid, PreparedSubband, TARGET_PROBABILITY,
 };
-use crate::transcode::frames::{frame_energies_db, mean_energy_db, mid_side, select_frames};
+use crate::transcode::frames::mid_side;
+mod passages;
+mod profile;
+mod search;
+mod sweep;
 use crate::transcode::mdct::Mdct;
 use crate::transcode::{supported_rate_khz, Band, TranscodeEvidence};
+pub(crate) use search::search;
 
 /// Search settings.
 ///
@@ -94,55 +98,7 @@ pub fn detect(
     params: &AacParams,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Option<TranscodeEvidence> {
-    let rate_khz = supported_rate_khz(sample_rate)?;
-    let bands = BandSet::new(rate_khz, params)?;
-    let first = channels.first()?;
-
-    let mut best = TranscodeEvidence {
-        likelihood: 0.0,
-        offset: 0,
-        detected: false,
-    };
-
-    if channels.len() == 1 {
-        let picked = select_frames(first, LONG_LEN, 2, params.frames)?;
-        best = sweep(first, &picked, &bands, params, cancelled)?;
-    } else {
-        let left = first.as_slice();
-        let right = channels[1].as_slice();
-        // AAC's stereo matrix is unscaled: M = L + R, S = L − R.
-        let (mid, side) = mid_side(left, right, 1.0);
-
-        // Frames are chosen on the mid channel and then reused to compare the
-        // four signals, so all four are judged over the same stretches of
-        // music rather than each over its own loudest moments.
-        let picked = select_frames(&mid, LONG_LEN, 2, params.frames)?;
-        let mean_of = |x: &[f64]| mean_energy_db(&frame_energies_db(x, LONG_LEN), &picked);
-
-        // Only the louder of each pair is swept: the quieter one carries the
-        // same lattice more faintly, so it costs a full sweep to learn
-        // nothing new.
-        let lr: &[f64] = if mean_of(left) >= mean_of(right) {
-            left
-        } else {
-            right
-        };
-        let ms: &[f64] = if mean_of(&mid) >= mean_of(&side) {
-            &mid
-        } else {
-            &side
-        };
-
-        for signal in [lr, ms] {
-            let evidence = sweep(signal, &picked, &bands, params, cancelled)?;
-            if evidence.likelihood > best.likelihood {
-                best = evidence;
-            }
-        }
-    }
-
-    best.detected = best.likelihood > params.significance;
-    Some(best)
+    Some(search(channels, sample_rate, params, false, cancelled)?.0)
 }
 
 /// Band layouts and everything derived from them, built once per file.
@@ -151,7 +107,7 @@ struct BandSet {
     short: Vec<Band>,
     tau_long: Vec<f64>,
     tau_short: Vec<f64>,
-    deltas: Vec<f64>,
+    deltas: AacGrid,
 }
 
 impl BandSet {
@@ -168,7 +124,7 @@ impl BandSet {
             tau_short: subband_thresholds(&widths_short, TARGET_PROBABILITY),
             long,
             short,
-            deltas: scalefactor_grid(params.delta_min, params.delta_max, params.scalefactors),
+            deltas: AacGrid::new(params.delta_min, params.delta_max, params.scalefactors),
         })
     }
 }
@@ -208,6 +164,12 @@ impl BestShape {
     }
 }
 
+fn add_counts(total: &mut [usize; 2], hits: [usize; 2]) {
+    for (count, h) in total.iter_mut().zip(hits) {
+        *count += h;
+    }
+}
+
 /// Count on-grid trials across a spectrum's bands.
 ///
 /// A free function taking `sub` separately rather than a method: the caller
@@ -228,9 +190,9 @@ fn count_bands(
     spectrum: &[f64],
     bands: &[Band],
     taus: &[f64],
-    deltas: &[f64],
-) -> (usize, usize) {
-    let mut hits = 0;
+    deltas: &AacGrid,
+) -> ([usize; 2], usize) {
+    let mut hits = [0; 2];
     let mut trials = 0;
     let n = bands.len().saturating_sub(1);
     for (b, &tau) in bands.iter().zip(taus).take(n) {
@@ -238,9 +200,7 @@ fn count_bands(
             continue;
         };
         trials += deltas.len();
-        if sub.prepare(slice, SF_BIAS) {
-            hits += sub.on_grid_count(deltas, SF_BIAS, tau);
-        }
+        add_counts(&mut hits, deltas.count_band(sub, slice, tau));
     }
     (hits, trials)
 }
@@ -278,9 +238,9 @@ impl Worker {
     }
 
     /// Measure one 2048-sample frame under all four window shapes and return
-    /// the best as a `(hits, trials)` pair.
-    fn measure_frame(&mut self, win: &[f64], bands: &BandSet, w: &Windows) -> (usize, usize) {
-        let mut best = BestShape::new();
+    /// independent winners for evidence and alignment.
+    fn measure_frame(&mut self, win: &[f64], bands: &BandSet, w: &Windows) -> [BestShape; 2] {
+        let mut best = [BestShape::new(), BestShape::new()];
 
         for shape in [&w.long, &w.start, &w.stop] {
             for (dst, (s, sh)) in self
@@ -303,15 +263,19 @@ impl Worker {
                 &bands.tau_long,
                 &bands.deltas,
             );
-            best.offer(h, t);
+            for (result, count) in best.iter_mut().zip(h) {
+                result.offer(count, t);
+            }
         }
 
         if self.transform_short_block(win, w) {
             let (h, t) = self.count_short_bands(bands);
-            best.offer(h, t);
+            for (result, count) in best.iter_mut().zip(h) {
+                result.offer(count, t);
+            }
         }
 
-        (best.hits, best.trials)
+        best
     }
 
     /// The eight short transforms of one frame, written into
@@ -342,8 +306,8 @@ impl Worker {
     /// The reference measures those eight stretches as a single population
     /// rather than as eight small ones — which is why they are gathered into
     /// a contiguous buffer here before being handed to the quantizer.
-    fn count_short_bands(&mut self, bands: &BandSet) -> (usize, usize) {
-        let mut hits = 0;
+    fn count_short_bands(&mut self, bands: &BandSet) -> ([usize; 2], usize) {
+        let mut hits = [0; 2];
         let mut trials = 0;
         let n = bands.short.len().saturating_sub(1);
 
@@ -360,104 +324,15 @@ impl Worker {
                 filled += width;
             }
             trials += bands.deltas.len();
-            if self.sub.prepare(&self.gather[..filled], SF_BIAS) {
-                hits += self.sub.on_grid_count(&bands.deltas, SF_BIAS, tau);
-            }
+            let count = bands
+                .deltas
+                .count_band(&mut self.sub, &self.gather[..filled], tau);
+            add_counts(&mut hits, count);
         }
         (hits, trials)
     }
 }
 
-/// Sweep every alignment of one signal, returning the best likelihood found.
-///
-/// Alignments are split across threads because they are perfectly
-/// independent — each one re-measures the same frames from a different
-/// starting sample and shares nothing with its neighbours. `std::thread`
-/// rather than a work-stealing pool: the work is uniform, so a fixed split is
-/// as good as any, and it keeps the crate free of a parallelism dependency.
-fn sweep(
-    signal: &[f64],
-    picked: &[usize],
-    bands: &BandSet,
-    params: &AacParams,
-    cancelled: &(dyn Fn() -> bool + Sync),
-) -> Option<TranscodeEvidence> {
-    if picked.len() != params.frames || picked.is_empty() || bands.deltas.is_empty() {
-        return None;
-    }
-
-    let alignments = params.alignments.clamp(1, LONG_LEN);
-    let threads = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(1)
-        .min(alignments);
-    let per = alignments.div_ceil(threads);
-
-    let results: Vec<Option<(f64, usize)>> = std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..threads)
-            .map(|t| {
-                let lo = t * per;
-                let hi = ((t + 1) * per).min(alignments);
-                scope.spawn(move || {
-                    let windows = Windows::new();
-                    let mut worker = Worker::new();
-                    let mut best = (0.0f64, lo);
-                    for offset in lo..hi {
-                        if cancelled() {
-                            return None;
-                        }
-                        let mut hits = 0usize;
-                        let mut trials = 0usize;
-                        for &f in picked {
-                            let start = f * LONG_LEN + offset;
-                            let win = signal.get(start..start + 2 * LONG_LEN)?;
-                            let (h, t) = worker.measure_frame(win, bands, &windows);
-                            hits += h;
-                            trials += t;
-                        }
-                        let ratio = if trials == 0 {
-                            0.0
-                        } else {
-                            hits as f64 / trials as f64
-                        };
-                        if ratio > best.0 {
-                            best = (ratio, offset);
-                        }
-                    }
-                    Some(best)
-                })
-            })
-            .collect();
-        handles
-            .into_iter()
-            .map(|h| match h.join() {
-                Ok(v) => v,
-                // A worker panicked. `.ok()` used to turn that into `None`,
-                // which the caller reads as "no answer" and the UI as
-                // **clean** — a crash silently rebranded as a verdict, with
-                // nothing printed anywhere. Re-raising it makes the bug
-                // impossible to miss instead of impossible to see. This is a
-                // programming fault by construction: every index in the sweep
-                // is derived from constants, never from the file.
-                Err(payload) => std::panic::resume_unwind(payload),
-            })
-            .collect()
-    });
-
-    let mut best = (0.0f64, 0usize);
-    for result in results {
-        let (ratio, offset) = result?;
-        if ratio > best.0 {
-            best = (ratio, offset);
-        }
-    }
-    Some(TranscodeEvidence {
-        likelihood: best.0,
-        offset: best.1,
-        detected: best.0 > params.significance,
-    })
-}
-
 #[cfg(test)]
-#[path = "../../tests/unit/transcode/aac.rs"]
+#[path = "../../../tests/unit/transcode/aac.rs"]
 mod tests;

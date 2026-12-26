@@ -231,3 +231,70 @@ fn scalefactor_grid_spans_its_bounds() {
     assert_eq!(scalefactor_grid(0.3, 0.7, 1), vec![0.3]);
     assert!(scalefactor_grid(0.3, 0.7, 0).is_empty());
 }
+
+#[test]
+fn batched_grid_preserves_scalar_rounding_and_the_protected_denominator() {
+    let mut sub = PreparedSubband::new();
+    for scale in [1.0, 0.125, 1e-14] {
+        let coeffs: Vec<_> = (0..23)
+            .map(|i| scale * ((i * 23 + 1) as f64).sin())
+            .collect();
+        for (bias, count) in [(60., 64), (80., 8), (60., 13)] {
+            assert!(sub.prepare(&coeffs, bias));
+            let deltas = scalefactor_grid(0.3, 0.7, count);
+            for tau in [0., 0.005, 0.08, 0.25] {
+                let mut expected = [0; 2];
+                for &d in &deltas {
+                    let factor = (-3. / 16. * (d * sub.sf_max - bias)).exp2();
+                    let mut sum = 0.;
+                    let mut nonzero = false;
+                    for x in &coeffs {
+                        let scaled = x.abs().powf(0.75) * factor;
+                        let rounded = scaled.round();
+                        nonzero |= rounded != 0.;
+                        sum += (scaled - rounded) * (scaled - rounded);
+                    }
+                    if sum / (coeffs.len() as f64) < tau {
+                        expected[0] += usize::from(nonzero);
+                        expected[1] += 1;
+                    }
+                }
+                assert_eq!(sub.grid_counts(&deltas, bias, tau), expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn accelerated_aac_grid_matches_direct_counts_even_at_rounding_boundaries() {
+    use crate::transcode::aac_tables::SF_BIAS;
+    let grid = AacGrid::new(0.3, 0.7, 64);
+    let deltas = scalefactor_grid(0.3, 0.7, 64);
+    let mut sub = PreparedSubband::new();
+    for width in [4usize, 16, 96, 256] {
+        let tau = subband_thresholds(&[width], TARGET_PROBABILITY)[0];
+        for power in -64..=6 {
+            let signal: Vec<_> = (0..width)
+                .map(|k| ((k * 393 + 17) as f64).cos() * 2f64.powi(power))
+                .collect();
+            assert!(sub.prepare(&signal, SF_BIAS));
+            // An error exactly on a trial boundary exercises the recomputation.
+            let k = (-3. / 16. * (deltas[37] * sub.sf_max - SF_BIAS)).exp2();
+            let boundary = sub
+                .mag34
+                .iter()
+                .map(|m| {
+                    let z = m * k;
+                    let d = z.round() - z;
+                    d * d
+                })
+                .sum::<f64>()
+                * (1. / width as f64);
+            for t in [tau, boundary, boundary.next_up(), boundary.next_down()] {
+                let expected = sub.grid_counts(&deltas, SF_BIAS, t);
+                assert_eq!(grid.count_band(&mut sub, &signal, t), expected);
+                assert!(sub.prepare(&signal, SF_BIAS));
+            }
+        }
+    }
+}

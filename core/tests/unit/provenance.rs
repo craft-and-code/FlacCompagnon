@@ -24,3 +24,13 @@ fn only_affected_legacy_codec_profiles_require_current_provenance() {
         ));
     }
 }
+
+#[test]
+fn old_passage_search_is_recomputed_only_when_authenticity_is_requested() {
+    use crate::AnalysisSelection;
+    let auth = AnalysisSelection::from_names(["authenticity"]).unwrap();
+    let spectral = AnalysisSelection::from_names(["spectrum"]).unwrap();
+    assert!(!signal_is_current(2, Some(6), auth));
+    assert!(signal_is_current(2, Some(6), spectral));
+    assert!(signal_is_current(2, Some(SIGNAL_REVISION), auth));
+}

@@ -40,7 +40,8 @@ use super::criterion::{scalefactor_grid, subband_thresholds, PreparedSubband, TA
 // No `mean_energy_db` here, unlike the AAC path: that one compares the two
 // signals of each stereo pair and sweeps only the louder. This one sweeps all
 // four, so there is nothing to compare.
-use super::frames::{mid_side, select_frames};
+use super::frames::{mid_side, mp3_groups};
+mod agreement;
 use super::mdct::Mdct;
 use super::mp3_tables::{
     butterfly_coefficients, long_bands, short_bands, Windows, GRANULE_LEN, GRANULE_SIZE, N_LONG,
@@ -48,6 +49,7 @@ use super::mp3_tables::{
 };
 use super::pqmf::{flip_odd_subbands, Pqmf};
 use super::{supported_rate_khz, Band, TranscodeEvidence};
+pub(crate) use agreement::search;
 
 /// Subband samples spanning the two granules one frame analyses: 18 + 18.
 const STEPS: usize = 2 * GRANULE_SIZE;
@@ -92,7 +94,13 @@ impl Default for Mp3Params {
     }
 }
 
-/// Run the detector over one file's decoded channels.
+impl Mp3Params {
+    pub(super) fn alignment_count(&self) -> usize {
+        self.alignments.clamp(1, GRANULE_LEN)
+    }
+}
+
+/// Run the detector over normalized channels of unknown bit depth.
 ///
 /// Unlike the AAC path, which picks the louder of each stereo pair, this
 /// sweeps all four signals (L, R, M, S) and keeps the best — the reference
@@ -105,35 +113,18 @@ pub fn detect(
     params: &Mp3Params,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Option<TranscodeEvidence> {
-    let rate_khz = supported_rate_khz(sample_rate)?;
-    let bands = BandSet::new(rate_khz, params)?;
-    let first = channels.first()?;
+    detect_with_depth(channels, sample_rate, None, params, cancelled)
+}
 
-    let mut best = TranscodeEvidence {
-        likelihood: 0.0,
-        offset: 0,
-        detected: false,
-    };
-
-    if channels.len() == 1 {
-        let picked = select_frames(first, GRANULE_LEN, 3, params.frames)?;
-        best = sweep(first, &picked, &bands, params, cancelled)?;
-    } else {
-        let left = first.as_slice();
-        let right = channels[1].as_slice();
-        // Layer III's matrix is halved: M = ½(L + R), S = ½(L − R).
-        let (mid, side) = mid_side(left, right, 0.5);
-        let picked = select_frames(&mid, GRANULE_LEN, 3, params.frames)?;
-        for signal in [left, right, mid.as_slice(), side.as_slice()] {
-            let evidence = sweep(signal, &picked, &bands, params, cancelled)?;
-            if evidence.likelihood > best.likelihood {
-                best = evidence;
-            }
-        }
-    }
-
-    best.detected = best.likelihood > params.significance;
-    Some(best)
+/// Use the declared depth to recognize both endpoints of signed integer PCM.
+pub(crate) fn detect_with_depth(
+    channels: &[Vec<f64>],
+    sample_rate: u32,
+    bits: Option<u32>,
+    params: &Mp3Params,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Option<TranscodeEvidence> {
+    Some(search(channels, sample_rate, bits, params, cancelled)?.resolve(false))
 }
 
 /// Band layouts, thresholds and the scalefactor grid, built once per file.
@@ -388,7 +379,7 @@ fn sweep(
         return None;
     }
 
-    let alignments = params.alignments.clamp(1, GRANULE_LEN);
+    let alignments = params.alignment_count();
     let threads = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(1)
@@ -467,5 +458,5 @@ fn sweep(
 }
 
 #[cfg(test)]
-#[path = "../../tests/unit/transcode/mp3.rs"]
+#[path = "../../../tests/unit/transcode/mp3.rs"]
 mod tests;

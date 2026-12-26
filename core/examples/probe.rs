@@ -18,28 +18,9 @@
 use std::path::PathBuf;
 
 use flaccompagnon_core::decode::decode_to_pcm;
-use flaccompagnon_core::transcode::{aac, mp3, AacParams, Mp3Params};
+use flaccompagnon_core::transcode::{mp3, search, AacParams, Mp3Params};
 
-/// Split interleaved samples into one `f64` buffer per channel, keeping at
-/// most two — the same thing `pipeline::transcode` does internally, repeated
-/// here because that helper is private and this probe deliberately calls the
-/// detectors directly.
-fn deinterleave(samples: &[f32], channels: usize) -> Vec<Vec<f64>> {
-    if channels == 0 || samples.is_empty() {
-        return Vec::new();
-    }
-    let kept = channels.min(2);
-    let frames = samples.len() / channels;
-    let mut out = vec![Vec::with_capacity(frames); kept];
-    for f in 0..frames {
-        for (c, buf) in out.iter_mut().enumerate() {
-            if let Some(s) = samples.get(f * channels + c) {
-                buf.push(*s as f64);
-            }
-        }
-    }
-    out
-}
+use flaccompagnon_core::pipeline::transcode::deinterleave;
 
 fn main() {
     let Some(arg) = std::env::args().nth(1) else {
@@ -57,7 +38,11 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let channels = deinterleave(&pcm.samples, pcm.channels);
+    let Some(channels) = deinterleave(&pcm.samples, pcm.channels) else {
+        eprintln!("No audio samples");
+        std::process::exit(1);
+    };
+    drop(pcm.samples);
     println!(
         "\nfile      : {}\nrate      : {} Hz, {} channel(s), {} frames\n",
         path.display(),
@@ -88,32 +73,39 @@ fn main() {
     println!();
 
     let started = std::time::Instant::now();
-    let a = aac::detect(&channels, pcm.sample_rate, &aac_params, &never);
-    let aac_secs = started.elapsed().as_secs_f64();
-
-    let started = std::time::Instant::now();
-    let m = mp3::detect(&channels, pcm.sample_rate, &mp3_params, &never);
-    let mp3_secs = started.elapsed().as_secs_f64();
-
-    let show = |name: &str,
-                e: Option<flaccompagnon_core::transcode::TranscodeEvidence>,
-                lambda: f64,
-                secs: f64| {
-        match e {
-            Some(e) => println!(
-                "{name:4}: L = {:.4}  (λ = {lambda})  offset = {:4}  ->  {}   [{secs:.1} s]",
-                e.likelihood,
-                e.offset,
-                if e.detected { "TRANSCODED" } else { "clean" },
-            ),
-            // Not "clean": the detector never ran. An untabulated sample rate
-            // (anything but 32/44.1/48 kHz) or a file too short lands here.
-            None => {
-                println!("{name:4}: no answer — unsupported rate or file too short  [{secs:.1} s]")
-            }
-        }
+    let Ok(result) = search(
+        &channels,
+        pcm.sample_rate,
+        None,
+        &aac_params,
+        &mp3_params,
+        &never,
+    ) else {
+        eprintln!("No codec search result at this rate");
+        std::process::exit(1);
     };
-    show("AAC", a, aac_params.significance, aac_secs);
-    show("MP3", m, mp3_params.significance, mp3_secs);
-    println!();
+    let elapsed = started.elapsed().as_secs_f64();
+
+    let show =
+        |name: &str, e: Option<flaccompagnon_core::transcode::TranscodeEvidence>, lambda: f64| {
+            match e {
+                Some(e) => println!(
+                    "{name:4}: L = {:.4}  (λ = {lambda})  offset = {:4}  ->  {}",
+                    e.likelihood,
+                    e.offset,
+                    if e.detected { "TRANSCODED" } else { "clean" },
+                ),
+                // Not "clean": the detector never ran. An untabulated sample rate
+                // (anything but 32/44.1/48 kHz) or a file too short lands here.
+                None => {
+                    println!("{name:4}: no answer — unsupported rate or file too short")
+                }
+            }
+        };
+    show("AAC", result.aac, aac_params.significance);
+    show("MP3", result.mp3, mp3_params.significance);
+    if let Some(confidence) = result.aac_confidence {
+        println!("AAC stability: {}", confidence.name());
+    }
+    println!("Combined search: {elapsed:.2} s");
 }

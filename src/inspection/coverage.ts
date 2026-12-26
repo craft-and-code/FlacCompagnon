@@ -1,6 +1,6 @@
 import { analysisWasRun, DIGITAL_SILENCE, isDsdFormat } from "../format";
 import { CHECK_GROUPS } from "../preferences/checkCatalog";
-import { findings, reportedFlacMd5, type Finding, type Track } from "./evidence";
+import { findings, reportedFlacMd5, signatureLabel, type Finding, type Track } from "./evidence";
 import { seconds } from "./geometry";
 import type { Translator } from "./model";
 
@@ -174,7 +174,8 @@ export function fileWarnings(f: Track, t: Translator): string[] {
   const d = f.detections;
   if (d?.upscaling) reasons.push(t("Lower effective bit depth", "Précision réelle inférieure"));
   if (d?.upsampling) reasons.push(t("Possible upsampling", "Suréchantillonnage possible"));
-  if (d?.transcoding) reasons.push(t("Possible AAC or MP3 source", "Source AAC ou MP3 possible"));
+  if (d?.transcoding)
+    reasons.push(signatureLabel(f, t) ?? t("Possible AAC or MP3 source", "Source AAC ou MP3 possible"));
   if (f.lossy_bandwidth_hint || (d?.lossy && f.bitrate_estimate?.basis === "lower"))
     reasons.push(
       t(

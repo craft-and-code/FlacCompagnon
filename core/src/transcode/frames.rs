@@ -1,9 +1,9 @@
 //! Choosing *where* in the file to look, and *which* channel signal to look
 //! at.
 //!
-//! Both decisions are codec-independent, both come from the paper's §1.4, and
-//! both exist for the same reason: the detector is expensive, so it is pointed
-//! at the parts of the file most likely to answer.
+//! Both codecs rank frames by energy following the paper's §1.4. MP3 also
+//! checks for full-scale samples in the filterbank input because clipping
+//! can hide the quantization grid even in a high-energy passage.
 //!
 //! # Why the loudest frames
 //!
@@ -57,16 +57,7 @@ pub fn frame_energies_db(signal: &[f64], frame_len: usize) -> Vec<f64> {
 /// decides whether that is still enough to judge.
 pub fn top_frames(energies_db: &[f64], wanted: usize) -> Vec<usize> {
     let mut order: Vec<usize> = (0..energies_db.len()).collect();
-    order.sort_by(|&a, &b| {
-        energies_db[b]
-            .partial_cmp(&energies_db[a])
-            // NaN cannot arise from a sum of squares, but `partial_cmp` has
-            // to be handled and falling back on the index keeps the order
-            // total rather than letting `sort_by` see an inconsistent
-            // comparator.
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then(a.cmp(&b))
-    });
+    order.sort_by(|&a, &b| energies_db[b].total_cmp(&energies_db[a]).then(a.cmp(&b)));
     order.truncate(wanted);
     order
 }
@@ -84,6 +75,16 @@ pub fn select_frames(
     context_frames: usize,
     wanted: usize,
 ) -> Option<Vec<usize>> {
+    let energies = candidate_energies(signal, frame_len, context_frames, wanted)?;
+    Some(top_frames(&energies, wanted))
+}
+
+fn candidate_energies(
+    signal: &[f64],
+    frame_len: usize,
+    context_frames: usize,
+    wanted: usize,
+) -> Option<Vec<f64>> {
     if frame_len == 0 || wanted == 0 {
         return None;
     }
@@ -92,7 +93,89 @@ pub fn select_frames(
     if energies.len() < wanted {
         return None;
     }
-    Some(top_frames(&energies, wanted))
+    Some(energies)
+}
+
+/// Rank once. Exclude the full transform span of prior groups, including
+/// the last alignment, without treating excluded frames as silence.
+pub(super) struct FrameOrder {
+    order: Vec<usize>,
+    used: Vec<bool>,
+    context: usize,
+}
+
+impl FrameOrder {
+    pub(super) fn new(energies: &[f64], context: usize) -> Self {
+        Self {
+            order: top_frames(energies, energies.len()),
+            used: vec![false; energies.len()],
+            context,
+        }
+    }
+
+    pub(super) fn next(
+        &mut self,
+        wanted: usize,
+        prefer: impl Fn(usize) -> bool,
+    ) -> Option<Vec<usize>> {
+        let available = self.order.iter().copied().filter(|&i| !self.used[i]);
+        let mut group: Vec<_> = available
+            .clone()
+            .filter(|&i| prefer(i))
+            .take(wanted)
+            .collect();
+        if group.len() < wanted {
+            // Preserve the original energy ranking if the clipping guard
+            // cannot supply a whole calibrated group.
+            group = available.take(wanted).collect();
+        }
+        if wanted == 0 || group.len() != wanted {
+            return None;
+        }
+        for &i in &group {
+            let end = (i + self.context + 1).min(self.used.len());
+            self.used[i.saturating_sub(self.context)..end].fill(true);
+        }
+        Some(group)
+    }
+}
+
+/// Prefer energetic MP3 windows without full-scale samples in either input.
+pub(super) fn mp3_groups<'a>(
+    signal: &[f64],
+    channels: &'a [Vec<f64>],
+    params: &super::Mp3Params,
+    bits: Option<u32>,
+) -> Option<impl FnMut() -> Option<Vec<usize>> + 'a> {
+    use super::{mp3_tables::GRANULE_LEN, pqmf::CARRY_START};
+    let wanted = params.frames;
+    let energies = candidate_energies(signal, GRANULE_LEN, 3, wanted)?;
+    let mut ranked = FrameOrder::new(&energies, 3);
+    // Signed PCM is divided by 2^(bits - 1). The positive endpoint is
+    // one step below unity, or rounds to unity in the f32 decode.
+    let positive = match bits {
+        Some(depth @ 2..=32) => 1.0 - 2.0_f64.powi(1 - depth as i32),
+        _ => 1.0,
+    };
+    // Union of all aligned filterbank inputs, including the carried tail
+    // of the previous granule. The end of the last window is exclusive.
+    let end = 3 * GRANULE_LEN + params.alignment_count() - 1;
+    Some(move || {
+        ranked.next(wanted, |i| {
+            if !energies[i].is_finite() {
+                return false;
+            }
+            let start = i * GRANULE_LEN;
+            channels.iter().take(2).all(|ch| {
+                ch.get(start + CARRY_START..start + end)
+                    .is_some_and(|samples| {
+                        samples
+                            .iter()
+                            .all(|&x| x != -1.0 && x != positive && x != 1.0)
+                    })
+            })
+        })
+    })
 }
 
 /// Mean energy, in dB, over the given frames.

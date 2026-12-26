@@ -33,6 +33,7 @@ fn sample_file() -> FileAnalysis {
             upscaling: false,
             upsampling: false,
             transcoding: false,
+            transcode_signatures: None,
             lossy: false,
             detail: "Clean.".into(),
             summary: "Clean".into(),
@@ -1016,6 +1017,8 @@ fn csv_keeps_a_fixed_measurement_suffix_and_distinguishes_zero_from_missing() {
         "noise_floor_dbfs",
         "est_bitrate_kbps",
         "est_bitrate_basis",
+        "transcode_signatures",
+        "aac_confidence",
     ];
     let start = columns.len() - suffix.len();
     assert_eq!(&columns[start..], suffix);
@@ -1034,11 +1037,11 @@ fn csv_keeps_a_fixed_measurement_suffix_and_distinguishes_zero_from_missing() {
         &["0", "0", "0", "", "", "0", "0"]
     );
     assert_eq!(&rows[3][start + 4..start + 8], &[""; 4]);
-    assert_eq!(&rows[0][start + 9..], &["1412", "untested"]);
-    assert_eq!(&rows[4][start + 1..], &[""; 10]);
+    assert_eq!(&rows[0][start + 9..], &["1412", "untested", "", ""]);
+    assert_eq!(&rows[4][start + 1..], &[""; 12]);
     assert_eq!(&rows[5][start + 1..start + 6], &[""; 5]);
     assert_eq!(&rows[5][start + 7..start + 9], &[""; 2]);
-    assert_eq!(&rows[6][start..], &[""; 11]);
+    assert_eq!(&rows[6][start..], &[""; 13]);
     assert_eq!(
         build_csv(&FolderReport {
             files: vec![],
@@ -1049,4 +1052,39 @@ fn csv_keeps_a_fixed_measurement_suffix_and_distinguishes_zero_from_missing() {
         .unwrap(),
         header
     );
+}
+
+#[test]
+fn uncertain_aac_keeps_both_signatures_in_reports_and_respects_analysis_selection() {
+    use crate::transcode::{AacConfidence, Signatures};
+    let mut file = sample_file();
+    file.detections = Detections::from_findings(false, false, true, "Two signatures".into());
+    let both = Signatures {
+        mp3: true,
+        aac: Some(AacConfidence::Uncertain),
+    };
+    file.detections.transcode_signatures = Some(both);
+    let mut report = crate::folder_report(std::path::Path::new("/music"), vec![file]);
+    let json = build_json(&report).unwrap();
+    let from_disk = parse_json(&json).unwrap();
+    assert_eq!(
+        from_disk.files[0].detections.transcode_signatures,
+        Some(both)
+    );
+    let csv = build_csv(&from_disk);
+    assert!(csv
+        .lines()
+        .next()
+        .unwrap()
+        .ends_with(",transcode_signatures,aac_confidence"));
+    assert!(csv
+        .lines()
+        .nth(1)
+        .unwrap()
+        .ends_with(",MP3 + AAC,uncertain"));
+    report.files[0].restrict_to(crate::AnalysisSelection::from_names(["stereo"]).unwrap());
+    assert_eq!(report.files[0].detections.transcode_signatures, None);
+    assert!(build_csv(&report).lines().nth(1).unwrap().ends_with(",,"));
+    let legacy = parse_json(&build_json(&report).unwrap()).unwrap();
+    assert!(legacy.files[0].detections.transcode_signatures.is_none());
 }

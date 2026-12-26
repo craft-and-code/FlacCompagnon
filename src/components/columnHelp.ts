@@ -28,7 +28,7 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   modified: "The file’s modification date on disk.",
   size: "File size on disk in decimal units (1 kB = 1000 bytes); hover for the exact byte count.",
   detections:
-    "Checks for Upscaling (unused precision), Upsampling (a persistent spectral drop on every active channel at a high sample rate) and Transcoding (a lossy codec’s quantization lattice inside a lossless file). Digital silence means every sample on all channels is zero. Clean means the checks found no issues in the signal.",
+    "Checks for Upscaling (unused precision), Upsampling (a persistent spectral drop on every active channel at a high sample rate) and Transcoding (AAC or MP3 evidence in a lossless file). Hover over Transcoded for both signatures and AAC stability. Uncertain keeps the alert. Unverified means the extra check was unavailable. Digital silence means every sample on all channels is zero. Clean means the checks found no issues in the signal.",
   cutoff:
     "Where the treble ends. CD audio can reach about 22 kHz; MP3 and AAC often stop between 16 and 20 kHz. Highest frequency with appreciable content after combining channel powers. Opposite polarities cannot cancel. A dark recording can also end early, so a cutoff alone never names a codec.",
   channels: "Number of audio channels.",

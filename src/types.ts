@@ -46,6 +46,10 @@ export interface Detections {
   // look like, so it accused a whole genre. Transcoding is now decided only
   // by the codec-lattice detectors, which either find the lattice or don't.
   transcoding: boolean;
+  transcode_signatures?: {
+    mp3: boolean;
+    aac: "stable" | "uncertain" | "unverified" | null;
+  } | null;
   lossy?: boolean;
   detail: string;
   // "Clean", "Flagged", "Digital silence" or the placeholder "Not analyzed".

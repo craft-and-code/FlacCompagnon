@@ -162,7 +162,15 @@ fn authenticity(file: &FileAnalysis) -> Table {
     Table {
         title: "Authenticity",
         rows: vec![
-            row("AAC or MP3 source", source, found.transcoding),
+            row(
+                "AAC or MP3 source",
+                found
+                    .transcode_signatures
+                    .filter(|_| found.transcoding && checked)
+                    .map(|s| s.label())
+                    .unwrap_or_else(|| source.to_owned()),
+                found.transcoding,
+            ),
             row(
                 "Lattice score",
                 measured(file.lattice_score.map(f64::from), 3, ""),

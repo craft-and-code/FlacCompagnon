@@ -181,20 +181,10 @@ pub struct FileAnalysis {
     /// Supporting integer precision measurement; absent in older saved reports.
     #[serde(default)]
     pub bit_depth_evidence: Option<crate::analysis::bitdepth::BitDepthEvidence>,
-    /// How strongly the audio sits on a lossy codec's quantization lattice,
-    /// in `0..1` — the criterion `L` of [`crate::transcode`], maximised over
-    /// every alignment, frame, window shape and stereo mode tried, and over
-    /// both codecs.
-    ///
-    /// This is the *evidence*, where `Detections::transcoding` is only the
-    /// verdict. Shown as its own column because the two answer different
-    /// questions: "is this file transcoded" and "how sure are we". A file at
-    /// 0.19 against a 0.031 threshold and one at 0.032 are both "Transcoded",
-    /// and they do not deserve the same confidence.
-    ///
-    /// `None` means the search did not run — an untabulated sample rate, a
-    /// file too short, or a decode that failed. **Not** the same as a low
-    /// score, and the reason this is an `Option` rather than a `0.0`.
+    /// Protected lattice score in `0..=1`. A positive search reports a
+    /// supporting alignment. A negative search can still have an isolated
+    /// high peak. Use the actual verdict and AAC repeatability separately.
+    /// Missing for a skipped or incomplete search.
     pub lattice_score: Option<f32>,
     /// `true` when a >= 2 channel file is actually dual-mono.
     pub fake_stereo: Option<bool>,

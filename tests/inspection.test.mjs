@@ -581,3 +581,20 @@ test("waveform level weights the original samples even at high zoom", () => {
     assert.equal(wave.meanSquare, 1 / 6);
   }
 });
+
+test("the AAC confidence describes only AAC and preserves a concurrent MP3 finding", async () => {
+  const { fileWarnings } = await loadSolid('export { fileWarnings } from "./src/inspection/coverage.ts";');
+  const en = (english) => english;
+  const fr = (_, french) => french;
+  const track = { detections: { transcoding: true } };
+  assert.deepEqual(fileWarnings(track, en), ["Possible AAC or MP3 source"]);
+  track.detections.transcode_signatures = { mp3: true, aac: "uncertain" };
+  assert.deepEqual(fileWarnings(track, en), ["MP3 + AAC (uncertain)"]);
+  assert.deepEqual(fileWarnings(track, fr), ["MP3 + AAC (incertain)"]);
+  track.detections.transcode_signatures = { mp3: false, aac: "unverified" };
+  assert.deepEqual(fileWarnings(track, en), ["AAC (unverified)"]);
+  track.detections.transcode_signatures.aac = "stable";
+  assert.deepEqual(fileWarnings(track, en), ["AAC (stable)"]);
+  track.detections.transcoding = false;
+  assert.deepEqual(fileWarnings(track, en), []);
+});

@@ -31,6 +31,7 @@ fn hires_pcm(codec: Option<&str>) -> FileAnalysis {
             upscaling: false,
             upsampling: false,
             transcoding: false,
+            transcode_signatures: None,
             lossy: false,
             detail: String::new(),
             summary: "Clean".into(),

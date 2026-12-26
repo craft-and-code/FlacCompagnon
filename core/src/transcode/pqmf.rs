@@ -33,7 +33,7 @@ use super::mp3_tables::{GRANULE_LEN, GRANULE_SIZE, PQMF_BANDS, PQMF_WINDOW, PQMF
 const LOOKBACK_BLOCKS: usize = 16;
 /// Where in the previous granule the carried tail begins: `(18 − 16 + 1) × 32
 /// = 96` samples in.
-const CARRY_START: usize = (GRANULE_SIZE - LOOKBACK_BLOCKS + 1) * PQMF_BANDS;
+pub(super) const CARRY_START: usize = (GRANULE_SIZE - LOOKBACK_BLOCKS + 1) * PQMF_BANDS;
 
 /// Samples of the previous granule the first step still needs: 480.
 ///

@@ -101,9 +101,57 @@ pub struct TranscodeEvidence {
     /// as a diagnostic only: even genuine lossless audio has a winning
     /// offset, so this value alone does not establish synchronization.
     pub offset: usize,
-    /// Whether [`Self::likelihood`] cleared the codec's significance
-    /// threshold — the actual verdict.
+    /// Whether the protected score and applicable agreement tests passed.
+    /// An isolated peak can exceed the numeric threshold without a finding.
     pub detected: bool,
+}
+
+/// Codec-specific outcomes after resolving competing signatures.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CodecSearch {
+    /// AAC search result, absent if too short for the first group.
+    pub aac: Option<TranscodeEvidence>,
+    /// MP3 search result after accounting for a competing AAC finding.
+    pub mp3: Option<TranscodeEvidence>,
+    /// Repeatability of an AAC finding. Never used to clear either flag.
+    pub aac_confidence: Option<AacConfidence>,
+}
+
+/// Evaluate both codecs on deinterleaved PCM. The first MP3 alignment
+/// controls which AAC paths are admissible. Resolve late MP3 votes only
+/// after the AAC decision, independently of its repeatability.
+pub fn search(
+    channels: &[Vec<f64>],
+    rate: u32,
+    bits: Option<u32>,
+    aac_params: &AacParams,
+    mp3_params: &Mp3Params,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Result<CodecSearch, LatticeSkip> {
+    if cancelled() {
+        return Err(LatticeSkip::Cancelled);
+    }
+    if supported_rate_khz(rate).is_none() {
+        return Err(LatticeSkip::UnsupportedRate(rate));
+    }
+    if channels.first().is_none_or(Vec::is_empty) {
+        return Err(LatticeSkip::NoSamples);
+    }
+    let mp3 = mp3::search(channels, rate, bits, mp3_params, cancelled);
+    if cancelled() {
+        return Err(LatticeSkip::Cancelled);
+    }
+    let primary = mp3.as_ref().is_some_and(|m| m.primary.detected);
+    let result = aac::search(channels, rate, aac_params, primary, cancelled);
+    if cancelled() {
+        return Err(LatticeSkip::Cancelled);
+    }
+    let aac = result.map(|(e, _)| e);
+    Ok(CodecSearch {
+        aac,
+        mp3: mp3.map(|m| m.resolve(aac.is_some_and(|e| e.detected))),
+        aac_confidence: result.and_then(|(_, confidence)| confidence),
+    })
 }
 
 /// Why the lattice search produced no verdict.
@@ -169,3 +217,56 @@ pub fn supported_rate_khz(sample_rate: u32) -> Option<u32> {
 #[cfg(test)]
 #[path = "../../tests/unit/transcode/mod.rs"]
 mod tests;
+
+/// Repeatability of an already positive AAC signature, independent of the verdict.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AacConfidence {
+    /// One centre passed all three shifts and both additional groups.
+    Stable,
+    /// The initial signature did not survive every check.
+    Uncertain,
+    /// The recording did not support the complete comparison.
+    Unverified,
+}
+
+/// Codec evidence for a positive finding. Both models can respond.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Signatures {
+    /// MP3 evidence survived the competing AAC check.
+    pub mp3: bool,
+    /// Absent when the AAC search found no evidence.
+    pub aac: Option<AacConfidence>,
+}
+
+impl AacConfidence {
+    /// Stable CSV value, identical to the JSON representation.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Stable => "stable",
+            Self::Uncertain => "uncertain",
+            Self::Unverified => "unverified",
+        }
+    }
+}
+
+impl Signatures {
+    /// Codec families with a positive result, independent of confidence.
+    pub fn codecs(self) -> &'static str {
+        match (self.mp3, self.aac.is_some()) {
+            (true, true) => "MP3 + AAC",
+            (true, false) => "MP3",
+            (false, true) => "AAC",
+            (false, false) => "",
+        }
+    }
+
+    /// Compact wording shared between saved detection details and PDF reports.
+    pub fn label(self) -> String {
+        let codecs = self.codecs();
+        match self.aac {
+            Some(a) => format!("{codecs} ({})", a.name()),
+            None => codecs.to_owned(),
+        }
+    }
+}

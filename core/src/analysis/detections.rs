@@ -47,6 +47,9 @@ pub struct Detections {
     /// `true` when a lossy codec's quantization lattice was found in the
     /// audio. Decided by [`crate::transcode`], not measured here.
     pub transcoding: bool,
+    /// Available for positive searches from the multi-passage detector.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transcode_signatures: Option<crate::transcode::Signatures>,
     /// The decoded codec is inherently lossy. Independent of authenticity findings.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lossy: bool,
@@ -84,6 +87,7 @@ impl Detections {
             upscaling,
             upsampling,
             transcoding,
+            transcode_signatures: None,
             lossy: false,
             detail,
             summary: if upscaling || upsampling || transcoding {
@@ -102,6 +106,7 @@ impl Detections {
             upscaling: false,
             upsampling: false,
             transcoding: false,
+            transcode_signatures: None,
             lossy: false,
             detail: "Not yet analyzed.".to_string(),
             summary: "Not analyzed".to_string(),

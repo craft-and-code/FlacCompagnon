@@ -27,6 +27,7 @@ impl FileAnalysis {
                 upscaling: false,
                 upsampling: false,
                 transcoding: false,
+                transcode_signatures: None,
                 lossy: false,
                 summary: "Not analyzed".into(),
                 detail: "Authenticity analysis was not requested.".into(),

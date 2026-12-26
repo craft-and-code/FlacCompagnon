@@ -27,7 +27,7 @@ export function renderMarkdown(source, language = "en") {
       const slug = file.replace(/\.md$/, "");
       const alias = aliases[slug];
       if (alias) token.href = hash && !alias.includes("#") ? `${alias}#${hash}` : alias;
-      else if (/^(?:\.\.\/)?research\/(?:upscaling|upsampling)\//.test(file))
+      else if (/^(?:\.\.\/)?research\/(?:upscaling|upsampling|transcoding)\//.test(file))
         token.href = `../${file.replace(/^\.\.\//, "")}${hash ? `#${hash}` : ""}`;
       else if (pages.some((p) => p.slug === slug))
         token.href = `${slug}.html${hash ? `#${hash}` : ""}`;

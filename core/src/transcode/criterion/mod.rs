@@ -89,6 +89,9 @@ pub struct PreparedSubband {
     peak34: f64,
 }
 
+mod grid;
+pub(super) use grid::AacGrid;
+
 impl PreparedSubband {
     /// Prepare an empty subband; fill it with [`PreparedSubband::prepare`].
     pub fn new() -> Self {
@@ -113,6 +116,10 @@ impl PreparedSubband {
     /// contributes nothing — the same outcome, reached by arithmetic on
     /// non-numbers rather than by saying so.)
     pub fn prepare(&mut self, coeffs: &[f64], bias: f64) -> bool {
+        self.prepare_with(coeffs, bias, |x| x.powf(0.75))
+    }
+
+    fn prepare_with(&mut self, coeffs: &[f64], bias: f64, power: impl Fn(f64) -> f64) -> bool {
         // Written as an explicit loop rather than `fold(0.0, f64::max)`
         // because that would be silently wrong here: `f64::max` *ignores* a
         // NaN operand and returns the other one, so a band holding one NaN
@@ -136,48 +143,11 @@ impl PreparedSubband {
         // Eq. (2): φ^dz = 16/3 + 4·log2(max|X(k)|), the scalefactor above
         // which every coefficient in the band rounds to zero.
         self.sf_max = 4.0 * peak.log2() + 16.0 / 3.0 + bias;
-        self.peak34 = peak.powf(0.75);
+        self.peak34 = power(peak);
 
         self.mag34.clear();
-        self.mag34.extend(coeffs.iter().map(|c| c.abs().powf(0.75)));
+        self.mag34.extend(coeffs.iter().map(|c| power(c.abs())));
         true
-    }
-
-    /// How many of `deltas` produce a mean squared rounding error below `tau`.
-    ///
-    /// This is the inner count `c` of the paper's §1.4 pseudocode, for one
-    /// subband of one frame at one alignment.
-    pub fn on_grid_count(&self, deltas: &[f64], bias: f64, tau: f64) -> usize {
-        if self.mag34.is_empty() {
-            return 0;
-        }
-        let inv_n = 1.0 / self.mag34.len() as f64;
-        deltas
-            .iter()
-            .filter(|&&delta| {
-                // (1): the scalefactor-dependent half of the scaling, now a
-                // single multiplier since the power was taken in `prepare`.
-                let factor = (-3.0 / 16.0 * (delta * self.sf_max - bias)).exp2();
-                // A trial wholly inside the zero quantization cell carries no
-                // evidence of a codec. This explicit departure from MATLAB
-                // prevents almost-silent Side channels from scoring as a grid.
-                // Callers retain these rejected trials in the denominator.
-                if !factor.is_finite() || self.peak34 * factor < 0.5 {
-                    return false;
-                }
-                // (4) and (5): round, take the residual, average its square.
-                let energy: f64 = self
-                    .mag34
-                    .iter()
-                    .map(|m| {
-                        let scaled = m * factor;
-                        let e = scaled.round() - scaled;
-                        e * e
-                    })
-                    .sum();
-                energy * inv_n < tau
-            })
-            .count()
     }
 }
 
@@ -287,5 +257,5 @@ fn erfinv(y: f64) -> f64 {
 }
 
 #[cfg(test)]
-#[path = "../../tests/unit/transcode/criterion.rs"]
+#[path = "../../../tests/unit/transcode/criterion.rs"]
 mod tests;

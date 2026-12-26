@@ -38,8 +38,8 @@ const entries = [
     "authenticity",
     "Transcodage AAC / MP3",
     "AAC / MP3 transcoding",
-    "Recherche statistique de grilles laissées par un codec avec perte.",
-    "Statistical search for quantization grids left by lossy codecs.",
+    "Grilles de quantification, confiance AAC et comparatif avec LAC et les scripts d’Olivier Derrien.",
+    "Quantization grids, AAC confidence and comparison with LAC and Olivier Derrien’s scripts.",
   ],
   [
     "spectral-cutoff",

@@ -37,6 +37,20 @@ export function reportedFlacMd5(track: Track): FlacMd5Status | undefined {
   }
 }
 
+export function signatureLabel(file: Track | undefined, t: Translator) {
+  const d = file?.detections;
+  const signatures = d?.transcoding && d.transcode_signatures;
+  if (!signatures) return undefined;
+  const { mp3, aac } = signatures;
+  const prefix = mp3 ? "MP3 + " : "";
+  switch (aac) {
+    case "stable": return prefix + "AAC (stable)";
+    case "uncertain": return prefix + t("AAC (uncertain)", "AAC (incertain)");
+    case "unverified": return prefix + t("AAC (unverified)", "AAC (non vérifié)");
+    default: return mp3 ? t("Possible MP3 source", "Source MP3 possible") : undefined;
+  }
+}
+
 export function findings(file: Track | undefined, peaks: Peaks | undefined, t: Translator) {
   const list: Finding[] = [];
   const entire = t("Entire track", "Toute la piste");
@@ -45,7 +59,7 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
   if (source?.transcoding || source?.lossy)
     list.push({
       title: t("Lossy encoding", "Compression avec perte"),
-      detail: entire,
+      detail: signatureLabel(file, t) ?? entire,
       graph: "spectrum",
       warning: true,
       help: t(

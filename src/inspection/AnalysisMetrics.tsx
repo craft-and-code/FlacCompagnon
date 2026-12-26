@@ -3,7 +3,7 @@ import {
   analysisWasRun, DIGITAL_SILENCE, effectiveDepthLabel, fmtMeasurement, fmtTrackLevel,
   stereoBalanceLabel, stereoStatus,
 } from "../format";
-import type { Track } from "./evidence";
+import { signatureLabel, type Track } from "./evidence";
 import { hz } from "./geometry";
 import type { Translator } from "./model";
 import { useLanguage } from "./translation";
@@ -38,7 +38,7 @@ export function AnalysisMetrics(props: { track: Track; compact?: boolean }) {
           authenticity === "Clean" ? t(
             "The available authenticity checks found no signs of bit-depth upscaling, upsampling or transcoding.",
             "Les contrôles d’authenticité effectués n’ont relevé aucun indice d’augmentation de la profondeur en bits, de suréchantillonnage ou de transcodage.",
-          ) : undefined),
+          ) : authenticity === "Flagged" ? signatureLabel(file, t) : undefined),
         metric(t("Effective depth", "Précision réelle"), checked("bit-depth") ? effectiveDepthLabel(file, " bits") : "—"),
         metric(t("Samples per channel", "Échantillons par canal"),
           typeof frames === "number" && Number.isSafeInteger(frames) && frames > 0 ? frames.toLocaleString() : "—"),

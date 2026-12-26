@@ -26,7 +26,7 @@ use std::path::Path;
 
 use crate::decode::decode_to_pcm_cancellable;
 use crate::transcode::{
-    aac, mp3, supported_rate_khz, AacParams, LatticeResult, LatticeSkip, Mp3Params,
+    search, supported_rate_khz, AacParams, LatticeResult, LatticeSkip, Mp3Params, Signatures,
     TranscodeEvidence,
 };
 
@@ -63,6 +63,17 @@ pub fn detect(
     mp3_params: &Mp3Params,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> LatticeResult {
+    detect_with_depth(path, None, aac_params, mp3_params, cancelled).map(|(e, _)| e)
+}
+
+/// Reuse the depth from the measurement pass without probing the file again.
+pub(super) fn detect_with_depth(
+    path: &Path,
+    bits: Option<u32>,
+    aac_params: &AacParams,
+    mp3_params: &Mp3Params,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Result<(TranscodeEvidence, Option<Signatures>), LatticeSkip> {
     if cancelled() {
         return Err(LatticeSkip::Cancelled);
     }
@@ -83,20 +94,25 @@ pub fn detect(
     // an extra copy of a whole track actually matters.
     drop(pcm.samples);
 
-    let found_aac = aac::detect(&channels, pcm.sample_rate, aac_params, cancelled);
-    if cancelled() {
-        return Err(LatticeSkip::Cancelled);
-    }
-    let found_mp3 = mp3::detect(&channels, pcm.sample_rate, mp3_params, cancelled);
-    if cancelled() {
-        return Err(LatticeSkip::Cancelled);
-    }
-    combine(
-        found_aac,
-        found_mp3,
+    let found = search(
+        &channels,
+        pcm.sample_rate,
+        bits,
+        aac_params,
+        mp3_params,
+        cancelled,
+    )?;
+    let best = combine(
+        found.aac,
+        found.mp3,
         aac_params.significance,
         mp3_params.significance,
-    )
+    )?;
+    let signatures = best.detected.then_some(Signatures {
+        mp3: found.mp3.is_some_and(|m| m.detected),
+        aac: found.aac_confidence,
+    });
+    Ok((best, signatures))
 }
 
 fn combine(
@@ -137,7 +153,7 @@ fn combine(
 /// `None` for a zero-channel or empty decode — both mean there is nothing to
 /// analyze, and neither should reach the detector as an empty channel list it
 /// would have to guess about.
-fn deinterleave(samples: &[f32], channels: usize) -> Option<Vec<Vec<f64>>> {
+pub fn deinterleave(samples: &[f32], channels: usize) -> Option<Vec<Vec<f64>>> {
     if channels == 0 || samples.is_empty() {
         return None;
     }
