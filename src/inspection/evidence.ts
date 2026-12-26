@@ -153,29 +153,26 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
       ),
     });
   const phase = file?.local_phase?.broadband;
-  if (
-    file?.phase_inverted ||
-    (file?.phase_correlation ?? 1) < 0 ||
-    (phase?.minimum_correlation ?? 1) < -0.5
-  )
+  const localCancellation = phase && phase.minimum_correlation < -0.5;
+  if (file?.phase_inverted || (file?.phase_correlation ?? 1) < 0 || localCancellation) {
+    const time = localCancellation && Number.isFinite(phase.minimum_start_secs)
+      ? phase.minimum_start_secs
+      : undefined;
+    const window = file?.local_phase?.window_secs;
     list.push({
-      title: t("Mono compatibility", "Compatibilité mono"),
-      detail:
-        phase && Number.isFinite(phase.minimum_start_secs)
-          ? seconds(phase.minimum_start_secs)
-          : entire,
+      title: t("Possible cancellation in mono", "Atténuation possible en mono"),
+      detail: time == null ? entire : seconds(time),
       graph: "waveform",
-      time: Number.isFinite(phase?.minimum_start_secs) ? phase?.minimum_start_secs : undefined,
-      length: Number.isFinite(file?.local_phase?.window_secs)
-        ? file?.local_phase?.window_secs
-        : undefined,
+      time,
+      length: time != null && window != null && Number.isFinite(window) ? window : undefined,
       warning: true,
       minor: true,
       help: t(
-        "Compare stereo and mono playback for cancellations.",
-        "Comparez l’écoute stéréo et mono pour repérer les pertes de niveau.",
+        "Parts of the left and right channels may cancel when mixed to mono. If the track will be played in mono, listen to the mono mix to check how it sounds.",
+        "Une partie du signal gauche et droit peut s’annuler lorsque les deux canaux sont mélangés en mono. Si la piste doit être diffusée en mono, écoutez le mélange mono pour vérifier le rendu.",
       ),
     });
+  }
   if (file?.high_frequency_stereo?.narrowed)
     list.push({
       title: t("Narrow high frequencies", "Aigus resserrés"),

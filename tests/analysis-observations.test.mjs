@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadSolid } from "./solid-build.mjs";
 
-const { english, missingChecks, trackWarnings, trackNotes, reconcile, ALL_COLUMNS } =
+const { english, missingChecks, trackWarnings, trackNotes, findings, reconcile, ALL_COLUMNS } =
   await loadSolid(
     `export { english, missingChecks, trackWarnings, trackNotes } from "./src/inspection/coverage";
+   export { findings } from "./src/inspection/evidence";
    export { reconcile } from "./src/components/useColumnPrefs";
    export { ALL_COLUMNS } from "./src/components/resultColumns";`,
   );
@@ -83,6 +84,29 @@ test("a true-peak note stays distinct from a reported signal event", () => {
   assert.deepEqual(trackNotes(hot, english), ["Peak above 0 dBTP"]);
   const click = { ...hot, discontinuities: { clicks: { count: 2, events: [] } } };
   assert.deepEqual(trackWarnings(click, english), ["Possible click"]);
+});
+
+test("negative stereo correlation adds an informational mono playback note", () => {
+  const opposite = { ...clean, phase_correlation: -0.75 };
+  assert.deepEqual(trackWarnings(opposite, english), []);
+  assert.deepEqual(trackNotes(opposite, english), ["Possible cancellation in mono"]);
+  assert.deepEqual(trackNotes({ ...opposite, phase_correlation: 0.1 }, english), []);
+});
+
+test("the mono note only points to a passage with confirmed low local correlation", () => {
+  const localPhase = (correlation) => ({
+    window_secs: 0.1,
+    broadband: { minimum_correlation: correlation, minimum_start_secs: 12 },
+  });
+  const note = (file) => findings(file, undefined, english)
+    .find((finding) => finding.title === "Possible cancellation in mono");
+  const global = note({ ...clean, phase_correlation: -0.1, local_phase: localPhase(-0.2) });
+  assert.equal(global.detail, "Entire track");
+  assert.equal(global.time, undefined);
+  assert.equal(global.length, undefined);
+  const local = note({ ...clean, local_phase: localPhase(-0.6) });
+  assert.equal(local.time, 12);
+  assert.equal(local.length, 0.1);
 });
 
 test("saved Verdict preferences keep Checks and Signal available on request", () => {

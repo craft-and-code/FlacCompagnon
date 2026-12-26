@@ -148,6 +148,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         term: "Correlation",
         text: "How alike the left and right channels are, from +1 (the same movement) through 0 (unrelated) to −1 (opposite).",
       },
+      {
+        term: "Mono compatibility",
+        text: "Possible cancellation in mono means parts of the left and right channels may weaken when mixed together. The inspector can locate the passage to audition. If you plan to play the track in mono, listen to it in mono to judge the effect.",
+      },
     ],
   },
   {

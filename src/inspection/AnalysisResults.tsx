@@ -1,5 +1,5 @@
 import { createMemo, For, Show, type JSX } from "solid-js";
-import { ChevronRight, CircleCheck, TriangleAlert, CircleHelp } from "lucide-solid";
+import { ChevronRight, CircleCheck, TriangleAlert, CircleHelp, Info } from "lucide-solid";
 import { DIGITAL_SILENCE } from "../format";
 import type { TagSet } from "../types";
 import { fileWarnings, missingChecks, signalFindings, signalLabel, trackNotes, trackWarnings } from "./coverage";
@@ -148,11 +148,14 @@ export function AnalysisOverview(props: { track: Track }) {
       class="inspect-analysis"
       data-warning={warnings().length > 0}
       data-incomplete={missing().length > 0}
+      data-notes={notes().length > 0}
     >
       {warnings().length ? (
         <TriangleAlert size={32} />
       ) : missing().length ? (
         <CircleHelp size={32} />
+      ) : notes().length ? (
+        <Info size={32} />
       ) : (
         <CircleCheck size={32} />
       )}

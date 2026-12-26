@@ -26,7 +26,8 @@
   flex: none;
   color: var(--success);
 }
-.inspect-analysis[data-incomplete="true"] svg {
+.inspect-analysis[data-incomplete="true"] svg,
+.inspect-analysis[data-notes="true"] svg {
   color: var(--muted);
 }
 .inspect-analysis[data-warning="true"] svg {
