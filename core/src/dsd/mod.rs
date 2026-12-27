@@ -21,5 +21,8 @@ pub mod spectral;
 pub use container::{parse, DsdInfo, DSD64_RATE};
 pub use spectral::{dsd_heritage_check, pcm_source_check, PcmSourceCheck, PCM_CLIFF_DB};
 
+// Saved reports already use this badge suffix to identify header-only results.
+pub(crate) const HEADER_ONLY_BADGE_SUFFIX: &str = " (unverified)";
+
 /// Exact cached coordinates, revalidated against the retained SACD TOC.
 pub use aede_audio::dsd::sacd::Selection as SacdSelection;

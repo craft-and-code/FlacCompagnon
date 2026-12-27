@@ -16,6 +16,8 @@ Une moyenne mobile inclut jusqu’à cinq cases voisines de chaque côté pour r
 
 La mesure utilise les fenêtres complètes. Si la piste est plus courte qu’une fenêtre ou si la puissance spectrale de toutes les fenêtres complètes est nulle, le moteur applique une fenêtre de Hann à la fin disponible avant de compléter par des zéros jusqu’à 8192 échantillons. La durée observée limite la précision en fréquence. Dès que les fenêtres complètes contiennent de l’énergie, la dernière fraction de fenêtre reste exclue de la moyenne.
 
+Si toute l’énergie provient d’impulsions au premier échantillon de fenêtres complètes, le fenêtrage de Hann les efface. Dans ce cas, le moteur utilise leur réponse en fréquence plate.
+
 Prenons un sinus de 1,5 kHz sur 4 096 échantillons à 96 kHz. Avec ou sans 8 192 échantillons nuls au début, la coupure se situe vers 1,57 kHz et le rolloff à 85 % vers 1,51 kHz. Le fenêtrage et le lissage répartissent une partie de l’énergie autour de la fréquence du sinus.
 
 **Source Nyquist** dans l’inspecteur donne la moitié de la fréquence d’échantillonnage de la source. Pour le DSD, cette valeur correspond à son horloge. La coupure et son pourcentage de Nyquist sont calculés sur le spectre PCM décodé.

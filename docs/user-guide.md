@@ -60,7 +60,7 @@ New lists start grouped by album folder, with the stacked icon beside **File**. 
 
 Older reports remain readable. Run a bit-depth or authenticity scan on the audio files to refresh older 24-bit results. The [comparison with Lossless Audio Checker](upscaling.md#validation-study) describes the trials and limits.
 
-Opening a saved report shows the original measurements. Scan the audio again with **Spectral cutoff** or **Authenticity** to refresh short or silent excerpts. Earlier measurements remain reusable when the sample count and rolloff confirm that a complete window contained energy and the other requested checks are current.
+Opening a saved report shows the original measurements. Scan the audio again with **Spectral cutoff** or **Authenticity** to refresh affected measurements. Reuse depends on the calculation version, whether the report contains a measured rolloff, and whether the other requested checks are current.
 
 **Possible upsampling** indicates a persistent drop in bandwidth. Above 48 kHz, [the detector](upsampling.md) can compare both the shape of the drop and the noise floor above it across channels. Each active channel must confirm it in at least 70% of its own windows. A sharp filter in the original recording can produce the same finding.
 
@@ -267,6 +267,8 @@ Use **Save…** to save a CSV and a JSON report. Report updates and exports run 
 | PDF    | A printable selection of results and charts. Each track page includes the spectral rolloff when available.                                                                                                                                     |
 
 The CSV leaves detection flags, clipping results and event counts empty for checks you skipped or files that failed to decode. A measured count of zero stays `0`. A completely silent track has no finite peak in decibels, so its two decibel peak cells remain empty.
+
+The CSV leaves `transcoding` and `lattice_score` empty when the AAC/MP3 search gives no result, including at 96 kHz. A completed search with no finding reports `false`. A DSD track checked only at the header keeps its unverified badge with status `Not analyzed` and empty detection flags.
 
 The CSV keeps its columns in the same order across exports. Its last columns contain samples per channel, signed PCM min/max, raw PCM peak from those extrema, the global Side/Mid ratio and its state, raw Mid and Side energies, the noise floor estimate, the bitrate estimate and its basis, then `transcode_signatures` and `aac_confidence`. Missing measurements produce empty cells. The [Side/Mid state](stereo-balance.md#full-band-side-mid) distinguishes a finite ratio, identical channels and exact cancellation in mono. The JSON also includes the clipped sample count, check coverage, detailed findings and full paths.
 

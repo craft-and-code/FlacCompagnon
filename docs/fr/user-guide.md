@@ -44,7 +44,7 @@ Les nouvelles listes sont regroupées par dossier d’album, avec une icône d�
 
 Vous pouvez toujours ouvrir les anciens rapports. Relancez une analyse de profondeur ou d’authenticité sur les fichiers audio pour actualiser les résultats 24 bits. La [comparaison avec Lossless Audio Checker](upscaling.md#validation-sur-corpus) détaille les essais et les limites.
 
-Ouvrir un rapport affiche les mesures enregistrées. Pour actualiser un extrait court ou silencieux, relancez l’analyse des fichiers audio avec **Spectral cutoff** ou **Authenticity**. Les anciennes mesures restent réutilisables si le nombre d’échantillons et le rolloff confirment qu’une fenêtre complète contenait de l’énergie et que les autres contrôles demandés sont à jour.
+Ouvrir un rapport affiche les mesures enregistrées. Pour actualiser les mesures concernées, relancez l’analyse des fichiers audio avec **Spectral cutoff** ou **Authenticity**. La réutilisation dépend de la version du calcul, de la présence d’un rolloff mesuré dans le rapport et de la validité des autres contrôles demandés.
 
 **Possible upsampling** indique une chute persistante de l’énergie spectrale. Au-delà de 48 kHz, [le détecteur](upsampling.md) peut comparer entre les canaux la forme de la coupure et le bruit de fond au-delà de celle-ci. Chaque canal actif doit la confirmer sur au moins 70 % de ses propres fenêtres. Un filtre abrupt sur l’enregistrement original peut produire le même résultat.
 
@@ -253,6 +253,8 @@ Utilisez **Save…** pour enregistrer un rapport CSV et un rapport JSON. Les mis
 | PDF    | Sélection de résultats et de graphiques pour la lecture et l’impression. Le rolloff figure sur la page de chaque piste où il est disponible.                                                                                                                                        |
 
 Le CSV laisse vides les indicateurs de détection, les résultats d’écrêtage et les compteurs d’événements pour les contrôles non demandés ou les fichiers dont le décodage a échoué. Un décompte mesuré à zéro reste à `0`. Une piste entièrement silencieuse n’a pas de crête finie en décibels. Les deux cellules de crête en décibels restent donc vides.
+
+Le CSV laisse `transcoding` et `lattice_score` vides quand la recherche AAC/MP3 ne donne aucun résultat, notamment à 96 kHz. Une recherche terminée sans détection affiche `false`. Si seul l’en-tête d’une piste DSD a été vérifié, le badge reste non vérifié, le statut est `Not analyzed` et les indicateurs de détection restent vides.
 
 Les colonnes du CSV gardent le même ordre d’un export à l’autre. En fin de ligne figurent le nombre d’échantillons par canal, les extrêmes PCM signés, la crête PCM brute calculée à partir de ces extrêmes, le ratio Side/Mid global et son état, les énergies Mid et Side ainsi que les estimations du bruit de fond et du débit, la base de cette estimation, puis `transcode_signatures` et `aac_confidence`. Les cellules restent vides quand la mesure manque. L’[état du Side/Mid](stereo-balance.md#side-mid-sur-toute-la-bande) distingue un ratio fini, des canaux identiques et une annulation exacte en mono. Le JSON inclut aussi le nombre d’échantillons écrêtés, la couverture des contrôles, le détail des alertes et les chemins complets.
 

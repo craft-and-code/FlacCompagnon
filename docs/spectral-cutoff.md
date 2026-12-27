@@ -16,6 +16,8 @@ A moving average includes up to five neighboring bins on each side to suppress i
 
 The measurement normally uses complete windows. If the track is shorter than one window or all complete windows have zero spectral power, the analyzer applies a Hann taper to the available tail before padding it with zeros to 8192 samples. A short observation has limited frequency resolution. When complete windows already contain energy, the partial tail stays out of the average.
 
+If the only energy comes from impulses at the first sample of complete windows, the Hann taper would erase them. In this case the analyzer uses their flat frequency response.
+
 For example, consider 4096 samples of a 1.5 kHz sine wave at 96 kHz. With or without 8192 preceding zero samples, the cutoff is about 1.57 kHz and the 85% rolloff is about 1.51 kHz. The taper and smoothing spread some power over neighboring bins.
 
 **Source Nyquist** in the inspector is half the source sample rate. For DSD, it describes the DSD clock. The cutoff and its percentage of Nyquist are calculated on the decoded PCM spectrum.

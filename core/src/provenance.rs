@@ -1,7 +1,7 @@
 //! Decoder and measurement generations for reuse, separate from the JSON report schema.
 
-/// First generation with tapered short spectra and no codec score on digital silence.
-pub const SIGNAL_REVISION: u32 = 9;
+/// First generation that recovers impulses erased by the start of the Hann window.
+pub const SIGNAL_REVISION: u32 = 10;
 
 /// Check reuse when only the generation and channel count are available.
 pub fn signal_is_current(
@@ -12,9 +12,8 @@ pub fn signal_is_current(
     signal_is_current_with_spectrum(channels, revision, selection, None, None)
 }
 
-/// Keep older full-length measurements when the recorded rolloff proves that
-/// at least one complete FFT window had energy. The short-window fallback
-/// cannot affect those tracks, including their authenticity details.
+/// Reuse earlier spectra with a measured rolloff. Before revision 9, also
+/// require a complete window because the shorter windows had different tapers.
 pub fn signal_is_current_with_spectrum(
     channels: usize,
     revision: Option<u32>,
@@ -26,13 +25,14 @@ pub fn signal_is_current_with_spectrum(
     if revision == Some(SIGNAL_REVISION) || !selection.audio() {
         return true;
     }
-    if selection.spectrum()
-        && !(samples_per_channel.is_some_and(|n| n >= crate::analysis::spectrum::FFT_SIZE as u64)
-            && rolloff_hz.is_some_and(|hz| hz.is_finite() && hz >= 0.0))
-    {
+    let measured_spectrum = rolloff_hz.is_some_and(|hz| hz.is_finite() && hz >= 0.0)
+        && (revision == Some(9)
+            || samples_per_channel
+                .is_some_and(|n| n >= crate::analysis::spectrum::FFT_SIZE as u64));
+    if selection.spectrum() && !measured_spectrum {
         return false;
     }
-    if revision == Some(8) {
+    if matches!(revision, Some(8 | 9)) {
         return true;
     }
     if revision == Some(7) {

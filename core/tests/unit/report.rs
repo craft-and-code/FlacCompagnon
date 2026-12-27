@@ -1134,3 +1134,76 @@ fn csv_distinguishes_unchecked_or_failed_measurements_from_real_zeroes() {
         assert_eq!(rows[3][i], "", "header-only {name}");
     }
 }
+
+#[test]
+fn csv_transcoding_false_requires_a_completed_search() {
+    let mut unsupported = sample_file();
+    unsupported.sample_rate = 96_000;
+    let mut without_score = sample_file();
+    without_score.duration_secs = 0.1;
+    let mut measured = sample_file();
+    measured.lattice_score = Some(0.0);
+    let mut legacy_positive = sample_file();
+    legacy_positive.detections =
+        Detections::from_findings(false, false, true, "Codec signature detected".into());
+    let csv = build_csv(&FolderReport {
+        root: "/music".into(),
+        files: vec![unsupported, without_score, measured, legacy_positive],
+        has_flac: true,
+    });
+    let mut lines = csv.lines();
+    let columns = lines.next().unwrap().split(',').collect::<Vec<_>>();
+    let flag = columns
+        .iter()
+        .position(|&name| name == "transcoding")
+        .unwrap();
+    let score = columns
+        .iter()
+        .position(|&name| name == "lattice_score")
+        .unwrap();
+    let rows = lines
+        .map(|line| line.split(',').collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        rows.iter()
+            .map(|row| [row[flag], row[score]])
+            .collect::<Vec<_>>(),
+        [["", ""], ["", ""], ["false", "0.0000"], ["true", ""]]
+    );
+}
+
+#[test]
+fn csv_header_only_dsd_has_no_authenticity_verdict() {
+    let mut header = sample_file();
+    header.format = "DSD64".into();
+    header.badge = Some("DSD64 (unverified)".into());
+    header.detections = Detections::from_findings(
+        false,
+        false,
+        false,
+        "DSD header verified. Content analysis is unavailable for this source profile.".into(),
+    );
+    let mut measured = header.clone();
+    measured.badge = Some("DSD64".into());
+    let csv = build_csv(&FolderReport {
+        root: "/music".into(),
+        files: vec![header, measured],
+        has_flac: false,
+    });
+    let mut lines = csv.lines();
+    let columns = lines.next().unwrap().split(',').collect::<Vec<_>>();
+    let rows = lines
+        .map(|line| line.split(',').collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    for (name, expected) in [
+        ("badge", ["DSD64 (unverified)", "DSD64"]),
+        ("status", ["Not analyzed", "Clean"]),
+        ("upscaling", ["", "false"]),
+        ("upsampling", ["", "false"]),
+        ("transcoding", ["", ""]),
+        ("lattice_score", ["", ""]),
+    ] {
+        let i = columns.iter().position(|&column| column == name).unwrap();
+        assert_eq!([rows[0][i], rows[1][i]], expected, "{name}");
+    }
+}

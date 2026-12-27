@@ -95,6 +95,26 @@ fn one_audible_frame_after_silence_has_a_flat_spectrum() {
 }
 
 #[test]
+fn an_isolated_impulse_at_a_full_window_boundary_keeps_its_flat_spectrum() {
+    let sample_rate = 48_000;
+    for (prefix, offset) in [(0, 0), (FFT_SIZE, 0), (0, FFT_SIZE - 1)] {
+        let mut meter = SpectrumMeter::new(2);
+        for i in 0..prefix + FFT_SIZE {
+            let right = if i == prefix + offset { -0.5 } else { 0.0 };
+            meter.push_frame(&[0.0, right]);
+        }
+        let (spectrum, rolloff) = meter.finish(sample_rate);
+        let (cutoff, _) = detect_cutoff(&spectrum, sample_rate, FFT_SIZE);
+        assert_eq!(cutoff, f64::from(sample_rate / 2));
+        assert!(spectrum.iter().all(|db| db.abs() < 0.001));
+        assert!(
+            (rolloff.unwrap() - 0.85 * f64::from(sample_rate / 2)).abs()
+                <= f64::from(sample_rate) / FFT_SIZE as f64
+        );
+    }
+}
+
+#[test]
 fn partial_tail_does_not_move_a_measurable_full_window_cutoff() {
     let measure = |tail| {
         let mut meter = SpectrumMeter::new(1);

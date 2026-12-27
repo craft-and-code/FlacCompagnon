@@ -82,7 +82,21 @@ pub fn build_csv(report: &FolderReport) -> String {
             AnalysisSelection::from_names,
         );
         let checked = |kind| f.error.is_none() && selected.as_ref().is_ok_and(|s| s.enabled(kind));
-        let auth = checked(AnalysisKind::Authenticity) && f.detections.summary != "Not analyzed";
+        let header_only = f
+            .badge
+            .as_deref()
+            .is_some_and(|badge| badge.ends_with(crate::dsd::HEADER_ONLY_BADGE_SUFFIX));
+        let detections = &f.detections;
+        let auth = checked(AnalysisKind::Authenticity)
+            && !header_only
+            && detections.summary != "Not analyzed";
+        let lattice_score = f
+            .lattice_score
+            .filter(|v| auth && v.is_finite() && !detections.is_digital_silence());
+        // A missing score cannot clear a file. Retain positive findings from
+        // legacy reports that recorded the verdict without the score.
+        let transcoding = (auth && (detections.transcoding || lattice_score.is_some()))
+            .then_some(detections.transcoding);
         // Header-only rows can have the same default counters as measured
         // silence. Older reports may contain a peak without PCM extrema.
         let clip = checked(AnalysisKind::Clipping)
@@ -118,14 +132,15 @@ pub fn build_csv(report: &FolderReport) -> String {
             opt(f.real_bit_depth),
             format!("{:.3}", f.duration_secs),
             f.size_bytes.to_string(),
-            csv_text(f.detections.display_status()),
-            opt(auth.then_some(f.detections.upscaling)),
-            opt(auth.then_some(f.detections.upsampling)),
-            opt(auth.then_some(f.detections.transcoding)),
-            f.lattice_score
-                .filter(|v| auth && v.is_finite() && !f.detections.is_digital_silence())
-                .map(|v| format!("{v:.4}"))
-                .unwrap_or_default(),
+            csv_text(if header_only {
+                "Not analyzed"
+            } else {
+                detections.display_status()
+            }),
+            opt(auth.then_some(detections.upscaling)),
+            opt(auth.then_some(detections.upsampling)),
+            opt(transcoding),
+            lattice_score.map(|v| format!("{v:.4}")).unwrap_or_default(),
             f.cutoff_hz.map(|v| format!("{v:.0}")).unwrap_or_default(),
             f.cutoff_ratio
                 .map(|v| format!("{v:.3}"))
@@ -216,7 +231,7 @@ pub fn build_csv(report: &FolderReport) -> String {
                 .map(|v| format!("{v:.1}"))
                 .unwrap_or_default(),
         );
-        row.extend(track_measurements(f, checked));
+        row.extend(track_measurements(f, checked, transcoding == Some(true)));
         out.push_str(&row.join(","));
         out.push('\n');
     }
@@ -226,6 +241,7 @@ pub fn build_csv(report: &FolderReport) -> String {
 fn track_measurements(
     file: &FileAnalysis,
     checked: impl Fn(AnalysisKind) -> bool,
+    transcoding_detected: bool,
 ) -> [String; TRACK_MEASUREMENT_COLUMNS.len()] {
     if file.error.is_some() {
         return Default::default();
@@ -257,7 +273,7 @@ fn track_measurements(
     let signatures = file
         .detections
         .transcode_signatures
-        .filter(|_| checked(AnalysisKind::Authenticity) && file.detections.transcoding);
+        .filter(|_| transcoding_detected);
     let bitrate_estimate = file
         .bitrate_estimate
         .filter(|_| checked(AnalysisKind::Spectrum));

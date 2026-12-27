@@ -66,3 +66,17 @@ fn legacy_short_or_unmeasured_spectra_cannot_mask_the_only_audible_tail() {
         assert!(signal_is_current(2, Some(SIGNAL_REVISION), selection));
     }
 }
+
+#[test]
+fn refresh_previous_spectra_that_may_have_erased_an_impulse() {
+    for kind in ["spectrum", "authenticity"] {
+        let selection = crate::AnalysisSelection::from_names([kind]).unwrap();
+        let reuse = |frames, rolloff| {
+            signal_is_current_with_spectrum(2, Some(9), selection, Some(frames), rolloff)
+        };
+        assert!(!reuse(8192, None));
+        assert!(reuse(8192, Some(20_402.0)));
+        assert!(reuse(4096, Some(1_500.0)));
+        assert!(signal_is_current(2, Some(SIGNAL_REVISION), selection));
+    }
+}

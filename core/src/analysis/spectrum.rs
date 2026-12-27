@@ -25,6 +25,7 @@ pub(super) struct SpectrumMeter {
     scratch: Vec<Complex<f32>>,
     power: Vec<f64>,
     transforms: u64,
+    window_start_power: f64,
 }
 
 impl SpectrumMeter {
@@ -45,12 +46,21 @@ impl SpectrumMeter {
             buffer: vec![Complex::default(); FFT_SIZE],
             power: vec![0.0; FFT_SIZE / 2 + 1],
             transforms: 0,
+            window_start_power: 0.0,
         }
     }
 
     pub(super) fn push_frame(&mut self, samples: &[f32]) {
         self.samples.extend_from_slice(samples);
         if self.samples.len() == FFT_SIZE * self.channels {
+            // Hann's first coefficient is zero. Keep the energy it erases
+            // in case no sample elsewhere produces a measurable spectrum.
+            self.window_start_power += self
+                .samples
+                .iter()
+                .take(self.channels)
+                .map(|&sample| f64::from(sample).powi(2))
+                .sum::<f64>();
             self.process_window();
         }
     }
@@ -87,6 +97,11 @@ impl SpectrumMeter {
             }
             self.samples.resize(FFT_SIZE * self.channels, 0.0);
             self.process_window();
+        }
+        // A lone impulse in a window contributes the same power to every
+        // bin. Recover that response if windowing erased all signal energy.
+        if self.window_start_power > 0.0 && self.power.iter().all(|&p| p == 0.0) {
+            self.power.fill(self.window_start_power);
         }
         (
             average_to_db(&self.power, self.transforms),

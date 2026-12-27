@@ -136,7 +136,7 @@ pub(super) fn analyze(
         result.badge = Some(if analyzed {
             info.label()
         } else {
-            format!("{} (unverified)", info.label())
+            format!("{}{}", info.label(), dsd_format::HEADER_ONLY_BADGE_SUFFIX)
         });
     }
 }

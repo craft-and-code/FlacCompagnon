@@ -49,7 +49,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Save and export",
-        text: "Save… writes a CSV and a JSON report you can reload later. File › Export writes M3U playlists, CSV or JSON in the table’s track order. CSV columns are fixed. Skipped checks leave cells empty. A measured count of zero stays 0. Digital silence has no finite peak in decibels, so both peak level cells stay empty.",
+        text: "Save… writes a CSV and a JSON report you can reload later. File › Export writes M3U playlists, CSV or JSON in the table’s track order. CSV columns are fixed. Skipped checks and incomplete AAC/MP3 searches leave cells empty. A DSD header alone gives Not analyzed. A measured count of zero stays 0. Digital silence leaves both decibel peak cells empty.",
       },
       {
         term: "PDF report",
