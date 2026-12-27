@@ -32,6 +32,7 @@
 /* ============ FlacCompagnon landing — design tokens from the handoff ======== */
 :root {
   --bg: #0d0e13;
+  --surface: #151823;
   --card: rgba(21, 24, 35, 0.92);
   --border: #2c3140;
   --border-soft: #262c3b;
@@ -40,6 +41,8 @@
   --text-3: #8b93a7;
   --text-4: #6b7387;
   --accent: linear-gradient(135deg, #4b82f0, #7b4ff0);
+  --on-accent: #fff;
+  --download-highlight: rgba(255, 255, 255, 0.14);
   --link: #8fb0f5;
   --link-h: #b39cf7;
   /* One colour per detection, ramping with severity: the container lies about
@@ -148,7 +151,6 @@ a:hover { color: var(--link-h); }
   .hero h1 .up:nth-child(1) { animation-delay: 0.08s; }
   .hero h1 .up:nth-child(2) { animation-delay: 0.16s; }
   .hero .sub.up { animation-delay: 0.24s; }
-  .hero .hero-cta.up { animation-delay: 0.32s; }
   .hero .hero-badges.up { animation-delay: 0.4s; }
   .hero .note.up { animation-delay: 0.46s; }
 }

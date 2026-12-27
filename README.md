@@ -30,6 +30,7 @@ The homepages link directly to the uploaded desktop installers and offer a
 platform selector. If the browser cannot select an installer, the main button
 opens the download section. Without release metadata, the platform links open
 GitHub Releases. The website itself makes no runtime GitHub API requests.
+The same build publishes `assets/release-badge.svg` for the README.
 
 To preview the current installer links locally, run:
 
