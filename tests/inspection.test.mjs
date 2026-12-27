@@ -601,3 +601,38 @@ test("the AAC confidence describes only AAC and preserves a concurrent MP3 findi
   track.detections.transcoding = false;
   assert.deepEqual(fileWarnings(track, en), []);
 });
+
+test("the shared results panel replaces all measurements when the selected track changes", async () => {
+  const { window } = new JSDOM("<div id='root'></div>");
+  for (const key of ["window", "document", "Node", "Element", "HTMLElement", "getComputedStyle"])
+    globalThis[key] = window[key];
+  const { mount } = await loadSolid(
+    `
+      import {createSignal,createComponent} from "solid-js";
+      import {render} from "solid-js/web";
+      import {AnalysisResults} from "./src/inspection/AnalysisResults";
+      export function mount(root, initial) {
+        const [track, select] = createSignal(initial);
+        const dispose = render(() => createComponent(AnalysisResults, {
+          get track() { return track(); }
+        }), root);
+        return {select, dispose};
+      }
+    `,
+    {},
+    "dom",
+  );
+  const root = document.getElementById("root");
+  const { select, dispose } = mount(root, {
+    format: "FLAC", file_name: "one.flac", integrated_lufs: -21.54, rms_dbfs: -23.78,
+    clipping: { true_peak_dbtp: -3.07, clipped: false },
+  });
+  const metrics = () => root.querySelector(".inspect-metric-groups").textContent;
+  assert.match(metrics(), /-3.07 dBTP/);
+  select({ format: "FLAC", file_name: "two.flac", integrated_lufs: -14, analyses_run: ["loudness"] });
+  assert.match(metrics(), /-14.0 LUFS/);
+  assert.doesNotMatch(metrics(), /-3.07|-23.78|-21.5/);
+  assert.match(root.querySelector(".inspect-report").textContent, /Not selected/);
+  dispose();
+  window.close();
+});

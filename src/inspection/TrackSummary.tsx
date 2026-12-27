@@ -14,7 +14,7 @@ type Reading = {
   label: string;
   detail: string;
   tone: SummaryTone;
-  help?: string;
+  help?: string | undefined;
 };
 
 function decibels(value: number, t: Translator, digits: number) {
@@ -124,7 +124,7 @@ export function TrackSummary(props: { track: Track; tags?: TagSet | null }) {
   });
   return (
     <ul class="track-summary" role="list" aria-label={t("Track assessment", "Bilan de la piste")}>
-      <SourceQuality track={props.track} tags={props.tags} />
+      <SourceQuality track={props.track} tags={props.tags ?? null} />
       <For each={readings()}>
         {(reading) => (
           <SummaryCard label={reading.label} tone={reading.tone} help={reading.help}>

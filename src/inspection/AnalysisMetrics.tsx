@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import {
   analysisWasRun, DIGITAL_SILENCE, effectiveDepthLabel, fmtMeasurement, fmtTrackLevel,
   measuredClipping, stereoBalanceLabel, stereoStatus,
@@ -9,11 +9,28 @@ import type { Translator } from "./model";
 import { useLanguage } from "./translation";
 import "./AnalysisMetrics.css";
 
-type Metric = { label: string; value: string; detail?: string; qualifier?: string };
+type Metric = { label: string; value: string; detail?: string | undefined; qualifier?: string };
 
 export function AnalysisMetrics(props: { track: Track; compact?: boolean }) {
   const t = useLanguage();
-  const file = props.track;
+  const metrics = createMemo(() => trackMetrics(props.track, t));
+  return (
+    <Show when={!props.compact} fallback={<MetricList metrics={metrics().compact} />}>
+      <div class="inspect-metric-groups">
+        <For each={metrics().groups}>
+          {(group) => (
+            <section class="inspect-metric-group" aria-label={group.label}>
+              <h3>{group.label}</h3>
+              <MetricList metrics={group.metrics} />
+            </section>
+          )}
+        </For>
+      </div>
+    </Show>
+  );
+}
+
+function trackMetrics(file: Track, t: Translator) {
   const checked = (name: string) => !file.error && analysisWasRun(file, name);
   const metric = (label: string, value: string, detail?: string): Metric => ({ label, value, detail });
   const cutoff = metric(t("Cutoff", "Coupure"), fmtMeasurement(
@@ -81,20 +98,7 @@ export function AnalysisMetrics(props: { track: Track; compact?: boolean }) {
     },
   ];
 
-  return (
-    <Show when={!props.compact} fallback={<MetricList metrics={[cutoff, dynamics, loudness, truePeak]} />}>
-      <div class="inspect-metric-groups">
-        <For each={groups}>
-          {(group) => (
-            <section class="inspect-metric-group" aria-label={group.label}>
-              <h3>{group.label}</h3>
-              <MetricList metrics={group.metrics} />
-            </section>
-          )}
-        </For>
-      </div>
-    </Show>
-  );
+  return { groups, compact: [cutoff, dynamics, loudness, truePeak] };
 }
 
 function channelModeMetric(file: Track, t: Translator): Metric {

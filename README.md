@@ -96,6 +96,8 @@ Open **Full analysis results** to expand the report. Use the **Inspect** panel b
 
 While the spectrogram opens, its panel shows the current step, progress and an estimate of the time remaining when available. The step list and speeds appear below the bar.
 
+Phémios uses the same analysis summary for imported JSON reports and results saved by Aède. Skipped checks remain distinct from checks that returned no findings.
+
 The inspector groups its summary by source and spectrum, levels and dynamics, and stereo and signal. In **Full analysis results → Source & integrity**, copy the complete **File MD5** and **File CRC32** using the buttons beside their values.
 
 Above the measurements, the inspector groups file quality, clipping and dynamic range into three cards. They show the declared resolution and source evidence, explain the available headroom and describe the track’s dynamics in plain language. The exact peak, DR and crest factor values remain in the report.

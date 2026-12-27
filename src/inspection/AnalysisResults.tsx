@@ -66,13 +66,18 @@ export function AnalysisResults(props: {
             </Show>
           </div>
         </Show>
-        <TrackSummary track={props.track} tags={props.tags} />
+        <TrackSummary track={props.track} tags={props.tags ?? null} />
       </Show>
       <AnalysisMetrics track={props.track} />
       <details
         class="inspect-report"
         open={props.reportOpen}
-        onToggle={(event) => props.onReportToggle?.(event.currentTarget.open)}
+        onToggle={(event) => {
+          const details = event.currentTarget;
+          if (!props.onReportToggle || details.open === props.reportOpen) return;
+          props.onReportToggle(details.open);
+          if (props.reportOpen !== undefined) details.open = props.reportOpen;
+        }}
       >
         <summary>
           <ChevronRight

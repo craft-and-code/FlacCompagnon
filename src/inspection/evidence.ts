@@ -8,9 +8,9 @@ export type Finding = {
   detail: string;
   help: string;
   graph: Options["graph"];
-  time?: number;
-  length?: number;
-  channel?: number;
+  time?: number | undefined;
+  length?: number | undefined;
+  channel?: number | undefined;
   clip?: boolean;
   warning?: boolean;
   /// A mastering or production remark.

@@ -353,8 +353,9 @@ function directoryParts(path: string) {
 /// files this is that folder; across several folders it is their common
 /// ancestor. Recomputed as files are added.
 export function commonDir(paths: string[]): string {
-  if (paths.length === 0) return "";
-  const first = directoryParts(paths[0]);
+  const firstPath = paths[0];
+  if (firstPath === undefined) return "";
+  const first = directoryParts(firstPath);
   if (!first) return "";
   let common = first.parts;
   for (const path of paths.slice(1)) {
@@ -407,9 +408,9 @@ export function splitStem(fileName: string): { stem: string; ext: string } {
 
 function nameFrom(path: string, fallback: string): string {
   const segments = pathParts(path).filter(Boolean);
-  let name = segments.length ? segments[segments.length - 1] : fallback;
+  let name = segments[segments.length - 1] ?? fallback;
   const m = name.match(/\.([A-Za-z0-9]+)$/);
-  if (m && AUDIO_EXTS.includes(m[1].toLowerCase())) {
+  if (m?.[1] && AUDIO_EXTS.includes(m[1].toLowerCase())) {
     name = name.slice(0, -(m[1].length + 1));
   }
   return name || fallback;

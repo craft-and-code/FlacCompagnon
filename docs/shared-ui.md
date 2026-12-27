@@ -22,6 +22,10 @@ npm run build
 
 Both repositories must retain the shared source changes when committing this migration. Further UI changes belong in the canonical Phémios package, followed by snapshot synchronization; do not edit the vendor copy independently. Local application styles only add placement and semantic aliases. Button colors expose per-instance or scoped CSS parameters for background, text, border and each hover counterpart; the Storybook color controls demonstrate both the canonical and blue host palettes.
 
+### Shared analysis results
+
+FlacCompagnon maintains the report summary, measured values and check descriptions in `src/inspection/AnalysisResults.tsx` and its dependencies. Phémios consumes a reviewed source snapshot of that component for both saved catalogue entries and offline reports. Refresh it from Phémios with `node scripts/sync-analysis-results.mjs --sync` and verify it with `npm run check:vendor`. Only the refresh needs both checkouts. Phémios owns the catalogue, freshness, section preferences and event timeline.
+
 ## Appearance
 
 Shared Phémios controls retain their structure and states. `src/theme.css` applies FlacCompagnon's website identity: the same `#0d0e13` background, blue `#4b82f0` accent and matching surfaces/text. Detection colours remain independent of the brand accent. OS colour preferences and the retired local `theme` value do not select another palette. The theme button and its controller have been removed.

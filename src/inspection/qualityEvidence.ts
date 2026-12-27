@@ -61,7 +61,7 @@ export function sourceQuality(track: Track): { quality: Quality; evidence: Evide
 
 function rateInHz(value: string) {
   const match = /^(\d+(?:[.,]\d+)?)\s*(k?hz)?$/i.exec(value.trim());
-  if (!match) return undefined;
+  if (!match?.[1]) return undefined;
   const rate = Number(match[1].replace(",", "."));
   const hz = Math.round(rate * (match[2]?.toLowerCase() === "khz" ? 1000 : 1));
   return hz >= 8_000 && hz <= 50_000_000 ? hz : undefined;
@@ -81,7 +81,7 @@ function tagClaim(key: string, value: string): Claim | undefined {
   if (!["QUALITY", "AUDIOQUALITY", "RESOLUTION", "AUDIORESOLUTION"].includes(key)) return;
   const resolution =
     /^(\d{1,2})(?:\s*[- ]?\s*bits?)?\s*[\/×x]\s*(\d+(?:[.,]\d+)?\s*(?:k?hz)?)$/i.exec(label);
-  if (resolution && Number(resolution[1]) > 0) {
+  if (resolution?.[2] && Number(resolution[1]) > 0) {
     const raw = resolution[2].trim();
     const rate = rateInHz(
       /[a-z]/i.test(raw) || Number(raw.replace(",", ".")) >= 8_000 ? raw : raw + " kHz",
@@ -94,10 +94,10 @@ function tagClaim(key: string, value: string): Claim | undefined {
   if (name === "lossless" || name === "sansperte") return { quality: "lossless", label };
   if (name === "lossy" || name === "avecperte") return { quality: "lossy", label };
   if (lossyFormats.test(label))
-    return { quality: "lossy", codec: label.split("/")[0].toUpperCase(), label };
+    return { quality: "lossy", codec: label.toUpperCase(), label };
   if (/^dsd\d*$/.test(name)) {
     const rate = Number(name.slice(3)) * 44_100;
-    return { quality: "dsd", rate: rate || undefined, label };
+    return rate ? { quality: "dsd", rate, label } : { quality: "dsd", label };
   }
 }
 
@@ -117,7 +117,7 @@ export function compareQualityTags(track: Track, tags?: Pick<TagSet, "extra"> | 
     } else if (claim.quality && quality !== "unknown") {
       if (claim.quality !== quality) matches = false;
     }
-    if (claim.codec && claim.codec !== (track.codec ?? track.format).split("/")[0].toUpperCase())
+    if (claim.codec && claim.codec !== (track.codec ?? track.format).split("/")[0]?.toUpperCase())
       matches = false;
     if (claim.bits != null) {
       if (!track.declared_bits) complete = false;

@@ -37,7 +37,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Inspect a track",
-        text: "Select a row to preview its analysis and spectrogram above the table. Double-click it or choose Full analysis to open the inspector. Expand Full analysis results for the report. Use the Inspect panel beside the graph to jump to a finding.",
+        text: "Select a row to preview its analysis and spectrogram above the table. Double-click it or choose Full analysis to open the inspector. Expand Full analysis results to see the report and any skipped checks. Phémios uses the same summary for saved JSON reports. Use the Inspect panel beside the graph to jump to a finding.",
       },
       {
         term: "Playback position",

@@ -9,7 +9,7 @@ export type SummaryTone = keyof typeof icons;
 export function SummaryCard(props: ParentProps<{
   label: string;
   tone: SummaryTone;
-  help?: string;
+  help?: string | undefined;
 }>) {
   return (
     <li class="track-summary-card" data-tone={props.tone}>
