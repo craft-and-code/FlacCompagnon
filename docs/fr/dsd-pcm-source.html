@@ -34,6 +34,7 @@
 <p>Le seuil de 30 dB vient d’une calibration du projet : environ 3 dB pour le signal synthétique natif de référence, contre environ 50 dB après limitation à 44,1 kHz puis conversion delta-sigma.</p>
 <h2 id="interpretation-et-limites">Interprétation et limites<a class="heading-link" href="#interpretation-et-limites" aria-label="Interprétation et limites">#</a></h2><p>Le résultat établit cette signature spectrale compatible avec du <abbr>PCM</abbr>, pas toutes les étapes de production. Filtres de conversion, absence d’énergie près de la frontière, mise en forme du bruit, filtrage ultérieur et bruit ajouté peuvent masquer ou imiter une coupure. Des signaux identiques ne permettent pas de distinguer des histoires différentes.</p>
 <p>Sans FFmpeg utilisable ou si le décodage échoue, aucune analyse de contenu n’est disponible. Un en-tête <abbr>DSF</abbr>/<abbr>DFF</abbr> valide fournit encore les informations du conteneur.</p>
+<p>Si seul l’en-tête a pu être vérifié, le badge de format indique <strong>unverified</strong> et l’authenticité reste indisponible. La <abbr>CLI</abbr> et le <abbr>CSV</abbr> indiquent <code>Not analyzed</code>. La règle s’applique aussi aux rapports rouverts.</p>
 <h2 id="verification">Vérification<a class="heading-link" href="#verification" aria-label="Vérification">#</a></h2><pre><code class="language-sh">cargo test -p flaccompagnon-core dsd::spectral
 cargo test -p flaccompagnon-core pipeline::dsd
 </code></pre>

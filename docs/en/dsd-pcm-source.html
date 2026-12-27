@@ -34,6 +34,7 @@
 <p>The 30 dB threshold is a project calibration. Synthetic delta-sigma ground truth measured about 3 dB for native-band content and about 50 dB for content limited to 44.1 kHz before DSD conversion.</p>
 <h2 id="interpretation-and-limits">Interpretation and limits<a class="heading-link" href="#interpretation-and-limits" aria-label="Interpretation and limits">#</a></h2><p>A finding means the decoded spectrum contains this PCM-like signature. It does not prove every production step or rule out all native DSD processing. Conversion filters, source material without energy near the tested boundary, noise shaping, later filtering and added noise can hide or imitate a cliff. Two files with identical samples cannot be distinguished by their histories.</p>
 <p>No content result is available when FFmpeg is unavailable or cannot decode the DSD stream. A valid DSF/DFF header still reports container information in that case.</p>
+<p>When only the header could be checked, the format badge says <strong>unverified</strong> and authenticity stays unavailable. The CLI and CSV use <code>Not analyzed</code>. Reopened reports follow the same rule.</p>
 <h2 id="tests">Tests<a class="heading-link" href="#tests" aria-label="Tests">#</a></h2><pre><code class="language-sh">cargo test -p flaccompagnon-core dsd::spectral
 cargo test -p flaccompagnon-core pipeline::dsd
 </code></pre>
