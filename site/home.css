@@ -85,10 +85,15 @@
   display: inline-flex;
   text-align: start;
   white-space: nowrap;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .download-control .download-main {
   border-start-end-radius: 0;
   border-end-end-radius: 0;
+  background: transparent;
+  color: inherit;
 }
 .download-options {
   position: relative;
@@ -101,8 +106,7 @@
   border-start-start-radius: 0;
   border-end-start-radius: 0;
   border-inline-start: 1px solid var(--border);
-  background: var(--card);
-  color: var(--text);
+  color: inherit;
   cursor: pointer;
   list-style: none;
 }
@@ -110,8 +114,9 @@
   display: none;
 }
 .download-options > summary:is(:hover, :focus-visible),
-.download-options[open] > summary {
-  color: var(--link);
+.download-options[open] > summary,
+.download-control .download-main:hover {
+  background: var(--download-highlight);
 }
 .download-chevron {
   width: 7px;
@@ -131,7 +136,7 @@
   padding: 5px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--bg);
+  background: var(--surface);
   box-shadow: 0 12px 28px var(--bg);
 }
 .hero-cta .download-control {
@@ -154,7 +159,7 @@
   color: var(--text);
 }
 .download-menu a:is(:hover, :focus-visible) {
-  background: var(--card);
+  background: var(--border-soft);
   color: var(--link);
 }
 .download-menu small {

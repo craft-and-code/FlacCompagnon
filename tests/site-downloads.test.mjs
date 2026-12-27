@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
-import { installerLinks, renderDownloads } from "../scripts/site/downloads.mjs";
+import { installerLinks, releaseBadge, renderDownloads } from "../scripts/site/downloads.mjs";
 import { desktopPlatform, initDownloads } from "../site/downloads.js";
 
 const release = {
@@ -27,6 +27,27 @@ test("the site links only to uploaded installers from a stable release", () => {
   assert.deepEqual(installerLinks({ ...release, tag_name: "v1/unsafe" }), {});
   assert.deepEqual(installerLinks({ ...release, draft: true }), {});
   assert.deepEqual(installerLinks({ ...release, prerelease: true }), {});
+});
+
+test("the README badge displays the published version with a readable fallback", () => {
+  const { window } = new JSDOM(releaseBadge(release), { contentType: "image/svg+xml" });
+  try {
+    assert.equal(window.document.querySelector("title").textContent, "download: v1.2.3");
+    assert.equal(
+      window.document.querySelector("svg").getAttribute("aria-label"),
+      "download: v1.2.3",
+    );
+  } finally {
+    window.close();
+  }
+  for (const invalid of [
+    undefined,
+    { ...release, prerelease: true },
+    { ...release, tag_name: "<bad>" },
+  ]) {
+    assert.match(releaseBadge(invalid), /<title>download: latest release<\/title>/);
+    assert.doesNotMatch(releaseBadge(invalid), /<bad>/);
+  }
 });
 
 test("unsupported architectures and iPads displaying the desktop site are not sent an installer", () => {

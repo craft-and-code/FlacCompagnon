@@ -18,17 +18,20 @@ const platforms = [
   },
 ];
 
+function stableReleaseTag(release) {
+  const tag = release?.tag_name;
+  return typeof tag === "string" &&
+    /^v\d+\.\d+\.\d+$/.test(tag) &&
+    release.draft === false &&
+    release.prerelease === false
+    ? tag
+    : undefined;
+}
+
 /** Match only uploaded desktop installers in the latest stable release. */
 export function installerLinks(release) {
-  const tag = release?.tag_name;
-  if (
-    typeof tag !== "string" ||
-    !/^v\d+\.\d+\.\d+$/.test(tag) ||
-    release.draft !== false ||
-    release.prerelease !== false ||
-    !Array.isArray(release.assets)
-  )
-    return {};
+  const tag = stableReleaseTag(release);
+  if (!tag || !Array.isArray(release.assets)) return {};
 
   const files = new Set(
     release.assets.filter((asset) => asset?.state === "uploaded").map((asset) => asset.name),
@@ -44,6 +47,26 @@ export function installerLinks(release) {
       ["rpm", link("Linux-x86_64.rpm")],
     ].filter(([, url]) => url),
   );
+}
+
+/** Publish the README badge alongside the site's links to the same release. */
+export function releaseBadge(release) {
+  const version = stableReleaseTag(release) ?? "latest release";
+  const labelWidth = 62;
+  const valueWidth = version.length * 7 + 12;
+  const width = labelWidth + valueWidth;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="20" role="img" aria-label="download: ${version}">
+  <title>download: ${version}</title>
+  <clipPath id="frame"><rect width="${width}" height="20" rx="3"/></clipPath>
+  <g clip-path="url(#frame)">
+    <path fill="#414655" d="M0 0h${labelWidth}v20H0z"/>
+    <path fill="#3ecf8e" d="M${labelWidth} 0h${valueWidth}v20H${labelWidth}z"/>
+  </g>
+  <g font-family="Verdana, sans-serif" font-size="11" text-anchor="middle">
+    <text fill="#fff" x="${labelWidth / 2}" y="14">download</text>
+    <text fill="#0d0e13" x="${labelWidth + valueWidth / 2}" y="14">${version}</text>
+  </g>
+</svg>\n`;
 }
 
 /** Both buttons and the download section use the same release metadata. */
