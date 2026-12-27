@@ -26,12 +26,24 @@ const sampleFile = {
 };
 
 test("partial reports do not advertise unmeasured clipping as clear", () => {
-  const partial = { ...sampleFile, analyses_run: ["bit-depth"], clipping: { clipped: false, true_peak_dbtp: null } };
+  const partial = { ...sampleFile, analyses_run: ["bit-depth"] };
   assert.equal(analysisWasRun(partial, "bit-depth"), true);
   assert.equal(analysisWasRun(partial, "clipping"), false);
   assert.equal(analysisWasRun(sampleFile, "clipping"), true);
   assert.equal(matchesSearch(fileSearchFields(partial), "no clipping"), false);
+  assert.equal(matchesSearch(fileSearchFields(partial), "true peak"), false);
   assert.equal(matchesSearch(fileSearchFields(sampleFile), "no clipping"), true);
+});
+
+test("unknown clipping does not match no clipping while measured silence does", () => {
+  const unknown = {
+    ...sampleFile,
+    clipping: { clipped: false, clip_events: 0, clipped_samples: 0, peak: 0,
+      peak_dbfs: null, true_peak_dbtp: null },
+  };
+  assert.equal(matchesSearch(fileSearchFields(unknown), "no clipping"), false);
+  const silent = { ...unknown, pcm_range: { min: 0, max: 0 } };
+  assert.equal(matchesSearch(fileSearchFields(silent), "no clipping"), true);
 });
 
 test("a full name cannot be assembled from unrelated fields", () => {

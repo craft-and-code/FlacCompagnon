@@ -30,6 +30,8 @@ Analysis never changes your files. Writing to disk always requires a clear actio
 
 For floating-point APE or WavPack, hybrid WavPack base streams and Musepack (`.mpc`, `.mp+`, `.mpp`), you can inspect the decoded signal and spectrogram. These profiles lack the original integer evidence required for the depth and full authenticity checks. The **Checks** column and inspector explain when these checks are unavailable for the decoded profile. FlacCompagnon reads the `.wv` alone. File MD5 and CRC32 identify the stored bytes. Only FLAC files have a FLAC audio MD5 check.
 
+**AAC playback and analysis.** Some AAC files in M4A containers have timing information that the decoder cannot interpret unambiguously. This includes some files exported by FFmpeg and Apple encoders. A decoding error means the signal could not be analyzed. The **Transcoded** check on lossless files looks for AAC or MP3 traces in already decoded audio and works independently of direct M4A support.
+
 ## Analyze files by drag and drop
 
 1. Open FlacCompagnon.
@@ -54,9 +56,11 @@ New lists start grouped by album folder, with the stacked icon beside **File**. 
 
 **Upscaled** can also appear on a 24-bit export with shaped dither. **≈16-bit** under **Real bits** means the samples cluster around a 16-bit grid even though the file may use all 24 bits. Keep the original file. Quiet content can resemble export noise and the estimate alone cannot establish that reducing the depth is lossless.
 
-**Digital silence** appears when every decoded sample on all channels is zero throughout the track. **Bits** keeps the declared depth and **Real bits** shows a dash. Click the badge to filter these tracks. A silent intro or a single silent channel still allows the rest of the track to establish the [effective depth](upscaling.md).
+**Digital silence** appears when every decoded sample on all channels is zero throughout the track. **Bits** keeps the declared depth and **Real bits** shows a dash. Click the badge to filter these tracks. A silent intro or a single silent channel still allows the rest of the track to establish the [effective depth](upscaling.md). On a completely silent track, the AAC/MP3 search is skipped and the lattice score is left empty.
 
 Older reports remain readable. Run a bit-depth or authenticity scan on the audio files to refresh older 24-bit results. The [comparison with Lossless Audio Checker](upscaling.md#validation-study) describes the trials and limits.
+
+Opening a saved report shows the original measurements. Scan the audio again with **Spectral cutoff** or **Authenticity** to refresh affected measurements. Reuse depends on the calculation version, whether the report contains a measured rolloff, and whether the other requested checks are current.
 
 **Possible upsampling** indicates a persistent drop in bandwidth. Above 48 kHz, [the detector](upsampling.md) can compare both the shape of the drop and the noise floor above it across channels. Each active channel must confirm it in at least 70% of its own windows. A sharp filter in the original recording can produce the same finding.
 
@@ -262,9 +266,21 @@ Use **Save…** to save a CSV and a JSON report. Report updates and exports run 
 | JSON   | Reloadable whole-track report with audio file characteristics, structured measurements, selected checks, finding details, fingerprints and saved album loudness. It includes the PCM and stereo measurements shown in Advanced when available. |
 | PDF    | A printable selection of results and charts. Each track page includes the spectral rolloff when available.                                                                                                                                     |
 
+The CSV leaves detection flags, clipping results and event counts empty for checks you skipped or files that failed to decode. A measured count of zero stays `0`. A completely silent track has no finite peak in decibels, so its two decibel peak cells remain empty.
+
+The results table, inspector and A/B comparison show a dash for unavailable clipping measurements.
+
+For **Impulses** and **Dropouts**, a measured zero sorts with the counts. Skipped and unavailable checks sort last in either direction.
+
+The CSV leaves `transcoding` and `lattice_score` empty when the AAC/MP3 search gives no result, including at 96 kHz. A completed search with no finding reports `false`. A DSD track checked only at the header keeps its unverified badge with status `Not analyzed` and empty detection flags.
+
 The CSV keeps its columns in the same order across exports. Its last columns contain samples per channel, signed PCM min/max, raw PCM peak from those extrema, the global Side/Mid ratio and its state, raw Mid and Side energies, the noise floor estimate, the bitrate estimate and its basis, then `transcode_signatures` and `aac_confidence`. Missing measurements produce empty cells. The [Side/Mid state](stereo-balance.md#full-band-side-mid) distinguishes a finite ratio, identical channels and exact cancellation in mono. The JSON also includes the clipped sample count, check coverage, detailed findings and full paths.
 
 The CSV and JSON capture analysis results. Tags and cover art are read from the audio files. Spectrogram and waveform images and inspector annotations use separate storage and exports. For measurements of a zoomed passage, use the inspector readout.
+
+In the PDF, **Bandwidth for bitrate** shows **Not checked** when the bandwidth could not be measured, including on silent audio, or the lossy bitrate comparison is unavailable. **Normal** indicates a measured bandwidth consistent with the bitrate.
+
+**Clipped samples** shows a dash when clipping was skipped or could not be measured. A measured count of zero still appears as `0`.
 
 Drop a JSON report into the [web reader](https://craft-and-code.github.io/FlacCompagnon/en/report.html) to view it in your browser. The track heading includes the quality badges, detection badges and FLAC MD5 shield when the report provides them. Expand **Full analysis results → Source & integrity** to check the saved MD5 status or copy the file fingerprints.
 
@@ -272,7 +288,7 @@ Extended M3U waits for pending tag reads, keeps tag labels on one line and uses 
 
 For automated use, see [Using the CLI](cli.md). It provides the same analyses from a terminal and can write the same JSON format. Check the exit code as well as the report when scripting an export.
 
-Reports record the decoder provenance used for their measurements. Older reports remain readable. When their audio files are added again, FlacCompagnon refreshes measurements made with an older decoder on affected floating-point WavPack, multichannel ALAC and DSD sources. A completed album loudness measurement stays in the list for the current session. Saving a report preserves the album measurement in JSON. The CSV column `album_integrated_lufs` stays empty when no measurement is available. Aède can use matching JSON measurements for normalized playback in Phémios. Adding tracks retires the previous measurements for affected albums. Analyzing a track again also retires any measurement that still includes it after relocation. Use **Measure Album Loudness** to refresh them.
+Reports record the decoder provenance used for their measurements. Older reports remain readable. When their audio files are added again, FlacCompagnon refreshes measurements made with an older decoder on affected floating-point WavPack, multichannel ALAC and DSD sources. A completed album loudness measurement survives a refresh of other checks on unchanged sources. Saving a report preserves the album measurement in JSON. The CSV column `album_integrated_lufs` stays empty when no measurement is available. Aède can use matching JSON measurements for normalized playback in Phémios. Adding or changing tracks retires the previous measurements for affected albums. Analyzing a track again also retires any historical measurement that still includes it after relocation. Use **Measure Album Loudness** to refresh them.
 
 JSON reports have a 64 MiB size limit for import and export. FlacCompagnon saves large JSON reports without indentation when that brings them within the limit. Imported reports must be regular files. Updating an opened report preserves its filename, including a capitalized `.JSON` extension. Report, playlist and artwork exports replace their destination atomically and reject symbolic links.
 

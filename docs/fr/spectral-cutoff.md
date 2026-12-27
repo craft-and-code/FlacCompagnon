@@ -14,9 +14,15 @@ Une moyenne mobile inclut jusqu’à cinq cases voisines de chaque côté pour r
 | Cliff  | Niveau moyen sous la coupure moins celui au-dessus ; positif pour une chute |
 | Above  | Niveau moyen au-dessus, relatif à la crête spectrale                        |
 
-Si la piste est plus courte qu’une fenêtre, le calcul complète chaque canal par des zéros. La précision fréquentielle reste limitée par la durée réellement observée.
+La mesure utilise les fenêtres complètes. Si la piste est plus courte qu’une fenêtre ou si la puissance spectrale de toutes les fenêtres complètes est nulle, le moteur applique une fenêtre de Hann à la fin disponible avant de compléter par des zéros jusqu’à 8192 échantillons. La durée observée limite la précision en fréquence. Dès que les fenêtres complètes contiennent de l’énergie, la dernière fraction de fenêtre reste exclue de la moyenne.
+
+Si toute l’énergie provient d’impulsions au premier échantillon de fenêtres complètes, le fenêtrage de Hann les efface. Dans ce cas, le moteur utilise leur réponse en fréquence plate.
+
+Prenons un sinus de 1,5 kHz sur 4 096 échantillons à 96 kHz. Avec ou sans 8 192 échantillons nuls au début, la coupure se situe vers 1,57 kHz et le rolloff à 85 % vers 1,51 kHz. Le fenêtrage et le lissage répartissent une partie de l’énergie autour de la fréquence du sinus.
 
 **Source Nyquist** dans l’inspecteur donne la moitié de la fréquence d’échantillonnage de la source. Pour le DSD, cette valeur correspond à son horloge. La coupure et son pourcentage de Nyquist sont calculés sur le spectre PCM décodé.
+
+En l’absence d’énergie spectrale mesurée, notamment sur une piste silencieuse, la coupure et le rolloff sont indisponibles. Un rolloff mesuré à 0 Hz peut indiquer une énergie à fréquence nulle.
 
 ## Rolloff spectral (85 %)
 
@@ -46,6 +52,8 @@ Le débit estimé repose sur la comparaison de la coupure spectrale avec des enc
 | Identique à Bitrate, grisé | Non testé : Opus (même bande dès 64 kbps environ), codecs sans référence, fichiers mono ou multicanaux, DSD, ou rapport enregistré par une ancienne version |
 
 Survolez la cellule pour connaître la coupure et la raison.
+
+Le PDF indique **Not checked** dans **Bandwidth for bitrate** quand le spectre ne fournit pas de mesure de bande passante exploitable ou que la comparaison avec le débit du codec avec perte est indisponible. Il indique **Normal** lorsque la mesure est cohérente avec le débit d’une piste MP3, AAC ou Vorbis compatible.
 
 **Bitrate** compte les paquets audio, pas le fichier : une pochette de 1 Mo ajouterait environ 40 kbps à une piste de trois minutes et demie. Pour FLAC, les blocs de métadonnées sont exclus. APE, WavPack, Musepack et DSD utilisent la taille du fichier × 8 ÷ la durée.
 

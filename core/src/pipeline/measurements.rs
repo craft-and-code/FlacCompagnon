@@ -19,7 +19,10 @@ pub(super) fn finish_pcm(
 
     let check = selection.enabled(AnalysisKind::Authenticity)
         && !outcome.codec.as_deref().is_some_and(lossy::is_lossy_codec);
-    let transcoded = check.then(|| {
+    // Zero PCM has no codec grid. Preserve the neutral result without
+    // decoding the file again or manufacturing a measured score.
+    let silent = check && outcome.analyzer.is_digital_silence();
+    let transcoded = (check && !silent).then(|| {
         // Avoid allocating a second, whole-track decode for untabulated rates.
         if supported_rate_khz(outcome.sample_rate).is_none() {
             return Err(LatticeSkip::UnsupportedRate(outcome.sample_rate));
@@ -50,7 +53,9 @@ pub(super) fn finish_pcm(
             .detail
             .push_str(&format!(". Signature evidence — {}.", signatures.label()));
     }
-    if check {
+    if silent {
+        result.detections = detections::Detections::digital_silence();
+    } else if check {
         result.badge = super::hires_badge(result, dsd_heritage);
     }
 }
@@ -147,11 +152,12 @@ pub(super) fn apply_signal(
     summary: &crate::analysis::analyzer::AnalysisSummary,
 ) {
     result.samples_per_channel = summary.samples_per_channel;
-    if !summary.spectrum_db.is_empty() {
-        result.cutoff_hz = Some(summary.cutoff_hz);
-        result.cutoff_ratio = Some(summary.cutoff_ratio);
-    }
-    result.spectral_rolloff_85_hz = summary.spectral_rolloff_85_hz;
+    // A spectrum with no energy has no cutoff. A measured rolloff of 0 Hz
+    // still describes a signal with energy at DC.
+    let rolloff_hz = summary.spectral_rolloff_85_hz;
+    result.cutoff_hz = rolloff_hz.map(|_| summary.cutoff_hz);
+    result.cutoff_ratio = rolloff_hz.map(|_| summary.cutoff_ratio);
+    result.spectral_rolloff_85_hz = rolloff_hz;
     result.rms_dbfs = summary.rms_dbfs;
     result.crest_factor_db = summary.crest_factor_db;
     result.noise_floor = summary.noise_floor;

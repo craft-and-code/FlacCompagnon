@@ -105,6 +105,13 @@ fn cached_audio_requires_current_signal_measurements() {
         .join("../core/tests/fixtures/lossy-bandwidth/full-320.mp3");
     let mut file = core::analyze_file(&path, &core::ScanOptions::default());
     assert!(matches_requested(&file, &path, &Args::default()));
+    file.signal_revision = Some(8);
+    assert!(matches_requested(&file, &path, &Args::default()));
+    file.samples_per_channel = Some(4096);
+    assert!(!matches_requested(&file, &path, &Args::default()));
+    file.samples_per_channel = Some(12288);
+    file.spectral_rolloff_85_hz = None;
+    assert!(!matches_requested(&file, &path, &Args::default()));
     file.signal_revision = None;
     for (kind, reuse) in [
         ("dynamics", false),

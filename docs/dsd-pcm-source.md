@@ -21,6 +21,8 @@ A finding means the decoded spectrum contains this PCM-like signature. It does n
 
 No content result is available when FFmpeg is unavailable or cannot decode the DSD stream. A valid DSF/DFF header still reports container information in that case.
 
+When only the header could be checked, the format badge says **unverified** and authenticity stays unavailable. The CLI and CSV use `Not analyzed`. Reopened reports follow the same rule.
+
 ## Tests
 
 ```sh

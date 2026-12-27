@@ -172,11 +172,10 @@ fn analyze_contents(
         Ok(None) => {}
     }
 
-    // Single decode pass. FLAC files go through the fused claxon path, which
-    // feeds the analyzer AND hashes the MD5 from the same decoded samples —
-    // nothing is decoded twice. If that fast path fails (corrupt or misnamed
-    // file), fall back to symphonia so the analysis still happens; the MD5
-    // column then reports the error.
+    // FLAC analysis and MD5 share one streaming decode. The AAC/MP3 search
+    // can request a separate whole-track decode at supported rates.
+    // If the fast path fails, Symphonia can still decode some misnamed
+    // or damaged files. Keep the MD5 result separate from that fallback.
     let mut flac_md5_status: Option<FlacMd5Status> = None;
     stage::enter(stage::Stage::Decoding);
     let decoded = if is_flac {

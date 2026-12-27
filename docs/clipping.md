@@ -12,6 +12,10 @@ The inspector distinguishes detected clipping, short peaks near the ceiling and 
 
 The CSV columns `pcm_min`, `pcm_max` and `raw_pcm_peak` use the measured range. When a report has no range, all three cells stay empty.
 
+The CSV leaves `clipped`, `clip_events`, `peak_dbfs` and `true_peak_dbtp` empty if this check was skipped or decoding failed. On a measured silent track, `clipped` is false, `clip_events` and `raw_pcm_peak` are zero, and both decibel levels are empty.
+
+The app and web reader show a dash for unavailable clipping measurements. The web report also marks clipping as unavailable in its summary. The PDF uses a dash for **Clipped samples**, and the CLI reports the check as unavailable. A measured count of zero appears as `0`.
+
 ## Calculation
 
 Every decoded sample in every channel is tested against an absolute normalized threshold of `0.9997`. The analyzer counts all samples at or above that magnitude. A run on one channel becomes one clip event only when it reaches three consecutive threshold-crossing samples on that channel; longer runs remain one event. This prevents a single legitimate peak sample from being labelled as a clipped plateau.

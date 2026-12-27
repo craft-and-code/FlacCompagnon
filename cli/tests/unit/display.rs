@@ -20,6 +20,22 @@ fn failed_flac_md5_checks_keep_the_core_verdict() {
 }
 
 #[test]
+fn clipping_text_distinguishes_unavailable_measurements_and_measured_silence() {
+    use flaccompagnon_core::{analyze_file, types::PcmRange, ScanOptions};
+
+    let mut file = analyze_file(
+        std::path::Path::new("/no/such/flaccompagnon-audio.wav"),
+        &ScanOptions::default(),
+    );
+    assert_eq!(clipping_text(&file), "unavailable");
+    file.error = None;
+    file.analyses_run = Some(vec!["clipping".into()]);
+    assert_eq!(clipping_text(&file), "unavailable");
+    file.pcm_range = Some(PcmRange { min: 0.0, max: 0.0 });
+    assert_eq!(clipping_text(&file), "0 events, —, —");
+}
+
+#[test]
 fn a_fake_320_prints_both_bitrates() {
     let fixture = concat!(
         env!("CARGO_MANIFEST_DIR"),

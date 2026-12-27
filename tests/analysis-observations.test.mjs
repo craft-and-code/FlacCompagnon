@@ -23,7 +23,7 @@ const clean = {
     detail: "",
   },
   lattice_score: 0.001,
-  clipping: { clipped: false },
+  clipping: { clipped: false, peak: 0.5 },
   flac_md5: { state: "Match" },
 };
 
@@ -76,6 +76,22 @@ test("unverified FLAC signatures appear as incomplete and a declared MP3 has no 
   };
   assert.deepEqual(trackWarnings(mp3, english), []);
   assert.deepEqual(missingChecks(mp3, english), []);
+  const oggFlac = { ...clean, format: "OGG", codec: "FLAC", flac_md5: null };
+  assert.deepEqual(
+    missingChecks(oggFlac, english).map(({ label }) => label),
+    ["MD5 · unverified"],
+  );
+});
+
+test("default clipping counters count as an unavailable measurement", () => {
+  const file = {
+    ...clean, clipping: { clipped: false, clip_events: 0, clipped_samples: 0, peak: 0 },
+  };
+  assert.deepEqual(
+    missingChecks(file, english).map(({ label }) => label),
+    ["Clipping / true peak"],
+  );
+  assert.deepEqual(missingChecks({ ...file, pcm_range: { min: 0, max: 0 } }, english), []);
 });
 
 test("a true-peak note stays distinct from a reported signal event", () => {
@@ -84,6 +100,21 @@ test("a true-peak note stays distinct from a reported signal event", () => {
   assert.deepEqual(trackNotes(hot, english), ["Peak above 0 dBTP"]);
   const click = { ...hot, discontinuities: { clicks: { count: 2, events: [] } } };
   assert.deepEqual(trackWarnings(click, english), ["Possible click"]);
+});
+
+test("the inspector respects defect selection and labels multichannel events by number", () => {
+  const file = {
+    ...clean, channels: 6, analyses_run: ["dropouts"],
+    discontinuities: {
+      clicks: { count: 1, events: [] },
+      dropouts: { count: 1, events: [{ channel: 3, start_secs: 1, duration_secs: 0.02 }] },
+    },
+  };
+  const readings = findings(file, undefined, english);
+  assert.equal(readings.some(({ title }) => title === "Possible click"), false);
+  const dropout = readings.find(({ title }) => title === "Possible dropout");
+  assert.equal(dropout.channel, 3);
+  assert.match(dropout.detail, / · Ch 3 · /);
 });
 
 test("negative stereo correlation adds an informational mono playback note", () => {

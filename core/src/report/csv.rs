@@ -1,4 +1,6 @@
 //! Spreadsheet-safe CSV serialization of analysis reports.
+//! Keep the fixed header and its positional row encoding together so changes
+//! can be reviewed against existing spreadsheet column positions.
 
 use super::phase;
 use crate::analysis::stereo::StereoSideMid;
@@ -75,6 +77,38 @@ pub fn build_csv(report: &FolderReport) -> String {
             ),
             None => (String::new(), String::new(), String::new(), String::new()),
         };
+        let selected = f.analyses_run.as_ref().map_or_else(
+            || Ok(AnalysisSelection::all()),
+            AnalysisSelection::from_names,
+        );
+        let checked = |kind| f.error.is_none() && selected.as_ref().is_ok_and(|s| s.enabled(kind));
+        let header_only = f.is_dsd_header_only();
+        let detections = &f.detections;
+        let auth = checked(AnalysisKind::Authenticity)
+            && !header_only
+            && detections.summary != "Not analyzed";
+        let lattice_score = f
+            .lattice_score
+            .filter(|v| auth && v.is_finite() && !detections.is_digital_silence());
+        // A missing score cannot clear a file. Retain positive findings from
+        // legacy reports that recorded the verdict without the score.
+        let transcoding = (auth && (detections.transcoding || lattice_score.is_some()))
+            .then_some(detections.transcoding);
+        let clip = f.measured_clipping();
+        let peak = |db: f32| {
+            if clip.is_some() && db.is_finite() {
+                format!("{db:.2}")
+            } else {
+                String::new()
+            }
+        };
+        let events = f.discontinuities.as_ref();
+        let clicks = events
+            .filter(|_| checked(AnalysisKind::Clicks))
+            .map(|d| &d.clicks);
+        let gaps = events
+            .filter(|_| checked(AnalysisKind::Dropouts))
+            .map(|d| &d.dropouts);
         let mut row = vec![
             csv_text(&f.file_name),
             csv_text(&f.format),
@@ -86,27 +120,29 @@ pub fn build_csv(report: &FolderReport) -> String {
             opt(f.real_bit_depth),
             format!("{:.3}", f.duration_secs),
             f.size_bytes.to_string(),
-            csv_text(f.detections.display_status()),
-            f.detections.upscaling.to_string(),
-            f.detections.upsampling.to_string(),
-            f.detections.transcoding.to_string(),
-            f.lattice_score
-                .map(|v| format!("{v:.4}"))
-                .unwrap_or_default(),
+            csv_text(if header_only {
+                "Not analyzed"
+            } else {
+                detections.display_status()
+            }),
+            opt(auth.then_some(detections.upscaling)),
+            opt(auth.then_some(detections.upsampling)),
+            opt(transcoding),
+            lattice_score.map(|v| format!("{v:.4}")).unwrap_or_default(),
             f.cutoff_hz.map(|v| format!("{v:.0}")).unwrap_or_default(),
             f.cutoff_ratio
                 .map(|v| format!("{v:.3}"))
                 .unwrap_or_default(),
             f.channels.to_string(),
-            opt_bool(f.fake_stereo),
+            opt(f.fake_stereo),
             f.phase_correlation
                 .map(|v| format!("{v:.3}"))
                 .unwrap_or_default(),
-            opt_bool(f.phase_inverted),
-            f.clipping.clipped.to_string(),
-            f.clipping.clip_events.to_string(),
-            format!("{:.2}", f.clipping.peak_dbfs),
-            format!("{:.2}", f.clipping.true_peak_dbtp),
+            opt(f.phase_inverted),
+            opt(clip.map(|c| c.clipped)),
+            opt(clip.map(|c| c.clip_events)),
+            peak(f.clipping.peak_dbfs),
+            peak(f.clipping.true_peak_dbtp),
             f.integrated_lufs
                 .map(|v| format!("{v:.1}"))
                 .unwrap_or_default(),
@@ -143,10 +179,10 @@ pub fn build_csv(report: &FolderReport) -> String {
             hf_reference_side_to_mid_db,
             hf_narrowed_block_fraction,
             hf_stereo_narrowed,
-            opt(f.discontinuities.as_ref().map(|d| d.clicks.count)),
-            opt(f.discontinuities.as_ref().map(|d| d.dropouts.count)),
-            discontinuity_locations(f.discontinuities.as_ref().map(|d| &d.clicks)),
-            discontinuity_locations(f.discontinuities.as_ref().map(|d| &d.dropouts)),
+            opt(clicks.map(|v| v.count)),
+            opt(gaps.map(|v| v.count)),
+            discontinuity_locations(clicks),
+            discontinuity_locations(gaps),
             opt(f.modified_unix),
             f.dc_offset
                 .as_ref()
@@ -183,23 +219,22 @@ pub fn build_csv(report: &FolderReport) -> String {
                 .map(|v| format!("{v:.1}"))
                 .unwrap_or_default(),
         );
-        row.extend(track_measurements(f));
+        row.extend(track_measurements(f, checked, transcoding == Some(true)));
         out.push_str(&row.join(","));
         out.push('\n');
     }
     out
 }
 
-fn track_measurements(file: &FileAnalysis) -> [String; TRACK_MEASUREMENT_COLUMNS.len()] {
+fn track_measurements(
+    file: &FileAnalysis,
+    checked: impl Fn(AnalysisKind) -> bool,
+    transcoding_detected: bool,
+) -> [String; TRACK_MEASUREMENT_COLUMNS.len()] {
     if file.error.is_some() {
         return Default::default();
     }
 
-    let selection = file.analyses_run.as_ref().map_or_else(
-        || Ok(AnalysisSelection::all()),
-        AnalysisSelection::from_names,
-    );
-    let checked = |kind| selection.as_ref().is_ok_and(|s| s.enabled(kind));
     let range = file.pcm_range.filter(|range| {
         checked(AnalysisKind::Clipping)
             && range.min.is_finite()
@@ -226,7 +261,7 @@ fn track_measurements(file: &FileAnalysis) -> [String; TRACK_MEASUREMENT_COLUMNS
     let signatures = file
         .detections
         .transcode_signatures
-        .filter(|_| checked(AnalysisKind::Authenticity) && file.detections.transcoding);
+        .filter(|_| transcoding_detected);
     let bitrate_estimate = file
         .bitrate_estimate
         .filter(|_| checked(AnalysisKind::Spectrum));
@@ -288,10 +323,6 @@ fn csv_escape(s: &str) -> String {
 }
 
 fn opt<T: std::fmt::Display>(v: Option<T>) -> String {
-    v.map(|x| x.to_string()).unwrap_or_default()
-}
-
-fn opt_bool(v: Option<bool>) -> String {
     v.map(|x| x.to_string()).unwrap_or_default()
 }
 

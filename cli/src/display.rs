@@ -12,6 +12,25 @@ pub(crate) fn flac_md5_label(status: Option<&FlacMd5Status>) -> String {
     label.strip_prefix("MD5 ").unwrap_or(&label).to_string()
 }
 
+fn clipping_text(file: &FileAnalysis) -> String {
+    let Some(clipping) = file.measured_clipping() else {
+        return "unavailable".into();
+    };
+    let level = |peak: f32, unit: &str| {
+        if peak.is_finite() {
+            format!("{peak:.2} {unit}")
+        } else {
+            "—".into()
+        }
+    };
+    format!(
+        "{} events, {}, {}",
+        clipping.clip_events,
+        level(clipping.peak_dbfs, "dBFS"),
+        level(clipping.true_peak_dbtp, "dBTP")
+    )
+}
+
 pub(crate) fn display(file: &FileAnalysis, args: &Args) {
     if let Some(error) = &file.error {
         println!("  Error: {error}");
@@ -61,10 +80,7 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
         println!("  HF stereo: {:?}", file.high_frequency_stereo);
     }
     if args.selected("clipping") {
-        println!(
-            "  Clipping: {} events, {:.2} dBFS, {:.2} dBTP",
-            file.clipping.clip_events, file.clipping.peak_dbfs, file.clipping.true_peak_dbtp
-        );
+        println!("  Clipping: {}", clipping_text(file));
     }
     if args.selected("loudness") {
         println!(

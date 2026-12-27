@@ -1,6 +1,5 @@
 //! Select measurements from the decoded source profile, independent of extension.
-use crate::analysis::detections::Detections;
-use crate::{AnalysisKind, AnalysisSelection, FileAnalysis};
+use crate::{AnalysisSelection, FileAnalysis};
 use aede_audio::native::Decoder;
 use std::path::Path;
 
@@ -51,12 +50,6 @@ pub(super) fn analyze(
         }
     }
     result.bitrate_kbps = super::record::bitrate_kbps(result.size_bytes, result.duration_secs);
-    result.restrict_to(applicable);
-    if selection.enabled(AnalysisKind::Authenticity)
-        && !applicable.enabled(AnalysisKind::Authenticity)
-        && !result.detections.lossy
-    {
-        result.detections = Detections::not_analyzed();
-        result.detections.detail = "Signal measurements use decoded PCM. Original integer bit-depth and full authenticity checks are unavailable for this codec profile.".into();
-    }
+    result.analyses_run = Some(applicable.names());
+    result.restrict_to(selection);
 }

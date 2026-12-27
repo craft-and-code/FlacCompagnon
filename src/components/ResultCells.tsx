@@ -7,6 +7,7 @@ import { Copy } from "lucide-solid";
 import type { ClippingInfo, FileAnalysis, FlacMd5Status } from "./../types";
 import { DIGITAL_SILENCE, effectiveDepthLabel } from "../format";
 import { useLanguage } from "../inspection/translation";
+import { CLIP_EVENT_RULE } from "./columnHelp";
 import "./ResultCells.css";
 /// A whole-file fingerprint, shown monospaced so digits line up between rows
 /// — the only way a column of hex is scannable at all.
@@ -92,12 +93,14 @@ export function ClippingCell(props: { c: ClippingInfo }) {
         }
         const n = c.clip_events;
         const cls = n >= 1000 ? "c-bad" : n >= 50 ? "c-mid" : "c-warn";
-        const peak = Number.isFinite(c.peak_dbfs) ? c.peak_dbfs.toFixed(1) : "0.0";
-        const title = `${n} clip event${n === 1 ? "" : "s"} (runs of ≥3 consecutive samples at full scale), peak ${peak} dBFS. Indicates a loud/clipped master — independent of whether the file is lossless.`;
+        const peak = Number.isFinite(c.peak_dbfs)
+          ? ` Sample peak ${c.peak_dbfs.toFixed(1)} dBFS.`
+          : "";
+        const title = `${n} clip event${n === 1 ? "" : "s"}.${peak} ${CLIP_EVENT_RULE}`;
         return (
           <td>
             <span class={`${cls} has-tip`} title={title}>
-              {n} events
+              {n} {n === 1 ? "event" : "events"}
             </span>
           </td>
         );

@@ -1,22 +1,19 @@
 //! Spectral helpers: averaging accumulated power into a dB spectrum, detecting
 //! the content cutoff frequency, and measuring how sharp that cutoff is.
 //!
-//! The cutoff is found with an **absolute** threshold relative to the spectral
-//! peak: any frequency whose averaged level rises above `CONTENT_FLOOR_DB` is
-//! considered to carry real content. Genuine lossless audio keeps (often faint)
-//! content up to ~20-22 kHz, so its cutoff lands near Nyquist; a lossy source
-//! stops abruptly at the encoder's low-pass, leaving a dead zone above it.
-//!
-//! A cutoff below Nyquist is only strong evidence of transcoding when it is a
-//! *cliff* — a large drop into a low, flat dead zone. Gradual roll-off (common
-//! in genuine recordings) is reported as merely "suspicious" by the caller.
+//! The cutoff uses a floor relative to the strongest spectral bin. Channel
+//! powers are combined before conversion to dB, preserving opposite polarity.
+//! The band edge can inform a bitrate estimate. The Transcoded verdict
+//! comes from codec quantization evidence, independently of this cutoff.
+//! Keep windowing, power scaling and edge measurements together because
+//! splitting them would hide the common bin and normalization conventions.
 
 use rustfft::{num_complex::Complex, Fft, FftPlanner};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 // Retain the cutoff measurement's ~5.4 Hz resolution at 44.1 kHz.
-pub(super) const FFT_SIZE: usize = 8192;
+pub(crate) const FFT_SIZE: usize = 8192;
 
 /// A single interleaved window and one reusable transform across all channels.
 pub(super) struct SpectrumMeter {
@@ -28,6 +25,7 @@ pub(super) struct SpectrumMeter {
     scratch: Vec<Complex<f32>>,
     power: Vec<f64>,
     transforms: u64,
+    window_start_power: f64,
 }
 
 impl SpectrumMeter {
@@ -48,12 +46,21 @@ impl SpectrumMeter {
             buffer: vec![Complex::default(); FFT_SIZE],
             power: vec![0.0; FFT_SIZE / 2 + 1],
             transforms: 0,
+            window_start_power: 0.0,
         }
     }
 
     pub(super) fn push_frame(&mut self, samples: &[f32]) {
         self.samples.extend_from_slice(samples);
         if self.samples.len() == FFT_SIZE * self.channels {
+            // Hann's first coefficient is zero. Keep the energy it erases
+            // in case no sample elsewhere produces a measurable spectrum.
+            self.window_start_power += self
+                .samples
+                .iter()
+                .take(self.channels)
+                .map(|&sample| f64::from(sample).powi(2))
+                .sum::<f64>();
             self.process_window();
         }
     }
@@ -78,11 +85,23 @@ impl SpectrumMeter {
     }
 
     pub(super) fn finish(mut self, sample_rate: u32) -> (Vec<f32>, Option<f64>) {
-        // Pad only when there was no complete window. A hard zero tail
-        // otherwise adds broadband leakage to a band-limited track.
-        if self.transforms == 0 && !self.samples.is_empty() {
+        // Preserve the full-window estimator whenever it observed energy.
+        // If only the tail has sound, taper the actual audio *before* padding.
+        // Half-sample offsets keep a single remaining sample observable.
+        if !self.samples.is_empty() && self.power.iter().all(|&p| p == 0.0) {
+            let frames = self.samples.len() / self.channels;
+            for (i, weight) in self.hann.iter_mut().take(frames).enumerate() {
+                *weight = (std::f32::consts::PI * (i as f32 + 0.5) / frames as f32)
+                    .sin()
+                    .powi(2);
+            }
             self.samples.resize(FFT_SIZE * self.channels, 0.0);
             self.process_window();
+        }
+        // A lone impulse in a window contributes the same power to every
+        // bin. Recover that response if windowing erased all signal energy.
+        if self.window_start_power > 0.0 && self.power.iter().all(|&p| p == 0.0) {
+            self.power.fill(self.window_start_power);
         }
         (
             average_to_db(&self.power, self.transforms),

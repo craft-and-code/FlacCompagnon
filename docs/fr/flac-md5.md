@@ -22,6 +22,10 @@ Un fichier peut rester `MD5 OK` alors que son MD5 ou CRC32 **de fichier** change
 
 L’aperçu et l’inspecteur affichent un bouclier vert quand le MD5 concorde, et rouge en cas de discordance ou d’échec du contrôle. L’infobulle distingue ces deux situations. Aucun bouclier ne s’affiche quand la signature est absente ou non vérifiée, ou quand la piste n’a aucun état MD5.
 
+Ajoutez de nouveau les fichiers audio avec **FLAC MD5** activé pour vérifier une signature qu’un rapport indiquait seulement comme présente. Cela vaut aussi pour les rapports créés avec l’option `--no-flac-md5` de la CLI.
+
+Pour un flux FLAC dans Ogg, **Checks** et le PDF se fient au codec pour indiquer si la vérification FLAC est disponible.
+
 ## Ajouter une signature manquante
 
 **Tools → Add Missing MD5 Signatures…** réencode les FLAC natifs dont le bloc STREAMINFO contient seize octets nuls. La commande traite les pistes sélectionnées ou tous les FLAC sans signature de la liste quand la sélection est vide.

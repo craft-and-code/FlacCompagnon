@@ -12,7 +12,7 @@ export function DiscontinuityCell(props: {
           return (
             <td
               class="c-muted has-tip"
-              title="No reading: older report, DSD, insufficient audio context, invalid samples or unsupported stream."
+              title="Not selected or unavailable for this file. Older reports, DSD, insufficient audio context and invalid samples may provide no reading."
             >
               —
             </td>

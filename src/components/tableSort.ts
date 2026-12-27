@@ -15,6 +15,8 @@ import {
   folderName,
   localPhaseMinimum,
   loudnessPeakValue,
+  measuredClipping,
+  measuredDiscontinuity,
   parentDir,
   stereoLabel,
   trackLevel,
@@ -175,13 +177,17 @@ function sortValue(
     case "localPhase":
     case "bandPhase":
       return localPhaseMinimum(f.local_phase, col === "localPhase" ? "local" : "bands");
-    case "clipping":
-      return f.clipping.clipped ? f.clipping.clip_events : 0;
+    case "clipping": {
+      const clip = measuredClipping(f);
+      return clip ? (clip.clipped ? clip.clip_events : 0) : null;
+    }
     case "clicks":
     case "dropouts":
-      return f.discontinuities?.[col].count ?? null;
-    case "truePeak":
-      return Number.isFinite(f.clipping.true_peak_dbtp) ? f.clipping.true_peak_dbtp : null;
+      return measuredDiscontinuity(f, col)?.count ?? null;
+    case "truePeak": {
+      const peak = measuredClipping(f)?.true_peak_dbtp;
+      return typeof peak === "number" && Number.isFinite(peak) ? peak : null;
+    }
     case "dynamics":
       return f.dr_db;
     case "trackRms":

@@ -4,7 +4,7 @@
 //! `core`, and nothing here writes anything.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -13,13 +13,15 @@ use std::{
 };
 
 use flaccompagnon_core::{
-    self as core, album_loudness, analysis::lossy::supports_bandwidth_check, AnalysisSelection,
-    FileAnalysis, FolderReport, ScanOptions,
+    self as core, analysis::lossy::supports_bandwidth_check,
+    decode::flac_md5::can_reuse_verification, AnalysisKind, AnalysisSelection, FileAnalysis,
+    FlacMd5Status, FolderReport, ScanOptions,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter};
 
+use super::album_loudness::{changed_album_sources, invalidate_album_evidence};
 use super::analysis_status::Tracker;
 use super::batch::{display_root, parallel_map_completed, start_batch, worker_count, Progress};
 use super::file_name;
@@ -44,7 +46,11 @@ pub(super) struct ListedEvidence {
     declared_bits: Option<u32>,
     bit_depth_revision: Option<u32>,
     signal_revision: Option<u32>,
+    samples_per_channel: Option<u64>,
+    spectral_rolloff_85_hz: Option<f64>,
     decoder_provenance: Option<String>,
+    flac_md5: Option<FlacMd5Status>,
+    file_md5: Option<String>,
     #[serde(default)]
     lossy_bandwidth_checked: bool,
     pub(super) has_album_evidence: bool,
@@ -54,22 +60,42 @@ pub(super) struct ListedEvidence {
 }
 
 impl ListedEvidence {
+    fn modified(&self) -> Option<(i64, u32)> {
+        self.modified_unix.zip(self.modified_subsec_nanos)
+    }
+
+    fn decoder_is_current(&self) -> bool {
+        core::provenance::decoder_is_current(
+            &self.format,
+            self.codec.as_deref(),
+            self.channels,
+            self.declared_bits,
+            self.decoder_provenance.as_deref(),
+        )
+    }
+
     pub(super) fn is_current(&self, path: &Path) -> bool {
         !self.analysis_failed
-            && core::provenance::decoder_is_current(
-                &self.format,
-                self.codec.as_deref(),
-                self.channels,
-                self.declared_bits,
-                self.decoder_provenance.as_deref(),
-            )
+            && self.decoder_is_current()
             && path.metadata().is_ok_and(|metadata| {
-                core::matches_source_metadata(
-                    &metadata,
-                    self.size_bytes,
-                    self.modified_unix.zip(self.modified_subsec_nanos),
-                )
+                core::matches_source_metadata(&metadata, self.size_bytes, self.modified())
             })
+    }
+
+    pub(super) fn matches_album_source(&self, file: &FileAnalysis) -> bool {
+        !self.analysis_failed
+            && file.error.is_none()
+            && !matches!(file.flac_md5, Some(FlacMd5Status::Mismatch))
+            && self.decoder_is_current()
+            && self.size_bytes == file.size_bytes
+            && self.modified().is_some_and(|modified| {
+                file.modified_unix.zip(file.modified_subsec_nanos) == Some(modified)
+            })
+            && self
+                .file_md5
+                .as_deref()
+                .zip(file.file_md5.as_deref())
+                .is_none_or(|(previous, fresh)| previous.eq_ignore_ascii_case(fresh))
     }
 
     /// The checks this row was measured with.
@@ -89,13 +115,27 @@ impl ListedEvidence {
 
     fn can_reuse_analysis(&self, path: &Path, selection: AnalysisSelection) -> bool {
         core::provenance::depth_is_current(self.declared_bits, self.bit_depth_revision, selection)
-            && core::provenance::signal_is_current(self.channels, self.signal_revision, selection)
+            && core::provenance::signal_is_current_with_spectrum(
+                self.channels,
+                self.signal_revision,
+                selection,
+                self.samples_per_channel,
+                self.spectral_rolloff_85_hz,
+            )
             && (self.lossy_bandwidth_checked
                 || !supports_bandwidth_check(self.codec.as_deref())
-                || !selection.enabled(core::AnalysisKind::Spectrum))
-            && self
-                .coverage()
-                .is_some_and(|coverage| coverage.covers_for_codec(selection, self.codec.as_deref()))
+                || !selection.enabled(AnalysisKind::Spectrum))
+            && (!selection.enabled(AnalysisKind::FlacMd5)
+                // Keep a completed desktop mismatch visible until the source changes.
+                || matches!(self.flac_md5, Some(FlacMd5Status::Mismatch))
+                || can_reuse_verification(
+                    &self.format,
+                    self.codec.as_deref(),
+                    self.flac_md5.as_ref(),
+                ))
+            && self.coverage().is_some_and(|coverage| {
+                coverage.covers_for_profile(selection, self.codec.as_deref(), self.declared_bits)
+            })
             && self.is_current(path)
     }
 }
@@ -106,6 +146,7 @@ pub struct AnalysisBatch {
     report: FolderReport,
     skipped: usize,
     cancelled: bool,
+    changed_paths: Vec<String>,
     album_updates: HashMap<String, Option<Value>>,
 }
 
@@ -161,27 +202,6 @@ fn analyze_track(
         }
     });
     (!interrupted.load(Ordering::Relaxed)).then_some(result)
-}
-
-/// Any completed scan of a new or changed member retires its album's old evidence.
-fn invalidate_album_evidence(
-    fresh: &[FileAnalysis],
-    listed: &HashMap<PathBuf, ListedEvidence>,
-) -> HashMap<String, Option<Value>> {
-    let changed_albums: HashSet<_> = fresh
-        .iter()
-        .map(|file| album_loudness::album_folder(Path::new(&file.path)))
-        .collect();
-    if changed_albums.is_empty() {
-        return HashMap::new();
-    }
-    listed
-        .iter()
-        .filter(|(path, track)| {
-            track.has_album_evidence && changed_albums.contains(&album_loudness::album_folder(path))
-        })
-        .map(|(path, _)| (path.to_string_lossy().into_owned(), None))
-        .collect()
 }
 
 /// Analyze new or changed audio files from the dropped or selected targets.
@@ -253,11 +273,13 @@ pub async fn analyze_paths(
                 |done, path| progress(done.saturating_sub(1), file_name(path)),
             )
         });
-        let album_updates = invalidate_album_evidence(&files, &listed);
+        let changed_paths = changed_album_sources(&files, &listed);
+        let album_updates = invalidate_album_evidence(&changed_paths, &listed);
         Ok(AnalysisBatch {
             report: core::folder_report(Path::new(&root), files),
             skipped,
             cancelled: cancelled(),
+            changed_paths,
             album_updates,
         })
     })

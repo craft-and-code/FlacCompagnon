@@ -53,3 +53,46 @@ fn analyzing_a_file_reports_its_stages_in_order() {
     assert!(at(Stage::Probing) < at(Stage::Decoding));
     assert!(at(Stage::Decoding) < at(Stage::TranscodingSearch));
 }
+
+#[test]
+fn only_complete_digital_silence_skips_the_codec_search() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("silence.wav");
+    for last in [0_i16, 1] {
+        let mut wav = hound::WavWriter::create(
+            &path,
+            hound::WavSpec {
+                channels: 2,
+                sample_rate: 48_000,
+                bits_per_sample: 16,
+                sample_format: hound::SampleFormat::Int,
+            },
+        )
+        .unwrap();
+        for _ in 0..16_383 {
+            wav.write_sample(0_i16).unwrap();
+        }
+        wav.write_sample(last).unwrap();
+        wav.finalize().unwrap();
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        let sink = Rc::clone(&seen);
+        let file = with_stage_hook(
+            move |stage| sink.borrow_mut().push(stage),
+            || crate::analyze_file(&path, &crate::ScanOptions::default()),
+        );
+        assert!(file.error.is_none());
+        assert_eq!(seen.borrow().contains(&Stage::TranscodingSearch), last != 0);
+        assert_eq!(file.detections.is_digital_silence(), last == 0);
+        if last == 0 {
+            assert!(file.lattice_score.is_none());
+            assert!(file.cutoff_hz.is_none());
+            assert!(file.cutoff_ratio.is_none());
+            let spectrum = crate::AnalysisSelection::from_names(["spectrum"]).unwrap();
+            let spectrum_only =
+                crate::analyze_file_selected(&path, &crate::ScanOptions::default(), spectrum);
+            assert_eq!(spectrum_only.detections.summary, "Not analyzed");
+            assert!(spectrum_only.error.is_none());
+            assert!(spectrum_only.cutoff_hz.is_none());
+        }
+    }
+}

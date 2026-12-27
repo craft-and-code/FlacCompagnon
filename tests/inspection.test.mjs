@@ -538,10 +538,13 @@ test("a partial analysis names the checks that gave no result", async () => {
   const t = (english) => english;
   const clean = {
     file_name: "a.flac", format: "FLAC", sample_rate: 44100,
-    detections: { summary: "Clean" }, lattice_score: 0.001, clipping: { clipped: false },
+    detections: { summary: "Clean" }, lattice_score: 0.001, clipping: { clipped: false, peak: 0.5 },
     flac_md5: { state: "Match" },
   };
   assert.deepEqual(missingChecks(clean, t), []);
+  const silence = { ...clean, detections: { summary: "Digital silence" }, lattice_score: null };
+  assert.deepEqual(missingChecks(silence, t), []);
+  assert.deepEqual(missingChecks({ ...silence, sample_rate: 96000 }, t), []);
   const hiRes = missingChecks({ ...clean, sample_rate: 96000, lattice_score: null }, t);
   assert.equal(hiRes.length, 1);
   assert.equal(hiRes[0].kind, "unsupported-rate");
@@ -553,7 +556,7 @@ test("a partial analysis names the checks that gave no result", async () => {
   assert.deepEqual(missingChecks(dsd, t), []);
   const headerOnly = missingChecks({
     ...dsd, badge: "DSD64 (unverified)",
-    detections: { summary: "Clean", detail: "Content analysis is unavailable for this source profile." },
+    detections: { summary: "Not analyzed", detail: "Content analysis is unavailable for this source profile." },
   }, t);
   assert.equal(headerOnly[0].label, "DSD content");
   assert.equal(headerOnly[0].kind, "unavailable");

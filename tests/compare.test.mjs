@@ -50,6 +50,16 @@ test("the table shows B − A and recognizes matching analysis verdicts", () => 
   assert.equal(verdictDelta(), "—");
 });
 
+test("the comparison leaves an unavailable clipping measurement blank", () => {
+  const a = file(-15, 11);
+  const b = { ...a, analyses_run: ["loudness"] };
+  const rows = compareRows(a, b);
+  assert.deepEqual(rows.find((r) => r.label === "Clipped samples"),
+    { label: "Clipped samples", a: "0", b: "—", delta: "—" });
+  assert.deepEqual(rows.find((r) => r.label === "True peak"),
+    { label: "True peak", a: "-1.0 dBTP", b: "—", delta: "—" });
+});
+
 const base = {
   identical: true,
   sample_rate: 44100,

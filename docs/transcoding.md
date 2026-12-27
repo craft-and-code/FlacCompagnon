@@ -54,6 +54,8 @@ The nine-batch experiment used 572 known conversions and 179 witnesses. Making t
 
 The JSON report stores `detections.transcode_signatures` with `mp3` and `aac` on new positive results. The last two CSV columns are `transcode_signatures` and `aac_confidence` (`stable`, `uncertain` or `unverified`). Missing information leaves the corresponding cell empty. The PDF reports the signatures under Authenticity. Older reports still open and can be refreshed by rerunning the authenticity check.
 
+In CSV, `transcoding=false` means the search completed without a finding. If the search is unavailable or incomplete, both `transcoding` and `lattice_score` are empty.
+
 ## Validation study
 
 On **751 WAVs**, the current detector found **551 of 572 known conversions**, up from 536 with the initial FlacCompagnon detector. It also identified the expected codec in 550 cases, up from 493. The development campaign used **about 14 hours of computation and validation work** across the experiments. The elapsed times below measure individual detector runs.

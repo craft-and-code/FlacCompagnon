@@ -34,16 +34,18 @@ fn imported_additional_formats_reach_preview_and_applicable_analysis() {
             (rate, channels, bits)
         );
         assert!((result.duration_secs - frames as f64 / rate as f64).abs() < 1e-9);
-        if frames >= 4096 {
-            assert!(result.cutoff_hz.is_some());
-        }
         assert!(result.clipping.peak.is_finite());
         assert!(result.flac_md5.is_none() && result.badge.is_none());
         if name.starts_with("silence") {
             assert!(result.detections.is_digital_silence());
+            assert!(result.cutoff_hz.is_none());
+            assert!(result.cutoff_ratio.is_none());
+            assert!(result.spectral_rolloff_85_hz.is_none());
             assert_eq!(result.real_bit_depth, None);
             assert!(!result.detections.upscaling);
         } else {
+            assert!(result.cutoff_hz.is_some(), "{name}");
+            assert!(result.spectral_rolloff_85_hz.is_some(), "{name}");
             assert_eq!(result.real_bit_depth, bits, "{name}");
             assert_eq!(result.bit_depth_evidence.is_some(), bits.is_some());
             assert_eq!(result.detections.summary == "Not analyzed", bits.is_none());

@@ -14,6 +14,8 @@ Après un candidat, les bords dans la milliseconde suivante sont regroupés pour
 
 L’application affiche seulement `0`, un entier positif ou un tiret. Le survol donne temps, canal et durée. Les 32 premières positions, triées par temps et canal, sont retenues dans les rapports ; le compteur continue au-delà. Deux candidats simultanés dans deux canaux comptent séparément.
 
+L’inspecteur indique gauche ou droite en stéréo, et le numéro du canal pour les autres configurations.
+
 La mesure accepte 1–32 canaux à 8–768 kHz. Les flux invalides, durées inférieures à `2 × ceil(r / 200) + 3` trames (483 trames, soit 10,0625 ms, à 48 kHz) et DSD n’ont pas de résultat : le filtrage du décodage DSD modifie précisément la forme recherchée. Aucun silence artificiel n’est ajouté aux bords ; un événement sans contexte réel n’est pas évalué. Même une impulsion d’un seul échantillon exige ses deux bords et tout le contexte réel.
 
 Des clics faibles, larges, masqués ou filtrés peuvent être manqués. Un zéro ne garantit pas l’absence de discontinuité audible. Inspectez les positions dans un éditeur avant toute réparation.

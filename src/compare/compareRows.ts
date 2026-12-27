@@ -1,4 +1,4 @@
-import { detectionLabels, fmtDuration } from "../format";
+import { detectionLabels, fmtDuration, measuredClipping } from "../format";
 import type { Comparison, FileAnalysis } from "../types";
 
 interface CompareRow {
@@ -47,6 +47,8 @@ const verdict = (f: FileAnalysis) => (f.error ? "—" : detectionLabels(f.detect
 const cutoff = (f: FileAnalysis) => (f.cutoff_hz == null ? null : num(f.cutoff_hz / 1000));
 
 export function compareRows(a: FileAnalysis, b: FileAnalysis): CompareRow[] {
+  const clipA = measuredClipping(a);
+  const clipB = measuredClipping(b);
   return [
     categorical("Format", spec(a), spec(b)),
     row("Duration", num(a.duration_secs), num(b.duration_secs), fmtDuration, " s"),
@@ -60,15 +62,15 @@ export function compareRows(a: FileAnalysis, b: FileAnalysis): CompareRow[] {
     row("Dynamics (DR)", num(a.dr_db), num(b.dr_db), (v) => `${v.toFixed(1)} dB`, " dB"),
     row(
       "True peak",
-      num(a.clipping?.true_peak_dbtp),
-      num(b.clipping?.true_peak_dbtp),
+      num(clipA?.true_peak_dbtp),
+      num(clipB?.true_peak_dbtp),
       (v) => `${v.toFixed(1)} dBTP`,
       " dB",
     ),
     row(
       "Clipped samples",
-      num(a.clipping?.clipped_samples),
-      num(b.clipping?.clipped_samples),
+      num(clipA?.clipped_samples),
+      num(clipB?.clipped_samples),
       String,
       "",
       0,

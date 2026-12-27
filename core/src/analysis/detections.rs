@@ -1,7 +1,7 @@
 //! Authenticity detections: three independent tests, each a plain yes/no.
 //!
-//! * **Upscaling**   — a low-resolution signal (≤16-bit) stored at a higher bit
-//!   depth. Detected from the effective vs. declared bit depth.
+//! * **Upscaling**   — fewer effective bits than declared, from exact unused
+//!   bits or a persistent lower-depth grid with bounded residuals.
 //! * **Upsampling**  — a low-rate signal placed in a higher-sample-rate
 //!   container, inferred from limited bandwidth. This is a heuristic, not
 //!   proof that the sample rate was changed.
@@ -71,7 +71,7 @@ impl Detections {
     pub(crate) fn digital_silence() -> Self {
         Self {
             summary: Self::DIGITAL_SILENCE.into(),
-            detail: "All samples are zero on every channel. Effective bit depth is unknown.".into(),
+            detail: "All samples are zero on every channel. Effective bit depth is unknown. The AAC/MP3 signature search does not apply to silence.".into(),
             ..Self::not_analyzed()
         }
     }

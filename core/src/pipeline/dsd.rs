@@ -120,10 +120,7 @@ pub(super) fn analyze(
             Err(e) => result.error = Some(e.to_string()),
         }
     } else {
-        result.detections = verdict(
-            false,
-            "DSD header verified. Content analysis is unavailable for this source profile.",
-        );
+        result.detections = dsd_format::unverified_content();
     }
 
     if !admit(result, cancelled) {
@@ -136,7 +133,7 @@ pub(super) fn analyze(
         result.badge = Some(if analyzed {
             info.label()
         } else {
-            format!("{} (unverified)", info.label())
+            format!("{}{}", info.label(), dsd_format::HEADER_ONLY_BADGE_SUFFIX)
         });
     }
 }

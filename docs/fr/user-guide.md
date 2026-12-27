@@ -16,6 +16,8 @@ Les fichiers **APE** (`.ape`) et **WavPack sans perte** (`.wv`) à échantillons
 
 Pour l’APE ou le WavPack en virgule flottante, le WavPack hybride et Musepack (`.mpc`, `.mp+`, `.mpp`), vous pouvez examiner le signal décodé et le spectrogramme. Ces profils ne fournissent pas les échantillons entiers d’origine nécessaires à la mesure de profondeur et au verdict complet d’authenticité. La colonne **Checks** et la vue avancée expliquent pourquoi ces contrôles sont indisponibles pour le profil décodé. FlacCompagnon lit le `.wv` seul. Les empreintes MD5 et CRC32 du fichier portent sur les octets enregistrés. La vérification du MD5 audio FLAC reste propre au FLAC.
 
+**Lecture et analyse AAC.** Pour certains fichiers AAC dans un conteneur M4A, les informations temporelles ne permettent pas au décodeur de déterminer précisément les échantillons à conserver. Cela concerne notamment certains exports de FFmpeg et des encodeurs Apple. En cas d’erreur de décodage, le signal reste sans analyse. La recherche **Transcoded** dans les fichiers sans perte examine les traces AAC ou MP3 dans le son déjà décodé. Elle fonctionne indépendamment de la lecture directe des M4A.
+
 ## Analyser des fichiers par glisser-déposer
 
 1. Ouvrez FlacCompagnon.
@@ -38,9 +40,11 @@ Les nouvelles listes sont regroupées par dossier d’album, avec une icône d�
 
 **Upscaled** peut aussi apparaître sur un export 24 bits auquel on a ajouté un bruit de quantification (dither). **≈16-bit** dans **Real bits** indique que les valeurs restent proches d’une grille 16 bits, même si les 24 bits sont utilisés. Conservez l’original. Un signal très faible peut ressembler au bruit d’export et cette estimation ne garantit pas qu’une réduction de profondeur serait sans perte.
 
-**Digital silence** apparaît quand tous les échantillons de tous les canaux valent zéro sur la totalité de la piste. **Bits** conserve la profondeur déclarée et **Real bits** affiche un tiret. Cliquez sur ce badge pour filtrer les pistes silencieuses. Une introduction silencieuse ou un seul canal muet laisse le reste du signal déterminer la [profondeur effective](upscaling.md).
+**Digital silence** apparaît quand tous les échantillons de tous les canaux valent zéro sur la totalité de la piste. **Bits** conserve la profondeur déclarée et **Real bits** affiche un tiret. Cliquez sur ce badge pour filtrer les pistes silencieuses. Une introduction silencieuse ou un seul canal muet laisse le reste du signal déterminer la [profondeur effective](upscaling.md). En cas de silence numérique intégral, le moteur ignore la recherche AAC/MP3 et laisse le score de grille vide.
 
 Vous pouvez toujours ouvrir les anciens rapports. Relancez une analyse de profondeur ou d’authenticité sur les fichiers audio pour actualiser les résultats 24 bits. La [comparaison avec Lossless Audio Checker](upscaling.md#validation-sur-corpus) détaille les essais et les limites.
+
+Ouvrir un rapport affiche les mesures enregistrées. Pour actualiser les mesures concernées, relancez l’analyse des fichiers audio avec **Spectral cutoff** ou **Authenticity**. La réutilisation dépend de la version du calcul, de la présence d’un rolloff mesuré dans le rapport et de la validité des autres contrôles demandés.
 
 **Possible upsampling** indique une chute persistante de l’énergie spectrale. Au-delà de 48 kHz, [le détecteur](upsampling.md) peut comparer entre les canaux la forme de la coupure et le bruit de fond au-delà de celle-ci. Chaque canal actif doit la confirmer sur au moins 70 % de ses propres fenêtres. Un filtre abrupt sur l’enregistrement original peut produire le même résultat.
 
@@ -124,7 +128,7 @@ Choisissez **Analysis → Measure Album Loudness**. Sélectionnez une ou plusieu
 
 Dans **Full analysis results → Additional measurements**, le bouton **Measure album** de la ligne **Album loudness** lance la mesure de l’album de la piste ouverte. Le graphique reste en place et l’inspecteur affiche la valeur dès qu’elle est disponible. La sonie de l’album et la sonie intégrée de la piste sont deux mesures distinctes.
 
-La colonne **Album LUFS** affiche la mesure sur chacune des pistes qu’elle couvre. Un tiret indique qu’aucune valeur d’album n’est disponible pour la piste. Vous pouvez trier ou filtrer la liste selon cette valeur. Le retrait d’une ligne conserve la mesure sur les autres pistes qu’elle couvre.
+La colonne **Album LUFS** affiche la mesure sur chacune des pistes qu’elle couvre. Un tiret indique qu’aucune valeur d’album n’est disponible pour la piste. Vous pouvez trier ou filtrer la liste selon cette valeur. Le retrait d’une ligne conserve la mesure sur les autres pistes qu’elle couvre. Actualiser d’autres contrôles conserve la mesure tant que les sources sont les mêmes. Ajouter ou modifier une piste invalide la mesure de l’album concerné. Une mesure historique est également retirée quand une piste relocalisée est analysée de nouveau.
 
 Vous pouvez sélectionner des pistes et consulter leurs tags pendant la mesure. **Cancel album measurement** conserve les albums déjà mesurés pendant cette opération. Utilisez **Save…** ou **File → Export → JSON** pour garder les mesures dans le rapport.
 
@@ -248,9 +252,21 @@ Utilisez **Save…** pour enregistrer un rapport CSV et un rapport JSON. Les mis
 | JSON   | Rapport réouvrable avec les caractéristiques des fichiers, les mesures structurées, les contrôles sélectionnés, le détail des alertes, les empreintes et le niveau sonore des albums mesurés. Les mesures PCM et stéréo de la vue avancée y figurent lorsqu’elles sont disponibles. |
 | PDF    | Sélection de résultats et de graphiques pour la lecture et l’impression. Le rolloff figure sur la page de chaque piste où il est disponible.                                                                                                                                        |
 
+Le CSV laisse vides les indicateurs de détection, les résultats d’écrêtage et les compteurs d’événements pour les contrôles non demandés ou les fichiers dont le décodage a échoué. Un décompte mesuré à zéro reste à `0`. Une piste entièrement silencieuse n’a pas de crête finie en décibels. Les deux cellules de crête en décibels restent donc vides.
+
+Le tableau de résultats, l’inspecteur et la comparaison A/B affichent un tiret pour les mesures d’écrêtage indisponibles.
+
+Pour **Impulses** et **Dropouts**, un zéro mesuré est trié avec les autres nombres. Les contrôles ignorés ou indisponibles restent en fin de liste dans les deux sens de tri.
+
+Le CSV laisse `transcoding` et `lattice_score` vides quand la recherche AAC/MP3 ne donne aucun résultat, notamment à 96 kHz. Une recherche terminée sans détection affiche `false`. Si seul l’en-tête d’une piste DSD a été vérifié, le badge reste non vérifié, le statut est `Not analyzed` et les indicateurs de détection restent vides.
+
 Les colonnes du CSV gardent le même ordre d’un export à l’autre. En fin de ligne figurent le nombre d’échantillons par canal, les extrêmes PCM signés, la crête PCM brute calculée à partir de ces extrêmes, le ratio Side/Mid global et son état, les énergies Mid et Side ainsi que les estimations du bruit de fond et du débit, la base de cette estimation, puis `transcode_signatures` et `aac_confidence`. Les cellules restent vides quand la mesure manque. L’[état du Side/Mid](stereo-balance.md#side-mid-sur-toute-la-bande) distingue un ratio fini, des canaux identiques et une annulation exacte en mono. Le JSON inclut aussi le nombre d’échantillons écrêtés, la couverture des contrôles, le détail des alertes et les chemins complets.
 
 Le CSV et le JSON enregistrent les résultats de l’analyse. Les tags et les pochettes sont relus dans les fichiers audio. Les images du spectrogramme et de la forme d’onde ainsi que les annotations de l’inspecteur ont leur propre stockage et leurs propres exports. Pour les mesures d’un passage zoomé, consultez la ligne de mesure de l’inspecteur.
+
+Dans le PDF, **Bandwidth for bitrate** indique **Not checked** quand la bande passante n’a pas pu être mesurée, notamment sur une piste silencieuse, ou quand la comparaison avec le débit du codec avec perte est indisponible. **Normal** indique que la mesure est cohérente avec le débit.
+
+**Clipped samples** affiche un tiret quand l’écrêtage n’a pas été demandé ou n’a pas pu être mesuré. Un décompte mesuré à zéro reste à `0`.
 
 Déposez un rapport JSON dans le [lecteur web](https://craft-and-code.github.io/FlacCompagnon/report.html) pour le lire dans le navigateur. Les badges de qualité et de détection ainsi que le bouclier MD5 FLAC apparaissent à côté du titre selon les données du rapport. Dans **Résultats d’analyse complets → Source et intégrité**, vous pouvez consulter le résultat du contrôle MD5 et copier les empreintes du fichier.
 

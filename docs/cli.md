@@ -96,6 +96,8 @@ flaccompagnon "Music/Album" --json "Music/Album/FlacCompagnon.json"
 
 `--json` requires a **file path with a `.json` extension**, not just a folder or a flag. The parent folder must already exist. Valid measurements in existing reports are reused when audio size and modification time agree. Add `--force` to reanalyze and replace the chosen report. A malformed destination requires `--force`. This command produces one report covering all selected audio files; use `--json-layout album` or `--json-layout artist` to split several albums into separate reports.
 
+When a scan needs the spectrum, including for authenticity, the CLI checks earlier reports for a measured rolloff. Reports from before the short-window taper also need at least 8192 samples per channel. If the required evidence is missing, the CLI recalculates the result. Current reports can be reused even for very short or silent tracks.
+
 Symbolic links and special files are refused as destinations, even with `--force`. Reports are replaced atomically, so a failed write does not truncate the previous report. JSON reports are limited to 64 MiB at import and export. The CLI saves reports without indentation when that brings them within the limit. Cache discovery skips unusable neighbouring JSON files.
 
 The schema is the desktop app's complete, versioned `flaccompagnon-report` format. Drop the JSON onto the desktop results list to reopen the saved analysis without re-decoding the audio. Saved reports store absolute audio paths, including when you scan a relative path such as `./Album`. A report is a snapshot: it does not update itself after audio is edited, and saved paths can become stale when files move. See [file fingerprints](fingerprints.md) for identity and relocation limits.
@@ -189,6 +191,8 @@ flaccompagnon "Music/Album" --show-results
 Even without saving, existing FlacCompagnon reports beside albums or in their parent folders can supply successful results. Files absent from reports, changed files and previous errors are analyzed. Cached measurements require a matching path, size and full modification timestamp. Reports that store only whole seconds stay readable and are refreshed when their tracks are analyzed. Use `--force` if the metadata stayed unchanged despite an audio edit or to recompute with a newer engine. `--analysis` also enables terminal results and filters their fields.
 
 Older reports remain readable. A bit-depth or authenticity scan refreshes 24-bit rows with a missing or outdated `bit_depth_revision`. The terminal shows an estimate as `≈16` and an unknown depth as `—`.
+
+For decoded APE, WavPack and Musepack, cache reuse requires only the checks supported by the recorded profile. APE and WavPack with original integer samples still require effective depth and authenticity results when requested.
 
 The `dynamics` check includes `rms_dbfs` and `crest_factor_db`. A new scan refreshes rows with an older or missing `signal_revision` when you request dynamics or a multichannel spectrum, including its use in authenticity checks. Opening a saved JSON alone preserves its original measurements.
 

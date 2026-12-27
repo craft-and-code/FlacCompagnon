@@ -98,6 +98,8 @@ flaccompagnon "Music/Album" --json "Music/Album/FlacCompagnon.json"
 
 Les anciens rapports restent lisibles. Quand une analyse demande la profondeur ou l’authenticité, la CLI recalcule les mesures 24 bits dont la révision `bit_depth_revision` est absente ou obsolète. Le terminal indique une estimation par `≈16` et une profondeur indéterminée par `—`.
 
+Quand une analyse utilise le spectre, y compris pour l’authenticité, la CLI cherche un rolloff mesuré dans les anciens rapports. Pour les rapports antérieurs au fenêtrage des extraits courts, elle exige aussi au moins 8 192 échantillons par canal. Si les données requises manquent, la CLI recalcule le résultat. Les rapports à jour sont réutilisables même pour les pistes très courtes ou silencieuses.
+
 Le contrôle `dynamics` comprend `rms_dbfs` et `crest_factor_db`. Une nouvelle analyse actualise les lignes dont la révision `signal_revision` est absente ou ancienne si vous demandez la dynamique ou le spectre de plusieurs canaux, y compris pour l’authenticité. La simple ouverture d’un rapport JSON conserve ses mesures d’origine.
 
 Les destinations qui sont des liens symboliques ou des fichiers spéciaux sont refusées, même avec `--force`. Les rapports sont remplacés de façon atomique : un échec d’écriture ne tronque pas le rapport précédent. Les rapports JSON sont limités à 64 Mio à l’import comme à l’export. La CLI les enregistre sans indentation si cela permet de respecter la limite. La recherche de résultats en cache ignore les JSON voisins inutilisables.
@@ -192,6 +194,8 @@ flaccompagnon "Musique/Album" --json "Musique/Album/rapport.json"
 ## Réutiliser ou refaire une analyse
 
 Les résultats réussis présents dans les rapports d’album ou de leur dossier parent sont réutilisés lorsque le chemin, la taille et l’horodatage complet correspondent. Un rapport qui ne conserve que les secondes reste lisible et ses pistes sont réanalysées. Cela fonctionne aussi sans option d’enregistrement. Les fichiers nouveaux, modifiés ou précédemment en erreur sont analysés.
+
+Pour l’APE, le WavPack et Musepack décodés, la réutilisation exige uniquement les contrôles compatibles avec le profil enregistré. L’APE et le WavPack qui fournissent les échantillons entiers d’origine doivent toujours avoir des résultats de profondeur effective et d’authenticité lorsque ces contrôles sont demandés.
 
 ```sh
 flaccompagnon "Musique/Groupe" --json-layout album --force

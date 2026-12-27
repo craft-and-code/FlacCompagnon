@@ -1,16 +1,38 @@
 //! Decoder and measurement generations for reuse, separate from the JSON report schema.
 
-/// First generation with the contrast check for single-channel MP3 candidates.
-pub const SIGNAL_REVISION: u32 = 8;
+/// First generation that recovers impulses erased by the start of the Hann window.
+pub const SIGNAL_REVISION: u32 = 10;
 
-/// Reuse measurements from older generations if they cover the requested values.
+/// Check reuse when only the generation and channel count are available.
 pub fn signal_is_current(
     channels: usize,
     revision: Option<u32>,
     selection: crate::AnalysisSelection,
 ) -> bool {
+    signal_is_current_with_spectrum(channels, revision, selection, None, None)
+}
+
+/// Reuse earlier spectra with a measured rolloff. Before revision 9, also
+/// require a complete window because the shorter windows had different tapers.
+pub fn signal_is_current_with_spectrum(
+    channels: usize,
+    revision: Option<u32>,
+    selection: crate::AnalysisSelection,
+    samples_per_channel: Option<u64>,
+    rolloff_hz: Option<f64>,
+) -> bool {
     use crate::AnalysisKind;
     if revision == Some(SIGNAL_REVISION) || !selection.audio() {
+        return true;
+    }
+    let measured_spectrum = rolloff_hz.is_some_and(|hz| hz.is_finite() && hz >= 0.0)
+        && (revision == Some(9)
+            || samples_per_channel
+                .is_some_and(|n| n >= crate::analysis::spectrum::FFT_SIZE as u64));
+    if selection.spectrum() && !measured_spectrum {
+        return false;
+    }
+    if matches!(revision, Some(8 | 9)) {
         return true;
     }
     if revision == Some(7) {

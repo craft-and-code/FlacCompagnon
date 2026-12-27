@@ -26,6 +26,8 @@ import {
   fmtSize,
   fmtTrackLevel,
   folderName,
+  measuredClipping,
+  measuredDiscontinuity,
   parentDir,
 } from "../format";
 import type { FileAnalysis, TagSet } from "../types";
@@ -331,14 +333,14 @@ const columns: ColumnDef[] = [
     label: "Impulses",
     sort: "clicks",
     defaultVisible: true,
-    render: (f) => <DiscontinuityCell summary={f.discontinuities?.clicks} kind="clicks" />,
+    render: (f) => <DiscontinuityCell summary={measuredDiscontinuity(f, "clicks")} kind="clicks" />,
   },
   {
     key: "dropouts",
     label: "Dropouts",
     sort: "dropouts",
     defaultVisible: true,
-    render: (f) => <DiscontinuityCell summary={f.discontinuities?.dropouts} kind="dropouts" />,
+    render: (f) => <DiscontinuityCell summary={measuredDiscontinuity(f, "dropouts")} kind="dropouts" />,
   },
   {
     key: "clipping",
@@ -522,8 +524,6 @@ const measurementNames: Partial<Record<ColumnKey, string>> = {
   momentary: "loudness",
   shortTerm: "loudness",
   lra: "loudness",
-  clicks: "clicks",
-  dropouts: "dropouts",
   md5: "flac-md5",
   fileMd5: "fingerprints",
   fileCrc32: "fingerprints",
@@ -533,7 +533,8 @@ export const ALL_COLUMNS: ColumnDef[] = columns.map((column) => {
   return {
     ...column,
     render: (file, tag, album, inspect, filterControls) =>
-      analysis && !analysisWasRun(file, analysis) ? (
+      analysis &&
+      (analysis === "clipping" ? !measuredClipping(file) : !analysisWasRun(file, analysis)) ? (
         <td
           class="c-muted"
           title={

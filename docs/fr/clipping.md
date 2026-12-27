@@ -12,6 +12,10 @@ Le résumé distingue l’écrêtage détecté, les crêtes brèves proches du p
 
 Le CSV utilise cette plage pour `pcm_min`, `pcm_max` et `raw_pcm_peak`. Si le rapport ne contient pas la plage mesurée, les trois cellules restent vides.
 
+Si le contrôle a été ignoré ou si le décodage a échoué, les cellules `clipped`, `clip_events`, `peak_dbfs` et `true_peak_dbtp` du CSV restent vides. Sur une piste silencieuse mesurée, `clipped` vaut `false`, `clip_events` et `raw_pcm_peak` valent zéro. Les deux niveaux en décibels restent vides.
+
+L’application, le lecteur web et le PDF affichent un tiret lorsque la mesure d’écrêtage est indisponible. Le résumé du rapport web et la CLI signalent aussi cette indisponibilité. Un décompte mesuré à zéro reste à `0`.
+
 ## Calcul
 
 Tous les échantillons de tous les canaux sont comparés au seuil absolu normalisé `0.9997`. Tous ceux qui l’atteignent sont comptés. Une suite sur un canal devient un événement de clipping à partir de trois échantillons consécutifs sur ce même canal ; une suite plus longue reste un seul événement. Un sommet isolé ne suffit donc pas à créer un plateau détecté.

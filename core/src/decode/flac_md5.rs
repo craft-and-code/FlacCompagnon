@@ -39,6 +39,27 @@ impl FlacMd5Status {
     }
 }
 
+/// Whether report metadata identifies a FLAC stream, including inside Ogg.
+pub fn is_flac_stream(format: &str, codec: Option<&str>) -> bool {
+    format.eq_ignore_ascii_case("FLAC")
+        || codec.is_some_and(|codec| codec.eq_ignore_ascii_case("FLAC"))
+}
+
+/// Whether existing integrity evidence can satisfy a request to verify FLAC.
+/// A report that only saw the signature still needs to compare the decoded PCM.
+pub fn can_reuse_verification(
+    format: &str,
+    codec: Option<&str>,
+    status: Option<&FlacMd5Status>,
+) -> bool {
+    let flac = is_flac_stream(format, codec) || status.is_some();
+    !flac
+        || matches!(
+            status,
+            Some(FlacMd5Status::Match | FlacMd5Status::NoSignature)
+        )
+}
+
 /// Compute the STREAMINFO MD5 using Aède's shared validator for original FLAC PCM.
 pub fn compute_flac_md5(
     path: &std::path::Path,

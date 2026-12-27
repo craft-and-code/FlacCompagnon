@@ -125,6 +125,31 @@ test("website import preserves evidence from reports with the original transcodi
   assert.ok(f.states.at(-1).error);
 });
 
+test("website import hides unmeasured DSD verdicts and silence cutoffs", async () => {
+  const f = fixture();
+  const dsd = {
+    file_name: "Header only.dsf",
+    format: "DSD64",
+    badge: "DSD64 (unverified)",
+    detections: { summary: "Clean", detail: "Content analysis is unavailable." },
+  };
+  const silent = {
+    ...track("Silent.flac"),
+    cutoff_hz: 0,
+    cutoff_ratio: 0,
+    spectral_rolloff_85_hz: null,
+    detections: { summary: "Digital silence" },
+  };
+  const dc = { ...silent, file_name: "DC.flac", detections: { summary: "Clean" },
+    spectral_rolloff_85_hz: 0, signal_revision: 10 };
+  await f.importer.open([file(envelope([dsd, silent, dc]))]);
+  const [unmeasured, zero, measured] = f.shown.map(({ source_data }) => source_data);
+  assert.equal(unmeasured.detections.summary, "Not analyzed");
+  assert.equal(zero.cutoff_hz, null);
+  assert.equal(zero.cutoff_ratio, null);
+  assert.equal(measured.cutoff_hz, 0);
+});
+
 test("oversized or multiple dropped files are rejected before reading", async () => {
   const f = fixture();
   const unreadable = file("", {
@@ -295,6 +320,8 @@ test("the web report shares integrity controls and updates them with the selecte
       sample_rate: 44100, declared_bits: 16,
       bitrate_kbps: 900, bitrate_estimate: { kbps: 320, basis: "lower" },
       detections: { summary: "Clean", detail: "No alerts" },
+      clipping: { clipped: false, clip_events: 0, clipped_samples: 0, peak: 0,
+        peak_dbfs: null, true_peak: 0, true_peak_dbtp: null },
       file_md5: "56f05ed35615d6b985848e6382572d34", file_crc32: "f9d1cda8",
     };
     importer.show(envelope([first]), () => true);
@@ -302,6 +329,7 @@ test("the web report shares integrity controls and updates them with the selecte
     const second = {
       ...track("B.flac"), path: "/album/B.flac", flac_md5: { state: "Mismatch" },
       detections: { upsampling: true, summary: "Flagged" },
+      clipping: first.clipping, pcm_range: { min: 0, max: 0 },
     };
     importer.show(envelope([
       { ...first, album_loudness: {
@@ -335,6 +363,8 @@ test("the web report shares integrity controls and updates them with the selecte
     assert.deepEqual(copied, [first.file_md5, first.file_crc32]);
     assert.equal(legacyTrack.file_md5, undefined);
     assert.equal(legacyTrack.file_crc32, undefined);
+    assert.equal(legacyTrack.clipping, undefined);
+    assert.equal(measurement("Clipped samples"), "—");
     assert.equal(measurement("Album loudness"), "-19.25 LUFS");
     pick(1);
     assert.equal(shield().getAttribute("aria-label"), "FLAC MD5 mismatch");
@@ -343,6 +373,8 @@ test("the web report shares integrity controls and updates them with the selecte
     assert.equal(window.getComputedStyle(upsampled).cursor, "help");
     assert.match(upsampled.title, /signs of upsampling/);
     assert.equal(copy("Copy File MD5"), null);
+    assert.deepEqual(legacyTrack.clipping, first.clipping);
+    assert.equal(measurement("Clipped samples"), "0");
     assert.equal(measurement("Album loudness"), "-19.25 LUFS");
     pick(2);
     assert.equal(shield(), null);

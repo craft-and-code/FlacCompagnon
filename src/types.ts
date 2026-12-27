@@ -317,6 +317,7 @@ export type AlbumUpdates = Record<string, unknown>;
 export interface AnalysisBatch {
   report: FolderReport;
   album_updates: AlbumUpdates;
+  changed_paths: string[];
   skipped: number;
   cancelled: boolean;
 }

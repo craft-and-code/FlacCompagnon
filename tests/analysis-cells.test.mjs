@@ -8,6 +8,7 @@ const { outputFiles } = await build({
     contents: `export { ALL_COLUMNS } from "./src/components/resultColumns";
       export { sortFiles } from "./src/components/tableSort";
       export { albumLoudnessByPath } from "./src/albumEvidence";
+      export { mergeAnalysisReport } from "./src/components/analysisReport";
       export { reconcile } from "./src/components/useColumnPrefs";
       export { SPECTROGRAM_SIZE_STORAGE_KEY, readSpectrogramSize, writeSpectrogramSize, readSpectrogramColor } from "./src/components/useSpectrogramSettings";
       export { LookupModal } from "./src/components/LookupModal";
@@ -30,6 +31,7 @@ const {
   ALL_COLUMNS,
   sortFiles,
   albumLoudnessByPath,
+  mergeAnalysisReport,
   renderToStaticMarkup,
   reconcile,
   SPECTROGRAM_SIZE_STORAGE_KEY,
@@ -41,6 +43,19 @@ const {
 } = await importBundle(outputFiles[0].text);
 const render = (key, file, album) =>
   renderToStaticMarkup(ALL_COLUMNS.find((c) => c.key === key).render(file, null, album));
+
+test("refreshing an unchanged source keeps album loudness on the replaced row", () => {
+  const path = "/music/album/song.flac";
+  const proof = { files: [{ path }], measurement: { integrated_lufs: -19 } };
+  const previous = { root: "/music", files: [{ path, album_loudness: proof }], has_flac: true };
+  const fresh = { root: "/music", files: [{ path, signal_revision: 10 }], has_flac: true };
+  const update = { report: fresh, album_updates: {}, changed_paths: [] };
+  const refreshed = mergeAnalysisReport(previous, update);
+  assert.equal(refreshed.report.files[0].album_loudness, proof);
+  assert.equal(albumLoudnessByPath(refreshed.report.files).get(path).lufs, -19);
+  const changed = mergeAnalysisReport(previous, { ...update, changed_paths: [path] });
+  assert.equal(albumLoudnessByPath(changed.report.files).size, 0);
+});
 
 test("the effective depth distinguishes a grid estimate from exact padding", () => {
   const file = {
@@ -62,6 +77,34 @@ test("digital silence keeps the declared depth and shows no effective bits", () 
   assert.match(render("bits", file), /24-bit/);
   assert.match(render("realBits", file), />—</);
   assert.doesNotMatch(render("detections", file), /Upscaled|Clean/);
+});
+
+test("the clipping tooltip explains per-channel runs without inventing a missing peak", () => {
+  const clipping = { clipped: true, clip_events: 1, peak_dbfs: null };
+  const cell = render("clipping", { clipping });
+  assert.match(cell, /three consecutive samples on one channel/);
+  assert.match(cell, /0\.9997/);
+  assert.doesNotMatch(cell, /0\.0 dBFS/);
+  assert.match(render("clipping", { clipping: { ...clipping, peak_dbfs: 0 } }), /0\.0 dBFS/);
+});
+
+test("the table and its clipping sort distinguish an unavailable result from measured zero", () => {
+  const unmeasured = {
+    file_name: "unmeasured",
+    analyses_run: ["clipping"],
+    clipping: { clipped: false, clip_events: 0, clipped_samples: 0, peak: 0,
+      peak_dbfs: null, true_peak_dbtp: null },
+  };
+  const measured = { ...unmeasured, file_name: "measured", pcm_range: { min: 0, max: 0 } };
+  const failed = { ...measured, error: "Cannot decode audio" };
+  assert.match(render("clipping", unmeasured), />—</);
+  assert.match(render("clipping", failed), />—</);
+  assert.match(render("clipping", measured), />none</);
+  const staleTruePeak = { ...measured, analyses_run: ["spectrum"],
+    clipping: { ...measured.clipping, true_peak_dbtp: -1 } };
+  assert.match(render("truePeak", staleTruePeak), />—</);
+  const sorted = sortFiles([unmeasured, measured], { column: "clipping", direction: "desc" });
+  assert.deepEqual(sorted.map((row) => row.file_name), ["measured", "unmeasured"]);
 });
 
 test("partial reports show unrequested measurements as unavailable", () => {
@@ -433,13 +476,15 @@ test("discontinuity counts sort numerically and leave missing reports last", () 
   for (const column of ["clicks", "dropouts"]) {
     const files = [
       { file_name: "old" },
+      { file_name: "skipped", analyses_run: ["spectrum"],
+        discontinuities: { [column]: { count: 0, events: [] } } },
       { file_name: "ten", discontinuities: { [column]: { count: 10, events: [] } } },
       { file_name: "two", discontinuities: { [column]: { count: 2, events: [] } } },
       { file_name: "zero", discontinuities: { [column]: { count: 0, events: [] } } },
     ];
     const names = (direction) => sortFiles(files, { column, direction }).map((f) => f.file_name);
-    assert.deepEqual(names("asc"), ["zero", "two", "ten", "old"]);
-    assert.deepEqual(names("desc"), ["ten", "two", "zero", "old"]);
+    assert.deepEqual(names("asc"), ["zero", "two", "ten", "old", "skipped"]);
+    assert.deepEqual(names("desc"), ["ten", "two", "zero", "old", "skipped"]);
   }
 });
 
