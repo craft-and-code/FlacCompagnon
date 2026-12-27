@@ -7,15 +7,6 @@
   padding-left: 20px;
   color: var(--text-2);
 }
-.lang a {
-  padding: 6px 11px;
-  font: 12px/1.5 var(--mono);
-  color: var(--text-3);
-}
-.lang a[aria-current] {
-  background: var(--accent);
-  color: var(--text);
-}
 .guide-layout {
   max-width: 1540px;
   margin: auto;

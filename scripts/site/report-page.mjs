@@ -1,3 +1,5 @@
+import { baseUrl } from "./catalog.mjs";
+
 // The reader is isolated from the landing-page animations and cannot call an API or upload a report.
 export function reportPage(lang) {
   const fr = lang === "fr";
@@ -12,9 +14,10 @@ export function reportPage(lang) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"/>
 <title>${title} — FlacCompagnon</title><meta name="description" content="${description}"/>
 <meta name="robots" content="index,follow"/><meta name="theme-color" content="#0d0e13"/>
-<link rel="canonical" href="https://craft-and-code.github.io/FlacCompagnon/${fr ? "" : "en/"}report.html"/>
-<link rel="alternate" hreflang="fr" href="${root}report.html"/>
-<link rel="alternate" hreflang="en" href="${root}en/report.html"/>
+<link rel="canonical" href="${baseUrl}${fr ? "" : "en/"}report.html"/>
+<link rel="alternate" hreflang="fr" href="${baseUrl}report.html"/>
+<link rel="alternate" hreflang="en" href="${baseUrl}en/report.html"/>
+<link rel="alternate" hreflang="x-default" href="${baseUrl}report.html"/>
 <link rel="icon" href="${root}assets/favicon.ico" sizes="any"/>
 <link rel="stylesheet" href="${root}style.css"/>
 <link rel="stylesheet" href="${root}styles.css"/>

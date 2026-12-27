@@ -34,14 +34,28 @@ for (const markup of [
 const englishHomepage = html.get(resolve(output, "en/index.html"));
 assert.ok(englishHomepage, "Missing English homepage");
 for (const markup of [
-  '<html lang="en" data-docs-root="../docs" data-default-language="en">',
+  '<html lang="en">',
   '<link rel="canonical" href="https://craft-and-code.github.io/FlacCompagnon/en/"',
   'href="../docs/en/user-guide.html"',
   'src="../app.js"',
 ]) {
   assert.ok(englishHomepage.includes(markup), `English homepage misses ${markup}`);
 }
+const canonicalPages = new Map();
 for (const [file, source] of html) {
+  const canonical = source.match(/<link\s+rel="canonical"\s+href="([^"]+)"/)?.[1];
+  if (canonical) {
+    assert.ok(!canonicalPages.has(canonical), `Duplicate canonical URL: ${canonical}`);
+    canonicalPages.set(canonical, {
+      locale: source.match(/<html\s+lang="([^"]+)"/)?.[1],
+      alternates: new Map(
+        [...source.matchAll(/<link\s+rel="alternate"\s+hreflang="([^"]+)"\s+href="([^"]+)"/g)]
+          .map(([, locale, href]) => [locale, href]),
+      ),
+    });
+  } else {
+    assert.match(source, /<meta name="robots" content="noindex,follow"/, `Missing canonical URL: ${file}`);
+  }
   const ids = [...source.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
   if (new Set(ids).size !== ids.length) errors.push(`${relative(output, file)}: duplicate IDs`);
   if ([...source.matchAll(/<h1(?:\s|>)/g)].length !== 1)
@@ -79,6 +93,17 @@ for (const [file, source] of html) {
     } catch {
       errors.push(`${relative(output, file)}: missing file ${url}`);
     }
+  }
+}
+const sitemap = await readFile(resolve(output, "sitemap.xml"), "utf8");
+const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url);
+assert.deepEqual(sitemapUrls.sort(), [...canonicalPages.keys()].sort(), "Sitemap and canonical URLs differ");
+for (const [url, page] of canonicalPages) {
+  assert.equal(page.alternates.get(page.locale), url, `Missing self-reference: ${url}`);
+  for (const locale of ["fr", "en"]) {
+    const alternate = canonicalPages.get(page.alternates.get(locale));
+    assert.equal(alternate?.locale, locale, `Invalid ${locale} alternate: ${url}`);
+    assert.equal(alternate.alternates.get(page.locale), url, `Missing reciprocal ${locale} link: ${url}`);
   }
 }
 for (const lang of ["fr", "en"]) {
@@ -124,5 +149,5 @@ for (const lang of ["fr", "en"]) {
 }
 assert.equal(errors.length, 0, errors.join("\n"));
 console.log(
-  `Checked ${html.size} HTML pages and ${linkCount} local links; both CLI option lists match the parser.`,
+  `Checked ${html.size} HTML pages, ${linkCount} local links and the bilingual sitemap; both CLI option lists match the parser.`,
 );

@@ -58,7 +58,9 @@ In CSV, `transcoding=false` means the search completed without a finding. If the
 
 ## Validation study
 
-On **751 WAVs**, the current detector found **551 of 572 known conversions**, up from 536 with the initial FlacCompagnon detector. It also identified the expected codec in 550 cases, up from 493. The development campaign used **about 14 hours of computation and validation work** across the experiments. The elapsed times below measure individual detector runs.
+On **751 WAVs**, the current detector found **551 of 572 known conversions**, up from 536 with the initial FlacCompagnon detector. It also identified the expected codec in 550 cases, up from 493.
+
+The December 2026 campaign took **about 14 hours** to refine and validate the detector, including the follow-up on mono MP3. This is the cumulative time of the recorded work sessions, rounded to the nearest half hour. The benchmarks below measure individual detector runs.
 
 ### How we tested the detector
 

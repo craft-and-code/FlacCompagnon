@@ -90,9 +90,28 @@ test("the homepage CLI example is one terminal surface", async () => {
   assert.doesNotMatch(home, /<pre>\s*<code>\s*flaccompagnon/);
 });
 
-test("site checks find CLI analyses after the parser moved out of main.rs", async () => {
+test("the built site has crawlable language links and localized tool comparisons", async () => {
   const run = promisify(execFile);
   await run(process.execPath, ["scripts/build-site.mjs"], { cwd: root });
   const { stdout } = await run(process.execPath, ["scripts/check-site.mjs"], { cwd: root });
-  assert.match(stdout, /both CLI option lists match the parser/);
+  assert.match(stdout, /bilingual sitemap; both CLI option lists match the parser/);
+
+  const [french, english] = await Promise.all(
+    ["dist-site/index.html", "dist-site/en/index.html"].map((file) =>
+      readFile(resolve(root, file), "utf8"),
+    ),
+  );
+  assert.match(french, /<a href="en\/" lang="en" hreflang="en"/);
+  assert.match(english, /<a href="\.\.\/" lang="fr" hreflang="fr"/);
+  for (const [home, title, doc] of [
+    [french, "Comparer les outils d’analyse audio", "docs/fr/transcoding.html"],
+    [english, "Compare audio analysis tools", "../docs/en/transcoding.html"],
+  ]) {
+    const comparison = home.split('<section id="comparatif"')[1].split("</section>")[0];
+    assert.ok(comparison.includes(title));
+    assert.ok(comparison.includes(`href="${doc}"`));
+    for (const tool of ["Lossless Audio Checker", "Audio Inspector", "Spek", "SoniqTools", "Fakin’ The Funk?"]) {
+      assert.ok(comparison.includes(tool), `Missing tool: ${tool}`);
+    }
+  }
 });

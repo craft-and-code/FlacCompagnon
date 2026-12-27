@@ -23,7 +23,7 @@ export function articleList(lang, homepage = false) {
           .filter((page) => page.group === group.id)
           .map(
             (page) =>
-              `<li><a ${homepage ? `data-doc="${page.slug}"` : ""} href="${homepage ? "docs/fr/" : ""}${page.slug}.html"><span ${homepage ? `data-fr="${esc(page.title.fr)}" data-en="${esc(page.title.en)}"` : ""}>${esc(page.title[lang])}</span><span aria-hidden="true">↗</span></a>${homepage ? "" : `<p>${esc(page.description[lang])}</p>`}</li>`,
+              `<li><a href="${homepage ? "docs/fr/" : ""}${page.slug}.html"><span>${esc(page.title[lang])}</span><span aria-hidden="true">↗</span></a>${homepage ? "" : `<p>${esc(page.description[lang])}</p>`}</li>`,
           )
           .join("")}</ul></section>`,
     )
@@ -42,7 +42,7 @@ function languageLinks(page) {
 function breadcrumbSchema(page, lang, title) {
   const documentationUrl = `${baseUrl}docs/${lang}/index.html`;
   const items = [
-    { "@type": "ListItem", position: 1, name: "FlacCompagnon", item: baseUrl },
+    { "@type": "ListItem", position: 1, name: "FlacCompagnon", item: lang === "en" ? `${baseUrl}en/` : baseUrl },
     {
       "@type": "ListItem",
       position: 2,
@@ -149,6 +149,7 @@ function sidebar(lang, slug) {
 
 export function guidePage(page, lang, rendered = {}) {
   const isFrench = lang === "fr";
+  const homePath = isFrench ? "../../" : "../../en/";
   const index = page.slug === "index";
   const title = index
     ? isFrench
@@ -189,7 +190,7 @@ export function guidePage(page, lang, rendered = {}) {
   const languageSelector = ["en", "fr"]
     .map(
       (language) =>
-        `<a href="../${language}/${page.slug}.html" lang="${language}" hreflang="${language}" data-language="${language}" ${lang === language ? 'aria-current="page"' : ""}>${language.toUpperCase()}</a>`,
+        `<a href="../${language}/${page.slug}.html" lang="${language}" hreflang="${language}" ${lang === language ? 'aria-current="page"' : ""}>${language.toUpperCase()}</a>`,
     )
     .join("");
   const kicker = index
@@ -207,5 +208,5 @@ export function guidePage(page, lang, rendered = {}) {
             ? "Prise en main"
             : "Getting started"
           : esc(groups.find((group) => group.id === page.group)[lang]);
-  return `<!doctype html><html lang="${lang}">${pageHead(page, lang, title, description)}<body class="guide-body"><a class="skip-link" href="#content">${isFrench ? "Aller au contenu" : "Skip to content"}</a><header class="nav guide-header"><a class="brand" href="../../"><img src="../../assets/logo.svg" alt="" width="28" height="28"/><span>FlacCompagnon</span></a><a class="guide-header-label" href="user-guide.html">Docs</a><div class="nav-right"><a class="guide-rustdoc" href="${rustdoc}" target="_blank" rel="noopener">Rustdoc ↗</a><nav class="lang" aria-label="${isFrench ? "Langue" : "Language"}">${languageSelector}</nav></div></header><div class="guide-layout">${sidebar(lang, page.slug)}<main id="content" class="guide-main"><p class="kicker">${kicker}</p><h1>${esc(title)}</h1>${body}${neighbors}${apiNote}</main><aside class="guide-toc"><p>${isFrench ? "Sur cette page" : "On this page"}</p>${beginner ? `<a href="#reading">${isFrench ? "Lire le résultat" : "Reading the result"}</a><a href="#technical">${isFrench ? "Aller plus loin" : "Go deeper"}</a>` : ""}${toc || (index ? groups.map((group) => `<a href="#${group.id}">${esc(group[lang])}</a>`).join("") : "")}</aside></div><footer class="footer"><span>${isFrench ? "FlacCompagnon · Application MIT · Core MPL-2.0 · Rust + Tauri" : "FlacCompagnon · App MIT · Core MPL-2.0 · Rust + Tauri"}</span><span class="ft-links"><a href="../../">${isFrench ? "Accueil" : "Home"}</a><a href="${repository}">GitHub</a><a href="${aede}" target="_blank" rel="noopener">Aède</a></span></footer></body></html>`;
+  return `<!doctype html><html lang="${lang}">${pageHead(page, lang, title, description)}<body class="guide-body"><a class="skip-link" href="#content">${isFrench ? "Aller au contenu" : "Skip to content"}</a><header class="nav guide-header"><a class="brand" href="${homePath}"><img src="../../assets/logo.svg" alt="" width="28" height="28"/><span>FlacCompagnon</span></a><a class="guide-header-label" href="user-guide.html">Docs</a><div class="nav-right"><a class="guide-rustdoc" href="${rustdoc}" target="_blank" rel="noopener">Rustdoc ↗</a><nav class="lang" aria-label="${isFrench ? "Langue" : "Language"}">${languageSelector}</nav></div></header><div class="guide-layout">${sidebar(lang, page.slug)}<main id="content" class="guide-main"><p class="kicker">${kicker}</p><h1>${esc(title)}</h1>${body}${neighbors}${apiNote}</main><aside class="guide-toc"><p>${isFrench ? "Sur cette page" : "On this page"}</p>${beginner ? `<a href="#reading">${isFrench ? "Lire le résultat" : "Reading the result"}</a><a href="#technical">${isFrench ? "Aller plus loin" : "Go deeper"}</a>` : ""}${toc || (index ? groups.map((group) => `<a href="#${group.id}">${esc(group[lang])}</a>`).join("") : "")}</aside></div><footer class="footer"><span>${isFrench ? "FlacCompagnon · Application MIT · Core MPL-2.0 · Rust + Tauri" : "FlacCompagnon · App MIT · Core MPL-2.0 · Rust + Tauri"}</span><span class="ft-links"><a href="${homePath}">${isFrench ? "Accueil" : "Home"}</a><a href="${repository}">GitHub</a><a href="${aede}" target="_blank" rel="noopener">Aède</a></span></footer></body></html>`;
 }

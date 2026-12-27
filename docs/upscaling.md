@@ -76,6 +76,8 @@ cargo run --release -p flaccompagnon-core --example bitdepth -- /path/to/track.f
 
 ## Validation study
 
+The December 2026 campaign took **about 2½ hours** to refine the detector, test shaped dither and digital silence, and compare the results with LAC. This is the cumulative time of the recorded work sessions, rounded to the nearest half hour.
+
 FlacCompagnon found the 16-bit grid in all **105 known full-track conversions**, up from 46 with the previous rule. It issued no alerts on **59 originals that use all 24 bits**. These figures describe the files tested. Several exports share a source recording.
 
 ### How we tested the detector

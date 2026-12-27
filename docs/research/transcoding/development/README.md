@@ -1,6 +1,6 @@
 # How the transcoding detector evolved
 
-The [validation guide](../../../transcoding.md#validation-study) presents the outcome and the [benchmark protocol](../comparison/README.md) defines the comparable runs. The AI-assisted development campaign used approximately **14 hours of computation and validation work** across its experiments.
+The [validation guide](../../../transcoding.md#validation-study) presents the outcome and the [benchmark protocol](../comparison/README.md) defines the comparable runs. The recent work took **about 14 hours** of development and validation, including the follow-up on mono MP3. The estimate sums the recorded work sessions.
 
 ## From one passage to repeatable evidence
 

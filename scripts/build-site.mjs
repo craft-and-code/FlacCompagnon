@@ -40,8 +40,18 @@ const pkg = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
 const escapeText = (value) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+function homeLanguageLinks(language) {
+  const isFrench = language === "fr";
+  return `<nav class="lang" aria-label="${isFrench ? "Langue" : "Language"}">
+    <a href="${isFrench ? "en/" : "./"}" lang="en" hreflang="en"${isFrench ? "" : ' aria-current="page"'} aria-label="English">EN</a>
+    <a href="${isFrench ? "./" : "../"}" lang="fr" hreflang="fr"${isFrench ? ' aria-current="page"' : ""} aria-label="Français">FR</a>
+  </nav>`;
+}
+
 function localizeHome(source, language) {
-  let home = source.replace("<!-- ANALYSIS_DIRECTORY -->", articleList(language, true));
+  let home = source
+    .replace("<!-- HOME_LANGUAGES -->", homeLanguageLinks(language))
+    .replace("<!-- ANALYSIS_DIRECTORY -->", articleList(language, true));
   home = home.replace(
     /<([a-z][a-z0-9]*)\b([^>]*\bdata-i18n(-html)?="([^"]+)"[^>]*)>[\s\S]*?<\/\1\s*>/g,
     (match, tag, attrs, markup, key) => {
@@ -60,17 +70,14 @@ function localizeHome(source, language) {
 
 function englishHome(source) {
   return source
-    .replace(
-      '<html lang="fr">',
-      '<html lang="en" data-docs-root="../docs" data-default-language="en">',
-    )
+    .replace('<html lang="fr">', '<html lang="en">')
     .replace(
       "FlacCompagnon — Vérifiez vos fichiers FLAC et détectez les faux lossless",
       "FlacCompagnon — Verify FLAC files and detect fake lossless audio",
     )
     .replace(
-      "FlacCompagnon vérifie l’authenticité de vos fichiers FLAC : faux lossless, upsampling, transcodage, loudness, phase stéréo, dynamique et intégrité. Application gratuite, CLI et moteur Rust.",
-      "FlacCompagnon checks FLAC authenticity: fake lossless, upsampling, transcoding, loudness, stereo phase, dynamics and integrity. A free native app, CLI and Rust engine.",
+      "Analysez vos fichiers FLAC avec FlacCompagnon, une application gratuite. Détectez les faux lossless, affichez le spectrogramme et vérifiez la signature MD5.",
+      "Analyze FLAC files with FlacCompagnon, a free app. Detect fake lossless audio, view spectrograms and verify embedded FLAC MD5 signatures.",
     )
     .replaceAll(
       "FlacCompagnon — Vérifiez vos fichiers FLAC",
@@ -99,6 +106,10 @@ function englishHome(source) {
     .replace(
       '"url": "https://craft-and-code.github.io/FlacCompagnon/"',
       '"url": "https://craft-and-code.github.io/FlacCompagnon/en/"',
+    )
+    .replace(
+      "Analyse des fichiers FLAC, détection des faux lossless, spectrogrammes, vérification MD5 et édition de tags. Application native et outil en ligne de commande.",
+      "FLAC analysis, fake lossless detection, spectrograms, MD5 verification and tag editing. Native app and command-line tool.",
     )
     .replace(
       '<meta property="og:locale" content="fr_FR" />',

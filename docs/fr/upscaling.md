@@ -79,6 +79,8 @@ cargo run --release -p flaccompagnon-core --example bitdepth -- /path/to/track.f
 
 ## Validation sur corpus
 
+La campagne de décembre 2026 a représenté **environ 2 h 30** pour affiner le détecteur, tester le dither et le silence numérique, puis comparer les résultats avec LAC. Le total des durées des sessions de travail enregistrées est arrondi à la demi-heure.
+
 Sur **105 conversions connues de titres entiers**, FlacCompagnon retrouve les 105 grilles 16 bits, contre 46 avant ces changements. Sur les **59 originaux qui occupent les 24 bits**, il ne déclenche aucune alerte. Ces chiffres décrivent les fichiers testés. Plusieurs exports proviennent du même morceau.
 
 ### Démarche

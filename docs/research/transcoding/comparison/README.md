@@ -1,6 +1,6 @@
 # Transcoding comparison
 
-The [transcoding guide](../../../transcoding.md) describes the detector. The [development notes](../development/README.md) record the decisions behind it. The campaign took about **14 hours of computation and validation work** across the experiments. The benchmark tables report elapsed times for individual runs on the same input WAVs.
+The [transcoding guide](../../../transcoding.md) describes the detector. The [development notes](../development/README.md) record the decisions behind it. The recent work took **about 14 hours** of development and validation, including the follow-up on mono MP3. The estimate sums the recorded work sessions. The benchmark tables report elapsed times for individual runs on the same input WAVs.
 
 ## Corpus and decisions
 

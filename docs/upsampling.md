@@ -89,6 +89,8 @@ ffmpeg -n -f lavfi -i 'anoisesrc=sample_rate=44100:amplitude=0.15:duration=5:see
 
 ## Validation study
 
+The December 2026 campaign took **about 4½ hours** to refine the detector, prepare the test files and validate the changes. This is the cumulative time of the recorded work sessions, rounded to the nearest half hour.
+
 The first comparison started with a local decompilation of the macOS binary of **Lossless Audio Checker 2.0.5 (LAC)** to understand what the reference tool examines. To compare the detectors, we ran the original LAC executable on the same WAV files as the FlacCompagnon CLI. The changes to FlacCompagnon were developed in Rust from spectral measurements and controlled audio transformations. The study and development were assisted by **ChatGPT Astra 6.3**, with reasoning effort set to **Very High**. The original LAC work is described by Lacroix, Prime, Remy and Derrien in [AES paper 9416](https://aes.org/publications/elibrary-page/?id=17972).
 
 The [2015 AES abstract](https://aes.org/publications/elibrary-page/?id=17972) reports a 91.3% success rate for the historical LAC upsampling test on its own music collection. The public abstract gives neither a track list nor a corpus size. The results below come from the separate replay of LAC 2.0.5 on the sources listed in the appendix.

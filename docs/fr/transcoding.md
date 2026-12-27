@@ -58,7 +58,9 @@ Dans le CSV, `transcoding=false` signifie que la recherche s’est terminée san
 
 ## Étude de validation
 
-Sur **751 WAV**, FlacCompagnon a repéré **551 des 572 conversions connues**, contre 536 avec son détecteur initial. Il a identifié le codec attendu sur 550 fichiers, contre 493 auparavant. La campagne a mobilisé **environ 14 heures de calcul et de validation** pour l’ensemble des essais. Les durées ci-dessous mesurent des exécutions individuelles des détecteurs.
+Sur **751 WAV**, FlacCompagnon a repéré **551 des 572 conversions connues**, contre 536 avec son détecteur initial. Il a identifié le codec attendu sur 550 fichiers, contre 493 auparavant.
+
+La campagne de décembre 2026 a représenté **environ 14 heures** pour affiner et valider le détecteur, y compris les derniers essais sur le MP3 mono. Le total des durées des sessions de travail enregistrées est arrondi à la demi-heure. Les chronométrages ci-dessous mesurent des exécutions individuelles des détecteurs.
 
 ### Comment nous avons testé le détecteur
 

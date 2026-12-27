@@ -6,7 +6,7 @@
     <title>FlacCompagnon — Vérifiez vos fichiers FLAC et détectez les faux lossless</title>
     <meta
       name="description"
-      content="FlacCompagnon vérifie l’authenticité de vos fichiers FLAC : faux lossless, upsampling, transcodage, loudness, phase stéréo, dynamique et intégrité. Application gratuite, CLI et moteur Rust."
+      content="Analysez vos fichiers FLAC avec FlacCompagnon, une application gratuite. Détectez les faux lossless, affichez le spectrogramme et vérifiez la signature MD5."
     />
     <meta name="author" content="craft-and-code" />
     <meta name="robots" content="index, follow" />
@@ -62,15 +62,13 @@
     <link rel="stylesheet" href="directory.css" />
     <link rel="stylesheet" href="home.css" />
 
-    <!-- Structured data: helps search engines show FlacCompagnon as a downloadable
-         app (price, platforms, rating box) in rich results. -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "FlacCompagnon",
         "url": "https://craft-and-code.github.io/FlacCompagnon/",
-        "description": "Audio authenticity checks, loudness, stereo phase, dynamics and integrity measurements. Native desktop app, standalone CLI and reusable Rust analysis library, with tag editing, format conversion and report export.",
+        "description": "Analyse des fichiers FLAC, détection des faux lossless, spectrogrammes, vérification MD5 et édition de tags. Application native et outil en ligne de commande.",
         "applicationCategory": "MultimediaApplication",
         "operatingSystem": "macOS, Windows, Linux",
         "isAccessibleForFree": true,
@@ -114,14 +112,11 @@
         <a href="#integrite" data-fr="Analyses" data-en="Analyses">Analyses</a>
         <a href="#cli">CLI</a>
         <a href="#ecosysteme">Aède</a>
-        <a href="report.html" data-report data-fr="Rapport et audio" data-en="Report and audio">Rapport et audio</a>
+        <a href="report.html" data-fr="Rapport et audio" data-en="Report and audio">Rapport et audio</a>
       </nav>
       <div class="nav-right">
-        <a class="nav-docs" href="docs/fr/user-guide.html" data-doc="user-guide">Docs ↗</a>
-        <div class="lang" role="group" aria-label="Language">
-          <button id="lang-en" type="button" aria-pressed="false" aria-label="English">EN</button>
-          <button id="lang-fr" type="button" aria-pressed="true" aria-label="Français">FR</button>
-        </div>
+        <a class="nav-docs" href="docs/fr/user-guide.html">Docs ↗</a>
+        <!-- HOME_LANGUAGES -->
         <a class="btn btn-grad" href="#telecharger" data-i18n="nDl">Télécharger</a>
       </div>
     </header>
@@ -131,8 +126,8 @@
       <section class="hero">
         <p class="kicker" data-i18n="kick">Open source · Rust + Tauri · macOS · Windows · Linux</p>
         <h1>
-          <span class="up" data-i18n="h1a">Votre lossless est-il</span>
-          <span class="up grad" data-i18n="h1b">vraiment lossless ?</span>
+          <span class="up" data-i18n="h1a">Vos FLAC sont-ils</span>
+          <span class="up grad" data-i18n="h1b">vraiment sans perte ?</span>
         </h1>
         <p class="sub up" data-i18n="sub"></p>
         <div class="hero-cta up">
@@ -140,7 +135,6 @@
           <a
             class="btn btn-outline"
             href="docs/fr/user-guide.html"
-            data-doc="user-guide"
             data-fr="Comprendre les analyses"
             data-en="Understand the analyses"
             >Comprendre les analyses</a
@@ -286,7 +280,7 @@
         <p class="kicker" data-i18n="s3k">Intégrité</p>
         <h2 data-i18n="s3t">Au-delà des détections</h2>
         <p class="lead" data-i18n="s3p"></p>
-        <p class="lead"><a href="report.html" data-report data-fr="Ouvrez un rapport JSON ou examinez une piste audio →" data-en="Open a JSON report or inspect an audio track →">Ouvrez un rapport JSON ou examinez une piste audio →</a></p>
+        <p class="lead"><a href="report.html" data-fr="Ouvrez un rapport JSON ou examinez une piste audio →" data-en="Open a JSON report or inspect an audio track →">Ouvrez un rapport JSON ou examinez une piste audio →</a></p>
         <div class="analysis-directory">
           <!-- ANALYSIS_DIRECTORY -->
         </div>
@@ -345,6 +339,32 @@
         <p class="note-box" data-i18n-html="s8note"></p>
       </section>
 
+      <section id="comparatif" class="section" aria-labelledby="comparison-title">
+        <h2 id="comparison-title" data-i18n="comparisonTitle">Comparer les outils d’analyse audio</h2>
+        <p class="lead" data-i18n="comparisonIntro"></p>
+        <div class="cards cards-3">
+          <article class="card">
+            <h3>Lossless Audio Checker (LAC)</h3>
+            <p data-i18n="comparisonLac"></p>
+            <p><a href="docs/fr/transcoding.html" data-i18n="comparisonLacLink">Étude de transcodage</a></p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="comparisonSignalTitle">Audio Inspector et SoniqTools</h3>
+            <p data-i18n="comparisonSignal"></p>
+            <p><a href="docs/fr/dynamic-range.html" data-i18n="comparisonSignalLink">Mesures de dynamique</a></p>
+          </article>
+          <article class="card">
+            <h3>Spek</h3>
+            <p data-i18n="comparisonSpek"></p>
+            <p><a href="#spectrogrammes" data-i18n="comparisonSpekLink">Aperçu des spectrogrammes</a></p>
+          </article>
+        </div>
+        <p class="note-inline">
+          <span data-i18n="comparisonOther"></span>
+          <a href="docs/fr/spectral-cutoff.html" data-i18n="comparisonOtherLink">Comment le débit est estimé</a>
+        </p>
+      </section>
+
       <!-- Conversion -->
       <section id="conversion" class="section">
         <p class="kicker" data-i18n="s9k">Conversion</p>
@@ -401,7 +421,6 @@
           <a
             class="btn btn-outline"
             href="docs/fr/cli.html"
-            data-doc="cli"
             data-fr="Installer et utiliser la CLI →"
             data-en="Install and use the CLI →"
             >Installer et utiliser la CLI →</a
@@ -562,7 +581,7 @@ flaccompagnon "Music/Album" \
       <span class="ft-links">
         <a href="https://github.com/craft-and-code/FlacCompagnon">GitHub</a>
         <a href="https://github.com/craft-and-code/FlacCompagnon/releases/latest">Releases</a>
-        <a href="docs/fr/user-guide.html" data-doc="user-guide">Docs</a>
+        <a href="docs/fr/user-guide.html">Docs</a>
         <a href="https://craft-and-code.github.io/FlacCompagnon/doc/" target="_blank" rel="noopener"
           >Rustdoc</a
         >
