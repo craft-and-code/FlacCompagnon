@@ -254,6 +254,10 @@ Utilisez **Save…** pour enregistrer un rapport CSV et un rapport JSON. Les mis
 
 Le CSV laisse vides les indicateurs de détection, les résultats d’écrêtage et les compteurs d’événements pour les contrôles non demandés ou les fichiers dont le décodage a échoué. Un décompte mesuré à zéro reste à `0`. Une piste entièrement silencieuse n’a pas de crête finie en décibels. Les deux cellules de crête en décibels restent donc vides.
 
+Le tableau de résultats, l’inspecteur et la comparaison A/B affichent un tiret pour les mesures d’écrêtage indisponibles.
+
+Pour **Impulses** et **Dropouts**, un zéro mesuré est trié avec les autres nombres. Les contrôles ignorés ou indisponibles restent en fin de liste dans les deux sens de tri.
+
 Le CSV laisse `transcoding` et `lattice_score` vides quand la recherche AAC/MP3 ne donne aucun résultat, notamment à 96 kHz. Une recherche terminée sans détection affiche `false`. Si seul l’en-tête d’une piste DSD a été vérifié, le badge reste non vérifié, le statut est `Not analyzed` et les indicateurs de détection restent vides.
 
 Les colonnes du CSV gardent le même ordre d’un export à l’autre. En fin de ligne figurent le nombre d’échantillons par canal, les extrêmes PCM signés, la crête PCM brute calculée à partir de ces extrêmes, le ratio Side/Mid global et son état, les énergies Mid et Side ainsi que les estimations du bruit de fond et du débit, la base de cette estimation, puis `transcode_signatures` et `aac_confidence`. Les cellules restent vides quand la mesure manque. L’[état du Side/Mid](stereo-balance.md#side-mid-sur-toute-la-bande) distingue un ratio fini, des canaux identiques et une annulation exacte en mono. Le JSON inclut aussi le nombre d’échantillons écrêtés, la couverture des contrôles, le détail des alertes et les chemins complets.

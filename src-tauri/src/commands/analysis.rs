@@ -133,9 +133,9 @@ impl ListedEvidence {
                     self.codec.as_deref(),
                     self.flac_md5.as_ref(),
                 ))
-            && self
-                .coverage()
-                .is_some_and(|coverage| coverage.covers_for_codec(selection, self.codec.as_deref()))
+            && self.coverage().is_some_and(|coverage| {
+                coverage.covers_for_profile(selection, self.codec.as_deref(), self.declared_bits)
+            })
             && self.is_current(path)
     }
 }

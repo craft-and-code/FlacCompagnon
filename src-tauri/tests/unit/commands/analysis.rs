@@ -32,6 +32,27 @@ fn evidence(path: &Path, has_album_evidence: bool) -> ListedEvidence {
 }
 
 #[test]
+fn desktop_reuses_normalized_pcm_but_refreshes_integer_rows_missing_authenticity() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("source.wv");
+    std::fs::write(&path, []).unwrap();
+    let mut row = evidence(&path, false);
+    row.codec = Some("WavPack".into());
+    row.decoder_provenance = Some(core::provenance::DECODER_PROVENANCE.into());
+    row.analyses_run = Some(
+        AnalysisSelection::all()
+            .names()
+            .into_iter()
+            .filter(|name| !matches!(name.as_str(), "authenticity" | "bit-depth" | "flac-md5"))
+            .collect(),
+    );
+    row.declared_bits = None;
+    assert!(row.can_reuse_analysis(&path, AnalysisSelection::all()));
+    row.declared_bits = Some(24);
+    assert!(!row.can_reuse_analysis(&path, AnalysisSelection::all()));
+}
+
+#[test]
 fn desktop_verifies_previously_unchecked_flac_signatures_when_requested() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("wrapped.oga");

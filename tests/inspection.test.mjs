@@ -538,7 +538,7 @@ test("a partial analysis names the checks that gave no result", async () => {
   const t = (english) => english;
   const clean = {
     file_name: "a.flac", format: "FLAC", sample_rate: 44100,
-    detections: { summary: "Clean" }, lattice_score: 0.001, clipping: { clipped: false },
+    detections: { summary: "Clean" }, lattice_score: 0.001, clipping: { clipped: false, peak: 0.5 },
     flac_md5: { state: "Match" },
   };
   assert.deepEqual(missingChecks(clean, t), []);

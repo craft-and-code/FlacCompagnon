@@ -124,7 +124,7 @@ Choose **Open without analysis** on the start screen to work on tags or conversi
 - **Compare two tracks** — view their analysis measurements side by side and check whether their decoded audio matches. See [Compare two tracks](docs/user-guide.md#compare-two-tracks).
 - **Integrated loudness and LRA** — reports EBU R128-style integrated loudness in LUFS and loudness range in LU for valid mono or stereo streams. Silence, very short files and unsupported layouts have no reading.
 - **Momentary and short-term loudness** — **LUFS-M max** and **LUFS-S max**, immediately after LUFS, show the loudest complete 400 ms and 3-second windows. Hover for their locations. Both reuse K-weighted power without gating and check every decoded frame. See [momentary loudness](docs/momentary-loudness.md) and [short-term loudness](docs/short-term-loudness.md) for calculations and test audio.
-- **Impulses and dropouts** — counts conservative candidates for short click-like pulses and exact-zero gaps, with channel, timestamp and duration available on hover. These results point to places to audition; they are not corruption verdicts.
+- **Impulses and dropouts** — counts candidates for short click-like pulses and exact-zero gaps, with channel, timestamp and duration available on hover. Unavailable counts appear as dashes and sort last. Use the locations to audition the recording.
 - **Bitrate and Est. bitrate** — optional columns placed side by side, hidden by default. Enable them from a table header's context menu. FlacCompagnon remembers their visibility across launches. In **Full analysis results → Source & integrity**, **Est. bitrate** appears directly below **Bitrate**. [Estimated bitrate](docs/spectral-cutoff.md#estimated-bitrate)
 - **File size** — read straight from the filesystem by the Rust core, never derived from bitrate × duration, so it matches what your file manager reports for the same file. Displayed with **decimal** units (1 kB = 1000 bytes, as macOS Finder and most Linux file managers do); hovering the cell shows the exact byte count. Note that Windows Explorer labels _binary_ units "KB"/"MB", so it will show a slightly smaller number for the same file.
 
@@ -158,7 +158,7 @@ Tracks follow the table's order. The tables use the analysis already in the list
 
 The PDF shows **Not checked** for **Bandwidth for bitrate** when there is no usable bandwidth measurement or the lossy bitrate comparison is unavailable.
 
-When clipping could not be measured, **Clipped samples** shows a dash. A measured count of zero appears as `0`.
+When clipping could not be measured, the app and its PDF show a dash. The CLI reports that the clipping check is unavailable. The PDF displays a measured count of zero as `0`.
 
 ### 7. Tag editing
 

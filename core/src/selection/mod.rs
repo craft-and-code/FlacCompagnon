@@ -110,6 +110,22 @@ impl AnalysisSelection {
         self.covers(required)
     }
 
+    /// Check coverage using the native decoder's integer-width evidence.
+    /// On decoded APE and WavPack, an absent width denotes a profile that
+    /// does not expose original lossless integer samples.
+    pub fn covers_for_profile(
+        self,
+        requested: Self,
+        codec: Option<&str>,
+        declared_bits: Option<u32>,
+    ) -> bool {
+        if lacks_native_integer_samples(codec, declared_bits) {
+            self.covers(requested.native_pcm(false))
+        } else {
+            self.covers_for_codec(requested, codec)
+        }
+    }
+
     /// Every measurement requested by either selection.
     pub const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)
@@ -167,6 +183,11 @@ impl AnalysisSelection {
         };
         Self((self.0 & !unsupported) | spectrum)
     }
+}
+
+fn lacks_native_integer_samples(codec: Option<&str>, declared_bits: Option<u32>) -> bool {
+    matches!(codec, Some("Musepack"))
+        || (matches!(codec, Some("APE" | "WavPack")) && declared_bits.is_none())
 }
 
 impl Default for AnalysisSelection {

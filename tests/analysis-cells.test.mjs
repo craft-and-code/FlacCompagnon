@@ -88,6 +88,25 @@ test("the clipping tooltip explains per-channel runs without inventing a missing
   assert.match(render("clipping", { clipping: { ...clipping, peak_dbfs: 0 } }), /0\.0 dBFS/);
 });
 
+test("the table and its clipping sort distinguish an unavailable result from measured zero", () => {
+  const unmeasured = {
+    file_name: "unmeasured",
+    analyses_run: ["clipping"],
+    clipping: { clipped: false, clip_events: 0, clipped_samples: 0, peak: 0,
+      peak_dbfs: null, true_peak_dbtp: null },
+  };
+  const measured = { ...unmeasured, file_name: "measured", pcm_range: { min: 0, max: 0 } };
+  const failed = { ...measured, error: "Cannot decode audio" };
+  assert.match(render("clipping", unmeasured), />—</);
+  assert.match(render("clipping", failed), />—</);
+  assert.match(render("clipping", measured), />none</);
+  const staleTruePeak = { ...measured, analyses_run: ["spectrum"],
+    clipping: { ...measured.clipping, true_peak_dbtp: -1 } };
+  assert.match(render("truePeak", staleTruePeak), />—</);
+  const sorted = sortFiles([unmeasured, measured], { column: "clipping", direction: "desc" });
+  assert.deepEqual(sorted.map((row) => row.file_name), ["measured", "unmeasured"]);
+});
+
 test("partial reports show unrequested measurements as unavailable", () => {
   const file = {
     analyses_run: ["bit-depth"],
@@ -457,13 +476,15 @@ test("discontinuity counts sort numerically and leave missing reports last", () 
   for (const column of ["clicks", "dropouts"]) {
     const files = [
       { file_name: "old" },
+      { file_name: "skipped", analyses_run: ["spectrum"],
+        discontinuities: { [column]: { count: 0, events: [] } } },
       { file_name: "ten", discontinuities: { [column]: { count: 10, events: [] } } },
       { file_name: "two", discontinuities: { [column]: { count: 2, events: [] } } },
       { file_name: "zero", discontinuities: { [column]: { count: 0, events: [] } } },
     ];
     const names = (direction) => sortFiles(files, { column, direction }).map((f) => f.file_name);
-    assert.deepEqual(names("asc"), ["zero", "two", "ten", "old"]);
-    assert.deepEqual(names("desc"), ["ten", "two", "zero", "old"]);
+    assert.deepEqual(names("asc"), ["zero", "two", "ten", "old", "skipped"]);
+    assert.deepEqual(names("desc"), ["ten", "two", "zero", "old", "skipped"]);
   }
 });
 

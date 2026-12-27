@@ -1,7 +1,7 @@
 import { For, Show } from "solid-js";
 import {
   analysisWasRun, DIGITAL_SILENCE, effectiveDepthLabel, fmtMeasurement, fmtTrackLevel,
-  stereoBalanceLabel, stereoStatus,
+  measuredClipping, stereoBalanceLabel, stereoStatus,
 } from "../format";
 import { signatureLabel, type Track } from "./evidence";
 import { hz } from "./geometry";
@@ -23,7 +23,8 @@ export function AnalysisMetrics(props: { track: Track; compact?: boolean }) {
   ));
   const dynamics = metric(t("Dynamics", "Dynamique"), fmtMeasurement(checked("dynamics") && file.dr_db, " dB"));
   const loudness = metric(t("Loudness", "Sonie"), fmtMeasurement(checked("loudness") && file.integrated_lufs, " LUFS"));
-  const truePeak = metric(t("True peak", "Crête vraie"), fmtMeasurement(checked("clipping") && file.clipping?.true_peak_dbtp, " dBTP", 2));
+  const clipping = measuredClipping(file);
+  const truePeak = metric(t("True peak", "Crête vraie"), fmtMeasurement(clipping?.true_peak_dbtp, " dBTP", 2));
   const pcm = checked("clipping") ? file.pcm_range : undefined;
   const frames = file.error ? undefined : file.samples_per_channel;
   const authenticity = checked("authenticity") ? file.detections?.summary : undefined;
@@ -71,7 +72,7 @@ export function AnalysisMetrics(props: { track: Track; compact?: boolean }) {
         metric(t("Global stereo correlation", "Corrélation stéréo globale"),
           fmtMeasurement(file.channels === 2 && checked("phase") ? file.phase_correlation : undefined, "", 4)),
         sideMidMetric(file, t),
-        metric(t("Clip events", "Écrêtages"), fmtMeasurement(checked("clipping") && file.clipping?.clip_events, "", 0)),
+        metric(t("Clip events", "Écrêtages"), fmtMeasurement(clipping?.clip_events, "", 0)),
         metric(t("PCM min / max", "Min / max PCM"),
           pcm && Number.isFinite(pcm.min) && Number.isFinite(pcm.max)
             ? `${fmtMeasurement(pcm.min, "", 4)} / ${fmtMeasurement(pcm.max, "", 4)}`

@@ -1,4 +1,6 @@
-import { analysisWasRun, DIGITAL_SILENCE, isDsdFormat, isDsdHeaderOnly } from "../format";
+import {
+  analysisWasRun, DIGITAL_SILENCE, isDsdFormat, isDsdHeaderOnly, measuredClipping,
+} from "../format";
 import { CHECK_GROUPS } from "../preferences/checkCatalog";
 import { findings, reportedFlacMd5, signatureLabel, type Finding, type Track } from "./evidence";
 import { seconds } from "./geometry";
@@ -27,10 +29,10 @@ export function missingChecks(f: Track, t: Translator): MissingCheck[] {
       },
     ];
 
-  const flac = f.format.toUpperCase() === "FLAC";
   const dsd = isDsdFormat(f.format);
   // A fingerprint-only scan has no decoder metadata to identify the profile.
   const codec = f.codec?.toUpperCase();
+  const flac = f.format.toUpperCase() === "FLAC" || codec === "FLAC";
   const lacksIntegerSource =
     f.format.toUpperCase() === "MUSEPACK" ||
     ((codec === "APE" || codec === "WAVPACK") && f.declared_bits == null);
@@ -109,7 +111,7 @@ export function missingChecks(f: Track, t: Translator): MissingCheck[] {
     }
   }
 
-  if (analysisWasRun(f, "clipping") && !f.clipping)
+  if (analysisWasRun(f, "clipping") && !measuredClipping(f))
     checks.push({
       label: t("Clipping / true peak", "Écrêtage / crête vraie"),
       detail: t(
@@ -214,11 +216,8 @@ export function trackNotes(f: Track, t: Translator): string[] {
         .map((item) => item.title),
     ),
   ];
-  if (
-    analysisWasRun(f, "clipping") &&
-    !f.clipping?.clipped &&
-    (f.clipping?.true_peak_dbtp ?? 0) > 0
-  ) {
+  const clip = measuredClipping(f);
+  if (clip && !clip.clipped && clip.true_peak_dbtp > 0) {
     notes.push(t("Peak above 0 dBTP", "Crête au-dessus de 0 dBTP"));
   }
   return notes;

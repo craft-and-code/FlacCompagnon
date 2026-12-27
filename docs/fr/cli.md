@@ -195,6 +195,8 @@ flaccompagnon "Musique/Album" --json "Musique/Album/rapport.json"
 
 Les résultats réussis présents dans les rapports d’album ou de leur dossier parent sont réutilisés lorsque le chemin, la taille et l’horodatage complet correspondent. Un rapport qui ne conserve que les secondes reste lisible et ses pistes sont réanalysées. Cela fonctionne aussi sans option d’enregistrement. Les fichiers nouveaux, modifiés ou précédemment en erreur sont analysés.
 
+Pour l’APE, le WavPack et Musepack décodés, la réutilisation exige uniquement les contrôles compatibles avec le profil enregistré. L’APE et le WavPack qui fournissent les échantillons entiers d’origine doivent toujours avoir des résultats de profondeur effective et d’authenticité lorsque ces contrôles sont demandés.
+
 ```sh
 flaccompagnon "Musique/Groupe" --json-layout album --force
 ```

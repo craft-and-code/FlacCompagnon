@@ -1,4 +1,4 @@
-import { analysisWasRun } from "../format";
+import { analysisWasRun, measuredClipping, measuredDiscontinuity } from "../format";
 import type { FileAnalysis, FlacMd5Status } from "../types";
 import type { Peaks, Translator, Options } from "./model";
 import { db, hz, seconds } from "./geometry";
@@ -79,9 +79,7 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
       ),
     });
   const clip = peaks?.clips[0];
-  const count =
-    peaks?.count ??
-    (file && analysisWasRun(file, "clipping") ? file.clipping?.clip_events : undefined);
+  const count = peaks?.count ?? (file ? measuredClipping(file)?.clip_events : undefined);
   if (count)
     list.push({
       title: t("Clipping", "Écrêtage"),
@@ -98,7 +96,7 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
     });
   for (const key of ["clicks", "dropouts"] as const) {
     const click = key === "clicks";
-    const events = file?.discontinuities?.[key];
+    const events = file && measuredDiscontinuity(file, key);
     if (!events?.count) continue;
     const title = click
       ? t("Possible click", "Clic possible")
@@ -131,6 +129,9 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
         e.duration_secs < 0
       )
         continue;
+      const channel = file?.channels === 2
+        ? e.channel === 1 ? t("L", "G") : t("R", "D")
+        : t(`Ch ${e.channel}`, `Canal ${e.channel}`);
       list.push({
         title,
         help,
@@ -144,7 +145,7 @@ export function findings(file: Track | undefined, peaks: Peaks | undefined, t: T
         detail:
           seconds(e.start_secs) +
           " · " +
-          (e.channel === 1 ? t("L", "G") : t("R", "D")) +
+          channel +
           " · " +
           Number((e.duration_secs * 1000).toPrecision(3)) +
           " ms",

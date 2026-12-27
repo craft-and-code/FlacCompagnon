@@ -1246,10 +1246,12 @@ test("the advanced inspector shows available whole-track PCM, spectrum and stere
     assert.equal(metrics()["Spectral rolloff (85%)"], "—");
     assert.equal(metrics()["Samples per channel"], "—");
     assert.equal(metrics()["PCM min / max"], "—");
+    assert.equal(metrics()["Clip events"], "—");
     assert.equal(metrics()["Global Side/Mid"], "—");
     assert.equal(metrics()["Channel mode"], "Mono");
     assert.equal(metrics()["Noise floor estimate"], "Not measured");
     assert.equal(details()["Raw PCM peak"], "—", "an unmeasured legacy peak is missing rather than zero");
+    assert.equal(details()["Clipped samples"], "—");
   } finally {
     dispose();
     await tick();

@@ -1,5 +1,7 @@
 import { For, createMemo } from "solid-js";
-import { analysisWasRun, DIGITAL_SILENCE, dynamicRangeBand, trackLevel, TRUE_PEAK_HEADROOM_DBTP } from "../format";
+import {
+  analysisWasRun, DIGITAL_SILENCE, dynamicRangeBand, measuredClipping, trackLevel, TRUE_PEAK_HEADROOM_DBTP,
+} from "../format";
 import type { TagSet } from "../types";
 import type { Track } from "./evidence";
 import type { Translator } from "./model";
@@ -27,8 +29,8 @@ function distanceToCeiling(value: number, t: Translator) {
 }
 
 function clippingReading(track: Track, t: Translator): Reading | undefined {
-  const clip = track.clipping;
-  if (!clip || !analysisWasRun(track, "clipping")) return;
+  const clip = measuredClipping(track);
+  if (!clip) return;
   if (clip.clipped || clip.clip_events > 0) {
     const count = clip.clip_events;
     return {

@@ -51,7 +51,7 @@ The estimate uses the spectral edge to compare the track with reference encodes.
 
 Hover the cell for the cutoff and the reason.
 
-The PDF shows **Not checked** in **Bandwidth for bitrate** if the spectrum has no usable bandwidth measurement or the lossy bitrate comparison is unavailable.
+The PDF shows **Not checked** in **Bandwidth for bitrate** if the spectrum has no usable bandwidth measurement or the lossy bitrate comparison is unavailable. It shows **Normal** for a compatible estimate on supported MP3, AAC and Vorbis tracks.
 
 ### Bitrate without the cover
 

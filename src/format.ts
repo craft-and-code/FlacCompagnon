@@ -534,6 +534,39 @@ export function analysisWasRun(file: Pick<FileAnalysis, "analyses_run">, name: s
   return checks == null || (Array.isArray(checks) && checks.includes(name));
 }
 
+/** A partial analysis stores an empty sibling summary for a skipped check. */
+export function measuredDiscontinuity(
+  file: Pick<Partial<FileAnalysis>, "analyses_run" | "discontinuities" | "error" | "format">,
+  kind: "clicks" | "dropouts",
+) {
+  if (file.error != null || isDsdFormat(file.format ?? "") || !analysisWasRun(file, kind)) {
+    return undefined;
+  }
+  return file.discontinuities?.[kind];
+}
+
+/** Match FileAnalysis::measured_clipping for the desktop and web report views. */
+export function measuredClipping(
+  file: Pick<
+    Partial<FileAnalysis>,
+    "analyses_run" | "badge" | "clipping" | "detections" | "error" | "pcm_range"
+  >,
+) {
+  const clip = file.clipping;
+  if (!clip || file.error != null || isDsdHeaderOnly(file) || !analysisWasRun(file, "clipping")) {
+    return undefined;
+  }
+  const measured =
+    file.pcm_range != null ||
+    clip.peak > 0 ||
+    Number.isFinite(clip.peak_dbfs) ||
+    Number.isFinite(clip.true_peak_dbtp) ||
+    clip.clipped_samples > 0 ||
+    clip.clip_events > 0 ||
+    file.detections?.summary === DIGITAL_SILENCE;
+  return measured ? clip : undefined;
+}
+
 type TrackLevel = "rms_dbfs" | "crest_factor_db";
 
 /** Headroom cue shared by the true peak column and the track summary. */
@@ -568,6 +601,10 @@ export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null, albumLufs
   const shortTerm = loudnessPeakValue(f.loudness_peaks?.short_term);
   const rms = fmtTrackLevel(f, "rms_dbfs");
   const crest = fmtTrackLevel(f, "crest_factor_db");
+  const clip = measuredClipping(f);
+  const truePeak = clip?.true_peak_dbtp;
+  const clicks = measuredDiscontinuity(f, "clicks")?.count;
+  const dropouts = measuredDiscontinuity(f, "dropouts")?.count;
   const parts = [
     f.file_name,
     f.path ? folderName(f.path) : "",
@@ -591,15 +628,15 @@ export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null, albumLufs
     f.high_frequency_stereo
       ? `${f.high_frequency_stereo.side_to_mid_db.toFixed(1)} dB high frequency hf stereo${f.high_frequency_stereo.narrowed ? " narrowed intensity" : ""}`
       : "",
-    f.discontinuities?.clicks.count ? `${f.discontinuities.clicks.count} impulses` : "",
-    f.discontinuities?.dropouts.count ? `${f.discontinuities.dropouts.count} dropouts` : "",
-    analysisWasRun(f, "clipping")
-      ? f.clipping.clipped
-        ? `${f.clipping.clip_events} clip events clipping`
+    clicks ? `${clicks} impulses` : "",
+    dropouts ? `${dropouts} dropouts` : "",
+    clip
+      ? clip.clipped
+        ? `${clip.clip_events} clip events clipping`
         : "no clipping"
       : "",
-    Number.isFinite(f.clipping.true_peak_dbtp)
-      ? `${f.clipping.true_peak_dbtp.toFixed(1)} dbtp true peak`
+    typeof truePeak === "number" && Number.isFinite(truePeak)
+      ? `${truePeak.toFixed(1)} dbtp true peak`
       : "",
     rms === "—" ? "" : `${rms} track rms`,
     crest === "—" ? "" : `${crest} crest factor`,

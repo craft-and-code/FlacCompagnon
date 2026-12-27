@@ -39,6 +39,12 @@ impl FlacMd5Status {
     }
 }
 
+/// Whether report metadata identifies a FLAC stream, including inside Ogg.
+pub fn is_flac_stream(format: &str, codec: Option<&str>) -> bool {
+    format.eq_ignore_ascii_case("FLAC")
+        || codec.is_some_and(|codec| codec.eq_ignore_ascii_case("FLAC"))
+}
+
 /// Whether existing integrity evidence can satisfy a request to verify FLAC.
 /// A report that only saw the signature still needs to compare the decoded PCM.
 pub fn can_reuse_verification(
@@ -46,9 +52,7 @@ pub fn can_reuse_verification(
     codec: Option<&str>,
     status: Option<&FlacMd5Status>,
 ) -> bool {
-    let flac = format.eq_ignore_ascii_case("FLAC")
-        || codec.is_some_and(|codec| codec.eq_ignore_ascii_case("FLAC"))
-        || status.is_some();
+    let flac = is_flac_stream(format, codec) || status.is_some();
     !flac
         || matches!(
             status,

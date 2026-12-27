@@ -53,7 +53,7 @@ Le débit estimé repose sur la comparaison de la coupure spectrale avec des enc
 
 Survolez la cellule pour connaître la coupure et la raison.
 
-Le PDF indique **Not checked** dans **Bandwidth for bitrate** quand le spectre ne fournit pas de mesure de bande passante exploitable ou que la comparaison avec le débit du codec avec perte est indisponible.
+Le PDF indique **Not checked** dans **Bandwidth for bitrate** quand le spectre ne fournit pas de mesure de bande passante exploitable ou que la comparaison avec le débit du codec avec perte est indisponible. Il indique **Normal** lorsque la mesure est cohérente avec le débit d’une piste MP3, AAC ou Vorbis compatible.
 
 **Bitrate** compte les paquets audio, pas le fichier : une pochette de 1 Mo ajouterait environ 40 kbps à une piste de trois minutes et demie. Pour FLAC, les blocs de métadonnées sont exclus. APE, WavPack, Musepack et DSD utilisent la taille du fichier × 8 ÷ la durée.
 

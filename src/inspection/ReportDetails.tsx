@@ -1,7 +1,9 @@
 import { Activity, X } from "lucide-solid";
 import { For, Show, onCleanup, onMount } from "solid-js";
 import { bitrateEstimateView } from "../bitrateEstimate";
-import { analysisWasRun, audioMimeType, fmtBitrate, fmtMeasurement, fmtPcmEnergy } from "../format";
+import {
+  analysisWasRun, audioMimeType, fmtBitrate, fmtMeasurement, fmtPcmEnergy, measuredClipping,
+} from "../format";
 import { type Track } from "./evidence";
 import { useLanguage } from "./translation";
 import "./ReportDetails.css";
@@ -25,7 +27,7 @@ export function ReportDetails(props: {
   const albumLufs = () => props.albumLufs === undefined ? album?.measurement?.integrated_lufs : props.albumLufs;
   const albumLabel = () => fmtMeasurement(albumLufs(), " LUFS", 2);
   const clippingChecked = analysisWasRun(f, "clipping") && !f.error;
-  const clip = clippingChecked ? f.clipping : undefined;
+  const clip = measuredClipping(f);
   const range = clippingChecked ? f.pcm_range : undefined;
   // The legacy clipping peak is capped at full scale and can be zero when
   // unmeasured. PCM extrema preserve both real silence and peaks beyond full scale.

@@ -268,6 +268,10 @@ Use **Save…** to save a CSV and a JSON report. Report updates and exports run 
 
 The CSV leaves detection flags, clipping results and event counts empty for checks you skipped or files that failed to decode. A measured count of zero stays `0`. A completely silent track has no finite peak in decibels, so its two decibel peak cells remain empty.
 
+The results table, inspector and A/B comparison show a dash for unavailable clipping measurements.
+
+For **Impulses** and **Dropouts**, a measured zero sorts with the counts. Skipped and unavailable checks sort last in either direction.
+
 The CSV leaves `transcoding` and `lattice_score` empty when the AAC/MP3 search gives no result, including at 96 kHz. A completed search with no finding reports `false`. A DSD track checked only at the header keeps its unverified badge with status `Not analyzed` and empty detection flags.
 
 The CSV keeps its columns in the same order across exports. Its last columns contain samples per channel, signed PCM min/max, raw PCM peak from those extrema, the global Side/Mid ratio and its state, raw Mid and Side energies, the noise floor estimate, the bitrate estimate and its basis, then `transcode_signatures` and `aac_confidence`. Missing measurements produce empty cells. The [Side/Mid state](stereo-balance.md#full-band-side-mid) distinguishes a finite ratio, identical channels and exact cancellation in mono. The JSON also includes the clipped sample count, check coverage, detailed findings and full paths.

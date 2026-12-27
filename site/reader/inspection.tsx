@@ -4,7 +4,7 @@ import { createMemo, createSignal, Show } from "solid-js";
 import { Button, IconButton } from "@phemios/ui";
 import { AudioLines, FileJson, FolderOpen, Upload, X } from "lucide-solid";
 import { Language } from "../../src/inspection/translation";
-import { DIGITAL_SILENCE } from "../../src/format";
+import { DIGITAL_SILENCE, measuredClipping } from "../../src/format";
 import { albumLoudnessByPath } from "../../src/albumEvidence";
 import type { Translator } from "../../src/inspection/model";
 import { useReader, type Host } from "./useReader";
@@ -218,9 +218,13 @@ function Reader(props: { host: Host; t: Translator }) {
                 albumLufs={f.path ? albumLevels().get(f.path)?.lufs ?? null : undefined}
                 render={f.detections?.summary === DIGITAL_SILENCE
                   ? undefined
+                  // Keep clipping availability in sync with the shared results.
                   // The shared integrity table already presents both fingerprints.
                   : (element, track) => host.render(element, {
-                    ...track, file_md5: undefined, file_crc32: undefined,
+                    ...track,
+                    clipping: measuredClipping(track),
+                    file_md5: undefined,
+                    file_crc32: undefined,
                   })}
               />
             </AnalysisResults>

@@ -41,6 +41,26 @@ fn absent_measurements_are_never_shown_as_results() {
 }
 
 #[test]
+fn pdf_does_not_highlight_unrequested_discontinuities() {
+    use flaccompagnon_core::analysis::discontinuities::{DiscontinuityAnalysis, EventSummary};
+
+    let mut file = empty();
+    file.analyses_run = Some(vec!["clicks".into()]);
+    file.discontinuities = Some(DiscontinuityAnalysis {
+        clicks: EventSummary::default(),
+        dropouts: EventSummary {
+            count: 2,
+            events: Vec::new(),
+        },
+    });
+    let report = tables(&file);
+    assert_eq!(value(&report, "Possible clicks").value, "0");
+    let skipped = value(&report, "Possible dropouts");
+    assert_eq!(skipped.value, MISSING);
+    assert!(!skipped.bad);
+}
+
+#[test]
 fn pdf_distinguishes_unmeasured_clipping_from_a_measured_zero() {
     use flaccompagnon_core::types::PcmRange;
 
@@ -108,6 +128,12 @@ fn pdf_bandwidth_stays_unchecked_when_the_codec_is_known_but_the_spectrum_is_mis
     file.bitrate_estimate.as_mut().unwrap().basis = EstimateBasis::Consistent;
     expect(&file, "Normal", false);
 
+    let mut vorbis = file.clone();
+    vorbis.format = "OGG".into();
+    vorbis.codec = Some("Vorbis".into());
+    vorbis.lossy_bandwidth_checked = false;
+    expect(&vorbis, "Normal", false);
+
     file.cutoff_hz = Some(16_000.0);
     file.bitrate_estimate = Some(BitrateEstimate {
         kbps: 128,
@@ -124,6 +150,17 @@ fn pdf_bandwidth_stays_unchecked_when_the_codec_is_known_but_the_spectrum_is_mis
     expect(&file, "Narrow", true);
     file.analyses_run = Some(vec!["clipping".into()]);
     expect(&file, "Not checked", false);
+}
+
+#[test]
+fn ogg_flac_without_a_verification_result_still_has_flac_integrity() {
+    let mut file = empty();
+    file.format = "OGG".into();
+    file.codec = Some("FLAC".into());
+    file.flac_md5 = None;
+    assert_eq!(value(&tables(&file), "FLAC MD5").value, "Not checked");
+    file.codec = Some("Vorbis".into());
+    assert_eq!(value(&tables(&file), "FLAC MD5").value, "Not a FLAC file");
 }
 
 #[test]

@@ -47,9 +47,10 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   dcOffset:
     "How far the waveform’s average sits from zero, as a percentage of full scale. Close to 0 is normal. A large offset wastes headroom and can click at edits. Hover for each channel’s signed value.",
   clicks:
-    "Conservative candidates for short click-like impulses, with times on hover. Places to listen to, not proof of damage.",
-  dropouts: "Exact-zero gaps inside the audio, which can come from a damaged rip or edit.",
-  clipping: `${CLIP_EVENT_RULE} The count helps locate possible clipping. The sample peak is capped at 0 dBFS. Raw PCM peak in Full analysis results also shows floating-point values above full scale.`,
+    "Candidates for short click-like impulses, with times on hover. A dash means no reading is available.",
+  dropouts:
+    "Exact-zero gaps inside the audio, which can come from a damaged rip or edit. A dash means no reading is available.",
+  clipping: `${CLIP_EVENT_RULE} The count helps locate possible clipping. A dash indicates a missing measurement. The sample peak is capped at 0 dBFS. Raw PCM peak in Full analysis results also shows floating-point values above full scale.`,
   truePeak:
     "The highest level the sound reaches once played, including between the stored samples (4× oversampling), in dBTP. Above 0 some players and converters may distort; common on loud masters.",
   loudness:

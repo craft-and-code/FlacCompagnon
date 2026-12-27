@@ -45,16 +45,30 @@ fn additional_formats_produce_reimportable_reports_without_external_tools() {
 }
 
 #[test]
-fn hybrid_wavpack_keeps_the_reason_requested_checks_were_unavailable() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+fn hybrid_wavpack_reuses_current_results_and_keeps_the_unavailable_check_explanation() {
+    let directory = tempfile::tempdir().unwrap();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../core/tests/fixtures/native-extra/hybrid-lossy.wv");
-    let result = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
-        .args(["--force", "-a", "authenticity"])
-        .arg(path)
+    let path = directory.path().join("hybrid-lossy.wv");
+    let report = directory.path().join("report.json");
+    std::fs::copy(source, &path).unwrap();
+    let scan = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"));
+        command.arg(&path);
+        command
+    };
+    let complete = scan()
+        .args(["--show-results", "--json"])
+        .arg(&report)
         .output()
         .unwrap();
-    assert!(result.status.success());
-    assert!(String::from_utf8_lossy(&result.stdout).contains("unavailable"));
+    let cached = scan().args(["-a", "authenticity"]).output().unwrap();
+    for (result, reused) in [(complete, false), (cached, true)] {
+        let progress = String::from_utf8_lossy(&result.stderr);
+        assert!(result.status.success(), "{progress}");
+        assert_eq!(progress.contains("Reusing"), reused, "{progress}");
+        assert!(String::from_utf8_lossy(&result.stdout).contains("unavailable"));
+    }
 }
 
 #[test]

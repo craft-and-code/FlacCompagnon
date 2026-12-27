@@ -14,7 +14,7 @@ Le CSV utilise cette plage pour `pcm_min`, `pcm_max` et `raw_pcm_peak`. Si le ra
 
 Si le contrôle a été ignoré ou si le décodage a échoué, les cellules `clipped`, `clip_events`, `peak_dbfs` et `true_peak_dbtp` du CSV restent vides. Sur une piste silencieuse mesurée, `clipped` vaut `false`, `clip_events` et `raw_pcm_peak` valent zéro. Les deux niveaux en décibels restent vides.
 
-Dans le PDF, **Clipped samples** affiche un tiret quand la mesure d’écrêtage est indisponible. Un décompte mesuré à zéro reste à `0`.
+L’application, le lecteur web et le PDF affichent un tiret lorsque la mesure d’écrêtage est indisponible. Le résumé du rapport web et la CLI signalent aussi cette indisponibilité. Un décompte mesuré à zéro reste à `0`.
 
 ## Calcul
 
