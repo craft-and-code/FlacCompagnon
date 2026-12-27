@@ -14,6 +14,8 @@ fn evidence(path: &Path, has_album_evidence: bool) -> ListedEvidence {
         declared_bits: Some(24),
         bit_depth_revision: Some(core::provenance::BIT_DEPTH_REVISION),
         signal_revision: Some(core::provenance::SIGNAL_REVISION),
+        samples_per_channel: None,
+        spectral_rolloff_85_hz: None,
         decoder_provenance: None,
         lossy_bandwidth_checked: false,
         has_album_evidence,
@@ -305,6 +307,22 @@ fn reanalyzing_real_audio_adds_loudness_and_keeps_the_previous_fingerprint() {
 
     row.analyses_run = Some(selection.names());
     assert!(row.can_reuse_analysis(&track, loudness));
+}
+
+#[test]
+fn rescan_refreshes_a_legacy_tail_but_keeps_measured_full_windows() {
+    let dir = tempfile::tempdir().unwrap();
+    let track = dir.path().join("track.flac");
+    std::fs::write(&track, []).unwrap();
+    let mut row = evidence(&track, false);
+    row.signal_revision = Some(8);
+    row.samples_per_channel = Some(12_288);
+    assert!(!row.can_reuse_analysis(&track, AnalysisSelection::all()));
+    row.spectral_rolloff_85_hz = Some(1_500.0);
+    assert!(row.can_reuse_analysis(&track, AnalysisSelection::all()));
+    row.samples_per_channel = Some(4_096);
+    assert!(!row.can_reuse_analysis(&track, AnalysisSelection::all()));
+    assert!(row.can_reuse_analysis(&track, AnalysisSelection::from_names(["loudness"]).unwrap()));
 }
 
 #[test]

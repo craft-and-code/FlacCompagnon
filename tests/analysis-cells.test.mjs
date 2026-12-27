@@ -64,6 +64,15 @@ test("digital silence keeps the declared depth and shows no effective bits", () 
   assert.doesNotMatch(render("detections", file), /Upscaled|Clean/);
 });
 
+test("the clipping tooltip explains per-channel runs without inventing a missing peak", () => {
+  const clipping = { clipped: true, clip_events: 1, peak_dbfs: null };
+  const cell = render("clipping", { clipping });
+  assert.match(cell, /three consecutive samples on one channel/);
+  assert.match(cell, /0\.9997/);
+  assert.doesNotMatch(cell, /0\.0 dBFS/);
+  assert.match(render("clipping", { clipping: { ...clipping, peak_dbfs: 0 } }), /0\.0 dBFS/);
+});
+
 test("partial reports show unrequested measurements as unavailable", () => {
   const file = {
     analyses_run: ["bit-depth"],

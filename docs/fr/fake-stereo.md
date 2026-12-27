@@ -6,10 +6,10 @@ L’indication de fake stereo identifie deux canaux contenant essentiellement le
 
 Le moteur accumule les énergies gauche, droite et de leur différence L−R. Pour un flux d’au moins deux canaux, l’indication apparaît si l’une des conditions suivantes est remplie :
 
-| Condition                                               | Signification                                           |
-| ------------------------------------------------------- | ------------------------------------------------------- |
-| Tous les échantillons L/R décodés sont exactement égaux | Dual mono exact                                         |
-| Énergie L−R à plus de 60 dB sous l’énergie L+R          | Différence stéréo négligeable sur l’ensemble du fichier |
+| Condition                                                                             | Signification                                           |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Tous les échantillons L/R décodés sont exactement égaux                               | Dual mono exact                                         |
+| Énergie de L−R à plus de 60 dB sous la somme des énergies des deux canaux E(L) + E(R) | Différence stéréo négligeable sur l’ensemble du fichier |
 
 Un flux entièrement silencieux n’est pas qualifié de fake stereo. Au-delà de deux canaux, seuls les deux premiers canaux décodés sont comparés ; aucune conclusion n’est portée sur l’ensemble de la configuration surround.
 

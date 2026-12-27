@@ -19,7 +19,10 @@ pub(super) fn finish_pcm(
 
     let check = selection.enabled(AnalysisKind::Authenticity)
         && !outcome.codec.as_deref().is_some_and(lossy::is_lossy_codec);
-    let transcoded = check.then(|| {
+    // Zero PCM has no codec grid. Preserve the neutral result without
+    // decoding the file again or manufacturing a measured score.
+    let silent = check && outcome.analyzer.is_digital_silence();
+    let transcoded = (check && !silent).then(|| {
         // Avoid allocating a second, whole-track decode for untabulated rates.
         if supported_rate_khz(outcome.sample_rate).is_none() {
             return Err(LatticeSkip::UnsupportedRate(outcome.sample_rate));
@@ -50,7 +53,9 @@ pub(super) fn finish_pcm(
             .detail
             .push_str(&format!(". Signature evidence — {}.", signatures.label()));
     }
-    if check {
+    if silent {
+        result.detections = detections::Detections::digital_silence();
+    } else if check {
         result.badge = super::hires_badge(result, dsd_heritage);
     }
 }

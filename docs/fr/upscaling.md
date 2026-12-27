@@ -8,6 +8,8 @@ Chaque échantillon entier décodé, dans tous les canaux et jusqu’à la fin, 
 
 **Digital silence** signifie que tous les échantillons de tous les canaux valent zéro sur une piste entière non vide. La profondeur déclarée reste visible. **Real bits** affiche un tiret et les exports laissent vides les profondeurs effective et occupée. Le silence seul ne justifie ni une alerte **Upscaled** ni un badge **Hi-Res**. Un flux vide ou endommagé reste une erreur de décodage.
 
+Une fois le silence confirmé sur tous les canaux, FlacCompagnon évite le second décodage et la recherche de signatures AAC/MP3. Le score de grille reste vide. Un canal muet ou une introduction silencieuse ne suffit pas à déclencher cette optimisation. Les contrôles d’intégrité demandés restent actifs.
+
 Le détecteur examine les valeurs entières exactes jusqu’à 32 bits. Pour l’APE entier et le WavPack entier sans perte, le décodeur partagé divise les valeurs par une puissance de deux en double précision. FlacCompagnon inverse exactement cette opération et vérifie que chaque valeur est entière et dans la plage déclarée avant de réduire la précision pour le calcul du spectre. Les bits de remplissage du conteneur WavPack sont exclus du calcul. Une source en virgule flottante n’a pas de profondeur entière mesurée.
 
 ## Grille sous un faible bruit d’export

@@ -9,8 +9,8 @@
 //! input sample, per channel).
 //!
 //! The filter is a windowed-sinc (Blackman) lowpass with cutoff at the input
-//! Nyquist, unity gain per phase. Validated against an independent NumPy
-//! implementation: a 0.98 full-scale quarter-rate sine sampled at its
+//! Nyquist and unity mean DC gain across the four phases. An independent
+//! NumPy implementation confirms that a 0.98 full-scale quarter-rate sine sampled at its
 //! zero-crossing offset reads 0.693 sample peak but 0.9714 true peak
 //! (recovering the hidden crest), and hard-clipped material reads > 1.0
 //! (an inter-sample "over").
@@ -21,7 +21,7 @@ pub const TP_FACTOR: usize = 4;
 const PHASE_LEN: usize = 12;
 
 /// 48-tap windowed-sinc lowpass, generated and validated in NumPy
-/// (`sinc(n/4) * blackman(48)`, normalized to unity DC gain per phase).
+/// (`sinc(n/4) * blackman(48)`, normalized to a total gain of four).
 const TP_TAPS: [f32; 48] = [
     2.8770394e-19,
     -8.462079e-5,

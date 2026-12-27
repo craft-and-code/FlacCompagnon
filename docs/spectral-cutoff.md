@@ -14,7 +14,9 @@ A moving average includes up to five neighboring bins on each side to suppress i
 | Cliff  | Mean level below the cutoff minus mean level above it; a positive value is a drop |
 | Above  | Mean level in the band above the cutoff, relative to the spectral peak            |
 
-For tracks shorter than one window, the analyzer pads each channel with zeros. This is useful for display but gives the usual reduced frequency certainty of a short observation.
+The measurement normally uses complete windows. If the track is shorter than one window or all complete windows have zero spectral power, the analyzer applies a Hann taper to the available tail before padding it with zeros to 8192 samples. A short observation has limited frequency resolution. When complete windows already contain energy, the partial tail stays out of the average.
+
+For example, consider 4096 samples of a 1.5 kHz sine wave at 96 kHz. With or without 8192 preceding zero samples, the cutoff is about 1.57 kHz and the 85% rolloff is about 1.51 kHz. The taper and smoothing spread some power over neighboring bins.
 
 **Source Nyquist** in the inspector is half the source sample rate. For DSD, it describes the DSD clock. The cutoff and its percentage of Nyquist are calculated on the decoded PCM spectrum.
 

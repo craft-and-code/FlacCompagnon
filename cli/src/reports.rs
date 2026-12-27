@@ -92,7 +92,13 @@ pub(crate) fn matches_requested(file: &FileAnalysis, path: &Path, args: &Args) -
         return false;
     }
     if !core::provenance::depth_is_current(file.declared_bits, file.bit_depth_revision, selection)
-        || !core::provenance::signal_is_current(file.channels, file.signal_revision, selection)
+        || !core::provenance::signal_is_current_with_spectrum(
+            file.channels,
+            file.signal_revision,
+            selection,
+            file.samples_per_channel,
+            file.spectral_rolloff_85_hz,
+        )
     {
         return false;
     }

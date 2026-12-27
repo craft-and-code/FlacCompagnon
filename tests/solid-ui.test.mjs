@@ -6435,7 +6435,13 @@ test("desktop settings switch from a partial report to full checks without dupli
   };
   const lastScan = () => calls.filter(([name]) => name === "analyze_paths").at(-1)?.[1];
   const selected = ["authenticity", "spectrum", "bit-depth", "flac-md5"];
-  const full = { ...files[0], lattice_score: 0.001, integrated_lufs: -14 };
+  const full = {
+    ...files[0],
+    lattice_score: 0.001,
+    integrated_lufs: -14,
+    samples_per_channel: 44100,
+    spectral_rolloff_85_hz: 1320,
+  };
   const partial = { ...full, clipping: null, integrated_lufs: null, analyses_run: selected };
   const setResult = (track) => {
     analysisResult = {
@@ -6494,6 +6500,8 @@ test("desktop settings switch from a partial report to full checks without dupli
     assert.equal(lastScan().analyses, null);
     assert.deepEqual(lastScan().listed[0].analyses_run, selected);
     assert.equal(lastScan().listed[0].signal_revision, full.signal_revision ?? null);
+    assert.equal(lastScan().listed[0].samples_per_channel, 44100);
+    assert.equal(lastScan().listed[0].spectral_rolloff_85_hz, 1320);
     assert.equal(root.querySelectorAll("tr[data-path]").length, 1);
     assert.equal(root.querySelector('td[title*="Loudness: Not selected"]'), null);
     click(button("Full analysis"));

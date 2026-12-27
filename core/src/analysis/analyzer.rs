@@ -334,10 +334,16 @@ impl StreamAnalyzer {
         }
     }
 
+    /// Only meaningful once every channel of every frame has been decoded.
+    pub(crate) fn is_digital_silence(&self) -> bool {
+        self.total_frames > 0 && self.all_zero
+    }
+
     /// Finalize and compute all summary metrics for a stream at `sample_rate`.
     /// `declared_bits` is the container's stated integer bit depth (if any) and
     /// is used to bound the effective bit-depth estimate.
     pub fn finish(mut self, sample_rate: u32, declared_bits: Option<u32>) -> AnalysisSummary {
+        let digital_silence = self.is_digital_silence();
         let (spectrum_db, spectral_rolloff_85_hz) = self
             .spectrum
             .map(|meter| meter.finish(sample_rate))
@@ -441,7 +447,7 @@ impl StreamAnalyzer {
             high_frequency_stereo,
             dc_offset: self.dc_offset.take().and_then(DcOffsetMeter::finish),
             local_phase: self.local_phase.take().and_then(LocalPhaseMeter::finish),
-            digital_silence: self.total_frames > 0 && self.all_zero,
+            digital_silence,
             real_bit_depth,
             bit_depth_evidence,
             dr_db: dynamics.dr_db,

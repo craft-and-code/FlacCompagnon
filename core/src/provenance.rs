@@ -1,16 +1,38 @@
 //! Decoder and measurement generations for reuse, separate from the JSON report schema.
 
-/// First generation with the contrast check for single-channel MP3 candidates.
-pub const SIGNAL_REVISION: u32 = 8;
+/// First generation with tapered short spectra and no codec score on digital silence.
+pub const SIGNAL_REVISION: u32 = 9;
 
-/// Reuse measurements from older generations if they cover the requested values.
+/// Check reuse when only the generation and channel count are available.
 pub fn signal_is_current(
     channels: usize,
     revision: Option<u32>,
     selection: crate::AnalysisSelection,
 ) -> bool {
+    signal_is_current_with_spectrum(channels, revision, selection, None, None)
+}
+
+/// Keep older full-length measurements when the recorded rolloff proves that
+/// at least one complete FFT window had energy. The short-window fallback
+/// cannot affect those tracks, including their authenticity details.
+pub fn signal_is_current_with_spectrum(
+    channels: usize,
+    revision: Option<u32>,
+    selection: crate::AnalysisSelection,
+    samples_per_channel: Option<u64>,
+    rolloff_hz: Option<f64>,
+) -> bool {
     use crate::AnalysisKind;
     if revision == Some(SIGNAL_REVISION) || !selection.audio() {
+        return true;
+    }
+    if selection.spectrum()
+        && !(samples_per_channel.is_some_and(|n| n >= crate::analysis::spectrum::FFT_SIZE as u64)
+            && rolloff_hz.is_some_and(|hz| hz.is_finite() && hz >= 0.0))
+    {
+        return false;
+    }
+    if revision == Some(8) {
         return true;
     }
     if revision == Some(7) {

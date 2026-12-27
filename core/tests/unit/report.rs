@@ -1088,3 +1088,49 @@ fn uncertain_aac_keeps_both_signatures_in_reports_and_respects_analysis_selectio
     let legacy = parse_json(&build_json(&report).unwrap()).unwrap();
     assert!(legacy.files[0].detections.transcode_signatures.is_none());
 }
+
+#[test]
+fn csv_distinguishes_unchecked_or_failed_measurements_from_real_zeroes() {
+    use crate::AnalysisSelection;
+    let mut silent = sample_file();
+    silent.detections = Detections::digital_silence();
+    silent.pcm_range = Some(crate::types::PcmRange { min: 0.0, max: 0.0 });
+    silent.lattice_score = Some(0.0);
+    silent.clipping = ClippingInfo::unmeasured();
+    silent.discontinuities = Some(Default::default());
+    let mut partial = silent.clone();
+    partial.restrict_to(AnalysisSelection::from_names(["dropouts"]).unwrap());
+    let mut failed = silent.clone();
+    failed.error = Some("decode failed".into());
+    let mut header = sample_file();
+    header.detections = Detections::not_analyzed();
+    header.clipping = ClippingInfo::unmeasured();
+    header.pcm_range = None;
+    header.samples_per_channel = None;
+    header.lattice_score = Some(0.0);
+    let csv = build_csv(&FolderReport {
+        root: String::new(),
+        files: vec![silent, partial, failed, header],
+        has_flac: true,
+    });
+    let mut lines = csv.lines();
+    let header = lines.next().unwrap();
+    let rows = lines
+        .map(|line| line.split(',').collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    for (name, expected) in [
+        ("clipped", ["false", "", ""]),
+        ("clip_events", ["0", "", ""]),
+        ("peak_dbfs", ["", "", ""]),
+        ("true_peak_dbtp", ["", "", ""]),
+        ("suspected_clicks", ["0", "", ""]),
+        ("suspected_dropouts", ["0", "0", ""]),
+        ("upscaling", ["false", "", ""]),
+        ("lattice_score", ["", "", ""]),
+        ("raw_pcm_peak", ["0", "", ""]),
+    ] {
+        let i = header.split(',').position(|key| key == name).unwrap();
+        assert_eq!([rows[0][i], rows[1][i], rows[2][i]], expected, "{name}");
+        assert_eq!(rows[3][i], "", "header-only {name}");
+    }
+}

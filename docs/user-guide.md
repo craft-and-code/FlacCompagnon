@@ -30,6 +30,8 @@ Analysis never changes your files. Writing to disk always requires a clear actio
 
 For floating-point APE or WavPack, hybrid WavPack base streams and Musepack (`.mpc`, `.mp+`, `.mpp`), you can inspect the decoded signal and spectrogram. These profiles lack the original integer evidence required for the depth and full authenticity checks. The **Checks** column and inspector explain when these checks are unavailable for the decoded profile. FlacCompagnon reads the `.wv` alone. File MD5 and CRC32 identify the stored bytes. Only FLAC files have a FLAC audio MD5 check.
 
+**AAC playback and analysis.** Some AAC files in M4A containers have timing information that the decoder cannot interpret unambiguously. This includes some files exported by FFmpeg and Apple encoders. A decoding error means the signal could not be analyzed. The **Transcoded** check on lossless files looks for AAC or MP3 traces in already decoded audio and works independently of direct M4A support.
+
 ## Analyze files by drag and drop
 
 1. Open FlacCompagnon.
@@ -54,9 +56,11 @@ New lists start grouped by album folder, with the stacked icon beside **File**. 
 
 **Upscaled** can also appear on a 24-bit export with shaped dither. **≈16-bit** under **Real bits** means the samples cluster around a 16-bit grid even though the file may use all 24 bits. Keep the original file. Quiet content can resemble export noise and the estimate alone cannot establish that reducing the depth is lossless.
 
-**Digital silence** appears when every decoded sample on all channels is zero throughout the track. **Bits** keeps the declared depth and **Real bits** shows a dash. Click the badge to filter these tracks. A silent intro or a single silent channel still allows the rest of the track to establish the [effective depth](upscaling.md).
+**Digital silence** appears when every decoded sample on all channels is zero throughout the track. **Bits** keeps the declared depth and **Real bits** shows a dash. Click the badge to filter these tracks. A silent intro or a single silent channel still allows the rest of the track to establish the [effective depth](upscaling.md). On a completely silent track, the AAC/MP3 search is skipped and the lattice score is left empty.
 
 Older reports remain readable. Run a bit-depth or authenticity scan on the audio files to refresh older 24-bit results. The [comparison with Lossless Audio Checker](upscaling.md#validation-study) describes the trials and limits.
+
+Opening a saved report shows the original measurements. Scan the audio again with **Spectral cutoff** or **Authenticity** to refresh short or silent excerpts. Earlier measurements remain reusable when the sample count and rolloff confirm that a complete window contained energy and the other requested checks are current.
 
 **Possible upsampling** indicates a persistent drop in bandwidth. Above 48 kHz, [the detector](upsampling.md) can compare both the shape of the drop and the noise floor above it across channels. Each active channel must confirm it in at least 70% of its own windows. A sharp filter in the original recording can produce the same finding.
 
@@ -261,6 +265,8 @@ Use **Save…** to save a CSV and a JSON report. Report updates and exports run 
 | CSV    | One row per track with selected measurements and flags in a fixed column order.                                                                                                                                                                |
 | JSON   | Reloadable whole-track report with audio file characteristics, structured measurements, selected checks, finding details, fingerprints and saved album loudness. It includes the PCM and stereo measurements shown in Advanced when available. |
 | PDF    | A printable selection of results and charts. Each track page includes the spectral rolloff when available.                                                                                                                                     |
+
+The CSV leaves detection flags, clipping results and event counts empty for checks you skipped or files that failed to decode. A measured count of zero stays `0`. A completely silent track has no finite peak in decibels, so its two decibel peak cells remain empty.
 
 The CSV keeps its columns in the same order across exports. Its last columns contain samples per channel, signed PCM min/max, raw PCM peak from those extrema, the global Side/Mid ratio and its state, raw Mid and Side energies, the noise floor estimate, the bitrate estimate and its basis, then `transcode_signatures` and `aac_confidence`. Missing measurements produce empty cells. The [Side/Mid state](stereo-balance.md#full-band-side-mid) distinguishes a finite ratio, identical channels and exact cancellation in mono. The JSON also includes the clipped sample count, check coverage, detailed findings and full paths.
 

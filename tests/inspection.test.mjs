@@ -542,6 +542,9 @@ test("a partial analysis names the checks that gave no result", async () => {
     flac_md5: { state: "Match" },
   };
   assert.deepEqual(missingChecks(clean, t), []);
+  const silence = { ...clean, detections: { summary: "Digital silence" }, lattice_score: null };
+  assert.deepEqual(missingChecks(silence, t), []);
+  assert.deepEqual(missingChecks({ ...silence, sample_rate: 96000 }, t), []);
   const hiRes = missingChecks({ ...clean, sample_rate: 96000, lattice_score: null }, t);
   assert.equal(hiRes.length, 1);
   assert.equal(hiRes[0].kind, "unsupported-rate");

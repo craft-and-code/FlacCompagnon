@@ -49,7 +49,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Save and export",
-        text: "Save… writes a CSV and a JSON report you can reload later. File › Export writes M3U playlists, CSV or JSON in the table’s track order. CSV columns are fixed. Missing PCM, Side/Mid and noise floor measurements leave their cells empty.",
+        text: "Save… writes a CSV and a JSON report you can reload later. File › Export writes M3U playlists, CSV or JSON in the table’s track order. CSV columns are fixed. Skipped checks leave cells empty. A measured count of zero stays 0. Digital silence has no finite peak in decibels, so both peak level cells stay empty.",
       },
       {
         term: "PDF report",
@@ -91,7 +91,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Digital silence",
-        text: "Every sample is zero on every channel for the entire track. Bits shows the declared depth. Real bits shows a dash because the original precision is unknown.",
+        text: "Every sample is zero on every channel for the entire track. Bits shows the declared depth. Real bits shows a dash because the original precision is unknown. The analyzer skips the AAC/MP3 signature search and leaves its score empty.",
       },
       {
         term: "Possible upsampling",

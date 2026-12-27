@@ -16,6 +16,8 @@ Les fichiers **APE** (`.ape`) et **WavPack sans perte** (`.wv`) à échantillons
 
 Pour l’APE ou le WavPack en virgule flottante, le WavPack hybride et Musepack (`.mpc`, `.mp+`, `.mpp`), vous pouvez examiner le signal décodé et le spectrogramme. Ces profils ne fournissent pas les échantillons entiers d’origine nécessaires à la mesure de profondeur et au verdict complet d’authenticité. La colonne **Checks** et la vue avancée expliquent pourquoi ces contrôles sont indisponibles pour le profil décodé. FlacCompagnon lit le `.wv` seul. Les empreintes MD5 et CRC32 du fichier portent sur les octets enregistrés. La vérification du MD5 audio FLAC reste propre au FLAC.
 
+**Lecture et analyse AAC.** Pour certains fichiers AAC dans un conteneur M4A, les informations temporelles ne permettent pas au décodeur de déterminer précisément les échantillons à conserver. Cela concerne notamment certains exports de FFmpeg et des encodeurs Apple. En cas d’erreur de décodage, le signal reste sans analyse. La recherche **Transcoded** dans les fichiers sans perte examine les traces AAC ou MP3 dans le son déjà décodé. Elle fonctionne indépendamment de la lecture directe des M4A.
+
 ## Analyser des fichiers par glisser-déposer
 
 1. Ouvrez FlacCompagnon.
@@ -38,9 +40,11 @@ Les nouvelles listes sont regroupées par dossier d’album, avec une icône d�
 
 **Upscaled** peut aussi apparaître sur un export 24 bits auquel on a ajouté un bruit de quantification (dither). **≈16-bit** dans **Real bits** indique que les valeurs restent proches d’une grille 16 bits, même si les 24 bits sont utilisés. Conservez l’original. Un signal très faible peut ressembler au bruit d’export et cette estimation ne garantit pas qu’une réduction de profondeur serait sans perte.
 
-**Digital silence** apparaît quand tous les échantillons de tous les canaux valent zéro sur la totalité de la piste. **Bits** conserve la profondeur déclarée et **Real bits** affiche un tiret. Cliquez sur ce badge pour filtrer les pistes silencieuses. Une introduction silencieuse ou un seul canal muet laisse le reste du signal déterminer la [profondeur effective](upscaling.md).
+**Digital silence** apparaît quand tous les échantillons de tous les canaux valent zéro sur la totalité de la piste. **Bits** conserve la profondeur déclarée et **Real bits** affiche un tiret. Cliquez sur ce badge pour filtrer les pistes silencieuses. Une introduction silencieuse ou un seul canal muet laisse le reste du signal déterminer la [profondeur effective](upscaling.md). En cas de silence numérique intégral, le moteur ignore la recherche AAC/MP3 et laisse le score de grille vide.
 
 Vous pouvez toujours ouvrir les anciens rapports. Relancez une analyse de profondeur ou d’authenticité sur les fichiers audio pour actualiser les résultats 24 bits. La [comparaison avec Lossless Audio Checker](upscaling.md#validation-sur-corpus) détaille les essais et les limites.
+
+Ouvrir un rapport affiche les mesures enregistrées. Pour actualiser un extrait court ou silencieux, relancez l’analyse des fichiers audio avec **Spectral cutoff** ou **Authenticity**. Les anciennes mesures restent réutilisables si le nombre d’échantillons et le rolloff confirment qu’une fenêtre complète contenait de l’énergie et que les autres contrôles demandés sont à jour.
 
 **Possible upsampling** indique une chute persistante de l’énergie spectrale. Au-delà de 48 kHz, [le détecteur](upsampling.md) peut comparer entre les canaux la forme de la coupure et le bruit de fond au-delà de celle-ci. Chaque canal actif doit la confirmer sur au moins 70 % de ses propres fenêtres. Un filtre abrupt sur l’enregistrement original peut produire le même résultat.
 
@@ -247,6 +251,8 @@ Utilisez **Save…** pour enregistrer un rapport CSV et un rapport JSON. Les mis
 | CSV    | Une ligne par piste avec une sélection de mesures et de verdicts dans un ordre de colonnes fixe.                                                                                                                                                                                    |
 | JSON   | Rapport réouvrable avec les caractéristiques des fichiers, les mesures structurées, les contrôles sélectionnés, le détail des alertes, les empreintes et le niveau sonore des albums mesurés. Les mesures PCM et stéréo de la vue avancée y figurent lorsqu’elles sont disponibles. |
 | PDF    | Sélection de résultats et de graphiques pour la lecture et l’impression. Le rolloff figure sur la page de chaque piste où il est disponible.                                                                                                                                        |
+
+Le CSV laisse vides les indicateurs de détection, les résultats d’écrêtage et les compteurs d’événements pour les contrôles non demandés ou les fichiers dont le décodage a échoué. Un décompte mesuré à zéro reste à `0`. Une piste entièrement silencieuse n’a pas de crête finie en décibels. Les deux cellules de crête en décibels restent donc vides.
 
 Les colonnes du CSV gardent le même ordre d’un export à l’autre. En fin de ligne figurent le nombre d’échantillons par canal, les extrêmes PCM signés, la crête PCM brute calculée à partir de ces extrêmes, le ratio Side/Mid global et son état, les énergies Mid et Side ainsi que les estimations du bruit de fond et du débit, la base de cette estimation, puis `transcode_signatures` et `aac_confidence`. Les cellules restent vides quand la mesure manque. L’[état du Side/Mid](stereo-balance.md#side-mid-sur-toute-la-bande) distingue un ratio fini, des canaux identiques et une annulation exacte en mono. Le JSON inclut aussi le nombre d’échantillons écrêtés, la couverture des contrôles, le détail des alertes et les chemins complets.
 

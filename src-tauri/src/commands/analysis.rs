@@ -44,6 +44,8 @@ pub(super) struct ListedEvidence {
     declared_bits: Option<u32>,
     bit_depth_revision: Option<u32>,
     signal_revision: Option<u32>,
+    samples_per_channel: Option<u64>,
+    spectral_rolloff_85_hz: Option<f64>,
     decoder_provenance: Option<String>,
     #[serde(default)]
     lossy_bandwidth_checked: bool,
@@ -89,7 +91,13 @@ impl ListedEvidence {
 
     fn can_reuse_analysis(&self, path: &Path, selection: AnalysisSelection) -> bool {
         core::provenance::depth_is_current(self.declared_bits, self.bit_depth_revision, selection)
-            && core::provenance::signal_is_current(self.channels, self.signal_revision, selection)
+            && core::provenance::signal_is_current_with_spectrum(
+                self.channels,
+                self.signal_revision,
+                selection,
+                self.samples_per_channel,
+                self.spectral_rolloff_85_hz,
+            )
             && (self.lossy_bandwidth_checked
                 || !supports_bandwidth_check(self.codec.as_deref())
                 || !selection.enabled(core::AnalysisKind::Spectrum))

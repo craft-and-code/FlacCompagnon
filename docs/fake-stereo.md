@@ -6,10 +6,10 @@ The fake-stereo indication identifies a two-channel file whose left and right ch
 
 The analyzer accumulates left energy, right energy and the energy of the L−R difference during the decoded pass. It returns a fake-stereo indication for a stream with at least two channels when either condition holds:
 
-| Condition                                      | Meaning                                                 |
-| ---------------------------------------------- | ------------------------------------------------------- |
-| All decoded L/R sample values are equal        | Exact dual mono                                         |
-| L−R energy is more than 60 dB below L+R energy | The stereo difference is negligible over the whole file |
+| Condition                                                                                  | Meaning                                                 |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| All decoded L/R sample values are equal                                                    | Exact dual mono                                         |
+| L−R energy is more than 60 dB below the sum of the individual channel energies E(L) + E(R) | The stereo difference is negligible over the whole file |
 
 A fully silent stream is not called fake stereo. For files with more than two channels, the decision still uses the first two decoded channels; it does not make a claim about a surround layout.
 
