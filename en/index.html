@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en" data-docs-root="../docs" data-default-language="en">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>FlacCompagnon — Verify FLAC files and detect fake lossless audio</title>
     <meta
       name="description"
-      content="FlacCompagnon checks FLAC authenticity: fake lossless, upsampling, transcoding, loudness, stereo phase, dynamics and integrity. A free native app, CLI and Rust engine."
+      content="Analyze FLAC files with FlacCompagnon, a free app. Detect fake lossless audio, view spectrograms and verify embedded FLAC MD5 signatures."
     />
     <meta name="author" content="craft-and-code" />
     <meta name="robots" content="index, follow" />
@@ -62,15 +62,13 @@
     <link rel="stylesheet" href="../directory.css" />
     <link rel="stylesheet" href="../home.css" />
 
-    <!-- Structured data: helps search engines show FlacCompagnon as a downloadable
-         app (price, platforms, rating box) in rich results. -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "FlacCompagnon",
         "url": "https://craft-and-code.github.io/FlacCompagnon/en/",
-        "description": "Audio authenticity checks, loudness, stereo phase, dynamics and integrity measurements. Native desktop app, standalone CLI and reusable Rust analysis library, with tag editing, format conversion and report export.",
+        "description": "FLAC analysis, fake lossless detection, spectrograms, MD5 verification and tag editing. Native app and command-line tool.",
         "applicationCategory": "MultimediaApplication",
         "operatingSystem": "macOS, Windows, Linux",
         "isAccessibleForFree": true,
@@ -113,14 +111,14 @@
         <a href="#integrite" data-fr="Analyses" data-en="Analyses">Analyses</a>
         <a href="#cli">CLI</a>
         <a href="#ecosysteme">Aède</a>
-        <a href="report.html" data-report data-fr="Rapport et audio" data-en="Report and audio">Report and audio</a>
+        <a href="report.html" data-fr="Rapport et audio" data-en="Report and audio">Report and audio</a>
       </nav>
       <div class="nav-right">
-        <a class="nav-docs" href="../docs/en/user-guide.html" data-doc="user-guide">Docs ↗</a>
-        <div class="lang" role="group" aria-label="Language">
-          <button id="lang-en" type="button" aria-pressed="false" aria-label="English">EN</button>
-          <button id="lang-fr" type="button" aria-pressed="true" aria-label="Français">FR</button>
-        </div>
+        <a class="nav-docs" href="../docs/en/user-guide.html">Docs ↗</a>
+        <nav class="lang" aria-label="Language">
+    <a href="./" lang="en" hreflang="en" aria-current="page" aria-label="English">EN</a>
+    <a href="../" lang="fr" hreflang="fr" aria-label="Français">FR</a>
+  </nav>
         <a class="btn btn-grad" href="#telecharger" data-i18n="nDl">Download</a>
       </div>
     </header>
@@ -130,16 +128,15 @@
       <section class="hero">
         <p class="kicker" data-i18n="kick">Open source · Rust + Tauri · macOS · Windows · Linux</p>
         <h1>
-          <span class="up" data-i18n="h1a">Is your lossless</span>
-          <span class="up grad" data-i18n="h1b">actually lossless?</span>
+          <span class="up" data-i18n="h1a">Are your FLAC files</span>
+          <span class="up grad" data-i18n="h1b">really lossless?</span>
         </h1>
-        <p class="sub up" data-i18n="sub">FlacCompagnon examines your audio: authenticity, loudness, stereo, dynamics and integrity. In a native app or from the terminal, find the measurements that help you understand your library.</p>
+        <p class="sub up" data-i18n="sub">FlacCompagnon analyzes FLAC and other audio files. Detect fake lossless audio, check signal integrity, open a spectrogram or edit tags. Run analyses in the app or from the terminal.</p>
         <div class="hero-cta up">
           <a class="btn btn-grad" href="#telecharger" data-i18n="ctaDl">Download</a>
           <a
             class="btn btn-outline"
             href="../docs/en/user-guide.html"
-            data-doc="user-guide"
             data-fr="Comprendre les analyses"
             data-en="Understand the analyses"
             >Understand the analyses</a>
@@ -284,9 +281,9 @@
         <p class="kicker" data-i18n="s3k">All analyses</p>
         <h2 data-i18n="s3t">Every measurement answers a question.</h2>
         <p class="lead" data-i18n="s3p">Explore the analyses by family. Each link opens a plain-language explanation, followed by the detailed method, limits and test examples.</p>
-        <p class="lead"><a href="report.html" data-report data-fr="Ouvrez un rapport JSON ou examinez une piste audio →" data-en="Open a JSON report or inspect an audio track →">Open a JSON report or inspect an audio track →</a></p>
+        <p class="lead"><a href="report.html" data-fr="Ouvrez un rapport JSON ou examinez une piste audio →" data-en="Open a JSON report or inspect an audio track →">Open a JSON report or inspect an audio track →</a></p>
         <div class="analysis-directory">
-          <section class="analysis-group" id="analysis-authenticity"><h3 data-fr="Authenticité &amp; spectre" data-en="Authenticity &amp; spectrum">Authenticity &amp; spectrum</h3><ul><li><a data-doc="spectrograms" href="../docs/en/spectrograms.html"><span data-fr="Spectrogrammes PNG" data-en="PNG spectrograms">PNG spectrograms</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="upscaling" href="../docs/en/upscaling.html"><span data-fr="Profondeur réelle" data-en="Real bit depth">Real bit depth</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="upsampling" href="../docs/en/upsampling.html"><span data-fr="Upsampling" data-en="Upsampling">Upsampling</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="transcoding" href="../docs/en/transcoding.html"><span data-fr="Transcodage AAC / MP3" data-en="AAC / MP3 transcoding">AAC / MP3 transcoding</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="spectral-cutoff" href="../docs/en/spectral-cutoff.html"><span data-fr="Coupure spectrale" data-en="Spectral cutoff">Spectral cutoff</span><span aria-hidden="true">↗</span></a></li></ul></section><section class="analysis-group" id="analysis-stereo"><h3 data-fr="Stéréo &amp; phase" data-en="Stereo &amp; phase">Stereo &amp; phase</h3><ul><li><a data-doc="fake-stereo" href="../docs/en/fake-stereo.html"><span data-fr="Dual mono" data-en="Dual mono">Dual mono</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="stereo-polarity" href="../docs/en/stereo-polarity.html"><span data-fr="Polarité globale" data-en="Global polarity">Global polarity</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="local-phase" href="../docs/en/local-phase.html"><span data-fr="Phase locale &amp; par bande" data-en="Local &amp; band phase">Local &amp; band phase</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="stereo-balance" href="../docs/en/stereo-balance.html"><span data-fr="Balance stéréo" data-en="Stereo balance">Stereo balance</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="high-frequency-stereo" href="../docs/en/high-frequency-stereo.html"><span data-fr="HF Stereo" data-en="HF Stereo">HF Stereo</span><span aria-hidden="true">↗</span></a></li></ul></section><section class="analysis-group" id="analysis-levels"><h3 data-fr="Niveaux &amp; dynamique" data-en="Levels &amp; dynamics">Levels &amp; dynamics</h3><ul><li><a data-doc="dc-offset" href="../docs/en/dc-offset.html"><span data-fr="Décalage continu" data-en="DC offset">DC offset</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="clipping" href="../docs/en/clipping.html"><span data-fr="Clipping" data-en="Clipping">Clipping</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="noise-floor" href="../docs/en/noise-floor.html"><span data-fr="Bruit de fond estimé" data-en="Noise-floor estimate">Noise-floor estimate</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="true-peak" href="../docs/en/true-peak.html"><span data-fr="True peak" data-en="True peak">True peak</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="dynamic-range" href="../docs/en/dynamic-range.html"><span data-fr="Dynamique (DR)" data-en="Dynamics (DR)">Dynamics (DR)</span><span aria-hidden="true">↗</span></a></li></ul></section><section class="analysis-group" id="analysis-loudness"><h3 data-fr="Loudness" data-en="Loudness">Loudness</h3><ul><li><a data-doc="integrated-loudness" href="../docs/en/integrated-loudness.html"><span data-fr="LUFS intégré" data-en="Integrated LUFS">Integrated LUFS</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="momentary-loudness" href="../docs/en/momentary-loudness.html"><span data-fr="LUFS-M max" data-en="LUFS-M max">LUFS-M max</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="short-term-loudness" href="../docs/en/short-term-loudness.html"><span data-fr="LUFS-S max" data-en="LUFS-S max">LUFS-S max</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="loudness-range" href="../docs/en/loudness-range.html"><span data-fr="Loudness Range (LRA)" data-en="Loudness Range (LRA)">Loudness Range (LRA)</span><span aria-hidden="true">↗</span></a></li></ul></section><section class="analysis-group" id="analysis-integrity"><h3 data-fr="Intégrité &amp; discontinuités" data-en="Integrity &amp; discontinuities">Integrity &amp; discontinuities</h3><ul><li><a data-doc="impulses" href="../docs/en/impulses.html"><span data-fr="Impulsions" data-en="Impulses">Impulses</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="dropouts" href="../docs/en/dropouts.html"><span data-fr="Dropouts" data-en="Dropouts">Dropouts</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="flac-md5" href="../docs/en/flac-md5.html"><span data-fr="Signature MD5 FLAC" data-en="FLAC MD5 signature">FLAC MD5 signature</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="fingerprints" href="../docs/en/fingerprints.html"><span data-fr="Empreintes MD5 &amp; CRC32" data-en="MD5 &amp; CRC32 fingerprints">MD5 &amp; CRC32 fingerprints</span><span aria-hidden="true">↗</span></a></li></ul></section><section class="analysis-group" id="analysis-dsd"><h3 data-fr="Sources DSD" data-en="DSD sources">DSD sources</h3><ul><li><a data-doc="dsd-pcm-source" href="../docs/en/dsd-pcm-source.html"><span data-fr="Source PCM dans un DSD" data-en="PCM source in DSD">PCM source in DSD</span><span aria-hidden="true">↗</span></a></li><li><a data-doc="dsd-heritage" href="../docs/en/dsd-heritage.html"><span data-fr="Héritage DSD dans le PCM" data-en="DSD heritage in PCM">DSD heritage in PCM</span><span aria-hidden="true">↗</span></a></li></ul></section>
+          <section class="analysis-group" id="analysis-authenticity"><h3 data-fr="Authenticité &amp; spectre" data-en="Authenticity &amp; spectrum">Authenticity &amp; spectrum</h3><ul><li><a href="../docs/en/spectrograms.html"><span>PNG spectrograms</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/upscaling.html"><span>Real bit depth</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/upsampling.html"><span>Upsampling</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/transcoding.html"><span>AAC / MP3 transcoding</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/spectral-cutoff.html"><span>Spectral cutoff</span><span aria-hidden="true">↗</span></a></li></ul></section><section class="analysis-group" id="analysis-stereo"><h3 data-fr="Stéréo &amp; phase" data-en="Stereo &amp; phase">Stereo &amp; phase</h3><ul><li><a href="../docs/en/fake-stereo.html"><span>Dual mono</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/stereo-polarity.html"><span>Global polarity</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/local-phase.html"><span>Local &amp; band phase</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/stereo-balance.html"><span>Stereo balance</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/high-frequency-stereo.html"><span>HF Stereo</span><span aria-hidden="true">↗</span></a></li></ul></section><section class="analysis-group" id="analysis-levels"><h3 data-fr="Niveaux &amp; dynamique" data-en="Levels &amp; dynamics">Levels &amp; dynamics</h3><ul><li><a href="../docs/en/dc-offset.html"><span>DC offset</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/clipping.html"><span>Clipping</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/noise-floor.html"><span>Noise-floor estimate</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/true-peak.html"><span>True peak</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/dynamic-range.html"><span>Dynamics (DR)</span><span aria-hidden="true">↗</span></a></li></ul></section><section class="analysis-group" id="analysis-loudness"><h3 data-fr="Loudness" data-en="Loudness">Loudness</h3><ul><li><a href="../docs/en/integrated-loudness.html"><span>Integrated LUFS</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/momentary-loudness.html"><span>LUFS-M max</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/short-term-loudness.html"><span>LUFS-S max</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/loudness-range.html"><span>Loudness Range (LRA)</span><span aria-hidden="true">↗</span></a></li></ul></section><section class="analysis-group" id="analysis-integrity"><h3 data-fr="Intégrité &amp; discontinuités" data-en="Integrity &amp; discontinuities">Integrity &amp; discontinuities</h3><ul><li><a href="../docs/en/impulses.html"><span>Impulses</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/dropouts.html"><span>Dropouts</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/flac-md5.html"><span>FLAC MD5 signature</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/fingerprints.html"><span>MD5 &amp; CRC32 fingerprints</span><span aria-hidden="true">↗</span></a></li></ul></section><section class="analysis-group" id="analysis-dsd"><h3 data-fr="Sources DSD" data-en="DSD sources">DSD sources</h3><ul><li><a href="../docs/en/dsd-pcm-source.html"><span>PCM source in DSD</span><span aria-hidden="true">↗</span></a></li><li><a href="../docs/en/dsd-heritage.html"><span>DSD heritage in PCM</span><span aria-hidden="true">↗</span></a></li></ul></section>
         </div>
         <p
           class="note-inline"
@@ -335,6 +332,32 @@
           </article>
         </div>
         <p class="note-box" data-i18n-html="s8note">Online results <strong>pre-fill</strong> the panel: nothing is written until you have reviewed it and pressed Save — and <strong>Reset</strong> discards everything. This is the only feature that uses the network, and never without a click from you.</p>
+      </section>
+
+      <section id="comparatif" class="section" aria-labelledby="comparison-title">
+        <h2 id="comparison-title" data-i18n="comparisonTitle">Compare audio analysis tools</h2>
+        <p class="lead" data-i18n="comparisonIntro">FlacCompagnon combines lossless checks, signal inspection, spectrograms and tag editing. Here are the tasks it shares with dedicated tools.</p>
+        <div class="cards cards-3">
+          <article class="card">
+            <h3>Lossless Audio Checker (LAC)</h3>
+            <p data-i18n="comparisonLac">LAC looks for signs of a lossy source or artificially increased resolution. We compared LAC and FlacCompagnon verdicts on the same test files.</p>
+            <p><a href="../docs/en/transcoding.html" data-i18n="comparisonLacLink">Transcoding study and comparison with LAC</a></p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="comparisonSignalTitle">Audio Inspector and SoniqTools</h3>
+            <p data-i18n="comparisonSignal">Like these analyzers, FlacCompagnon helps you inspect the signal. The advanced view includes the waveform, peak level, RMS, crest factor and clipping.</p>
+            <p><a href="../docs/en/dynamic-range.html" data-i18n="comparisonSignalLink">Dynamic measurements</a></p>
+          </article>
+          <article class="card">
+            <h3>Spek</h3>
+            <p data-i18n="comparisonSpek">For a quick look at the frequency content, open a standalone spectrogram as you would in Spek. FlacCompagnon can also export one PNG per track for an entire album.</p>
+            <p><a href="#spectrogrammes" data-i18n="comparisonSpekLink">Spectrogram preview</a></p>
+          </article>
+        </div>
+        <p class="note-inline">
+          <span data-i18n="comparisonOther">As in Fakin’ The Funk?, you can compare the file’s bitrate with an estimate based on its bandwidth.</span>
+          <a href="../docs/en/spectral-cutoff.html" data-i18n="comparisonOtherLink">How the bitrate estimate works</a>
+        </p>
       </section>
 
       <!-- Conversion -->
@@ -386,7 +409,6 @@
           <a
             class="btn btn-outline"
             href="../docs/en/cli.html"
-            data-doc="cli"
             data-fr="Installer et utiliser la CLI →"
             data-en="Install and use the CLI →"
             >Install and use the CLI →</a>
@@ -529,7 +551,7 @@ flaccompagnon "Music/Album" \
       <span class="ft-links">
         <a href="https://github.com/craft-and-code/FlacCompagnon">GitHub</a>
         <a href="https://github.com/craft-and-code/FlacCompagnon/releases/latest">Releases</a>
-        <a href="../docs/en/user-guide.html" data-doc="user-guide">Docs</a>
+        <a href="../docs/en/user-guide.html">Docs</a>
         <a href="https://craft-and-code.github.io/FlacCompagnon/doc/" target="_blank" rel="noopener"
           >Rustdoc</a
         >

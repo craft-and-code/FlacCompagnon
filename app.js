@@ -1,58 +1,9 @@
-/* FlacCompagnon landing — vanilla i18n, interactive tooltips and canvas
-   animations. Ported from the design handoff (no framework). */
+/* FlacCompagnon landing page tooltips and canvas animations. */
 
 import { DICT } from "./copy.js";
 
-let lang = "fr";
+const lang = document.documentElement.lang === "en" ? "en" : "fr";
 const $ = (s) => document.querySelector(s);
-const specState = { key: "" };
-const docsRoot = document.documentElement.dataset.docsRoot || "docs";
-
-function applyLang(l) {
-  lang = DICT[l] ? l : "fr";
-  const t = DICT[lang];
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const v = t[el.getAttribute("data-i18n")];
-    if (v != null) el.textContent = v;
-  });
-  // Keys that contain markup (e.g. <code>) use innerHTML — trusted, own content.
-  document.querySelectorAll("[data-i18n-html]").forEach((el) => {
-    const v = t[el.getAttribute("data-i18n-html")];
-    if (v != null) el.innerHTML = v;
-  });
-  document.querySelectorAll("[data-fr][data-en]").forEach((el) => {
-    el.textContent = el.dataset[lang];
-  });
-  document.querySelectorAll("[data-doc]").forEach((el) => {
-    el.href = `${docsRoot}/${lang}/${el.dataset.doc}.html`;
-  });
-  document.querySelectorAll("[data-report]").forEach((el) => {
-    el.href = `${docsRoot}/../${lang === "en" ? "en/" : ""}report.html`;
-  });
-  document.documentElement.lang = lang;
-  $("#lang-fr").classList.toggle("on", lang === "fr");
-  $("#lang-en").classList.toggle("on", lang === "en");
-  $("#lang-fr").setAttribute("aria-pressed", String(lang === "fr"));
-  $("#lang-en").setAttribute("aria-pressed", String(lang === "en"));
-  specState.key = ""; // force spectrogram redraw (caption localization)
-  try { localStorage.setItem("fc-lang", lang); } catch {}
-}
-
-// --- language toggle ---
-$("#lang-fr").addEventListener("click", () => applyLang("fr"));
-$("#lang-en").addEventListener("click", () => applyLang("en"));
-// The English landing page selects its language from its stable URL. The root
-// page otherwise follows the browser language, and a previous manual choice
-// still wins there.
-const pageLanguage = document.documentElement.dataset.defaultLanguage;
-let initial = pageLanguage || ((navigator.language || "").toLowerCase().startsWith("fr") ? "fr" : "en");
-if (!pageLanguage) {
-  try {
-    const saved = localStorage.getItem("fc-lang");
-    if (saved === "fr" || saved === "en") initial = saved;
-  } catch {}
-}
-applyLang(initial);
 
 // --- floating tooltip for the app-preview table tags ---
 const ftip = document.createElement("div");
@@ -517,7 +468,6 @@ function setupReveal() {
 setupReveal();
 
 window.addEventListener("resize", () => {
-  specState.key = "";
   if (motionQuery.matches) renderStaticFrame();
 });
 // If the OS setting changes while the page is open, switch modes live.

@@ -68,14 +68,6 @@ if (sidebar) {
   sidebar.addEventListener("scroll", saveSidebarScroll, { passive: true });
   window.addEventListener("pagehide", saveSidebarScroll);
 }
-document.querySelectorAll("[data-language]").forEach((link) =>
-  link.addEventListener("click", () => {
-    try {
-      localStorage.setItem("fc-lang", link.dataset.language);
-    } catch {}
-  }),
-);
-
 document.querySelectorAll(".guide-prose pre").forEach((pre) => {
   const code = pre.querySelector("code");
   const language = [...code.classList]
