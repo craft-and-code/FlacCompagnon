@@ -1,7 +1,7 @@
 //! Decoder and measurement generations for reuse, separate from the JSON report schema.
 
-/// First generation with independent MP3 passages and AAC stability evidence.
-pub const SIGNAL_REVISION: u32 = 7;
+/// First generation with the contrast check for single-channel MP3 candidates.
+pub const SIGNAL_REVISION: u32 = 8;
 
 /// Reuse measurements from older generations if they cover the requested values.
 pub fn signal_is_current(
@@ -12,6 +12,9 @@ pub fn signal_is_current(
     use crate::AnalysisKind;
     if revision == Some(SIGNAL_REVISION) || !selection.audio() {
         return true;
+    }
+    if revision == Some(7) {
+        return channels > 1 || !selection.enabled(AnalysisKind::Authenticity);
     }
     if selection.enabled(AnalysisKind::Authenticity) {
         return false;

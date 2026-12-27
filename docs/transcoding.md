@@ -30,6 +30,14 @@ If an isolated AAC score exceeds the threshold, two more groups may establish an
 
 Mono and tracks with only one complete group keep their single-group search. A detector lacking even one complete group cannot clear a file. When both codecs respond, the displayed score comes from the stronger score relative to its own threshold. An isolated high peak can fail the agreement tests, so use the verdict rather than applying a threshold to the exported score.
 
+## Alignment contrast for single-channel MP3
+
+Some uncompressed tones score highly at many MP3 alignments. After the usual search, an MP3 candidate from a file with one channel must also stand out from the scores elsewhere in its grid, when the full grid is available. The comparison reuses the scores and trial counts from the original sweep. The usual likelihood threshold still applies and the initial MP3 candidate is still used during the AAC search.
+
+The contrast measures how far the winning score lies above the background median in units of its standard deviation. It excludes two neighbours on either side, wrapping at the grid boundary, and uses the nominal sampling noise as a minimum spread. A measured contrast below **8** clears only the MP3 signature. If the contrast is unavailable, the original verdict applies. [Contrast proposal](https://github.com/craft-and-code/FlacCompagnon/pull/43)
+
+All 20 MP3 LAME and 20 AAC mono encodes tested at 32, 44.1 or 48 kHz kept the expected signature. The check cleared three false MP3 signatures on nine uncompressed tonal controls. Those three mono tones still matched the AAC detector.
+
 ## Reading the AAC confidence indicator
 
 Hover over **Transcoded** or open the advanced results. The AAC qualifier describes how well a position repeats. It never removes the finding, changes the MP3 result or certifies the source.

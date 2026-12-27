@@ -218,7 +218,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Authenticity and fingerprints",
-        text: "No alerts means the available authenticity checks found no signs of bit-depth upscaling, upsampling or transcoding. Hover over Transcoded to see the MP3 and AAC signatures. Stable AAC evidence repeats after three small shifts and across two more groups. Uncertain keeps the alert. Unverified means the extra check was unavailable. The MP3 check prefers loud passages without full-scale samples because clipping can mask its signature. Use the buttons beside File MD5 and File CRC32 under Full analysis results → Source & integrity to copy the complete fingerprints.",
+        text: "No alerts means the available authenticity checks found no signs of bit-depth upscaling, upsampling or transcoding. Hover over Transcoded to see the MP3 and AAC signatures. Stable AAC evidence repeats after three small shifts and across two more groups. Uncertain keeps the alert. Unverified means the extra check was unavailable. The MP3 check prefers loud passages without full-scale samples because clipping can mask its signature. On a single-channel track, it also checks how much the MP3 alignment stands out. Use the buttons beside File MD5 and File CRC32 under Full analysis results → Source & integrity to copy the complete fingerprints.",
       },
       {
         term: "Channel mode and album loudness",

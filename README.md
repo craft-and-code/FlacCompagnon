@@ -346,11 +346,13 @@ Two codecs are searched, and both must be, because they look in different transf
 
 The stereo search compares independent groups of passages. MP3 prefers energetic windows without full-scale samples. When AAC is already flagged, a late MP3 match needs agreement between later peaks and all twelve left, right and Mid measurements at the same position. AAC can retry at **one eighth amplitude** on an analysis copy. It checks a detected position after three small shifts and on two extra groups.
 
+For single-channel MP3 candidates, the detector reuses the alignment scores to check whether the peak stands out from the rest of the sweep. This reduces weak MP3 signatures on some tonal recordings. [MP3 alignment contrast](docs/transcoding.md#alignment-contrast-for-single-channel-mp3)
+
 Hover over **Transcoded** for the signatures and the AAC stability indicator. **Uncertain** keeps the finding visible. **Unverified** means the extra check lacked independent material or the input was mono. Both signatures can appear together. The badge alone cannot establish the original codec. See [Transcoding detection](docs/transcoding.md).
 
 Each codec keeps its own parameters (scalefactor bias, δ range, significance threshold) as the standards and the author's tuning define them; they are not interchangeable. The score is the fraction of (band, scalefactor) trials whose rounding error fell below its statistical threshold, pooled across selected frames after choosing each frame's best window shape, then maximised over alignments and tested channel modes (L/R/M/S). It runs at 32/44.1/48 kHz, the rates the scalefactor band tables cover.
 
-> [!WARNING] **Calibration is preliminary.** AAC uses 64 frames × 64 scalefactors and λ = 0.0125; MP3 uses 8 × 8 and the provisional λ = 0.031. Each group uses the same frames across channel modes. A high isolated score can fail the agreement tests. A detector that lacks its full frame count abstains rather than reusing its threshold on fewer observations. Trials that round every coefficient to zero can guide alignment but do not vote for a positive score. A pure lossless 24-bit sine can still cross the AAC threshold. The score is not proof of provenance.
+> [!WARNING] **Calibration is preliminary.** AAC uses 64 frames × 64 scalefactors and λ = 0.0125; MP3 uses 8 × 8 and the provisional λ = 0.031. Each group uses the same frames across channel modes. A high score can fail the agreement or contrast checks. A detector that lacks its full frame count abstains rather than reusing its threshold on fewer observations. Trials that round every coefficient to zero can guide alignment but do not vote for a positive score. A pure lossless 24-bit sine can still cross the AAC threshold. The score is not proof of provenance.
 
 The [751-WAV comparison](docs/transcoding.md#validation-study) found the following results. Codec identification credits the known last codec even when both signatures appear.
 

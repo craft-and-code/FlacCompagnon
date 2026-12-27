@@ -6,6 +6,7 @@ pub(crate) struct Search {
     pub(crate) primary: TranscodeEvidence,
     late: Option<TranscodeEvidence>,
     channels: Option<TranscodeEvidence>,
+    weak_contrast: bool,
 }
 
 impl Search {
@@ -13,7 +14,12 @@ impl Search {
     /// only when both kinds of evidence point to the very same position.
     pub(crate) fn resolve(self, aac: bool) -> TranscodeEvidence {
         if self.primary.detected {
-            return self.primary;
+            // AAC has already used the original MP3 candidate to resolve
+            // its own search paths. Contrast affects only the MP3 verdict.
+            return TranscodeEvidence {
+                detected: !self.weak_contrast,
+                ..self.primary
+            };
         }
         match (self.late, self.channels) {
             (Some(l), Some(c)) if l.offset == c.offset || !aac => stronger(l, c),
@@ -87,6 +93,7 @@ fn resolve_groups(groups: &[Group]) -> Option<Search> {
         primary,
         late,
         channels,
+        weak_contrast: false,
     })
 }
 
@@ -105,10 +112,12 @@ pub(crate) fn search(
     let first = channels.first()?;
     let Some(right) = channels.get(1) else {
         let frames = mp3_groups(first, channels, params, bits)?()?;
+        let result = sweep::<true>(first, &frames, &bands, params, cancelled)?;
         return Some(Search {
-            primary: sweep(first, &frames, &bands, params, cancelled)?,
+            primary: result.evidence,
             late: None,
             channels: None,
+            weak_contrast: result.weak_contrast,
         });
     };
     let (mid, side) = mid_side(first, right, 0.5);
@@ -119,7 +128,8 @@ pub(crate) fn search(
             return None;
         }
         let Some(frames) = pick() else { break };
-        let run = |x: &[f64]| sweep(x, &frames, &bands, params, cancelled);
+        let run =
+            |x: &[f64]| sweep::<false>(x, &frames, &bands, params, cancelled).map(|s| s.evidence);
         let group = Group::new([run(first)?, run(right)?, run(&mid)?, run(&side)?]);
         let done = groups
             .first()

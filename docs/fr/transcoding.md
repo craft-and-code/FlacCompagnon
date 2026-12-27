@@ -30,6 +30,14 @@ Quand un pic isolé dépasse le seuil AAC, deux groupes supplémentaires peuvent
 
 En mono ou lorsqu’un seul groupe complet est disponible, le détecteur conserve la recherche sur ce groupe. Sans groupe complet, il ne peut pas conclure à l’absence de signature. Lorsque les deux codecs réagissent, le score affiché provient du détecteur dont le rapport entre le score et le seuil est le plus élevé. Un pic isolé peut dépasser son seuil sans se répéter. Utilisez donc le verdict fourni avec le score.
 
+## Contraste des alignements MP3 sur un seul canal
+
+Certains sons tonals non compressés obtiennent des scores élevés à de nombreuses positions MP3. Après la recherche habituelle, la position retenue pour un fichier à un seul canal doit aussi se détacher du reste de la grille si celle-ci est complète. Le contrôle réutilise les scores et les nombres d’essais du balayage initial. Le seuil de détection habituel reste en vigueur et la recherche AAC s’appuie toujours sur le candidat MP3 initial.
+
+Le contraste mesure la hauteur du score au-dessus de la médiane de la grille, rapportée à son écart type. Il écarte les deux voisins de chaque côté, y compris au raccord de la grille, et utilise le bruit statistique nominal comme écart minimal. Un contraste mesuré inférieur à **8** retire uniquement la signature MP3. Si la mesure est indisponible, le verdict initial s’applique. [Proposition du contrôle de contraste](https://github.com/craft-and-code/FlacCompagnon/pull/43)
+
+Les 20 encodages MP3 LAME et les 20 encodages AAC mono testés à 32, 44,1 ou 48 kHz conservent la signature attendue. Le contrôle retire trois fausses signatures MP3 sur neuf témoins tonals non compressés. Ces trois tons mono gardent une signature AAC.
+
 ## Lire l’indicateur de confiance AAC
 
 Survolez **Transcoded** ou ouvrez les résultats avancés. L’indicateur décrit la stabilité de la signature AAC. Il conserve l’alerte et le résultat MP3 indépendamment de son niveau. La provenance du fichier reste à vérifier.

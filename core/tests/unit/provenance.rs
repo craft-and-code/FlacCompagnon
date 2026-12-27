@@ -34,3 +34,14 @@ fn old_passage_search_is_recomputed_only_when_authenticity_is_requested() {
     assert!(signal_is_current(2, Some(6), spectral));
     assert!(signal_is_current(2, Some(SIGNAL_REVISION), auth));
 }
+
+#[test]
+fn mono_mp3_contrast_refreshes_only_single_channel_authenticity() {
+    use crate::AnalysisSelection;
+    let auth = AnalysisSelection::from_names(["authenticity"]).unwrap();
+    let spectral = AnalysisSelection::from_names(["spectrum"]).unwrap();
+    assert!(!signal_is_current(1, Some(7), auth));
+    assert!(signal_is_current(2, Some(7), auth));
+    assert!(signal_is_current(1, Some(7), spectral));
+    assert!(signal_is_current(1, Some(SIGNAL_REVISION), auth));
+}

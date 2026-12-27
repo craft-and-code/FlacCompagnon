@@ -42,6 +42,7 @@ use super::criterion::{scalefactor_grid, subband_thresholds, PreparedSubband, TA
 // four, so there is nothing to compare.
 use super::frames::{mid_side, mp3_groups};
 mod agreement;
+mod contrast;
 use super::mdct::Mdct;
 use super::mp3_tables::{
     butterfly_coefficients, long_bands, short_bands, Windows, GRANULE_LEN, GRANULE_SIZE, N_LONG,
@@ -367,26 +368,33 @@ impl Worker {
     }
 }
 
-/// Sweep every alignment of one signal.
-fn sweep(
+struct Sweep {
+    evidence: TranscodeEvidence,
+    weak_contrast: bool,
+}
+
+/// Sweep every alignment of one signal. Keep the score profile only for
+/// the mono path, which has no second group for comparison.
+fn sweep<const MONO: bool>(
     signal: &[f64],
     picked: &[usize],
     bands: &BandSet,
     params: &Mp3Params,
     cancelled: &(dyn Fn() -> bool + Sync),
-) -> Option<TranscodeEvidence> {
+) -> Option<Sweep> {
     if picked.len() != params.frames || picked.is_empty() || bands.deltas.is_empty() {
         return None;
     }
 
     let alignments = params.alignment_count();
+    let capture = MONO && alignments == GRANULE_LEN;
     let threads = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(1)
         .min(alignments);
     let per = alignments.div_ceil(threads);
 
-    let results: Vec<Option<(f64, usize)>> = std::thread::scope(|scope| {
+    let results: Vec<_> = std::thread::scope(|scope| {
         let handles: Vec<_> = (0..threads)
             .map(|t| {
                 let lo = t * per;
@@ -395,6 +403,7 @@ fn sweep(
                     let windows = Windows::new();
                     let mut worker = Worker::new();
                     let mut best = (0.0f64, lo);
+                    let mut scores = Vec::new();
                     for offset in lo..hi {
                         if cancelled() {
                             return None;
@@ -422,8 +431,14 @@ fn sweep(
                         if ratio > best.0 {
                             best = (ratio, offset);
                         }
+                        if capture {
+                            scores.push(contrast::Score {
+                                fraction: ratio,
+                                trials,
+                            });
+                        }
                     }
-                    Some(best)
+                    Some((best, scores))
                 })
             })
             .collect();
@@ -444,16 +459,22 @@ fn sweep(
     });
 
     let mut best = (0.0f64, 0usize);
+    let mut scores = Vec::new();
     for result in results {
-        let (ratio, offset) = result?;
+        let ((ratio, offset), chunk) = result?;
+        scores.extend(chunk);
         if ratio > best.0 {
             best = (ratio, offset);
         }
     }
-    Some(TranscodeEvidence {
+    let evidence = TranscodeEvidence {
         likelihood: best.0,
         offset: best.1,
         detected: best.0 > params.significance,
+    };
+    Some(Sweep {
+        evidence,
+        weak_contrast: capture && evidence.detected && contrast::is_weak(&scores, evidence.offset),
     })
 }
 
