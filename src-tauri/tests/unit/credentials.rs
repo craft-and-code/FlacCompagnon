@@ -169,7 +169,7 @@ fn native_vault_round_trip_and_cleanup() {
         "{SERVICE}.test.{}",
         unique.path().file_name().unwrap().to_string_lossy()
     );
-    let entry = Entry::new(&service, "synthetic-test").unwrap();
+    let entry = native_entry(&service, "synthetic-test").unwrap();
     struct Cleanup(Entry);
     impl Drop for Cleanup {
         fn drop(&mut self) {

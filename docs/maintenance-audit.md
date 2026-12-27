@@ -96,3 +96,9 @@ Systematic fuzzing would exercise each parser repeatedly with automatically gene
 The native exclusive rename tests ran on macOS. Run `cargo test -p flaccompagnon-services --locked rename::tests` on Linux and Windows as well; the Windows long-path branch and its regression were not executed locally.
 
 Credential unit tests use an isolated in-memory vault and never touch the maintainer's account. The optional native round-trip test writes, reads and deletes a synthetic entry under a unique temporary service name; it passed on macOS with an unlocked Keychain. Run `cargo test -p flaccompagnon --locked credentials::tests::native_vault_round_trip_and_cleanup -- --ignored` on Windows and Linux with an available store. Those native adapters and interactive desktop drop/menu checks were not exercised locally by this follow-up.
+
+## Linux D-Bus dependency update
+
+The locked dependency graph uses `zbus` 6.9.0 for desktop notifications and Linux Secret Service, addressing [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html). Media keys still use Souvlaki and the same MPRIS session. Its `libdbus` backend builds from vendored source because Souvlaki's `zbus` backend still requires an affected version.
+
+The credential adapter selects the same macOS Keychain, Windows Credential Manager and Linux Secret Service stores directly. It keeps the existing Discogs service and account identifiers, including Secret Service's `service` and `username` attributes.

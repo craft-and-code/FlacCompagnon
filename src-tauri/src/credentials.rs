@@ -4,10 +4,19 @@
 //! one lock serializes migration, replacement and deletion without caching a
 //! secret. Platform errors are sanitized because some contain secret bytes.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
-use keyring::v1::{Entry, Error};
+#[cfg(target_os = "macos")]
+use apple_native_keyring_store::keychain::Store as PlatformStore;
+use keyring_core::{Entry, Error};
 use serde::Serialize;
+#[cfg(target_os = "windows")]
+use windows_native_keyring_store::Store as PlatformStore;
+#[cfg(all(
+    unix,
+    not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+))]
+use zbus_secret_service_keyring_store::Store as PlatformStore;
 
 const SERVICE: &str = "com.flaccompagnon.app";
 const ACCOUNT: &str = "discogs-personal-token";
@@ -30,15 +39,24 @@ trait Vault: Send {
 
 struct NativeVault;
 
-impl NativeVault {
-    fn entry(&self) -> Result<Entry, String> {
-        Entry::new(SERVICE, ACCOUNT).map_err(vault_error)
-    }
+// Keep the same native store and entry identifiers used by keyring::v1 so
+// credentials saved by earlier versions remain available after updating.
+static NATIVE_STORE: LazyLock<keyring_core::Result<Arc<PlatformStore>>> =
+    LazyLock::new(PlatformStore::new);
+
+fn native_entry(service: &str, account: &str) -> Result<Entry, String> {
+    use keyring_core::api::CredentialStoreApi;
+
+    NATIVE_STORE
+        .as_ref()
+        .map_err(|_| vault_error(Error::NoDefaultStore))?
+        .build(service, account, None)
+        .map_err(vault_error)
 }
 
 impl Vault for NativeVault {
     fn read(&self) -> Result<Option<String>, String> {
-        match self.entry()?.get_password() {
+        match native_entry(SERVICE, ACCOUNT)?.get_password() {
             Ok(token) => Ok(Some(token)),
             Err(Error::NoEntry) => Ok(None),
             Err(error) => Err(vault_error(error)),
@@ -46,11 +64,13 @@ impl Vault for NativeVault {
     }
 
     fn write(&self, token: &str) -> Result<(), String> {
-        self.entry()?.set_password(token).map_err(vault_error)
+        native_entry(SERVICE, ACCOUNT)?
+            .set_password(token)
+            .map_err(vault_error)
     }
 
     fn delete(&self) -> Result<(), String> {
-        match self.entry()?.delete_credential() {
+        match native_entry(SERVICE, ACCOUNT)?.delete_credential() {
             Ok(()) | Err(Error::NoEntry) => Ok(()),
             Err(error) => Err(vault_error(error)),
         }
