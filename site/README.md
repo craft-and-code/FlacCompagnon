@@ -23,6 +23,23 @@ language counterpart, SEO metadata and documented CLI option. `dist-site/` is
 a generated, ignored directory; edit the sources in `site/`, `docs/`,
 `docs/fr/` and `scripts/site/` instead.
 
+## Installer downloads
+
+The Site workflow reads the latest public stable GitHub release at build time.
+The homepages link directly to the uploaded desktop installers and offer a
+platform selector. If the browser cannot select an installer, the main button
+opens the download section. Without release metadata, the platform links open
+GitHub Releases. The website itself makes no runtime GitHub API requests.
+
+To preview the current installer links locally, run:
+
+```sh
+gh api repos/craft-and-code/FlacCompagnon/releases/latest > /tmp/flaccompagnon-release.json
+FLACCOMPAGNON_SITE_RELEASE=/tmp/flaccompagnon-release.json npm run build:site
+```
+
+The monochrome Apple and Linux pictograms come from [Simple Icons](https://github.com/simple-icons/simple-icons/tree/bdb4f106a53f2468024038146b41b590200caa87/icons) (CC0 project). Platform names and marks identify the respective installers.
+
 ## Local report reader and signal inspection
 
 Open <http://localhost:4174/report.html> (French) or

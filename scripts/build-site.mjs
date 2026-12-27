@@ -7,6 +7,7 @@ import { renderMarkdown } from "./site/markdown.mjs";
 import { guidePage, articleList } from "./site/template.mjs";
 import { DICT } from "../site/copy.js";
 import { reportPage } from "./site/report-page.mjs";
+import { renderDownloads } from "./site/downloads.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const output = resolve(root, "dist-site");
@@ -128,11 +129,13 @@ function englishHome(source) {
 }
 
 const homeSource = await readFile(resolve(output, "index.html"), "utf8");
-const frenchHome = localizeHome(homeSource, "fr").replace(
+const releaseFile = process.env.FLACCOMPAGNON_SITE_RELEASE;
+const release = releaseFile ? JSON.parse(await readFile(releaseFile, "utf8")) : undefined;
+const frenchHome = renderDownloads(localizeHome(homeSource, "fr"), "fr", release).replace(
   /"softwareVersion": "[^"]+"/,
   `"softwareVersion": "${pkg.version}"`,
 );
-const englishLocalizedHome = localizeHome(homeSource, "en").replace(
+const englishLocalizedHome = renderDownloads(localizeHome(homeSource, "en"), "en", release).replace(
   /"softwareVersion": "[^"]+"/,
   `"softwareVersion": "${pkg.version}"`,
 );

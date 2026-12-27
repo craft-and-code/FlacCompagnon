@@ -1,9 +1,11 @@
 /* FlacCompagnon landing page tooltips and canvas animations. */
 
 import { DICT } from "./copy.js";
+import { initDownloads } from "./downloads.js";
 
 const lang = document.documentElement.lang === "en" ? "en" : "fr";
 const $ = (s) => document.querySelector(s);
+initDownloads(document, navigator);
 
 // --- floating tooltip for the app-preview table tags ---
 const ftip = document.createElement("div");
