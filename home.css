@@ -81,6 +81,102 @@
 .section[id] {
   scroll-margin-top: 68px;
 }
+.download-control {
+  display: inline-flex;
+  text-align: start;
+  white-space: nowrap;
+}
+.download-control .download-main {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.download-options {
+  position: relative;
+}
+.download-options > summary {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding-inline: 14px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-inline-start: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+.download-options > summary::-webkit-details-marker {
+  display: none;
+}
+.download-options > summary:is(:hover, :focus-visible),
+.download-options[open] > summary {
+  color: var(--link);
+}
+.download-chevron {
+  width: 7px;
+  height: 7px;
+  translate: 0 -2px;
+  rotate: 45deg;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+}
+.download-menu {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 12px 28px var(--bg);
+}
+.hero-cta .download-control {
+  position: relative;
+}
+.hero-cta .download-options {
+  position: static;
+}
+.hero-cta .download-menu {
+  /* Anchor to the main link so the menu fits after the buttons wrap. */
+  inset-inline: 0 auto;
+}
+.download-menu a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 14px;
+  color: var(--text);
+}
+.download-menu a:is(:hover, :focus-visible) {
+  background: var(--card);
+  color: var(--link);
+}
+.download-menu small {
+  display: block;
+  font: 11px var(--mono);
+  color: var(--text-3);
+}
+.download-menu .download-releases {
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--link);
+}
+.download-os-icon {
+  flex: none;
+  vertical-align: -2px;
+  filter: invert(1);
+}
+.download-formats {
+  display: flex;
+  gap: 12px;
+  font: 12px var(--mono);
+}
 @media (max-width: 1000px) {
   .nav-links {
     gap: 14px;
@@ -115,7 +211,7 @@
   .nav-right {
     gap: 12px;
   }
-  .nav-right > .btn {
+  .nav-right > .download-control {
     display: none;
   }
   .section {
@@ -140,5 +236,11 @@
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+@media (max-width: 380px) {
+  .hero-cta .download-menu {
+    inset-inline-start: 50%;
+    translate: -50% 0;
   }
 }

@@ -119,7 +119,27 @@
     <a href="./" lang="en" hreflang="en" aria-current="page" aria-label="English">EN</a>
     <a href="../" lang="fr" hreflang="fr" aria-label="Français">FR</a>
   </nav>
-        <a class="btn btn-grad" href="#telecharger" data-i18n="nDl">Download</a>
+        <div class="download-control">
+    <a class="btn btn-grad download-main" href="#telecharger">Download</a>
+    <details class="download-options" name="download-options">
+      <summary class="btn" aria-label="Choose an operating system" title="Choose an operating system"><span class="download-chevron" aria-hidden="true"></span></summary>
+      <div class="download-menu">
+        <a href="https://github.com/craft-and-code/FlacCompagnon/releases/download/v0.12.1/FlacCompagnon-App_0.12.1_macOS-AppleSilicon.dmg" data-installer="macos" aria-label="Download for macOS · Apple Silicon">
+    <img class="download-os-icon" src="../assets/download-macos.svg" alt="" width="16" height="16"/>
+    <span>macOS<small>Apple Silicon · .dmg</small></span>
+  </a>
+<a href="https://github.com/craft-and-code/FlacCompagnon/releases/download/v0.12.1/FlacCompagnon-App_0.12.1_Windows-x64.msi" data-installer="windows" aria-label="Download for Windows · x64">
+    <img class="download-os-icon" src="../assets/download-windows.svg" alt="" width="16" height="16"/>
+    <span>Windows<small>x64 · .msi</small></span>
+  </a>
+<a href="https://github.com/craft-and-code/FlacCompagnon/releases/download/v0.12.1/FlacCompagnon-App_0.12.1_x86_64.AppImage" data-installer="linux" aria-label="Download for Linux · x86_64">
+    <img class="download-os-icon" src="../assets/download-linux.svg" alt="" width="16" height="16"/>
+    <span>Linux<small>x86_64 · .AppImage</small></span>
+  </a>
+        <a class="download-releases" href="https://github.com/craft-and-code/FlacCompagnon/releases">All releases on GitHub</a>
+      </div>
+    </details>
+  </div>
       </div>
     </header>
 
@@ -133,7 +153,27 @@
         </h1>
         <p class="sub up" data-i18n="sub">FlacCompagnon analyzes FLAC and other audio files. Detect fake lossless audio, check signal integrity, open a spectrogram or edit tags. Run analyses in the app or from the terminal.</p>
         <div class="hero-cta up">
-          <a class="btn btn-grad" href="#telecharger" data-i18n="ctaDl">Download</a>
+          <div class="download-control">
+    <a class="btn btn-grad download-main" href="#telecharger">Download</a>
+    <details class="download-options" name="download-options">
+      <summary class="btn" aria-label="Choose an operating system" title="Choose an operating system"><span class="download-chevron" aria-hidden="true"></span></summary>
+      <div class="download-menu">
+        <a href="https://github.com/craft-and-code/FlacCompagnon/releases/download/v0.12.1/FlacCompagnon-App_0.12.1_macOS-AppleSilicon.dmg" data-installer="macos" aria-label="Download for macOS · Apple Silicon">
+    <img class="download-os-icon" src="../assets/download-macos.svg" alt="" width="16" height="16"/>
+    <span>macOS<small>Apple Silicon · .dmg</small></span>
+  </a>
+<a href="https://github.com/craft-and-code/FlacCompagnon/releases/download/v0.12.1/FlacCompagnon-App_0.12.1_Windows-x64.msi" data-installer="windows" aria-label="Download for Windows · x64">
+    <img class="download-os-icon" src="../assets/download-windows.svg" alt="" width="16" height="16"/>
+    <span>Windows<small>x64 · .msi</small></span>
+  </a>
+<a href="https://github.com/craft-and-code/FlacCompagnon/releases/download/v0.12.1/FlacCompagnon-App_0.12.1_x86_64.AppImage" data-installer="linux" aria-label="Download for Linux · x86_64">
+    <img class="download-os-icon" src="../assets/download-linux.svg" alt="" width="16" height="16"/>
+    <span>Linux<small>x86_64 · .AppImage</small></span>
+  </a>
+        <a class="download-releases" href="https://github.com/craft-and-code/FlacCompagnon/releases">All releases on GitHub</a>
+      </div>
+    </details>
+  </div>
           <a
             class="btn btn-outline"
             href="../docs/en/user-guide.html"
@@ -508,30 +548,27 @@ flaccompagnon "Music/Album" \
         <h2 data-i18n="s6t">A small native app</h2>
         <p class="lead" data-i18n="s6p">Installers built by GitHub Actions for all three platforms. Separate CLI archives are available in releases that include them.</p>
         <div class="cards cards-3 dl">
-          <a
-            class="card dlcard"
-            href="https://github.com/craft-and-code/FlacCompagnon/releases/latest"
-          >
-            <span class="os">macOS</span>
-            <span class="osx"><code>.dmg</code> · Apple Silicon</span>
-            <span class="btn btn-grad small" data-i18n="dlBtn">Download</span>
-          </a>
-          <a
-            class="card dlcard"
-            href="https://github.com/craft-and-code/FlacCompagnon/releases/latest"
-          >
-            <span class="os">Windows</span>
-            <span class="osx"><code>.msi</code> · x64</span>
-            <span class="btn btn-grad small" data-i18n="dlBtn">Download</span>
-          </a>
-          <a
-            class="card dlcard"
-            href="https://github.com/craft-and-code/FlacCompagnon/releases/latest"
-          >
-            <span class="os">Linux</span>
-            <span class="osx"><code>.AppImage</code> · <code>.deb</code></span>
-            <span class="btn btn-grad small" data-i18n="dlBtn">Download</span>
-          </a>
+          <div class="card dlcard">
+    <span class="os"><img class="download-os-icon" src="../assets/download-macos.svg" alt="" width="16" height="16"/> macOS</span>
+    <span class="osx"><code>.dmg</code> · Apple Silicon</span>
+    <a class="btn btn-grad small" href="https://github.com/craft-and-code/FlacCompagnon/releases/download/v0.12.1/FlacCompagnon-App_0.12.1_macOS-AppleSilicon.dmg" aria-label="Download for macOS · Apple Silicon">Download</a>
+    
+  </div>
+<div class="card dlcard">
+    <span class="os"><img class="download-os-icon" src="../assets/download-windows.svg" alt="" width="16" height="16"/> Windows</span>
+    <span class="osx"><code>.msi</code> · x64</span>
+    <a class="btn btn-grad small" href="https://github.com/craft-and-code/FlacCompagnon/releases/download/v0.12.1/FlacCompagnon-App_0.12.1_Windows-x64.msi" aria-label="Download for Windows · x64">Download</a>
+    
+  </div>
+<div class="card dlcard">
+    <span class="os"><img class="download-os-icon" src="../assets/download-linux.svg" alt="" width="16" height="16"/> Linux</span>
+    <span class="osx"><code>.AppImage</code> · x86_64</span>
+    <a class="btn btn-grad small" href="https://github.com/craft-and-code/FlacCompagnon/releases/download/v0.12.1/FlacCompagnon-App_0.12.1_x86_64.AppImage" aria-label="Download for Linux · x86_64">Download</a>
+    <div class="download-formats">
+      <a href="https://github.com/craft-and-code/FlacCompagnon/releases/download/v0.12.1/FlacCompagnon-App_0.12.1_Linux-x86_64.deb">.deb</a>
+      <a href="https://github.com/craft-and-code/FlacCompagnon/releases/download/v0.12.1/FlacCompagnon-App_0.12.1_Linux-x86_64.rpm">.rpm</a>
+    </div>
+  </div>
         </div>
         <p class="note-inline center" data-i18n="ffnote">PNG spectrograms are generated in Rust. FFmpeg is only needed to decode DSD content.</p>
         <p class="note-inline center" data-i18n-html="ffinstall">No ffmpeg installed? See the <a href="https://github.com/craft-and-code/FlacCompagnon#prerequisites" target="_blank" rel="noopener">README on GitHub</a> to install it on macOS, Windows or Linux.</p>
