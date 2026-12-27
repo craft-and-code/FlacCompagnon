@@ -16,7 +16,7 @@ export interface PlaybackEvidence {
   } | null;
   transport: {
     algorithm: "sha256";
-    scope: "received_f32le_before_client_dsp";
+    scope: "received_f32le_before_client_dsp" | "received_f64le_before_client_dsp";
     status: string;
     epoch: number;
     frames: number;
@@ -67,7 +67,9 @@ export function parsePlaybackEvidence(value: unknown): PlaybackEvidence | null {
       v.transport === null ||
       (v.transport &&
         v.transport.algorithm === "sha256" &&
-        v.transport.scope === "received_f32le_before_client_dsp" &&
+        ["received_f32le_before_client_dsp", "received_f64le_before_client_dsp"].includes(
+          v.transport.scope,
+        ) &&
         status(v.transport.status) &&
         count(v.transport.epoch) &&
         count(v.transport.frames) &&

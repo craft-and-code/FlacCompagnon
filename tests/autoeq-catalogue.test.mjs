@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 import { loadSolid } from "./solid-build.mjs";
+import { chooseOption } from "./shared-choice.mjs";
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
   pretendToBeVisual: true,
 });
-for (const key of ["window", "document", "HTMLElement", "Element", "Node"])
+for (const key of ["window", "document", "HTMLElement", "HTMLHeadElement", "Element", "Node"])
   globalThis[key] = dom.window[key];
 const { mountCatalogue } = await loadSolid(
   'export { mountCatalogue } from "./tests/autoeq-catalogue-fixture.tsx";',
@@ -29,10 +30,7 @@ test("mounting contacts nothing, search retains variants, and convolution needs 
     assert.deepEqual(reads, [
       { action: "autoeq_search", query: "example", offset: 0, refresh: false },
     ]);
-    const select = document.querySelector("select");
-    assert.match(select.textContent, /Studio example · Example lab/);
-    select.value = "0";
-    select.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    chooseOption("Prepared correction", "Studio example · Example lab on reference rig");
     assert.equal(button("Download and preview correction").disabled, true);
     const consent = document.querySelector('input[type="checkbox"]');
     consent.checked = true;

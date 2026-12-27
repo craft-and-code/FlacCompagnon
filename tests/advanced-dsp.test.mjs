@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 import { loadSolid } from "./solid-build.mjs";
+import { chooseOption } from "./shared-choice.mjs";
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
   pretendToBeVisual: true,
 });
-for (const key of ["window", "document", "HTMLElement", "Element", "Node"])
+for (const key of ["window", "document", "HTMLElement", "HTMLHeadElement", "Element", "Node"])
   globalThis[key] = dom.window[key];
 const { mountEffects, mountFeedback } = await loadSolid(
   'export {mountEffects,mountFeedback} from "./tests/advanced-dsp-fixture.tsx";',
@@ -25,9 +26,7 @@ test("advanced controls submit partial shared operations and IR inspection retai
       action: "effects_patch",
       settings: { crossfeed_config: { cutoff_hz: 900 } },
     });
-    const preset = input("Crossfeed preset");
-    preset.value = "light";
-    preset.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    chooseOption("Crossfeed preset", "light");
     assert.deepEqual(requests.pop(), { action: "crossfeed_preset", id: "light" });
     assert.equal(input("Direct-path attenuation (dB)").disabled, true);
     assert.match(document.body.textContent, /44100 Hz · 1 ch · 3 frames/);

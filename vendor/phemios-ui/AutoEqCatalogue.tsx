@@ -1,4 +1,7 @@
-import { createSignal, For, Show } from "solid-js";
+import { SearchInput } from "./SearchInput";
+import { CheckboxRow } from "./CheckboxRow";
+import { ChoiceSelect } from "./ChoiceSelect";
+import { createSignal, Show } from "solid-js";
 import { Button } from "./Button";
 import { createAutoEqCatalogue } from "./autoeq-catalogue";
 import type { EqView } from "./equalizer-view";
@@ -26,7 +29,7 @@ export function AutoEqCatalogue(props: {
       <div class="autoeq-catalogue-actions">
         <label>
           {props.label("Headphone / model")}
-          <input
+          <SearchInput
             value={model.query()}
             maxLength={props.view.autoeq_catalogue?.max_query_bytes}
             disabled={disabled()}
@@ -34,7 +37,7 @@ export function AutoEqCatalogue(props: {
             onKeyDown={(event) => {
               if (event.key === "Enter" && !disabled()) {
                 event.preventDefault();
-                void model.search();
+                if (!event.isComposing && event.keyCode !== 229) void model.search();
               }
             }}
           />
@@ -67,24 +70,19 @@ export function AutoEqCatalogue(props: {
             </p>
             <label>
               {props.label("Prepared correction")}
-              <select
+              <ChoiceSelect
                 value={model.selected() ?? ""}
                 disabled={disabled()}
-                onChange={(event) =>
-                  model.setSelected(
-                    event.currentTarget.value === "" ? null : Number(event.currentTarget.value),
-                  )
-                }
-              >
-                <option value="">{props.label("Choose a correction")}</option>
-                <For each={page().records}>
-                  {(row) => (
-                    <option value={row.id}>
-                      {row.name} · {row.measurement}
-                    </option>
-                  )}
-                </For>
-              </select>
+                onChange={(event: string) => model.setSelected(event === "" ? null : Number(event))}
+                label={[props.label("Prepared correction")].join("")}
+                options={[
+                  { value: String(""), label: [props.label("Choose a correction")].join("") },
+                  ...(page().records ?? []).map((row) => ({
+                    value: String(row.id),
+                    label: [row.name, " · ", row.measurement].join(""),
+                  })),
+                ]}
+              />
             </label>
             <div class="autoeq-catalogue-actions">
               <Button
@@ -103,15 +101,13 @@ export function AutoEqCatalogue(props: {
               </Button>
             </div>
             <Show when={props.view.has_impulse}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={combine()}
-                  disabled={disabled()}
-                  onChange={(event) => setCombine(event.currentTarget.checked)}
-                />
+              <CheckboxRow
+                checked={combine()}
+                disabled={disabled()}
+                onChange={(event) => setCombine(event.currentTarget.checked)}
+              >
                 {props.label("Explicitly combine with the loaded convolution")}
-              </label>
+              </CheckboxRow>
             </Show>
             <Button
               type="button"

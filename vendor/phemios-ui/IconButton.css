@@ -28,6 +28,17 @@
 .phemios-icon-button:hover:not(:disabled) {
   color: var(--accent);
 }
+.phemios-icon-neutral:is(:hover, :focus-visible):not(:disabled),
+.phemios-icon-neutral:is([aria-pressed="true"], [aria-busy="true"], .download-complete) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.phemios-icon-primary,
+.phemios-icon-primary:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
 .phemios-icon-close:hover:not(:disabled),
 .phemios-icon-danger:hover:not(:disabled),
 .phemios-icon-danger-persistent {

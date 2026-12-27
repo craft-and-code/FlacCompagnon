@@ -1,3 +1,5 @@
+import { CheckboxRow } from "./CheckboxRow";
+import { ChoiceSelect } from "./ChoiceSelect";
 import { createSignal, For, Show } from "solid-js";
 import { Button } from "./Button";
 import { SourceChannelFilters } from "./SourceChannelFilters";
@@ -42,13 +44,18 @@ export function SourceChannels(props: {
         )}
       </p>
       <fieldset disabled={props.disabled}>
-        <select
-          aria-label={props.label("Source speaker layout")}
+        <ChoiceSelect
           value={layout()}
-          onChange={(e) => setLayout(Number(e.currentTarget.value))}
-        >
-          <For each={props.view.layouts}>{(v) => <option value={v.mask}>{v.name}</option>}</For>
-        </select>
+          disabled={props.disabled}
+          onChange={(e: string) => setLayout(Number(e))}
+          label={props.label("Source speaker layout")}
+          options={[
+            ...(props.view.layouts ?? []).map((v) => ({
+              value: String(v.mask),
+              label: [v.name].join(""),
+            })),
+          ]}
+        />
         <Button
           type="button"
           disabled={!!props.view.profile}
@@ -59,34 +66,35 @@ export function SourceChannels(props: {
         <Show when={props.view.profile}>
           {(p) => (
             <>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={p().enabled}
-                  onChange={(e) =>
-                    props.operation({
-                      action: "pre_patch",
-                      settings: { enabled: e.currentTarget.checked },
-                    })
-                  }
-                />
+              <CheckboxRow
+                checked={p().enabled}
+                onChange={(e) =>
+                  props.operation({
+                    action: "pre_patch",
+                    settings: { enabled: e.currentTarget.checked },
+                  })
+                }
+              >
                 {props.label("Enabled")}
-              </label>
+              </CheckboxRow>
               <Button
                 type="button"
                 onClick={() => props.operation({ action: "pre_replace", profile: null })}
               >
                 {props.label("Remove source-channel settings")}
               </Button>
-              <select
-                aria-label={props.label("Source channel")}
+              <ChoiceSelect
                 value={selected()}
-                onChange={(e) => setChannel(Number(e.currentTarget.value))}
-              >
-                <For each={props.view.roles ?? []}>
-                  {(role, i) => <option value={i()}>{role}</option>}
-                </For>
-              </select>
+                disabled={props.disabled}
+                onChange={(e: string) => setChannel(Number(e))}
+                label={props.label("Source channel")}
+                options={[
+                  ...(props.view.roles ?? []).map((role, i) => ({
+                    value: String(i),
+                    label: [role].join(""),
+                  })),
+                ]}
+              />
               <Show when={p().channels[selected()]}>
                 {(c) => (
                   <>
@@ -101,14 +109,12 @@ export function SourceChannels(props: {
                         onChange={(e) => patch({ gain_db: Number(e.currentTarget.value) })}
                       />
                     </label>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={c().inverted}
-                        onChange={(e) => patch({ inverted: e.currentTarget.checked })}
-                      />
+                    <CheckboxRow
+                      checked={c().inverted}
+                      onChange={(e) => patch({ inverted: e.currentTarget.checked })}
+                    >
                       {props.label("Invert polarity")}
-                    </label>
+                    </CheckboxRow>
                     <label>
                       {props.label("Channel delay")} ms{" "}
                       <input

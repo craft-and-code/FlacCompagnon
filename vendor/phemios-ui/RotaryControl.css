@@ -1,0 +1,68 @@
+.rotary-control {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 74px;
+  margin: 0;
+}
+.rotary-dial {
+  position: relative;
+  display: block;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.rotary-dial svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 3;
+  pointer-events: none;
+}
+.rotary-dial svg line {
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.rotary-dial input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: ew-resize;
+  margin: 0;
+}
+.rotary-dial:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rotary-control:has(input:disabled) {
+  opacity: 0.45;
+}
+.rotary-control output {
+  font-variant-numeric: tabular-nums;
+  min-height: 1.3em;
+}
+.equalizer-knobs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+}
+.equalizer-knob-band {
+  min-width: 0;
+  border: 1px solid var(--border);
+  padding: 12px;
+  border-radius: var(--radius-sm);
+}
+.equalizer-knob-band h4 {
+  margin: 0 0 12px;
+}
+.equalizer-knob-values {
+  display: flex;
+  justify-content: space-around;
+  gap: 8px;
+  flex-wrap: wrap;
+}

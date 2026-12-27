@@ -1,4 +1,6 @@
-import { For, Show } from "solid-js";
+import { ChoiceSelect } from "./ChoiceSelect";
+import { Button } from "./Button";
+import { Show } from "solid-js";
 import type { EffectsView } from "./effects-view";
 export function RenderSettings(props: {
   view: EffectsView;
@@ -14,15 +16,18 @@ export function RenderSettings(props: {
         <legend>{props.label("Playback and normalization")}</legend>
         <label>
           {props.label("Normalization")}{" "}
-          <select
-            aria-label={props.label("Normalization")}
-            value={props.view.normalize}
-            onChange={(e) => patch({ normalize: e.currentTarget.value })}
-          >
-            <For each={props.view.normalization_modes}>
-              {(m) => <option value={m}>{props.label(m)}</option>}
-            </For>
-          </select>
+          <ChoiceSelect
+            value={props.view.normalize ?? ""}
+            disabled={props.disabled}
+            onChange={(e: string) => patch({ normalize: e })}
+            label={props.label("Normalization")}
+            options={[
+              ...(props.view.normalization_modes ?? []).map((m) => ({
+                value: String(m),
+                label: [props.label(m)].join(""),
+              })),
+            ]}
+          />
         </label>
         <label>
           {props.label("Loudness target (LUFS)")}{" "}
@@ -38,45 +43,64 @@ export function RenderSettings(props: {
         </label>
         <label>
           {props.label("Output rate (Hz)")}{" "}
-          <select
-            aria-label={props.label("Output rate (Hz)")}
+          <ChoiceSelect
             value={props.view.render!.output_rate ?? ""}
-            onChange={(e) =>
+            disabled={props.disabled}
+            onChange={(e: string) =>
               patch({
-                output_rate: e.currentTarget.value === "" ? null : Number(e.currentTarget.value),
+                output_rate: e === "" ? null : Number(e),
               })
             }
-          >
-            <option value="">{props.label("Automatic device rate")}</option>
-            <For each={props.view.render_limits!.output_rates}>
-              {(r) => <option value={r}>{r}</option>}
-            </For>
-          </select>
+            label={props.label("Output rate (Hz)")}
+            options={[
+              { value: String(""), label: [props.label("Automatic device rate")].join("") },
+              ...(props.view.render_limits!.output_rates ?? []).map((r) => ({
+                value: String(r),
+                label: [r].join(""),
+              })),
+            ]}
+          />
         </label>
         <label>
           {props.label("Resampling quality")}{" "}
-          <select
-            aria-label={props.label("Resampling quality")}
+          <ChoiceSelect
             value={props.view.render!.quality}
-            onChange={(e) => patch({ quality: e.currentTarget.value })}
-          >
-            <For each={props.view.render_limits!.quality}>
-              {(q) => <option value={q}>{props.label(q)}</option>}
-            </For>
-          </select>
-        </label>
-        <label>
-          {props.label("Playback reserve (ms)")}{" "}
-          <input
-            type="number"
-            aria-label={props.label("Playback reserve (ms)")}
-            min={props.view.render_limits!.buffer_ms[0]}
-            max={props.view.render_limits!.buffer_ms[1]}
-            step="50"
-            value={props.view.render!.buffer_ms}
-            onChange={(e) => patch({ buffer_ms: Number(e.currentTarget.value) })}
+            disabled={props.disabled}
+            onChange={(e: string) => patch({ quality: e })}
+            label={props.label("Resampling quality")}
+            options={[
+              ...(props.view.render_limits!.quality ?? []).map((q) => ({
+                value: String(q),
+                label: [props.label(q)].join(""),
+              })),
+            ]}
           />
         </label>
+        <div class="render-reserve">
+          <label>
+            {props.label("Playback reserve (ms)")}{" "}
+            <input
+              type="number"
+              aria-label={props.label("Playback reserve (ms)")}
+              min={props.view.render_limits!.buffer_ms[0]}
+              max={props.view.render_limits!.buffer_ms[1]}
+              step="1"
+              value={props.view.render!.buffer_ms}
+              onChange={(e) => patch({ buffer_ms: e.currentTarget.valueAsNumber })}
+            />
+          </label>
+          <Button
+            type="button"
+            disabled={
+              props.disabled ||
+              props.view.render!.buffer_ms === props.view.render_limits!.buffer_ms[0]
+            }
+            onClick={() => patch({ buffer_ms: props.view.render_limits!.buffer_ms[0] })}
+          >
+            {props.label("Use shortest reserve")}
+          </Button>
+        </div>
+        <p>{props.label("A larger reserve absorbs delays when receiving audio from Aède.")}</p>
         <p>
           {props.label(
             "Applied when playback reopens. A larger reserve increases startup and recovery latency; high quality uses more CPU only when resampling.",

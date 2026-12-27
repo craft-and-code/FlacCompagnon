@@ -1,4 +1,5 @@
-import { For, Show, onMount } from "solid-js";
+import { ChoiceSelect } from "./ChoiceSelect";
+import { Show, onMount } from "solid-js";
 import { Button } from "./Button";
 import { createPresetLibrary, type PresetLibraryProps } from "./preset-library";
 export type { PresetLibraryProps } from "./preset-library";
@@ -32,26 +33,23 @@ export function PresetLibrary(props: PresetLibraryProps) {
     <details class="preset-library">
       <summary>{label("title", "DSP presets")}</summary>
       <div class="preset-library-actions">
-        <select
-          aria-label={label("choose", "Preset")}
+        <ChoiceSelect
           value={selected()}
           disabled={disabled()}
-          onChange={(event) => {
-            setSelected(event.currentTarget.value);
+          onChange={(event: string) => {
+            setSelected(event);
             setConfirm(null);
             setExported("");
           }}
-        >
-          <option value="">{label("choose", "Choose a preset")}</option>
-          <For each={snapshot().presets}>
-            {(row) => (
-              <option value={row.id}>
-                {row.name}
-                {row.readonly ? " ◆" : ""}
-              </option>
-            )}
-          </For>
-        </select>
+          label={label("choose", "Preset")}
+          options={[
+            { value: String(""), label: [label("choose", "Choose a preset")].join("") },
+            ...(snapshot().presets ?? []).map((row) => ({
+              value: String(row.id),
+              label: [row.name, row.readonly ? " ◆" : ""].join(""),
+            })),
+          ]}
+        />
         <Button type="button" disabled={disabled()} onClick={() => void refresh()}>
           {label("refresh", "Refresh")}
         </Button>

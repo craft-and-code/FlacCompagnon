@@ -1,3 +1,5 @@
+import { CheckboxRow } from "./CheckboxRow";
+import { ChoiceSelect } from "./ChoiceSelect";
 import { createSignal, onCleanup, Show, For } from "solid-js";
 import "./RoomCorrection.css";
 import { watchRoomPreview } from "./equalizer-lifecycle";
@@ -105,18 +107,21 @@ export function RoomCorrection(props: {
         <legend>{props.label("Measurement")}</legend>
         <label>
           {props.label("Speaker")}{" "}
-          <select
+          <ChoiceSelect
             value={channel()}
-            onChange={(e) => {
+            disabled={props.disabled || busy() || microBusy()}
+            onChange={(e: string) => {
               changed();
-              const next = Number(e.currentTarget.value);
+              const next = Number(e);
               setMeasurement(measurementForSpeaker(measurement(), next));
               setChannel(next);
             }}
-          >
-            <option value="0">{props.label("Left channel")}</option>
-            <option value="1">{props.label("Right channel")}</option>
-          </select>
+            label={[props.label("Speaker"), " "].join("")}
+            options={[
+              { value: String("0"), label: [props.label("Left channel")].join("") },
+              { value: String("1"), label: [props.label("Right channel")].join("") },
+            ]}
+          />
         </label>
         <label>
           {props.label("Import measurement (Hz dB)")}{" "}
@@ -173,17 +178,15 @@ export function RoomCorrection(props: {
             </label>
           )}
         </For>
-        <label>
-          <input
-            type="checkbox"
-            checked={combine()}
-            onChange={(e) => {
-              changed();
-              setCombine(e.currentTarget.checked);
-            }}
-          />
+        <CheckboxRow
+          checked={combine()}
+          onChange={(e) => {
+            changed();
+            setCombine(e.currentTarget.checked);
+          }}
+        >
           {props.label("Combine with existing convolution")}
-        </label>
+        </CheckboxRow>
         <Button type="button" disabled={!text().trim()} onClick={() => void run(inspect)}>
           {props.label("Preview room correction")}
         </Button>

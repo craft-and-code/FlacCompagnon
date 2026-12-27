@@ -1,3 +1,4 @@
+import { CheckboxRow } from "./CheckboxRow";
 import { createAutoEqInput } from "./autoeq-input";
 import { createSignal, For, Show } from "solid-js";
 import { Button } from "./Button";
@@ -73,15 +74,13 @@ export function AutoEqImport(props: {
         </For>
       </div>
       <Show when={props.view.has_impulse}>
-        <label>
-          <input
-            type="checkbox"
-            checked={combine()}
-            disabled={blocked()}
-            onChange={(e) => setCombine(e.currentTarget.checked)}
-          />
+        <CheckboxRow
+          checked={combine()}
+          disabled={blocked()}
+          onChange={(e) => setCombine(e.currentTarget.checked)}
+        >
           {props.label("Explicitly combine with the loaded convolution")}
-        </label>
+        </CheckboxRow>
       </Show>
       <Show when={error()}>
         <p role="alert">{error()}</p>

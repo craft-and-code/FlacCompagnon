@@ -4,8 +4,12 @@ export const plotPosition = (x: number, y: number) => ({
   x: equalizerPlot.left + x * equalizerPlot.width,
   y: equalizerPlot.top + y * equalizerPlot.height,
 });
-export function pointerPosition(target: SVGCircleElement, clientX: number, clientY: number) {
-  const matrix = target.ownerSVGElement?.getScreenCTM();
+export function pointerPosition(
+  target: SVGCircleElement | SVGSVGElement,
+  clientX: number,
+  clientY: number,
+) {
+  const matrix = (target.ownerSVGElement ?? (target as SVGSVGElement)).getScreenCTM();
   if (!matrix) return null;
   const point = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
   if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;

@@ -1,5 +1,7 @@
 .phemios-status {
   --status-colour: var(--muted);
+  -webkit-user-select: none;
+  user-select: none;
   display: inline-flex;
   align-items: center;
   line-height: 1;

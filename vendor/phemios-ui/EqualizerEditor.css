@@ -7,18 +7,73 @@
 .equalizer-toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: 0.75rem;
   margin-block: 0.75rem;
 }
+.equalizer-editor .equalizer-toolbar > label {
+  margin: 0;
+}
+.equalizer-editor .equalizer-toolbar > label:not(.phemios-checkbox-row) {
+  display: grid;
+  gap: 7px;
+}
 .equalizer-toolbar input[type="number"] {
   width: 5rem;
+}
+.equalizer-editor > p:not([role]) {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.equalizer-options {
+  row-gap: 0.5rem;
+}
+.equalizer-actions {
+  margin-block: 1rem 0.75rem;
+  border-block-start: 1px solid var(--border, #555);
+  padding-block-start: 0.75rem;
+}
+.equalizer-options > .phemios-checkbox-row {
+  min-block-size: var(--form-control-height, 36px);
+}
+.equalizer-editor .equalizer-display {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.equalizer-editor .equalizer-display legend {
+  margin-block-end: 7px;
+  padding: 0;
+}
+.equalizer-editor .equalizer-display label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-block-size: var(--form-control-height, 36px);
+  margin: 0;
+}
+.equalizer-display input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+@media (pointer: coarse) {
+  .equalizer-editor .equalizer-display label {
+    min-block-size: 3rem;
+  }
 }
 .equalizer-curve {
   margin: 0.5rem 0;
 }
 .equalizer-curve svg {
+  touch-action: none;
+  display: block;
   width: 100%;
+  height: auto;
+  aspect-ratio: 800 / 220;
   max-height: 18rem;
 }
 .equalizer-curve text {
@@ -31,11 +86,11 @@
 }
 .equalizer-grid {
   stroke: currentColor;
-  opacity: 0.15;
+  opacity: 0.27;
 }
 .equalizer-band-curve {
   stroke: currentColor;
-  opacity: 0.15;
+  opacity: 0.27;
 }
 .equalizer-left-curve {
   stroke: #47b7cf;
@@ -50,6 +105,17 @@
 }
 .equalizer-parametric {
   width: 100%;
+  min-width: 38rem;
+  table-layout: fixed;
+}
+.equalizer-parametric th:first-child {
+  width: 3.5rem;
+}
+.equalizer-parametric th:nth-child(2) {
+  width: 5.5rem;
+}
+.equalizer-parametric th:nth-child(3) {
+  width: 32%;
 }
 .equalizer-parametric td,
 .equalizer-parametric th {
@@ -57,12 +123,16 @@
   text-align: left;
 }
 .equalizer-parametric input[type="number"] {
-  width: 6rem;
+  width: 100%;
+  min-width: 0;
 }
 .equalizer-graphic {
-  display: flex;
-  gap: 0.5rem;
-  padding-block: 0.5rem;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(3.75rem, 1fr);
+  gap: 0.375rem;
+  padding-block: 0.625rem;
+  overscroll-behavior-x: contain;
 }
 .equalizer-graphic-band {
   display: flex;
@@ -74,11 +144,17 @@
 .equalizer-graphic-band input[type="range"] {
   writing-mode: vertical-lr;
   direction: rtl;
-  height: 10rem;
-  width: 1.5rem;
+  inline-size: 9rem;
+  block-size: 2.25rem;
+  margin: 0;
+  accent-color: var(--accent);
 }
 .equalizer-graphic-band input[type="number"] {
-  width: 4rem;
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 4rem;
+  padding-inline: 0.375rem;
+  text-align: center;
 }
 
 .equalizer-point {
@@ -108,8 +184,52 @@
   stroke: currentColor;
   stroke-width: 1;
   cursor: ew-resize;
+  touch-action: none;
 }
 .equalizer-q-width:focus-visible {
   outline: none;
   stroke-width: 3;
+}
+
+.equalizer-q-guide {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.equalizer-plot {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.equalizer-plot > svg {
+  position: relative;
+  z-index: 1;
+}
+.equalizer-curve .equalizer-control-line {
+  stroke: var(--accent, #d8f36a);
+  stroke-width: 2;
+  stroke-dasharray: none;
+  pointer-events: none;
+}
+
+.equalizer-q-width.equalizer-point-inactive {
+  fill: var(--background, transparent);
+}
+.equalizer-q-width[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.equalizer-parametric th:last-child:has(.sr-only) {
+  width: 2.5rem;
+}
+.equalizer-knob-band h4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }

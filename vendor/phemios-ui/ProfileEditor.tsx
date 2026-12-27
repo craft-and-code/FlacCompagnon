@@ -2,6 +2,8 @@ import { createEffect, createSignal, on, onCleanup } from "solid-js";
 import { Button } from "./Button";
 import "./ProfileEditor.css";
 export interface ProfileEditorProps {
+  /** Retire draft work when its profile changes while keeping the disclosure in place. */
+  scope?: unknown;
   value?: string | null;
   disabled?: boolean;
   labels?: Partial<Record<"title" | "load" | "apply" | "clear" | "import" | "tooLarge", string>>;
@@ -21,11 +23,12 @@ export function ProfileEditor(props: ProfileEditorProps) {
   });
   createEffect(
     on(
-      () => props.value,
-      (value) => {
+      [() => props.scope, () => props.value],
+      ([, value]) => {
         epoch++;
         setBusy(false);
         setText(value ?? "");
+        setError("");
       },
       { defer: true },
     ),
@@ -43,16 +46,17 @@ export function ProfileEditor(props: ProfileEditorProps) {
   const label = (key: keyof NonNullable<ProfileEditorProps["labels"]>, fallback: string) =>
     props.labels?.[key] ?? fallback;
   const run = async (operation: () => Promise<string>, apply: boolean) => {
-    const owner = ++epoch;
+    const owner = ++epoch,
+      scope = props.scope;
     setBusy(true);
     setError("");
     try {
       const value = await operation();
-      if (owner !== epoch || props.disabled) return;
+      if (owner !== epoch || scope !== props.scope || props.disabled) return;
       if (apply) await props.commit(value);
       if (owner === epoch) setText(value);
     } catch (failure) {
-      if (owner === epoch) setError(String(failure));
+      if (owner === epoch) setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
       if (owner === epoch) setBusy(false);
     }

@@ -16,7 +16,8 @@ interface Host {
   disabled: () => boolean;
   read: () => Promise<string>;
   inspect: (text: string, rate: number) => Promise<string>;
-  commit: (text: string) => void | Promise<void>;
+  commit: (text: string, baseline?: string, rate?: number) => void | Promise<void>;
+  live?: (() => boolean) | undefined;
   operate?: ((text: string, request: string) => Promise<string>) | undefined;
 }
 const initial = (rate = 48000): EqEditorState => ({
@@ -30,8 +31,10 @@ const initial = (rate = 48000): EqEditorState => ({
   rate,
 });
 type Command = {
-  run: (base: EqEditorState) => Promise<{ document: string; view: EqView }>;
+  run: (base: EqEditorState) => Promise<{ document: string; view: EqView; rate?: number }>;
   dirty: boolean;
+  live?: boolean;
+  requiresApply?: boolean;
   key?: string | undefined;
 };
 /** Last owner wins at every native boundary, including cancellable pointer previews. */
@@ -40,7 +43,15 @@ export class EqualizerController {
   private queued: Command[] = [];
   private current = initial();
   private serial = 0;
-  private gesture: { id: number; scope: unknown; snapshot: EqEditorState } | null = null;
+  private baseline: string | null = null;
+  private requiresApply = false;
+  private gesture: {
+    id: number;
+    scope: unknown;
+    snapshot: EqEditorState;
+    baseline: string;
+    requiresApply: boolean;
+  } | null = null;
   constructor(
     private host: Host,
     private publish: (state: EqEditorState) => void,
@@ -52,11 +63,14 @@ export class EqualizerController {
     this.current = { ...this.current, ...patch };
     this.publish(this.current);
   }
-  retire() {
+  retire(keepView = false) {
     this.epoch++;
     this.queued = [];
     this.gesture = null;
-    this.current = initial(this.current.rate);
+    const view = keepView ? this.current.view : null;
+    this.current = { ...initial(this.current.rate), view };
+    this.baseline = null;
+    this.requiresApply = false;
     this.publish(this.current);
   }
   private ticket() {
@@ -74,7 +88,11 @@ export class EqualizerController {
       const document = await this.host.read();
       if (!fresh()) return;
       const view = parseView(await this.host.inspect(document, this.current.rate));
-      if (fresh()) this.set({ document, view, dirty: false });
+      if (fresh()) {
+        this.baseline = document;
+        this.requiresApply = false;
+        this.set({ document, view, dirty: false });
+      }
     } catch (error) {
       if (fresh()) this.set({ error: String(error) });
     } finally {
@@ -102,18 +120,23 @@ export class EqualizerController {
         const result = await next.run(base);
         if (!fresh()) return;
         this.set({ ...result, dirty: base.dirty || next.dirty });
+        // Failed live writes remain retryable; advanced/import drafts still require Apply.
+        this.requiresApply =
+          next.requiresApply ?? (this.requiresApply || (next.dirty && !next.live));
+        if (next.live && this.host.live?.() && !this.requiresApply) await this.commit(fresh);
       } catch (error) {
         if (fresh()) this.set({ error: String(error) });
-      } finally {
-        if (fresh()) this.set({ busy: false, inspecting: false });
       }
       if (!fresh()) return;
+      if (!this.queued.length) this.set({ busy: false, inspecting: false });
     }
   }
-  async edit(change: (eq: EqControls, view: EqView) => void, dirty = true) {
+  async edit(change: (eq: EqControls, view: EqView) => void, key?: string) {
     if (this.gesture) return;
     await this.enqueue({
-      dirty,
+      dirty: true,
+      live: true,
+      key,
       run: async (base) => {
         const equalizer = structuredClone(base.view!.equalizer);
         change(equalizer, base.view!);
@@ -147,6 +170,7 @@ export class EqualizerController {
     const captured = structuredClone(operation);
     await this.enqueue({
       dirty: true,
+      live: typeof captured.action === "string" && captured.action.startsWith("equalizer_"),
       key,
       run: async (base) => {
         if (!this.host.operate) throw Error("Profile editing requires the current Aède core.");
@@ -163,7 +187,13 @@ export class EqualizerController {
     if (this.current.busy || this.gesture || !this.current.document || this.host.disabled())
       return null;
     const id = ++this.serial;
-    this.gesture = { id, scope: this.host.scope(), snapshot: this.current };
+    this.gesture = {
+      id,
+      scope: this.host.scope(),
+      snapshot: this.current,
+      baseline: this.baseline ?? this.current.document,
+      requiresApply: this.requiresApply,
+    };
     this.set({ gesturing: true });
     return id;
   }
@@ -181,16 +211,56 @@ export class EqualizerController {
         this.retire();
         return;
       }
+      if (this.host.live?.()) {
+        // An already admitted live edit finishes before its rollback. Do not
+        // retire its ticket and allow an older native write to win afterwards.
+        this.queued = [];
+        void this.enqueue({
+          dirty: true,
+          live: !gesture.requiresApply,
+          requiresApply: gesture.requiresApply,
+          run: async () => {
+            // A refused live draft was never audible. Cancel to the pre-gesture acknowledgement.
+            const document = gesture.requiresApply ? gesture.snapshot.document! : gesture.baseline;
+            const view =
+              document === gesture.snapshot.document
+                ? gesture.snapshot.view!
+                : parseView(await this.host.inspect(document, gesture.snapshot.rate));
+            return { document, view };
+          },
+        });
+        return;
+      }
       this.epoch++;
       this.queued = [];
+      this.requiresApply = gesture.requiresApply;
       this.current = { ...gesture.snapshot, busy: false, inspecting: false };
       this.publish(this.current);
     }
   }
   async rate(rate: number) {
-    if (this.current.busy || this.host.disabled()) return;
-    this.set({ rate });
-    await this.edit(() => {}, false);
+    if (this.current.busy || this.host.disabled() || this.gesture) return;
+    if (!this.current.view || !this.current.document) {
+      this.set({ rate });
+      return;
+    }
+    await this.enqueue({
+      dirty: false,
+      run: async (base) => ({
+        document: base.document!,
+        view: parseView(await this.host.inspect(base.document!, rate)),
+        rate,
+      }),
+    });
+  }
+  private async commit(fresh: () => boolean) {
+    const document = this.current.document!;
+    await this.host.commit(document, this.baseline ?? document, this.current.rate);
+    if (fresh()) {
+      this.baseline = document;
+      this.requiresApply = false;
+      this.set({ dirty: false });
+    }
   }
   async apply() {
     if (
@@ -202,12 +272,10 @@ export class EqualizerController {
       this.gesture
     )
       return;
-    const fresh = this.ticket(),
-      document = this.current.document;
+    const fresh = this.ticket();
     this.set({ busy: true, error: "" });
     try {
-      await this.host.commit(document);
-      if (fresh()) this.set({ dirty: false });
+      await this.commit(fresh);
     } catch (error) {
       if (fresh()) this.set({ error: String(error) });
     } finally {

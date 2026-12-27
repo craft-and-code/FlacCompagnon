@@ -4,7 +4,7 @@ Canonical sources live in Phémios at `packages/ui/`. Phémios and its Storybook
 
 Import `tokens.css` once before application styles. Components own their CSS and accept explicit presentation props, native button attributes and callbacks. They never import accounts, audio engines, Tauri or application state. The single anthracite/lime palette follows Phémios, independently of OS appearance.
 
-`Button`, `IconButton` and `PlayButton` retain native keyboard/disabled semantics. Pending playback cancellation is an explicit `stop` state; busy form submission disables its button. `StatusBadge` keeps evidence colours separate from the brand accent. `DropHint` only presents a native drop invitation; the host owns routing and hit testing.
+`Button`, `IconButton` and `PlayButton` retain native keyboard/disabled semantics. `IconButton` receives its glyph through `icon`; neutral actions share accent glyph/border feedback without changing their resting background. Cover/row Play, queue append, Favourite, Listen later and missing-album dismissal reuse it across views. Primary playback retains its filled contrast. An explicit tooltip can differ from the accessible action name; forwarded class-list feedback is retained. Pending playback cancellation is an explicit `stop` state; busy form submission disables its button. `StatusBadge` keeps evidence colours separate from the brand accent. `DropHint` only presents a native drop invitation; the host owns routing and hit testing.
 
 The Phémios explorer's `Shared UI/Companions` scenarios document the same implementations used by the applications, including FlacCompagnon's detection badges and native-drop invitation.
 

@@ -3,7 +3,7 @@
   display: block;
   flex-basis: 100%;
   width: 100%;
-  min-height: 7rem;
+  height: 7rem;
 }
 .room-correction svg {
   display: block;

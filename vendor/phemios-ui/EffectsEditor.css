@@ -21,6 +21,12 @@
 .effects-editor input[type="number"] {
   width: 7rem;
 }
+.render-reserve {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
 .effects-editor p,
 .dsp-feedback p {
   font-size: 0.875rem;

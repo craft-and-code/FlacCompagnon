@@ -1,3 +1,5 @@
+import { CheckboxRow } from "./CheckboxRow";
+import { ChoiceSelect } from "./ChoiceSelect";
 import { createSignal, For } from "solid-js";
 import { Button } from "./Button";
 import type { SourceChannel } from "./SourceChannels";
@@ -25,18 +27,16 @@ export function SourceChannelFilters(props: {
   return (
     <details>
       <summary>{props.label("Channel EQ and mono impulse")}</summary>
-      <label>
-        <input
-          type="checkbox"
-          checked={props.channel.equalizer.enabled}
-          onChange={(e) =>
-            eq((c) => {
-              c.enabled = e.currentTarget.checked;
-            })
-          }
-        />
+      <CheckboxRow
+        checked={props.channel.equalizer.enabled}
+        onChange={(e) =>
+          eq((c) => {
+            c.enabled = e.currentTarget.checked;
+          })
+        }
+      >
         {props.label("Enabled")}
-      </label>
+      </CheckboxRow>
       <label>
         {props.label("Bands")}{" "}
         <input
@@ -63,15 +63,17 @@ export function SourceChannelFilters(props: {
               checked={b.enabled}
               onChange={(e) => band(i(), { enabled: e.currentTarget.checked })}
             />
-            <select
-              aria-label={`${props.label("Filter")} ${i() + 1}`}
+            <ChoiceSelect
               value={b.kind}
-              onChange={(e) => band(i(), { kind: e.currentTarget.value })}
-            >
-              <For each={props.view.kinds}>
-                {(k) => <option value={k}>{props.label(k)}</option>}
-              </For>
-            </select>
+              onChange={(e: string) => band(i(), { kind: e })}
+              label={`${props.label("Filter")} ${i() + 1}`}
+              options={[
+                ...(props.view.kinds ?? []).map((k) => ({
+                  value: String(k),
+                  label: [props.label(k)].join(""),
+                })),
+              ]}
+            />
             <For each={["frequency_hz", "gain_db", "q"] as const}>
               {(key) => (
                 <label>

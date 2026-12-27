@@ -1,4 +1,5 @@
-import { createEffect, createSignal, on, onCleanup, Show, For } from "solid-js";
+import { ChoiceSelect } from "./ChoiceSelect";
+import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
 import { Button } from "./Button";
 import { RoomCaptureController } from "./room-capture";
 /** Native acquisition remains in Aède; every asynchronous reply belongs to this mounted profile. */
@@ -52,17 +53,35 @@ export function RoomMicrophone(props: {
             <>
               <label>
                 {props.label("Microphone")}{" "}
-                <select value={input()} onChange={(e) => setInput(e.currentTarget.value)}>
-                  <option value="">—</option>
-                  <For each={d().inputs}>{(v) => <option value={v.id}>{v.name}</option>}</For>
-                </select>
+                <ChoiceSelect
+                  value={input()}
+                  disabled={props.disabled || state().busy}
+                  onChange={(e: string) => setInput(e)}
+                  label={[props.label("Microphone"), " "].join("")}
+                  options={[
+                    { value: String(""), label: ["—"].join("") },
+                    ...(d().inputs ?? []).map((v) => ({
+                      value: String(v.id),
+                      label: [v.name].join(""),
+                    })),
+                  ]}
+                />
               </label>
               <label>
                 {props.label("Measurement output")}{" "}
-                <select value={output()} onChange={(e) => setOutput(e.currentTarget.value)}>
-                  <option value="">—</option>
-                  <For each={d().outputs}>{(v) => <option value={v.id}>{v.name}</option>}</For>
-                </select>
+                <ChoiceSelect
+                  value={output()}
+                  disabled={props.disabled || state().busy}
+                  onChange={(e: string) => setOutput(e)}
+                  label={[props.label("Measurement output"), " "].join("")}
+                  options={[
+                    { value: String(""), label: ["—"].join("") },
+                    ...(d().outputs ?? []).map((v) => ({
+                      value: String(v.id),
+                      label: [v.name].join(""),
+                    })),
+                  ]}
+                />
               </label>
               <label>
                 {props.label("Microphone channel (from 1)")}{" "}

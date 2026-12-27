@@ -60,9 +60,13 @@
 .phemios-button-primary:disabled {
   opacity: 0.65;
 }
-.phemios-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
+.phemios-button:focus-visible:not(:disabled) {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: none;
+}
+.phemios-button.phemios-button-primary:focus-visible:not(:disabled) {
+  border-color: currentColor;
 }
 .phemios-button-spinner {
   border: 2px solid var(--border);

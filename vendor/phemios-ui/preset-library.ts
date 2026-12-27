@@ -1,4 +1,4 @@
-import { createEffect, createSignal, on, onCleanup } from "solid-js";
+import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 type Label =
   | "title"
   | "refresh"
@@ -32,6 +32,7 @@ interface Snapshot {
 }
 export interface PresetLibraryProps {
   disabled?: boolean;
+  /** Identity-stable host context, rechecked at native boundaries as well as rendering updates. */
   value?: unknown;
   labels?: Partial<Record<Label, string>>;
   call: (request: string) => Promise<string>;
@@ -63,21 +64,24 @@ export function createPresetLibrary(props: PresetLibraryProps) {
     retire();
     if (download()) URL.revokeObjectURL(download());
   });
-  createEffect(on(() => props.disabled, retire, { defer: true }));
-  createEffect(on(() => props.value, retire, { defer: true }));
+  const contextDisabled = createMemo(() => Boolean(props.disabled)),
+    contextValue = createMemo(() => props.value);
+  createEffect(on([contextDisabled, contextValue], retire, { defer: true }));
   const run = async (operation: () => Promise<Record<string, unknown>>, apply = false) => {
     if (disabled()) return;
-    const owner = ++epoch;
+    const owner = ++epoch,
+      context = props.value;
+    const current = () => owner === epoch && !props.disabled && Object.is(context, props.value);
     setBusy(true);
     setError("");
     setConfirm(null);
     try {
       const request = await operation();
-      if (owner !== epoch || props.disabled) return;
+      if (!current()) return;
       const reply = JSON.parse(await props.call(JSON.stringify(request))) as Snapshot & {
         version: number;
       };
-      if (owner !== epoch || props.disabled) return;
+      if (!current()) return;
       if (
         reply.version !== 1 ||
         !Number.isSafeInteger(reply.revision) ||
@@ -99,7 +103,7 @@ export function createPresetLibrary(props: PresetLibraryProps) {
         await props.commit(JSON.stringify(reply.profile));
       }
     } catch (failure) {
-      if (owner === epoch) setError(String(failure));
+      if (current()) setError(String(failure));
     } finally {
       if (owner === epoch) setBusy(false);
     }

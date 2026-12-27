@@ -14,7 +14,7 @@ export function nextChoice(
 }
 
 export function normalizeChoiceLabel(value: string): string {
-  return value.normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase().replace(/œ/g, "oe");
+  return value.normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase().replaceAll("œ", "oe");
 }
 
 /** Bounded, accent-insensitive typeahead with prefix expiry and repeated-letter cycling. */

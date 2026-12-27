@@ -1,4 +1,6 @@
-import { For, Show } from "solid-js";
+import { CheckboxRow } from "./CheckboxRow";
+import { ChoiceSelect } from "./ChoiceSelect";
+import { Show } from "solid-js";
 import { RenderSettings } from "./RenderSettings";
 import { Button } from "./Button";
 import { ImpulseView } from "./ImpulseView";
@@ -40,20 +42,19 @@ export function EffectsEditor(props: {
           <legend>{props.label("Advanced headphone crossfeed")}</legend>
           <label>
             {props.label("Crossfeed preset")}{" "}
-            <select
-              aria-label={props.label("Crossfeed preset")}
+            <ChoiceSelect
               value={props.view.crossfeed_preset_id ?? ""}
-              onChange={(e) =>
-                props.operate({ action: "crossfeed_preset", id: e.currentTarget.value })
-              }
-            >
-              <option value="" disabled>
-                {props.label("Custom")}
-              </option>
-              <For each={props.view.crossfeed_presets}>
-                {(p) => <option value={p.id}>{props.label(p.id)}</option>}
-              </For>
-            </select>
+              disabled={props.disabled}
+              onChange={(e: string) => props.operate({ action: "crossfeed_preset", id: e })}
+              label={props.label("Crossfeed preset")}
+              options={[
+                { value: String(""), label: [props.label("Custom")].join(""), disabled: true },
+                ...(props.view.crossfeed_presets ?? []).map((p) => ({
+                  value: String(p.id),
+                  label: [props.label(p.id)].join(""),
+                })),
+              ]}
+            />
           </label>
           <p>
             {props.label(
@@ -78,33 +79,33 @@ export function EffectsEditor(props: {
             {control("delay_us", "Opposite-ear delay (µs)", 1)}
             <label>
               {props.label("Head-shadow slope (dB/octave)")}{" "}
-              <select
-                aria-label={props.label("Head-shadow slope (dB/octave)")}
-                value={props.view.crossfeed_config.slope_db_oct}
-                onChange={(e) =>
-                  patch({ crossfeed_config: { slope_db_oct: Number(e.currentTarget.value) } })
-                }
-              >
-                <For each={props.view.slopes_db_oct}>
-                  {(slope) => <option value={slope}>{slope}</option>}
-                </For>
-              </select>
+              <ChoiceSelect
+                value={props.view.crossfeed_config.slope_db_oct ?? ""}
+                disabled={props.disabled}
+                onChange={(e: string) => patch({ crossfeed_config: { slope_db_oct: Number(e) } })}
+                label={props.label("Head-shadow slope (dB/octave)")}
+                options={[
+                  ...(props.view.slopes_db_oct ?? []).map((slope) => ({
+                    value: String(slope),
+                    label: [slope].join(""),
+                  })),
+                ]}
+              />
             </label>
           </Show>
-          <label>
-            <input
-              type="checkbox"
-              checked={props.view.crossfeed_config.direct_db === null}
-              onChange={(e) =>
-                patch({
-                  crossfeed_config: {
-                    direct_db: e.currentTarget.checked ? null : props.view.direct_attenuation_db,
-                  },
-                })
-              }
-            />{" "}
+          <CheckboxRow
+            checked={props.view.crossfeed_config.direct_db === null}
+            onChange={(e) =>
+              patch({
+                crossfeed_config: {
+                  direct_db: e.currentTarget.checked ? null : props.view.direct_attenuation_db,
+                },
+              })
+            }
+          >
+            {" "}
             {props.label("Linked direct-path compensation")}
-          </label>
+          </CheckboxRow>
           <label>
             {props.label("Direct-path attenuation (dB)")}{" "}
             <input
@@ -129,14 +130,12 @@ export function EffectsEditor(props: {
         <Show when={typeof props.view.equalizer_compensation === "boolean"}>
           <fieldset disabled={props.disabled}>
             <legend>{props.label("EQ level compensation")}</legend>
-            <label>
-              <input
-                type="checkbox"
-                checked={props.view.equalizer_compensation}
-                onChange={(e) => patch({ equalizer_compensation: e.currentTarget.checked })}
-              />
+            <CheckboxRow
+              checked={props.view.equalizer_compensation}
+              onChange={(e) => patch({ equalizer_compensation: e.currentTarget.checked })}
+            >
               {props.label("Match estimated EQ level")}
-            </label>
+            </CheckboxRow>
             <p>
               {props.label("Prepared compensation (dB)")}:{" "}
               {number(props.view.equalizer_compensation_db ?? 0)}
@@ -150,14 +149,13 @@ export function EffectsEditor(props: {
         </Show>
         <fieldset disabled={props.disabled}>
           <legend>{props.label("True-peak protection")}</legend>
-          <label>
-            <input
-              type="checkbox"
-              checked={props.view.true_peak}
-              onChange={(e) => patch({ true_peak: e.currentTarget.checked })}
-            />{" "}
+          <CheckboxRow
+            checked={props.view.true_peak}
+            onChange={(e) => patch({ true_peak: e.currentTarget.checked })}
+          >
+            {" "}
             {props.label("Enabled")}
-          </label>
+          </CheckboxRow>
           <label>
             {props.label("Ceiling (dBTP)")}{" "}
             <input
@@ -204,7 +202,7 @@ export function EffectsEditor(props: {
         </Show>
         <p>
           {props.label(
-            "These are draft settings. Apply stores the profile for the next output opening.",
+            "Draft settings need Apply. Compatible filters use a short transition; normalization, protection and output settings require playback to stop and restart.",
           )}
         </p>
       </details>

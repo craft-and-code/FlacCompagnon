@@ -5,18 +5,27 @@ export type IconButtonProps = Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, 
   icon: JSX.Element;
   label: string;
   size?: "compact" | "row" | "control" | undefined;
-  tone?: "neutral" | "close" | "danger" | "danger-persistent" | undefined;
+  tone?: "neutral" | "primary" | "close" | "danger" | "danger-persistent" | undefined;
 };
 
 /** A named native button; size describes its placement, while tone describes the action. */
 export function IconButton(props: IconButtonProps) {
-  const [own, rest] = splitProps(props, ["icon", "label", "size", "tone", "class"]);
+  const [own, rest] = splitProps(props, [
+    "icon",
+    "label",
+    "size",
+    "tone",
+    "class",
+    "classList",
+    "title",
+  ]);
   return (
     <button
       type="button"
       {...rest}
       class={`phemios-icon-button phemios-icon-${own.size ?? "control"} phemios-icon-${own.tone ?? "neutral"} ${own.class ?? ""}`}
-      title={own.label}
+      classList={own.classList}
+      title={own.title ?? own.label}
       aria-label={own.label}
     >
       {own.icon}
