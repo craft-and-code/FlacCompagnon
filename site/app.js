@@ -285,16 +285,26 @@ function drawConv(c, p, ts) {
   );
 }
 
-/* ---- realistic streaming spectrogram (violet / turquoise / lime) ---- */
-const SPECTROGRAM_COLORS = [
-  [17, 18, 19], [64, 41, 109], [25, 127, 142],
-  [169, 199, 68], [241, 240, 235],
-];
+/* ---- realistic streaming spectrogram ---- */
+function mixRgb(a, b, fraction) {
+  return a.map((channel, index) => channel + (b[index] - channel) * fraction);
+}
+function spectrogramPalette() {
+  const theme = getComputedStyle(document.documentElement);
+  const rgb = (name) => {
+    const hex = Number.parseInt(theme.getPropertyValue(name).trim().slice(1), 16);
+    return [hex >> 16, (hex >> 8) & 255, hex & 255];
+  };
+  const background = rgb("--bg");
+  const violet = rgb("--accent-violet");
+  return [background, mixRgb(background, violet, 0.35), violet, rgb("--accent-blue"), rgb("--link"), rgb("--text")];
+}
+let specColors;
 function spectrogramColor(t) {
-  t = t < 0 ? 0 : t > 1 ? 1 : t;
-  const seg = t * (SPECTROGRAM_COLORS.length - 1), i = Math.floor(seg), fr = seg - i;
-  const a = SPECTROGRAM_COLORS[i], b = SPECTROGRAM_COLORS[Math.min(i + 1, SPECTROGRAM_COLORS.length - 1)];
-  return [a[0] + (b[0] - a[0]) * fr, a[1] + (b[1] - a[1]) * fr, a[2] + (b[2] - a[2]) * fr];
+  const last = specColors.length - 1;
+  const segment = t * last;
+  const index = Math.floor(segment);
+  return mixRgb(specColors[index], specColors[Math.min(index + 1, last)], segment - index);
 }
 function hsh(x, y) { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); }
 function vnoise(x, y) {
@@ -336,6 +346,7 @@ function specColumn(px, gx) {
   }
 }
 function specInit() {
+  specColors = spectrogramPalette();
   specBuf = document.createElement("canvas");
   specBuf.width = SPEC_W; specBuf.height = SPEC_H;
   specBctx = specBuf.getContext("2d");
@@ -357,9 +368,9 @@ function specScroll(step) {
 }
 
 // Animated, realistic spectrogram: an energy field that streams left over time
-// (like a live analyzer). Bright lime at the bottom (low freq), fading through
-// turquoise/violet to charcoal going up, with note onsets as vertical streaks and a
-// sharp cut-off wall at 22.05 kHz - the visual tell of an upsampled file.
+// (like a live analyzer). Bright blue at the bottom (low freq) fades through
+// violet into the dark background. The sharp cut-off at 22.05 kHz illustrates
+// what an upsampled file can look like.
 function drawSpec(c, ts) {
   const ctx = c.getContext("2d"), w = c.width, h = c.height, s = w / c.clientWidth;
   if (!specBuf) specInit();

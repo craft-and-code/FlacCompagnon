@@ -113,6 +113,15 @@
 .download-options > summary::-webkit-details-marker {
   display: none;
 }
+.nav-right .download-main {
+  border-start-start-radius: 7px;
+  border-end-start-radius: 7px;
+}
+.nav-right .download-options > summary {
+  padding-inline: 11px;
+  border-start-end-radius: 7px;
+  border-end-end-radius: 7px;
+}
 .download-options > summary:is(:hover, :focus-visible),
 .download-options[open] > summary,
 .download-control .download-main:hover {
