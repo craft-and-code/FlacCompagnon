@@ -260,6 +260,10 @@ Les colonnes du CSV gardent le même ordre d’un export à l’autre. En fin de
 
 Le CSV et le JSON enregistrent les résultats de l’analyse. Les tags et les pochettes sont relus dans les fichiers audio. Les images du spectrogramme et de la forme d’onde ainsi que les annotations de l’inspecteur ont leur propre stockage et leurs propres exports. Pour les mesures d’un passage zoomé, consultez la ligne de mesure de l’inspecteur.
 
+Dans le PDF, **Bandwidth for bitrate** indique **Not checked** quand la bande passante n’a pas pu être mesurée, notamment sur une piste silencieuse, ou quand la comparaison avec le débit du codec avec perte est indisponible. **Normal** indique que la mesure est cohérente avec le débit.
+
+**Clipped samples** affiche un tiret quand l’écrêtage n’a pas été demandé ou n’a pas pu être mesuré. Un décompte mesuré à zéro reste à `0`.
+
 Déposez un rapport JSON dans le [lecteur web](https://craft-and-code.github.io/FlacCompagnon/report.html) pour le lire dans le navigateur. Les badges de qualité et de détection ainsi que le bouclier MD5 FLAC apparaissent à côté du titre selon les données du rapport. Dans **Résultats d’analyse complets → Source et intégrité**, vous pouvez consulter le résultat du contrôle MD5 et copier les empreintes du fichier.
 
 Le M3U étendu attend la lecture des tags en cours, ramène leurs libellés sur une seule ligne et utilise le nom du fichier si le titre est vide ou indisponible. Si un chemin de fichier contient un saut de ligne, FlacCompagnon le signale et conserve la playlist qui existe déjà à cet emplacement.

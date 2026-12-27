@@ -12,6 +12,22 @@ impl FileAnalysis {
         })
     }
 
+    /// Clipping measurements retained in a report, if the check yielded a result.
+    pub fn measured_clipping(&self) -> Option<&ClippingInfo> {
+        let clipping = AnalysisSelection(1 << Kind::Clipping as u16);
+        if self.error.is_some() || self.is_dsd_header_only() || !self.covers_selection(clipping) {
+            return None;
+        }
+        let result = &self.clipping;
+        // The default counters look like measured silence. Older reports
+        // can establish a measurement through a peak or the silence verdict.
+        (self.pcm_range.is_some()
+            || result.peak > 0.0
+            || result.clipped_samples > 0
+            || self.detections.is_digital_silence())
+        .then_some(result)
+    }
+
     /// Retain only requested measurements, including when reusing a richer
     /// cache. Dependencies used internally are not advertised as requested analyses.
     pub fn restrict_to(&mut self, selection: AnalysisSelection) {

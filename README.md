@@ -156,6 +156,10 @@ Select one or more tracks, then choose **Generate PDF…** from **File → Expor
 
 Tracks follow the table's order. The tables use the analysis already in the list; the charts are measured from the audio files, which are only read. If a file is missing, has changed since analysis or cannot be decoded, its page keeps the tables and says why the charts are missing. Everything happens on your computer. The bundled font covers Latin, Greek and Cyrillic; other scripts in a file name appear as empty boxes.
 
+The PDF shows **Not checked** for **Bandwidth for bitrate** when there is no usable bandwidth measurement or the lossy bitrate comparison is unavailable.
+
+When clipping could not be measured, **Clipped samples** shows a dash. A measured count of zero appears as `0`.
+
 ### 7. Tag editing
 
 In the analysis results, selecting rows opens the **tag panel** on the left. **Save** writes those tag edits to the selected files.

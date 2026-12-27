@@ -14,6 +14,8 @@ Le CSV utilise cette plage pour `pcm_min`, `pcm_max` et `raw_pcm_peak`. Si le ra
 
 Si le contrôle a été ignoré ou si le décodage a échoué, les cellules `clipped`, `clip_events`, `peak_dbfs` et `true_peak_dbtp` du CSV restent vides. Sur une piste silencieuse mesurée, `clipped` vaut `false`, `clip_events` et `raw_pcm_peak` valent zéro. Les deux niveaux en décibels restent vides.
 
+Dans le PDF, **Clipped samples** affiche un tiret quand la mesure d’écrêtage est indisponible. Un décompte mesuré à zéro reste à `0`.
+
 ## Calcul
 
 Tous les échantillons de tous les canaux sont comparés au seuil absolu normalisé `0.9997`. Tous ceux qui l’atteignent sont comptés. Une suite sur un canal devient un événement de clipping à partir de trois échantillons consécutifs sur ce même canal ; une suite plus longue reste un seul événement. Un sommet isolé ne suffit donc pas à créer un plateau détecté.

@@ -1,4 +1,7 @@
 //! The measurements of one track as labeled table rows.
+//!
+//! Keep the track's table definitions together so their coverage rules,
+//! missing values and warning styles can be reviewed as one presentation.
 
 use super::format::{clock, measured, number, rate, size, MISSING};
 use flaccompagnon_core::analysis::bitrate_estimate::EstimateBasis;
@@ -138,13 +141,30 @@ fn authenticity(file: &FileAnalysis) -> Table {
     } else {
         "Not found"
     };
-    let narrow = file.lossy_bandwidth_hint.is_some() || (found.lossy && lower_bitrate(file));
-    let bandwidth = if narrow {
+    // The codec coverage flag also survives a scan of silent MP3 or AAC audio.
+    let usable_frequency = |hz: f64| hz.is_finite() && hz > 0.0;
+    let hint = file
+        .lossy_bandwidth_hint
+        .as_ref()
+        .is_some_and(|hint| usable_frequency(hint.cutoff_hz));
+    let measured_bandwidth = ran(file, "spectrum")
+        && file.error.is_none()
+        && !file.is_dsd_header_only()
+        && !found.is_digital_silence()
+        && (hint || file.cutoff_hz.is_some_and(usable_frequency));
+    let narrow = measured_bandwidth && (hint || (found.lossy && lower_bitrate(file)));
+    let bandwidth = if !measured_bandwidth {
+        "Not checked"
+    } else if narrow {
         "Narrow"
-    } else if file.lossy_bandwidth_checked {
-        "Normal"
     } else if !found.lossy {
         "Lossless format"
+    } else if file.lossy_bandwidth_checked
+        && file
+            .bitrate_estimate
+            .is_some_and(|estimate| estimate.basis == EstimateBasis::Consistent)
+    {
+        "Normal"
     } else {
         "Not checked"
     };
@@ -199,12 +219,8 @@ fn authenticity(file: &FileAnalysis) -> Table {
 fn loudness(file: &FileAnalysis) -> Table {
     let lufs = |value: Option<f32>| measured(value.map(f64::from), 1, "LUFS");
     let peaks = file.loudness_peaks.as_ref();
-    let clipping = &file.clipping;
-    let clipped = if ran(file, "clipping") && !file.is_dsd_header_only() {
-        clipping.clipped_samples.to_string()
-    } else {
-        MISSING.into()
-    };
+    let clipping = file.measured_clipping();
+    let clipped = clipping.map_or_else(|| MISSING.into(), |c| c.clipped_samples.to_string());
     Table {
         title: "Loudness and level",
         rows: vec![
@@ -241,10 +257,14 @@ fn loudness(file: &FileAnalysis) -> Table {
             ),
             row(
                 "True peak",
-                measured(Some(f64::from(clipping.true_peak_dbtp)), 1, "dBTP"),
+                measured(clipping.map(|c| f64::from(c.true_peak_dbtp)), 1, "dBTP"),
                 false,
             ),
-            row("Clipped samples", clipped, clipping.clipped),
+            row(
+                "Clipped samples",
+                clipped,
+                clipping.is_some_and(|c| c.clipped),
+            ),
         ],
     }
 }

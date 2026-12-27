@@ -53,7 +53,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "PDF report",
-        text: "Select one or more tracks, then choose Generate PDF from File › Export or the context menu. Each track gets a page with measurements, spectrogram, waveform and loudness. Multiple tracks also get a linked summary.",
+        text: "Select one or more tracks, then choose Generate PDF from File › Export or the context menu. Each track gets a page with measurements, spectrogram, waveform and loudness. Multiple tracks also get a linked summary. Bandwidth for bitrate shows Not checked when the measurement or comparison with the lossy bitrate is unavailable. Clipped samples shows a dash when the check gave no measurement.",
       },
       {
         term: "Tools",

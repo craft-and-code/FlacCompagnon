@@ -51,6 +51,8 @@ The estimate uses the spectral edge to compare the track with reference encodes.
 
 Hover the cell for the cutoff and the reason.
 
+The PDF shows **Not checked** in **Bandwidth for bitrate** if the spectrum has no usable bandwidth measurement or the lossy bitrate comparison is unavailable.
+
 ### Bitrate without the cover
 
 **Bitrate** counts the audio packets, not the file. A 1 MB cover adds about 40 kbps to a three-and-a-half-minute track, which would make an honest 320 kbps MP3 look inflated next to its estimate. FLAC files leave out their metadata blocks, which hold the cover and padding. APE, WavPack, Musepack and DSD decoders do not report their packets, so those files use size × 8 ÷ duration.

@@ -94,16 +94,7 @@ pub fn build_csv(report: &FolderReport) -> String {
         // legacy reports that recorded the verdict without the score.
         let transcoding = (auth && (detections.transcoding || lattice_score.is_some()))
             .then_some(detections.transcoding);
-        // Header-only rows can have the same default counters as measured
-        // silence. Older reports may contain a peak without PCM extrema.
-        let clip = (checked(AnalysisKind::Clipping) && !header_only)
-            .then_some(&f.clipping)
-            .filter(|c| {
-                f.pcm_range.is_some()
-                    || c.peak > 0.0
-                    || c.clipped_samples > 0
-                    || f.detections.is_digital_silence()
-            });
+        let clip = f.measured_clipping();
         let peak = |db: f32| {
             if clip.is_some() && db.is_finite() {
                 format!("{db:.2}")

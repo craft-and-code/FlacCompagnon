@@ -118,7 +118,7 @@ pub(super) fn entry(
         bandwidth_bar(page, baseline - 7.2, file, top_khz);
     }
     let found = &file.detections;
-    let peak = f64::from(file.clipping.true_peak_dbtp);
+    let clipping = file.measured_clipping();
     let values = [
         (
             measured(file.cutoff_hz.map(|hz| hz / 1e3), 1, ""),
@@ -127,7 +127,10 @@ pub(super) fn entry(
         (bits(file, "/"), found.upscaling),
         (measured(file.integrated_lufs.map(f64::from), 1, ""), false),
         (measured(file.dr_db.map(f64::from), 1, ""), false),
-        (measured(Some(peak), 1, ""), file.clipping.clipped),
+        (
+            measured(clipping.map(|c| f64::from(c.true_peak_dbtp)), 1, ""),
+            clipping.is_some_and(|c| c.clipped),
+        ),
         (number.to_string(), false),
     ];
     for ((value, bad), (_, _, right)) in values.iter().zip(COLUMNS) {

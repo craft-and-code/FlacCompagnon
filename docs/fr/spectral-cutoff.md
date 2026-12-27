@@ -53,6 +53,8 @@ Le débit estimé repose sur la comparaison de la coupure spectrale avec des enc
 
 Survolez la cellule pour connaître la coupure et la raison.
 
+Le PDF indique **Not checked** dans **Bandwidth for bitrate** quand le spectre ne fournit pas de mesure de bande passante exploitable ou que la comparaison avec le débit du codec avec perte est indisponible.
+
 **Bitrate** compte les paquets audio, pas le fichier : une pochette de 1 Mo ajouterait environ 40 kbps à une piste de trois minutes et demie. Pour FLAC, les blocs de métadonnées sont exclus. APE, WavPack, Musepack et DSD utilisent la taille du fichier × 8 ÷ la durée.
 
 Une coupure basse ne suffit pas : un enregistrement sombre en a une aussi. Le calcul compare le niveau moyen de part et d’autre de la coupure, entre 2 % et 6 % de distance. Les encodages de référence chutent de 42 à 102 dB, contre environ 6 dB pour une pente de 48 dB par octave. Sous 20 dB, la coupure est ignorée.

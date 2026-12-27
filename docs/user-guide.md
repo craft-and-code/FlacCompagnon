@@ -274,6 +274,10 @@ The CSV keeps its columns in the same order across exports. Its last columns con
 
 The CSV and JSON capture analysis results. Tags and cover art are read from the audio files. Spectrogram and waveform images and inspector annotations use separate storage and exports. For measurements of a zoomed passage, use the inspector readout.
 
+In the PDF, **Bandwidth for bitrate** shows **Not checked** when the bandwidth could not be measured, including on silent audio, or the lossy bitrate comparison is unavailable. **Normal** indicates a measured bandwidth consistent with the bitrate.
+
+**Clipped samples** shows a dash when clipping was skipped or could not be measured. A measured count of zero still appears as `0`.
+
 Drop a JSON report into the [web reader](https://craft-and-code.github.io/FlacCompagnon/en/report.html) to view it in your browser. The track heading includes the quality badges, detection badges and FLAC MD5 shield when the report provides them. Expand **Full analysis results → Source & integrity** to check the saved MD5 status or copy the file fingerprints.
 
 Extended M3U waits for pending tag reads, keeps tag labels on one line and uses the filename when the title tag is empty or unavailable. If a file path contains a line break, FlacCompagnon reports it and preserves any existing playlist at the destination.

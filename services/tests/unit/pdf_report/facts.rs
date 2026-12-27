@@ -24,6 +24,7 @@ fn absent_measurements_are_never_shown_as_results() {
     let tables = tables(&file);
     assert_eq!(value(&tables, "AAC or MP3 source").value, "Not checked");
     assert_eq!(value(&tables, "Upsampling").value, "Not checked");
+    assert_eq!(value(&tables, "Bandwidth for bitrate").value, "Not checked");
     for label in [
         "Cutoff",
         "Spectral rolloff (85%)",
@@ -37,6 +38,92 @@ fn absent_measurements_are_never_shown_as_results() {
         assert_eq!(value(&tables, label).value, MISSING, "{label}");
     }
     assert!(tables.iter().flat_map(|t| &t.rows).all(|row| !row.bad));
+}
+
+#[test]
+fn pdf_distinguishes_unmeasured_clipping_from_a_measured_zero() {
+    use flaccompagnon_core::types::PcmRange;
+
+    let assert_clipping = |file: &FileAnalysis, count: &str, peak: &str, warning: bool| {
+        let report = tables(file);
+        let clipped = value(&report, "Clipped samples");
+        assert_eq!((clipped.value.as_str(), clipped.bad), (count, warning));
+        assert_eq!(value(&report, "True peak").value, peak);
+    };
+
+    let mut file = empty();
+    file.analyses_run = Some(vec!["clipping".into()]);
+    assert_clipping(&file, MISSING, MISSING, false);
+
+    // Zero from decoded PCM, even when authenticity was not requested.
+    file.pcm_range = Some(PcmRange { min: 0.0, max: 0.0 });
+    assert_clipping(&file, "0", MISSING, false);
+
+    // An older report can retain its clipping data without PCM extrema.
+    file.pcm_range = None;
+    file.clipping.peak = 1.0;
+    file.clipping.clipped_samples = 3;
+    file.clipping.clipped = true;
+    file.clipping.true_peak_dbtp = 0.5;
+    assert_clipping(&file, "3", "0.5 dBTP", true);
+
+    file.error = Some("Cannot decode audio".into());
+    assert_clipping(&file, MISSING, MISSING, false);
+    file.error = None;
+    file.analyses_run = Some(vec!["spectrum".into()]);
+    assert_clipping(&file, MISSING, MISSING, false);
+    file.analyses_run = None;
+    file.badge = Some("DSD64 (unverified)".into());
+    assert_clipping(&file, MISSING, MISSING, false);
+}
+
+#[test]
+fn pdf_bandwidth_stays_unchecked_when_the_codec_is_known_but_the_spectrum_is_missing() {
+    use flaccompagnon_core::analysis::bitrate_estimate::BitrateEstimate;
+    use flaccompagnon_core::analysis::lossy::BandwidthHint;
+
+    let mut file = empty();
+    file.format = "MP3".into();
+    file.codec = Some("MP3".into());
+    file.detections.lossy = true;
+    file.analyses_run = Some(vec!["spectrum".into()]);
+    file.lossy_bandwidth_checked = true;
+
+    let expect = |file: &FileAnalysis, label: &str, warning: bool| {
+        let report = tables(file);
+        let row = value(&report, "Bandwidth for bitrate");
+        assert_eq!((row.value.as_str(), row.bad), (label, warning));
+    };
+    expect(&file, "Not checked", false);
+    file.cutoff_hz = Some(0.0);
+    expect(&file, "Not checked", false);
+
+    file.cutoff_hz = Some(20_000.0);
+    file.bitrate_estimate = Some(BitrateEstimate {
+        kbps: 320,
+        basis: EstimateBasis::Untested,
+        lowpass_hz: None,
+    });
+    expect(&file, "Not checked", false);
+    file.bitrate_estimate.as_mut().unwrap().basis = EstimateBasis::Consistent;
+    expect(&file, "Normal", false);
+
+    file.cutoff_hz = Some(16_000.0);
+    file.bitrate_estimate = Some(BitrateEstimate {
+        kbps: 128,
+        basis: EstimateBasis::Lower,
+        lowpass_hz: Some(16_000.0),
+    });
+    expect(&file, "Narrow", true);
+    file.cutoff_hz = None;
+    file.bitrate_estimate = None;
+    file.lossy_bandwidth_hint = Some(BandwidthHint {
+        audio_bitrate_kbps: 320,
+        cutoff_hz: 16_000.0,
+    });
+    expect(&file, "Narrow", true);
+    file.analyses_run = Some(vec!["clipping".into()]);
+    expect(&file, "Not checked", false);
 }
 
 #[test]

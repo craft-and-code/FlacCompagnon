@@ -14,6 +14,8 @@ The CSV columns `pcm_min`, `pcm_max` and `raw_pcm_peak` use the measured range. 
 
 The CSV leaves `clipped`, `clip_events`, `peak_dbfs` and `true_peak_dbtp` empty if this check was skipped or decoding failed. On a measured silent track, `clipped` is false, `clip_events` and `raw_pcm_peak` are zero, and both decibel levels are empty.
 
+The PDF shows a dash for **Clipped samples** when the clipping measurement is unavailable. A measured count of zero appears as `0`.
+
 ## Calculation
 
 Every decoded sample in every channel is tested against an absolute normalized threshold of `0.9997`. The analyzer counts all samples at or above that magnitude. A run on one channel becomes one clip event only when it reaches three consecutive threshold-crossing samples on that channel; longer runs remain one event. This prevents a single legitimate peak sample from being labelled as a clipped plateau.
