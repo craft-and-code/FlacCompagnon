@@ -5,12 +5,16 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use flaccompagnon_core::album_loudness;
+use flaccompagnon_core::{album_loudness, FileAnalysis};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::ipc::Channel;
 
-use super::{analysis::ListedTrack, batch::start_batch, file_name};
+use super::{
+    analysis::{ListedEvidence, ListedTrack},
+    batch::start_batch,
+    file_name,
+};
 
 /// A listed track and any album proof stored on its row.
 #[derive(Deserialize)]
@@ -148,6 +152,43 @@ fn measure_album(
 
 fn track_key(path: &Path) -> String {
     path.to_string_lossy().into_owned()
+}
+
+/// A refresh may fill in new checks for the same source. Only changed or new
+/// sources can invalidate a previously measured album programme.
+pub(super) fn changed_album_sources(
+    fresh: &[FileAnalysis],
+    listed: &HashMap<PathBuf, ListedEvidence>,
+) -> Vec<String> {
+    fresh
+        .iter()
+        .filter(|file| {
+            !listed
+                .get(Path::new(&file.path))
+                .is_some_and(|previous| previous.matches_album_source(file))
+        })
+        .map(|file| file.path.clone())
+        .collect()
+}
+
+pub(super) fn invalidate_album_evidence(
+    changed_paths: &[String],
+    listed: &HashMap<PathBuf, ListedEvidence>,
+) -> HashMap<String, Option<Value>> {
+    let changed_albums: HashSet<_> = changed_paths
+        .iter()
+        .map(|path| album_loudness::album_folder(Path::new(path)))
+        .collect();
+    if changed_albums.is_empty() {
+        return HashMap::new();
+    }
+    listed
+        .iter()
+        .filter(|(path, track)| {
+            track.has_album_evidence && changed_albums.contains(&album_loudness::album_folder(path))
+        })
+        .map(|(path, _)| (track_key(path), None))
+        .collect()
 }
 
 #[cfg(test)]

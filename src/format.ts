@@ -25,6 +25,10 @@ export function isDsdFormat(format: string): boolean {
   return /^(?:DSD(?:\d|\b)|DSF\b|DFF\b|SACD\b)/i.test(format);
 }
 
+export function isDsdHeaderOnly({ badge }: Pick<Partial<FileAnalysis>, "badge">): boolean {
+  return typeof badge === "string" && badge.startsWith("DSD") && badge.endsWith(" (unverified)");
+}
+
 /// Audio extensions, stripped when suggesting a file name from a dropped
 /// file and used by [`isAudioPath`]. Mirrors `SUPPORTED_EXTENSIONS` in
 /// `core/src/scan.rs` — the backend decides what it can actually decode, this

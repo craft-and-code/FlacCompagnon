@@ -33,7 +33,11 @@ impl FileAnalysis {
                 detail: "Authenticity analysis was not requested.".into(),
             };
             self.lattice_score = None;
-            self.badge = None;
+            // This badge records a container inspection, so it remains
+            // useful even when an authenticity check was not requested.
+            if !self.is_dsd_header_only() {
+                self.badge = None;
+            }
         }
         if !selection.enabled(Kind::Spectrum) {
             self.cutoff_hz = None;

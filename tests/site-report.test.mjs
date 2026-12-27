@@ -125,6 +125,31 @@ test("website import preserves evidence from reports with the original transcodi
   assert.ok(f.states.at(-1).error);
 });
 
+test("website import hides unmeasured DSD verdicts and silence cutoffs", async () => {
+  const f = fixture();
+  const dsd = {
+    file_name: "Header only.dsf",
+    format: "DSD64",
+    badge: "DSD64 (unverified)",
+    detections: { summary: "Clean", detail: "Content analysis is unavailable." },
+  };
+  const silent = {
+    ...track("Silent.flac"),
+    cutoff_hz: 0,
+    cutoff_ratio: 0,
+    spectral_rolloff_85_hz: null,
+    detections: { summary: "Digital silence" },
+  };
+  const dc = { ...silent, file_name: "DC.flac", detections: { summary: "Clean" },
+    spectral_rolloff_85_hz: 0, signal_revision: 10 };
+  await f.importer.open([file(envelope([dsd, silent, dc]))]);
+  const [unmeasured, zero, measured] = f.shown.map(({ source_data }) => source_data);
+  assert.equal(unmeasured.detections.summary, "Not analyzed");
+  assert.equal(zero.cutoff_hz, null);
+  assert.equal(zero.cutoff_ratio, null);
+  assert.equal(measured.cutoff_hz, 0);
+});
+
 test("oversized or multiple dropped files are rejected before reading", async () => {
   const f = fixture();
   const unreadable = file("", {

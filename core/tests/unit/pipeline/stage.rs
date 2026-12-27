@@ -85,6 +85,14 @@ fn only_complete_digital_silence_skips_the_codec_search() {
         assert_eq!(file.detections.is_digital_silence(), last == 0);
         if last == 0 {
             assert!(file.lattice_score.is_none());
+            assert!(file.cutoff_hz.is_none());
+            assert!(file.cutoff_ratio.is_none());
+            let spectrum = crate::AnalysisSelection::from_names(["spectrum"]).unwrap();
+            let spectrum_only =
+                crate::analyze_file_selected(&path, &crate::ScanOptions::default(), spectrum);
+            assert_eq!(spectrum_only.detections.summary, "Not analyzed");
+            assert!(spectrum_only.error.is_none());
+            assert!(spectrum_only.cutoff_hz.is_none());
         }
     }
 }

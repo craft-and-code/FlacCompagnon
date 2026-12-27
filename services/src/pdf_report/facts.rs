@@ -113,8 +113,10 @@ fn lower_bitrate(file: &FileAnalysis) -> bool {
 
 fn authenticity(file: &FileAnalysis) -> Table {
     let found = &file.detections;
-    let checked =
-        ran(file, "authenticity") && found.summary != "Not analyzed" && !found.is_digital_silence();
+    let checked = ran(file, "authenticity")
+        && !file.is_dsd_header_only()
+        && found.summary != "Not analyzed"
+        && !found.is_digital_silence();
     let depth = if found.is_digital_silence() {
         format!("{MISSING} ({})", found.display_status())
     } else {
@@ -198,7 +200,7 @@ fn loudness(file: &FileAnalysis) -> Table {
     let lufs = |value: Option<f32>| measured(value.map(f64::from), 1, "LUFS");
     let peaks = file.loudness_peaks.as_ref();
     let clipping = &file.clipping;
-    let clipped = if ran(file, "clipping") {
+    let clipped = if ran(file, "clipping") && !file.is_dsd_header_only() {
         clipping.clipped_samples.to_string()
     } else {
         MISSING.into()

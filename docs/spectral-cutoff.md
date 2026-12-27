@@ -22,6 +22,8 @@ For example, consider 4096 samples of a 1.5 kHz sine wave at 96 kHz. With or wit
 
 **Source Nyquist** in the inspector is half the source sample rate. For DSD, it describes the DSD clock. The cutoff and its percentage of Nyquist are calculated on the decoded PCM spectrum.
 
+With no measured spectral energy, including on digital silence, both the cutoff and the rolloff are unavailable. A measured rolloff of 0 Hz can describe energy at DC.
+
 ## Spectral rolloff (85%)
 
 The rolloff is the first FFT bin at which accumulated power from 0 Hz reaches 85% of the total. It uses the same unsmoothed channel and window powers as the cutoff calculation, before conversion to decibels. Interior bins count twice because their negative-frequency counterparts carry equal power. DC and Nyquist count once. A quiet high-frequency band can extend the cutoff far beyond the rolloff.

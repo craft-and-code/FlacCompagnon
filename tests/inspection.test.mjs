@@ -556,7 +556,7 @@ test("a partial analysis names the checks that gave no result", async () => {
   assert.deepEqual(missingChecks(dsd, t), []);
   const headerOnly = missingChecks({
     ...dsd, badge: "DSD64 (unverified)",
-    detections: { summary: "Clean", detail: "Content analysis is unavailable for this source profile." },
+    detections: { summary: "Not analyzed", detail: "Content analysis is unavailable for this source profile." },
   }, t);
   assert.equal(headerOnly[0].label, "DSD content");
   assert.equal(headerOnly[0].kind, "unavailable");

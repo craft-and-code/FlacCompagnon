@@ -61,10 +61,14 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
         println!("  HF stereo: {:?}", file.high_frequency_stereo);
     }
     if args.selected("clipping") {
-        println!(
-            "  Clipping: {} events, {:.2} dBFS, {:.2} dBTP",
-            file.clipping.clip_events, file.clipping.peak_dbfs, file.clipping.true_peak_dbtp
-        );
+        if file.is_dsd_header_only() {
+            println!("  Clipping: unavailable");
+        } else {
+            println!(
+                "  Clipping: {} events, {:.2} dBFS, {:.2} dBTP",
+                file.clipping.clip_events, file.clipping.peak_dbfs, file.clipping.true_peak_dbtp
+            );
+        }
     }
     if args.selected("loudness") {
         println!(

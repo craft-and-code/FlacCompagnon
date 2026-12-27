@@ -109,15 +109,12 @@ pub(crate) fn matches_requested(file: &FileAnalysis, path: &Path, args: &Args) -
     {
         return false;
     }
-    let requires_md5 = args.verify_flac_md5
-        && selection.enabled(core::AnalysisKind::FlacMd5)
-        && (file.flac_md5.is_some()
-            || file.codec.as_deref() == Some("FLAC")
-            || file.format.eq_ignore_ascii_case("flac"));
-    !requires_md5
-        || matches!(
-            file.flac_md5,
-            Some(core::FlacMd5Status::Match | core::FlacMd5Status::NoSignature)
+    !args.verify_flac_md5
+        || !selection.enabled(core::AnalysisKind::FlacMd5)
+        || core::decode::flac_md5::can_reuse_verification(
+            &file.format,
+            file.codec.as_deref(),
+            file.flac_md5.as_ref(),
         )
 }
 

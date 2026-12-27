@@ -22,6 +22,8 @@ Prenons un sinus de 1,5 kHz sur 4 096 échantillons à 96 kHz. Avec ou sans 8 19
 
 **Source Nyquist** dans l’inspecteur donne la moitié de la fréquence d’échantillonnage de la source. Pour le DSD, cette valeur correspond à son horloge. La coupure et son pourcentage de Nyquist sont calculés sur le spectre PCM décodé.
 
+En l’absence d’énergie spectrale mesurée, notamment sur une piste silencieuse, la coupure et le rolloff sont indisponibles. Un rolloff mesuré à 0 Hz peut indiquer une énergie à fréquence nulle.
+
 ## Rolloff spectral (85 %)
 
 Le rolloff est la première case de la FFT où la puissance cumulée depuis 0 Hz atteint 85 % du total. Il utilise les mêmes puissances par canal et par fenêtre que le calcul de la coupure, avant lissage et conversion en décibels. La puissance des cases intermédiaires est doublée pour compter les fréquences négatives correspondantes. Les cases 0 Hz et Nyquist comptent une seule fois. Une bande d’aigus peu énergétique peut repousser la coupure bien au-delà du rolloff.

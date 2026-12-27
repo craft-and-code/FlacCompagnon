@@ -21,6 +21,8 @@ Le résultat établit cette signature spectrale compatible avec du PCM, pas tout
 
 Sans FFmpeg utilisable ou si le décodage échoue, aucune analyse de contenu n’est disponible. Un en-tête DSF/DFF valide fournit encore les informations du conteneur.
 
+Si seul l’en-tête a pu être vérifié, le badge de format indique **unverified** et l’authenticité reste indisponible. La CLI et le CSV indiquent `Not analyzed`. La règle s’applique aussi aux rapports rouverts.
+
 ## Vérification
 
 ```sh

@@ -8,6 +8,7 @@ const { outputFiles } = await build({
     contents: `export { ALL_COLUMNS } from "./src/components/resultColumns";
       export { sortFiles } from "./src/components/tableSort";
       export { albumLoudnessByPath } from "./src/albumEvidence";
+      export { mergeAnalysisReport } from "./src/components/analysisReport";
       export { reconcile } from "./src/components/useColumnPrefs";
       export { SPECTROGRAM_SIZE_STORAGE_KEY, readSpectrogramSize, writeSpectrogramSize, readSpectrogramColor } from "./src/components/useSpectrogramSettings";
       export { LookupModal } from "./src/components/LookupModal";
@@ -30,6 +31,7 @@ const {
   ALL_COLUMNS,
   sortFiles,
   albumLoudnessByPath,
+  mergeAnalysisReport,
   renderToStaticMarkup,
   reconcile,
   SPECTROGRAM_SIZE_STORAGE_KEY,
@@ -41,6 +43,19 @@ const {
 } = await importBundle(outputFiles[0].text);
 const render = (key, file, album) =>
   renderToStaticMarkup(ALL_COLUMNS.find((c) => c.key === key).render(file, null, album));
+
+test("refreshing an unchanged source keeps album loudness on the replaced row", () => {
+  const path = "/music/album/song.flac";
+  const proof = { files: [{ path }], measurement: { integrated_lufs: -19 } };
+  const previous = { root: "/music", files: [{ path, album_loudness: proof }], has_flac: true };
+  const fresh = { root: "/music", files: [{ path, signal_revision: 10 }], has_flac: true };
+  const update = { report: fresh, album_updates: {}, changed_paths: [] };
+  const refreshed = mergeAnalysisReport(previous, update);
+  assert.equal(refreshed.report.files[0].album_loudness, proof);
+  assert.equal(albumLoudnessByPath(refreshed.report.files).get(path).lufs, -19);
+  const changed = mergeAnalysisReport(previous, { ...update, changed_paths: [path] });
+  assert.equal(albumLoudnessByPath(changed.report.files).size, 0);
+});
 
 test("the effective depth distinguishes a grid estimate from exact padding", () => {
   const file = {

@@ -202,6 +202,23 @@ pub fn parse_json(text: &str) -> Result<FolderReport, String> {
             file.bit_depth_evidence = None;
             file.badge = None;
         }
+        if file.is_dsd_header_only() {
+            file.detections = crate::dsd::unverified_content();
+            file.lattice_score = None;
+        }
+        // Revisions 5–10 recorded the rolloff and used 0 Hz as the cutoff
+        // placeholder for an empty spectrum, even on a spectrum-only scan.
+        if file.detections.is_digital_silence()
+            || (matches!(file.signal_revision, Some(5..=10))
+                && file.spectral_rolloff_85_hz.is_none()
+                && file.cutoff_hz == Some(0.0)
+                && file.cutoff_ratio == Some(0.0))
+        {
+            file.cutoff_hz = None;
+            file.cutoff_ratio = None;
+            file.spectral_rolloff_85_hz = None;
+            file.band_edge = None;
+        }
         file.mark_lossy_codec();
         file.refresh_bitrate_estimate();
     }

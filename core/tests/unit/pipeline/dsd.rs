@@ -16,15 +16,13 @@ fn attributes_the_brick_wall_to_the_right_source_rate() {
     assert!(dvd.contains("48 kHz"), "{dvd}");
 }
 
-/// Header-only checks retain their explanation without a third verdict.
 #[test]
-fn informational_verdicts_flag_nothing() {
-    for v in [verdict(false, "header only"), verdict(false, "native")] {
-        assert!(!v.upscaling);
-        assert!(!v.upsampling);
-        assert!(!v.transcoding);
-        assert_eq!(v.summary, "Clean");
-    }
+fn a_verified_dsd_header_cannot_clear_unmeasured_content() {
+    let header = dsd_format::unverified_content();
+    assert!(!header.upscaling && !header.upsampling && !header.transcoding);
+    assert_eq!(header.summary, "Not analyzed");
+    assert!(header.detail.contains("Content analysis is unavailable"));
+    assert_eq!(verdict(false, "native").summary, "Clean");
 }
 
 #[test]

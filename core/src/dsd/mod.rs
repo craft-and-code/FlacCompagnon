@@ -24,5 +24,21 @@ pub use spectral::{dsd_heritage_check, pcm_source_check, PcmSourceCheck, PCM_CLI
 // Saved reports already use this badge suffix to identify header-only results.
 pub(crate) const HEADER_ONLY_BADGE_SUFFIX: &str = " (unverified)";
 
+pub(crate) fn unverified_content() -> crate::Detections {
+    let mut detections = crate::Detections::not_analyzed();
+    detections.detail =
+        "DSD header verified. Content analysis is unavailable for this source profile.".into();
+    detections
+}
+
+impl crate::FileAnalysis {
+    /// Whether only the DSD container was checked, including in older reports.
+    pub fn is_dsd_header_only(&self) -> bool {
+        self.badge.as_deref().is_some_and(|badge| {
+            badge.starts_with("DSD") && badge.ends_with(HEADER_ONLY_BADGE_SUFFIX)
+        })
+    }
+}
+
 /// Exact cached coordinates, revalidated against the retained SACD TOC.
 pub use aede_audio::dsd::sacd::Selection as SacdSelection;

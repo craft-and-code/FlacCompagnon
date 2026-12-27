@@ -22,6 +22,8 @@ A mismatch concerns audio integrity. A file can have `MD5 OK` while its file-byt
 
 The preview and inspector show a green shield when the MD5 matches, and a red shield for a mismatch or a verification error. The tooltip distinguishes a mismatch from an incomplete check. No shield appears for an absent signature, an unverified signature or a track without an MD5 status.
 
+Re-add the audio files with **FLAC MD5** enabled to verify a signature that a saved report only recorded as present. This also applies to reports created with the CLI's `--no-flac-md5` option.
+
 ## Adding a missing signature
 
 **Tools → Add Missing MD5 Signatures…** re-encodes native FLAC files whose STREAMINFO holds sixteen zero bytes. It operates on selected tracks, or on every unsigned FLAC in the list when there is no selection.

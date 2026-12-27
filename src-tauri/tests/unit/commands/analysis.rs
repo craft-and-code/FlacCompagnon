@@ -3,12 +3,16 @@ use super::*;
 fn evidence(path: &Path, has_album_evidence: bool) -> ListedEvidence {
     let metadata = path.metadata().unwrap();
     let (seconds, nanos) = core::source_modified_time(&metadata).unwrap();
+    let format = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or_default();
     ListedEvidence {
         size_bytes: metadata.len(),
         modified_unix: Some(seconds),
         modified_subsec_nanos: Some(nanos),
         analysis_failed: false,
-        format: "FLAC".into(),
+        format: format.to_ascii_uppercase(),
         codec: None,
         channels: 2,
         declared_bits: Some(24),
@@ -17,9 +21,41 @@ fn evidence(path: &Path, has_album_evidence: bool) -> ListedEvidence {
         samples_per_channel: None,
         spectral_rolloff_85_hz: None,
         decoder_provenance: None,
+        flac_md5: format
+            .eq_ignore_ascii_case("FLAC")
+            .then_some(FlacMd5Status::Match),
+        file_md5: None,
         lossy_bandwidth_checked: false,
         has_album_evidence,
         analyses_run: None,
+    }
+}
+
+#[test]
+fn desktop_verifies_previously_unchecked_flac_signatures_when_requested() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("wrapped.oga");
+    std::fs::write(&path, []).unwrap();
+    let mut row = evidence(&path, false);
+    row.codec = Some("FLAC".into());
+    let md5 = AnalysisSelection::from_names(["flac-md5"]).unwrap();
+    let spectrum = AnalysisSelection::from_names(["spectrum"]).unwrap();
+    for incomplete in [
+        None,
+        Some(FlacMd5Status::Present),
+        Some(FlacMd5Status::Error("decode".into())),
+    ] {
+        row.flac_md5 = incomplete;
+        assert!(!row.can_reuse_analysis(&path, md5));
+        assert!(row.can_reuse_analysis(&path, spectrum));
+    }
+    for complete in [
+        FlacMd5Status::Match,
+        FlacMd5Status::NoSignature,
+        FlacMd5Status::Mismatch,
+    ] {
+        row.flac_md5 = Some(complete);
+        assert!(row.can_reuse_analysis(&path, md5));
     }
 }
 
@@ -219,14 +255,30 @@ fn desktop_import_measures_track_lufs_and_retires_only_the_changed_album_proof()
     .unwrap();
     assert!(track.integrated_lufs.is_some());
     assert!(track.album_loudness.is_none());
-    let listed = HashMap::from([
+    let mut listed = HashMap::from([
         (first.clone(), evidence(&first, true)),
         (other.clone(), evidence(&other, true)),
     ]);
 
     assert!(invalidate_album_evidence(&[], &listed).is_empty());
+    let refreshed = [track];
+    let changed = changed_album_sources(&refreshed, &listed);
     assert_eq!(
-        invalidate_album_evidence(&[track], &listed),
+        invalidate_album_evidence(&changed, &listed),
+        HashMap::from([(first.to_str().unwrap().into(), None)])
+    );
+    listed.insert(second.clone(), evidence(&second, false));
+    assert!(changed_album_sources(&refreshed, &listed).is_empty());
+    listed.get_mut(&second).unwrap().file_md5 = Some("00000000000000000000000000000000".into());
+    assert_eq!(
+        changed_album_sources(&refreshed, &listed),
+        [refreshed[0].path.clone()]
+    );
+    listed.get_mut(&second).unwrap().file_md5 = None;
+    listed.get_mut(&second).unwrap().size_bytes += 1;
+    let changed = changed_album_sources(&refreshed, &listed);
+    assert_eq!(
+        invalidate_album_evidence(&changed, &listed),
         HashMap::from([(first.to_str().unwrap().into(), None)])
     );
 }

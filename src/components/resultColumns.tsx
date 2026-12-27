@@ -26,6 +26,7 @@ import {
   fmtSize,
   fmtTrackLevel,
   folderName,
+  isDsdHeaderOnly,
   parentDir,
 } from "../format";
 import type { FileAnalysis, TagSet } from "../types";
@@ -533,7 +534,9 @@ export const ALL_COLUMNS: ColumnDef[] = columns.map((column) => {
   return {
     ...column,
     render: (file, tag, album, inspect, filterControls) =>
-      analysis && !analysisWasRun(file, analysis) ? (
+      analysis &&
+      (!analysisWasRun(file, analysis) ||
+        (analysis === "clipping" && isDsdHeaderOnly(file))) ? (
         <td
           class="c-muted"
           title={

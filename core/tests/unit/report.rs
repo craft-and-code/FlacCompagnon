@@ -791,6 +791,38 @@ fn legacy_silence_is_upgraded_only_with_explicit_evidence() {
     assert_eq!(loaded.files[1].detections.summary, "Digital silence");
     assert!(!loaded.files[1].detections.upscaling);
     assert_eq!(loaded.files[1].real_bit_depth, None);
+    assert_eq!(loaded.files[1].cutoff_hz, None);
+    assert_eq!(loaded.files[1].cutoff_ratio, None);
+}
+
+#[test]
+fn reopening_header_only_dsd_and_silent_spectrum_reports_preserves_unknown_results() {
+    let mut dsd = sample_file();
+    dsd.format = "DSD64".into();
+    dsd.badge = Some("DSD64 (unverified)".into());
+    let mut silence = sample_file();
+    silence.path = "/music/silence.flac".into();
+    silence.analyses_run = Some(vec!["spectrum".into()]);
+    silence.detections = Detections::not_analyzed();
+    silence.signal_revision = Some(10);
+    silence.cutoff_hz = Some(0.0);
+    silence.cutoff_ratio = Some(0.0);
+    silence.spectral_rolloff_85_hz = None;
+    let mut measured_dc = silence.clone();
+    measured_dc.path = "/music/dc.flac".into();
+    measured_dc.spectral_rolloff_85_hz = Some(0.0);
+    let report = FolderReport {
+        root: "/music".into(),
+        files: vec![dsd, silence, measured_dc],
+        has_flac: true,
+    };
+    let loaded = parse_json(&build_json(&report).unwrap()).unwrap();
+    assert_eq!(loaded.files[0].detections.summary, "Not analyzed");
+    assert!(loaded.files[0].is_dsd_header_only());
+    assert_eq!(loaded.files[1].cutoff_hz, None);
+    assert_eq!(loaded.files[1].cutoff_ratio, None);
+    assert_eq!(loaded.files[2].cutoff_hz, Some(0.0));
+    assert_eq!(loaded.files[2].spectral_rolloff_85_hz, Some(0.0));
 }
 
 #[test]

@@ -1,4 +1,4 @@
-import { albumEvidencePaths } from "../albumEvidence";
+import { albumEvidencePaths, isHistoricalAlbumEvidence } from "../albumEvidence";
 import type { AlbumUpdates, AnalysisBatch, FileAnalysis, FolderReport } from "../types";
 
 export function filesInDisplayOrder(report: FolderReport | null, order: string[]) {
@@ -22,20 +22,30 @@ export function mergeAnalysisReport(previous: FolderReport | null, update: Analy
     return { report: previous, refreshed: [], added: 0 };
   }
   const scanned = new Set(fresh.files.map((file) => file.path));
+  const changed = new Set(update.changed_paths);
   // A relocated member may be measured in another folder from the row that
   // holds its old proof. The proof's member paths survive such moves.
-  const previousFiles = (previous?.files ?? []).map((file) =>
-    albumEvidencePaths(file.album_loudness)?.some((path) => scanned.has(path))
-      ? { ...file, album_loudness: null }
-      : file,
-  );
+  const previousFiles = (previous?.files ?? []).map((file) => {
+    const historical = isHistoricalAlbumEvidence(file.album_loudness);
+    const retired = albumEvidencePaths(file.album_loudness)?.some(
+      (path) => changed.has(path) || (historical && scanned.has(path)),
+    );
+    return retired ? { ...file, album_loudness: null } : file;
+  });
   const filesByPath = new Map(
     applyAlbumUpdates(previousFiles, albumUpdates).map((file) => [file.path, file]),
   );
   const refreshed: string[] = [];
   for (const file of fresh.files) {
-    if (filesByPath.has(file.path)) refreshed.push(file.path);
-    filesByPath.set(file.path, file);
+    const previousRow = filesByPath.get(file.path);
+    if (previousRow) refreshed.push(file.path);
+    const albumLoudness = previousRow?.album_loudness;
+    filesByPath.set(
+      file.path,
+      file.album_loudness == null && albumLoudness != null
+        ? { ...file, album_loudness: albumLoudness }
+        : file,
+    );
   }
   const files = [...filesByPath.values()].sort((a, b) => a.path.localeCompare(b.path));
   return {

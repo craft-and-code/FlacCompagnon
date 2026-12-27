@@ -82,10 +82,7 @@ pub fn build_csv(report: &FolderReport) -> String {
             AnalysisSelection::from_names,
         );
         let checked = |kind| f.error.is_none() && selected.as_ref().is_ok_and(|s| s.enabled(kind));
-        let header_only = f
-            .badge
-            .as_deref()
-            .is_some_and(|badge| badge.ends_with(crate::dsd::HEADER_ONLY_BADGE_SUFFIX));
+        let header_only = f.is_dsd_header_only();
         let detections = &f.detections;
         let auth = checked(AnalysisKind::Authenticity)
             && !header_only
@@ -99,7 +96,7 @@ pub fn build_csv(report: &FolderReport) -> String {
             .then_some(detections.transcoding);
         // Header-only rows can have the same default counters as measured
         // silence. Older reports may contain a peak without PCM extrema.
-        let clip = checked(AnalysisKind::Clipping)
+        let clip = (checked(AnalysisKind::Clipping) && !header_only)
             .then_some(&f.clipping)
             .filter(|c| {
                 f.pcm_range.is_some()

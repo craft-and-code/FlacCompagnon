@@ -152,11 +152,12 @@ pub(super) fn apply_signal(
     summary: &crate::analysis::analyzer::AnalysisSummary,
 ) {
     result.samples_per_channel = summary.samples_per_channel;
-    if !summary.spectrum_db.is_empty() {
-        result.cutoff_hz = Some(summary.cutoff_hz);
-        result.cutoff_ratio = Some(summary.cutoff_ratio);
-    }
-    result.spectral_rolloff_85_hz = summary.spectral_rolloff_85_hz;
+    // A spectrum with no energy has no cutoff. A measured rolloff of 0 Hz
+    // still describes a signal with energy at DC.
+    let rolloff_hz = summary.spectral_rolloff_85_hz;
+    result.cutoff_hz = rolloff_hz.map(|_| summary.cutoff_hz);
+    result.cutoff_ratio = rolloff_hz.map(|_| summary.cutoff_ratio);
+    result.spectral_rolloff_85_hz = rolloff_hz;
     result.rms_dbfs = summary.rms_dbfs;
     result.crest_factor_db = summary.crest_factor_db;
     result.noise_floor = summary.noise_floor;

@@ -68,6 +68,8 @@ const listedTrack = (file: FileAnalysis) => ({
   codec: file.codec,
   channels: file.channels,
   declared_bits: file.declared_bits,
+  flac_md5: file.flac_md5 ?? null,
+  file_md5: file.file_md5 ?? null,
   decoder_provenance: file.decoder_provenance ?? null,
   bit_depth_revision: file.bit_depth_revision ?? null,
   signal_revision: file.signal_revision ?? null,

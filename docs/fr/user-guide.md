@@ -128,7 +128,7 @@ Choisissez **Analysis → Measure Album Loudness**. Sélectionnez une ou plusieu
 
 Dans **Full analysis results → Additional measurements**, le bouton **Measure album** de la ligne **Album loudness** lance la mesure de l’album de la piste ouverte. Le graphique reste en place et l’inspecteur affiche la valeur dès qu’elle est disponible. La sonie de l’album et la sonie intégrée de la piste sont deux mesures distinctes.
 
-La colonne **Album LUFS** affiche la mesure sur chacune des pistes qu’elle couvre. Un tiret indique qu’aucune valeur d’album n’est disponible pour la piste. Vous pouvez trier ou filtrer la liste selon cette valeur. Le retrait d’une ligne conserve la mesure sur les autres pistes qu’elle couvre.
+La colonne **Album LUFS** affiche la mesure sur chacune des pistes qu’elle couvre. Un tiret indique qu’aucune valeur d’album n’est disponible pour la piste. Vous pouvez trier ou filtrer la liste selon cette valeur. Le retrait d’une ligne conserve la mesure sur les autres pistes qu’elle couvre. Actualiser d’autres contrôles conserve la mesure tant que les sources sont les mêmes. Ajouter ou modifier une piste invalide la mesure de l’album concerné. Une mesure historique est également retirée quand une piste relocalisée est analysée de nouveau.
 
 Vous pouvez sélectionner des pistes et consulter leurs tags pendant la mesure. **Cancel album measurement** conserve les albums déjà mesurés pendant cette opération. Utilisez **Save…** ou **File → Export → JSON** pour garder les mesures dans le rapport.
 
