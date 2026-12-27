@@ -147,8 +147,8 @@ fn combine(
     }
 }
 
-/// Split interleaved samples into one `f64` buffer per channel, keeping at
-/// most [`MAX_CHANNELS`].
+/// Split interleaved samples into one `f64` buffer for each of the first two
+/// channels.
 ///
 /// `None` for a zero-channel or empty decode — both mean there is nothing to
 /// analyze, and neither should reach the detector as an empty channel list it
