@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["FlacMd5Status"],"fn":["compute_flac_md5"]};
+window.SIDEBAR_ITEMS = {"enum":["FlacMd5Status"],"fn":["can_reuse_verification","compute_flac_md5","is_flac_stream"]};

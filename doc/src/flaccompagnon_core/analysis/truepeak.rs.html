@@ -9,8 +9,8 @@
 <a href=#9 id=9 data-nosnippet>9</a>//! input sample, per channel).
 <a href=#10 id=10 data-nosnippet>10</a>//!
 <a href=#11 id=11 data-nosnippet>11</a>//! The filter is a windowed-sinc (Blackman) lowpass with cutoff at the input
-<a href=#12 id=12 data-nosnippet>12</a>//! Nyquist, unity gain per phase. Validated against an independent NumPy
-<a href=#13 id=13 data-nosnippet>13</a>//! implementation: a 0.98 full-scale quarter-rate sine sampled at its
+<a href=#12 id=12 data-nosnippet>12</a>//! Nyquist and unity mean DC gain across the four phases. An independent
+<a href=#13 id=13 data-nosnippet>13</a>//! NumPy implementation confirms that a 0.98 full-scale quarter-rate sine sampled at its
 <a href=#14 id=14 data-nosnippet>14</a>//! zero-crossing offset reads 0.693 sample peak but 0.9714 true peak
 <a href=#15 id=15 data-nosnippet>15</a>//! (recovering the hidden crest), and hard-clipped material reads &gt; 1.0
 <a href=#16 id=16 data-nosnippet>16</a>//! (an inter-sample "over").
@@ -21,7 +21,7 @@
 <a href=#21 id=21 data-nosnippet>21</a></span><span class="kw">const </span>PHASE_LEN: usize = <span class="number">12</span>;
 <a href=#22 id=22 data-nosnippet>22</a>
 <a href=#23 id=23 data-nosnippet>23</a><span class="doccomment">/// 48-tap windowed-sinc lowpass, generated and validated in NumPy
-<a href=#24 id=24 data-nosnippet>24</a>/// (`sinc(n/4) * blackman(48)`, normalized to unity DC gain per phase).
+<a href=#24 id=24 data-nosnippet>24</a>/// (`sinc(n/4) * blackman(48)`, normalized to a total gain of four).
 <a href=#25 id=25 data-nosnippet>25</a></span><span class="kw">const </span>TP_TAPS: [f32; <span class="number">48</span>] = [
 <a href=#26 id=26 data-nosnippet>26</a>    <span class="number">2.8770394e-19</span>,
 <a href=#27 id=27 data-nosnippet>27</a>    -<span class="number">8.462079e-5</span>,

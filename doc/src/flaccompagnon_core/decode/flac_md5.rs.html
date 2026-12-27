@@ -39,12 +39,33 @@
 <a href=#39 id=39 data-nosnippet>39</a>    }
 <a href=#40 id=40 data-nosnippet>40</a>}
 <a href=#41 id=41 data-nosnippet>41</a>
-<a href=#42 id=42 data-nosnippet>42</a><span class="doccomment">/// Compute the STREAMINFO MD5 using Aède's shared validator for original FLAC PCM.
-<a href=#43 id=43 data-nosnippet>43</a></span><span class="kw">pub fn </span>compute_flac_md5(
-<a href=#44 id=44 data-nosnippet>44</a>    path: <span class="kw-2">&amp;</span>std::path::Path,
-<a href=#45 id=45 data-nosnippet>45</a>    cancelled: <span class="kw-2">&amp;</span><span class="kw">dyn </span>Fn() -&gt; bool,
-<a href=#46 id=46 data-nosnippet>46</a>) -&gt; <span class="prelude-ty">Result</span>&lt;[u8; <span class="number">16</span>], <span class="kw">crate</span>::AnalysisError&gt; {
-<a href=#47 id=47 data-nosnippet>47</a>    aede_audio::integer::compute_flac_md5(path, cancelled)
-<a href=#48 id=48 data-nosnippet>48</a>        .map_err(|error| <span class="kw">crate</span>::AnalysisError::Decode(error.to_string()))
-<a href=#49 id=49 data-nosnippet>49</a>}
+<a href=#42 id=42 data-nosnippet>42</a><span class="doccomment">/// Whether report metadata identifies a FLAC stream, including inside Ogg.
+<a href=#43 id=43 data-nosnippet>43</a></span><span class="kw">pub fn </span>is_flac_stream(format: <span class="kw-2">&amp;</span>str, codec: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;) -&gt; bool {
+<a href=#44 id=44 data-nosnippet>44</a>    format.eq_ignore_ascii_case(<span class="string">"FLAC"</span>)
+<a href=#45 id=45 data-nosnippet>45</a>        || codec.is_some_and(|codec| codec.eq_ignore_ascii_case(<span class="string">"FLAC"</span>))
+<a href=#46 id=46 data-nosnippet>46</a>}
+<a href=#47 id=47 data-nosnippet>47</a>
+<a href=#48 id=48 data-nosnippet>48</a><span class="doccomment">/// Whether existing integrity evidence can satisfy a request to verify FLAC.
+<a href=#49 id=49 data-nosnippet>49</a>/// A report that only saw the signature still needs to compare the decoded PCM.
+<a href=#50 id=50 data-nosnippet>50</a></span><span class="kw">pub fn </span>can_reuse_verification(
+<a href=#51 id=51 data-nosnippet>51</a>    format: <span class="kw-2">&amp;</span>str,
+<a href=#52 id=52 data-nosnippet>52</a>    codec: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;,
+<a href=#53 id=53 data-nosnippet>53</a>    status: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>FlacMd5Status&gt;,
+<a href=#54 id=54 data-nosnippet>54</a>) -&gt; bool {
+<a href=#55 id=55 data-nosnippet>55</a>    <span class="kw">let </span>flac = is_flac_stream(format, codec) || status.is_some();
+<a href=#56 id=56 data-nosnippet>56</a>    !flac
+<a href=#57 id=57 data-nosnippet>57</a>        || <span class="macro">matches!</span>(
+<a href=#58 id=58 data-nosnippet>58</a>            status,
+<a href=#59 id=59 data-nosnippet>59</a>            <span class="prelude-val">Some</span>(FlacMd5Status::Match | FlacMd5Status::NoSignature)
+<a href=#60 id=60 data-nosnippet>60</a>        )
+<a href=#61 id=61 data-nosnippet>61</a>}
+<a href=#62 id=62 data-nosnippet>62</a>
+<a href=#63 id=63 data-nosnippet>63</a><span class="doccomment">/// Compute the STREAMINFO MD5 using Aède's shared validator for original FLAC PCM.
+<a href=#64 id=64 data-nosnippet>64</a></span><span class="kw">pub fn </span>compute_flac_md5(
+<a href=#65 id=65 data-nosnippet>65</a>    path: <span class="kw-2">&amp;</span>std::path::Path,
+<a href=#66 id=66 data-nosnippet>66</a>    cancelled: <span class="kw-2">&amp;</span><span class="kw">dyn </span>Fn() -&gt; bool,
+<a href=#67 id=67 data-nosnippet>67</a>) -&gt; <span class="prelude-ty">Result</span>&lt;[u8; <span class="number">16</span>], <span class="kw">crate</span>::AnalysisError&gt; {
+<a href=#68 id=68 data-nosnippet>68</a>    aede_audio::integer::compute_flac_md5(path, cancelled)
+<a href=#69 id=69 data-nosnippet>69</a>        .map_err(|error| <span class="kw">crate</span>::AnalysisError::Decode(error.to_string()))
+<a href=#70 id=70 data-nosnippet>70</a>}
 </code></pre></div></section></main></body></html>

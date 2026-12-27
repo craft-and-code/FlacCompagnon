@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["detect"]};
+window.SIDEBAR_ITEMS = {"fn":["deinterleave","detect"]};

@@ -334,136 +334,142 @@
 <a href=#334 id=334 data-nosnippet>334</a>        }
 <a href=#335 id=335 data-nosnippet>335</a>    }
 <a href=#336 id=336 data-nosnippet>336</a>
-<a href=#337 id=337 data-nosnippet>337</a>    <span class="doccomment">/// Finalize and compute all summary metrics for a stream at `sample_rate`.
-<a href=#338 id=338 data-nosnippet>338</a>    /// `declared_bits` is the container's stated integer bit depth (if any) and
-<a href=#339 id=339 data-nosnippet>339</a>    /// is used to bound the effective bit-depth estimate.
-<a href=#340 id=340 data-nosnippet>340</a>    </span><span class="kw">pub fn </span>finish(<span class="kw-2">mut </span><span class="self">self</span>, sample_rate: u32, declared_bits: <span class="prelude-ty">Option</span>&lt;u32&gt;) -&gt; AnalysisSummary {
-<a href=#341 id=341 data-nosnippet>341</a>        <span class="kw">let </span>(spectrum_db, spectral_rolloff_85_hz) = <span class="self">self
-<a href=#342 id=342 data-nosnippet>342</a>            </span>.spectrum
-<a href=#343 id=343 data-nosnippet>343</a>            .map(|meter| meter.finish(sample_rate))
-<a href=#344 id=344 data-nosnippet>344</a>            .unwrap_or_default();
-<a href=#345 id=345 data-nosnippet>345</a>        <span class="kw">let </span>(cutoff_hz, cutoff_ratio, cliff_db, above_db) = <span class="kw">if </span>!spectrum_db.is_empty() {
-<a href=#346 id=346 data-nosnippet>346</a>            <span class="kw">let </span>(hz, ratio) = spectrum::detect_cutoff(<span class="kw-2">&amp;</span>spectrum_db, sample_rate, FFT_SIZE);
-<a href=#347 id=347 data-nosnippet>347</a>            <span class="kw">let </span>(cliff, above) = spectrum::cutoff_context(<span class="kw-2">&amp;</span>spectrum_db, sample_rate, FFT_SIZE, hz);
-<a href=#348 id=348 data-nosnippet>348</a>            (hz, ratio, cliff, above)
-<a href=#349 id=349 data-nosnippet>349</a>        } <span class="kw">else </span>{
-<a href=#350 id=350 data-nosnippet>350</a>            (<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>)
-<a href=#351 id=351 data-nosnippet>351</a>        };
-<a href=#352 id=352 data-nosnippet>352</a>
-<a href=#353 id=353 data-nosnippet>353</a>        <span class="kw">let </span>dynamics = <span class="self">self
-<a href=#354 id=354 data-nosnippet>354</a>            </span>.dynamics
-<a href=#355 id=355 data-nosnippet>355</a>            .map(|meter| meter.finish(<span class="self">self</span>.clip_state.unclamped_peak(), <span class="self">self</span>.total_frames))
-<a href=#356 id=356 data-nosnippet>356</a>            .unwrap_or_default();
-<a href=#357 id=357 data-nosnippet>357</a>        <span class="kw">let </span>pcm_range = <span class="self">self</span>.clip_state.pcm_range().filter(|<span class="kw">_</span>| <span class="self">self</span>.stream_valid);
-<a href=#358 id=358 data-nosnippet>358</a>        <span class="kw">let </span><span class="kw-2">mut </span>clipping = <span class="kw">if </span><span class="self">self</span>.selection.sample_peak() {
-<a href=#359 id=359 data-nosnippet>359</a>            <span class="self">self</span>.clip_state.finish(<span class="self">self</span>.channels, <span class="self">self</span>.total_frames)
-<a href=#360 id=360 data-nosnippet>360</a>        } <span class="kw">else </span>{
-<a href=#361 id=361 data-nosnippet>361</a>            ClippingInfo::unmeasured()
-<a href=#362 id=362 data-nosnippet>362</a>        };
-<a href=#363 id=363 data-nosnippet>363</a>        <span class="comment">// True peak from the 4x-oversampled stream. It can legitimately sit a
-<a href=#364 id=364 data-nosnippet>364</a>        // hair above the sample peak on any material, and above 1.0 (positive
-<a href=#365 id=365 data-nosnippet>365</a>        // dBTP) on loud masters — that's the inter-sample clipping signal.
-<a href=#366 id=366 data-nosnippet>366</a>        </span><span class="kw">if let </span><span class="prelude-val">Some</span>(true_peak) = <span class="kw-2">&amp;mut </span><span class="self">self</span>.true_peak {
-<a href=#367 id=367 data-nosnippet>367</a>            true_peak.flush_tail();
-<a href=#368 id=368 data-nosnippet>368</a>            clipping.true_peak = true_peak.peak();
-<a href=#369 id=369 data-nosnippet>369</a>            clipping.true_peak_dbtp = true_peak.peak_dbtp();
-<a href=#370 id=370 data-nosnippet>370</a>        }
-<a href=#371 id=371 data-nosnippet>371</a>
-<a href=#372 id=372 data-nosnippet>372</a>        <span class="kw">let </span>fake_stereo =
-<a href=#373 id=373 data-nosnippet>373</a>            <span class="kw">if </span><span class="self">self</span>.stream_valid &amp;&amp; <span class="self">self</span>.selection.enabled(Kind::Stereo) &amp;&amp; <span class="self">self</span>.channels &gt;= <span class="number">2 </span>{
-<a href=#374 id=374 data-nosnippet>374</a>                <span class="kw">super</span>::stereo::is_fake(
-<a href=#375 id=375 data-nosnippet>375</a>                    <span class="self">self</span>.diff_energy,
-<a href=#376 id=376 data-nosnippet>376</a>                    <span class="self">self</span>.l_energy,
-<a href=#377 id=377 data-nosnippet>377</a>                    <span class="self">self</span>.r_energy,
-<a href=#378 id=378 data-nosnippet>378</a>                    <span class="self">self</span>.identical_frames,
-<a href=#379 id=379 data-nosnippet>379</a>                    <span class="self">self</span>.total_frames,
-<a href=#380 id=380 data-nosnippet>380</a>                )
-<a href=#381 id=381 data-nosnippet>381</a>            } <span class="kw">else </span>{
-<a href=#382 id=382 data-nosnippet>382</a>                <span class="bool-val">false
-<a href=#383 id=383 data-nosnippet>383</a>            </span>};
-<a href=#384 id=384 data-nosnippet>384</a>        <span class="kw">let </span>phase = (<span class="self">self</span>.stream_valid &amp;&amp; <span class="self">self</span>.selection.enabled(Kind::Phase))
-<a href=#385 id=385 data-nosnippet>385</a>            .then(|| <span class="kw">super</span>::stereo::analyze_phase(<span class="self">self</span>.l_energy, <span class="self">self</span>.r_energy, <span class="self">self</span>.cross_energy));
-<a href=#386 id=386 data-nosnippet>386</a>        <span class="kw">let </span>high_frequency_stereo = <span class="self">self
-<a href=#387 id=387 data-nosnippet>387</a>            </span>.high_frequency_stereo
-<a href=#388 id=388 data-nosnippet>388</a>            .take()
-<a href=#389 id=389 data-nosnippet>389</a>            .and_then(HighFrequencyStereoMeter::finish);
-<a href=#390 id=390 data-nosnippet>390</a>
-<a href=#391 id=391 data-nosnippet>391</a>        <span class="kw">let </span>measured_depth = <span class="self">self</span>.bit_depth.and_then(|depth| depth.finish(declared_bits));
-<a href=#392 id=392 data-nosnippet>392</a>        <span class="kw">let </span>real_bit_depth = measured_depth.map(|(bits, <span class="kw">_</span>)| bits);
-<a href=#393 id=393 data-nosnippet>393</a>        <span class="kw">let </span>bit_depth_evidence = measured_depth.map(|(<span class="kw">_</span>, evidence)| evidence);
-<a href=#394 id=394 data-nosnippet>394</a>
-<a href=#395 id=395 data-nosnippet>395</a>        <span class="kw">let </span>bandwidth = <span class="self">self
-<a href=#396 id=396 data-nosnippet>396</a>            </span>.upsampling
-<a href=#397 id=397 data-nosnippet>397</a>            .map(UpsamplingMeter::finish)
-<a href=#398 id=398 data-nosnippet>398</a>            .unwrap_or_default();
-<a href=#399 id=399 data-nosnippet>399</a>
-<a href=#400 id=400 data-nosnippet>400</a>        <span class="comment">// Capture programme loudness and M/S maxima before LRA appends 1.5 s of
-<a href=#401 id=401 data-nosnippet>401</a>        // analysis-only silence for its centred 3 s tail windows.
-<a href=#402 id=402 data-nosnippet>402</a>        </span><span class="kw">let </span>integrated_lufs = <span class="self">self
-<a href=#403 id=403 data-nosnippet>403</a>            </span>.loudness
-<a href=#404 id=404 data-nosnippet>404</a>            .as_ref()
-<a href=#405 id=405 data-nosnippet>405</a>            .and_then(LoudnessMeter::integrated_lufs);
-<a href=#406 id=406 data-nosnippet>406</a>        <span class="kw">let </span>loudness_peaks = <span class="self">self</span>.loudness.as_ref().and_then(LoudnessMeter::peaks);
-<a href=#407 id=407 data-nosnippet>407</a>        <span class="kw">let </span>loudness_range_lu = <span class="self">self
-<a href=#408 id=408 data-nosnippet>408</a>            </span>.loudness
-<a href=#409 id=409 data-nosnippet>409</a>            .take()
-<a href=#410 id=410 data-nosnippet>410</a>            .and_then(LoudnessMeter::loudness_range_lu);
-<a href=#411 id=411 data-nosnippet>411</a>
-<a href=#412 id=412 data-nosnippet>412</a>        <span class="kw">let </span>stereo =
-<a href=#413 id=413 data-nosnippet>413</a>            <span class="self">self</span>.stream_valid &amp;&amp; <span class="self">self</span>.selection.enabled(Kind::Stereo) &amp;&amp; <span class="self">self</span>.channels == <span class="number">2</span>;
-<a href=#414 id=414 data-nosnippet>414</a>        <span class="kw">let </span>stereo_mid_side_energy = <span class="kw">if </span>stereo &amp;&amp; <span class="self">self</span>.total_frames &gt; <span class="number">0 </span>{
-<a href=#415 id=415 data-nosnippet>415</a>            StereoMidSideEnergy::from_sum_and_difference(<span class="self">self</span>.mid_energy, <span class="self">self</span>.diff_energy)
-<a href=#416 id=416 data-nosnippet>416</a>        } <span class="kw">else </span>{
-<a href=#417 id=417 data-nosnippet>417</a>            <span class="prelude-val">None
-<a href=#418 id=418 data-nosnippet>418</a>        </span>};
-<a href=#419 id=419 data-nosnippet>419</a>
-<a href=#420 id=420 data-nosnippet>420</a>        AnalysisSummary {
-<a href=#421 id=421 data-nosnippet>421</a>            samples_per_channel: (<span class="self">self</span>.stream_valid &amp;&amp; <span class="self">self</span>.total_frames &gt; <span class="number">0</span>)
-<a href=#422 id=422 data-nosnippet>422</a>                .then_some(<span class="self">self</span>.total_frames),
-<a href=#423 id=423 data-nosnippet>423</a>            cutoff_hz,
-<a href=#424 id=424 data-nosnippet>424</a>            cutoff_ratio,
-<a href=#425 id=425 data-nosnippet>425</a>            spectral_rolloff_85_hz,
-<a href=#426 id=426 data-nosnippet>426</a>            cliff_db,
-<a href=#427 id=427 data-nosnippet>427</a>            above_db,
-<a href=#428 id=428 data-nosnippet>428</a>            spectrum_db,
-<a href=#429 id=429 data-nosnippet>429</a>            clipping,
-<a href=#430 id=430 data-nosnippet>430</a>            pcm_range,
-<a href=#431 id=431 data-nosnippet>431</a>            fake_stereo,
-<a href=#432 id=432 data-nosnippet>432</a>            phase_correlation: phase.as_ref().and_then(|phase| phase.correlation),
-<a href=#433 id=433 data-nosnippet>433</a>            phase_inverted: phase.is_some_and(|phase| phase.likely_inverted),
-<a href=#434 id=434 data-nosnippet>434</a>            stereo_balance: <span class="kw">if </span>stereo {
-<a href=#435 id=435 data-nosnippet>435</a>                <span class="kw">super</span>::stereo::analyze_balance(<span class="self">self</span>.l_energy, <span class="self">self</span>.r_energy)
-<a href=#436 id=436 data-nosnippet>436</a>            } <span class="kw">else </span>{
-<a href=#437 id=437 data-nosnippet>437</a>                <span class="prelude-val">None
-<a href=#438 id=438 data-nosnippet>438</a>            </span>},
-<a href=#439 id=439 data-nosnippet>439</a>            stereo_side_mid: stereo_mid_side_energy.and_then(StereoMidSideEnergy::ratio),
-<a href=#440 id=440 data-nosnippet>440</a>            stereo_mid_side_energy,
-<a href=#441 id=441 data-nosnippet>441</a>            high_frequency_stereo,
-<a href=#442 id=442 data-nosnippet>442</a>            dc_offset: <span class="self">self</span>.dc_offset.take().and_then(DcOffsetMeter::finish),
-<a href=#443 id=443 data-nosnippet>443</a>            local_phase: <span class="self">self</span>.local_phase.take().and_then(LocalPhaseMeter::finish),
-<a href=#444 id=444 data-nosnippet>444</a>            digital_silence: <span class="self">self</span>.total_frames &gt; <span class="number">0 </span>&amp;&amp; <span class="self">self</span>.all_zero,
-<a href=#445 id=445 data-nosnippet>445</a>            real_bit_depth,
-<a href=#446 id=446 data-nosnippet>446</a>            bit_depth_evidence,
-<a href=#447 id=447 data-nosnippet>447</a>            dr_db: dynamics.dr_db,
-<a href=#448 id=448 data-nosnippet>448</a>            rms_dbfs: dynamics.rms_dbfs,
-<a href=#449 id=449 data-nosnippet>449</a>            crest_factor_db: dynamics.crest_factor_db,
-<a href=#450 id=450 data-nosnippet>450</a>            noise_floor: <span class="self">self</span>.noise_floor.map(NoiseFloorMeter::finish),
-<a href=#451 id=451 data-nosnippet>451</a>            integrated_lufs,
-<a href=#452 id=452 data-nosnippet>452</a>            loudness_peaks,
-<a href=#453 id=453 data-nosnippet>453</a>            loudness_range_lu,
-<a href=#454 id=454 data-nosnippet>454</a>            discontinuities: <span class="self">self
-<a href=#455 id=455 data-nosnippet>455</a>                </span>.discontinuities
-<a href=#456 id=456 data-nosnippet>456</a>                .take()
-<a href=#457 id=457 data-nosnippet>457</a>                .and_then(DiscontinuityDetector::finish),
-<a href=#458 id=458 data-nosnippet>458</a>            mdct_cutoff_ratio: bandwidth.cutoff_ratio,
-<a href=#459 id=459 data-nosnippet>459</a>            mdct_dead_db: bandwidth.dead_db,
-<a href=#460 id=460 data-nosnippet>460</a>            mdct_dead_fraction: bandwidth.dead_fraction,
-<a href=#461 id=461 data-nosnippet>461</a>            requant_rate: <span class="prelude-val">None</span>,
-<a href=#462 id=462 data-nosnippet>462</a>        }
-<a href=#463 id=463 data-nosnippet>463</a>    }
-<a href=#464 id=464 data-nosnippet>464</a>}
-<a href=#465 id=465 data-nosnippet>465</a>
-<a href=#466 id=466 data-nosnippet>466</a><span class="attr">#[cfg(test)]
-<a href=#467 id=467 data-nosnippet>467</a>#[path = <span class="string">"../../tests/unit/analysis/analyzer.rs"</span>]
-<a href=#468 id=468 data-nosnippet>468</a></span><span class="kw">mod </span>tests;
+<a href=#337 id=337 data-nosnippet>337</a>    <span class="doccomment">/// Only meaningful once every channel of every frame has been decoded.
+<a href=#338 id=338 data-nosnippet>338</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>is_digital_silence(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#339 id=339 data-nosnippet>339</a>        <span class="self">self</span>.total_frames &gt; <span class="number">0 </span>&amp;&amp; <span class="self">self</span>.all_zero
+<a href=#340 id=340 data-nosnippet>340</a>    }
+<a href=#341 id=341 data-nosnippet>341</a>
+<a href=#342 id=342 data-nosnippet>342</a>    <span class="doccomment">/// Finalize and compute all summary metrics for a stream at `sample_rate`.
+<a href=#343 id=343 data-nosnippet>343</a>    /// `declared_bits` is the container's stated integer bit depth (if any) and
+<a href=#344 id=344 data-nosnippet>344</a>    /// is used to bound the effective bit-depth estimate.
+<a href=#345 id=345 data-nosnippet>345</a>    </span><span class="kw">pub fn </span>finish(<span class="kw-2">mut </span><span class="self">self</span>, sample_rate: u32, declared_bits: <span class="prelude-ty">Option</span>&lt;u32&gt;) -&gt; AnalysisSummary {
+<a href=#346 id=346 data-nosnippet>346</a>        <span class="kw">let </span>digital_silence = <span class="self">self</span>.is_digital_silence();
+<a href=#347 id=347 data-nosnippet>347</a>        <span class="kw">let </span>(spectrum_db, spectral_rolloff_85_hz) = <span class="self">self
+<a href=#348 id=348 data-nosnippet>348</a>            </span>.spectrum
+<a href=#349 id=349 data-nosnippet>349</a>            .map(|meter| meter.finish(sample_rate))
+<a href=#350 id=350 data-nosnippet>350</a>            .unwrap_or_default();
+<a href=#351 id=351 data-nosnippet>351</a>        <span class="kw">let </span>(cutoff_hz, cutoff_ratio, cliff_db, above_db) = <span class="kw">if </span>!spectrum_db.is_empty() {
+<a href=#352 id=352 data-nosnippet>352</a>            <span class="kw">let </span>(hz, ratio) = spectrum::detect_cutoff(<span class="kw-2">&amp;</span>spectrum_db, sample_rate, FFT_SIZE);
+<a href=#353 id=353 data-nosnippet>353</a>            <span class="kw">let </span>(cliff, above) = spectrum::cutoff_context(<span class="kw-2">&amp;</span>spectrum_db, sample_rate, FFT_SIZE, hz);
+<a href=#354 id=354 data-nosnippet>354</a>            (hz, ratio, cliff, above)
+<a href=#355 id=355 data-nosnippet>355</a>        } <span class="kw">else </span>{
+<a href=#356 id=356 data-nosnippet>356</a>            (<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>)
+<a href=#357 id=357 data-nosnippet>357</a>        };
+<a href=#358 id=358 data-nosnippet>358</a>
+<a href=#359 id=359 data-nosnippet>359</a>        <span class="kw">let </span>dynamics = <span class="self">self
+<a href=#360 id=360 data-nosnippet>360</a>            </span>.dynamics
+<a href=#361 id=361 data-nosnippet>361</a>            .map(|meter| meter.finish(<span class="self">self</span>.clip_state.unclamped_peak(), <span class="self">self</span>.total_frames))
+<a href=#362 id=362 data-nosnippet>362</a>            .unwrap_or_default();
+<a href=#363 id=363 data-nosnippet>363</a>        <span class="kw">let </span>pcm_range = <span class="self">self</span>.clip_state.pcm_range().filter(|<span class="kw">_</span>| <span class="self">self</span>.stream_valid);
+<a href=#364 id=364 data-nosnippet>364</a>        <span class="kw">let </span><span class="kw-2">mut </span>clipping = <span class="kw">if </span><span class="self">self</span>.selection.sample_peak() {
+<a href=#365 id=365 data-nosnippet>365</a>            <span class="self">self</span>.clip_state.finish(<span class="self">self</span>.channels, <span class="self">self</span>.total_frames)
+<a href=#366 id=366 data-nosnippet>366</a>        } <span class="kw">else </span>{
+<a href=#367 id=367 data-nosnippet>367</a>            ClippingInfo::unmeasured()
+<a href=#368 id=368 data-nosnippet>368</a>        };
+<a href=#369 id=369 data-nosnippet>369</a>        <span class="comment">// True peak from the 4x-oversampled stream. It can legitimately sit a
+<a href=#370 id=370 data-nosnippet>370</a>        // hair above the sample peak on any material, and above 1.0 (positive
+<a href=#371 id=371 data-nosnippet>371</a>        // dBTP) on loud masters — that's the inter-sample clipping signal.
+<a href=#372 id=372 data-nosnippet>372</a>        </span><span class="kw">if let </span><span class="prelude-val">Some</span>(true_peak) = <span class="kw-2">&amp;mut </span><span class="self">self</span>.true_peak {
+<a href=#373 id=373 data-nosnippet>373</a>            true_peak.flush_tail();
+<a href=#374 id=374 data-nosnippet>374</a>            clipping.true_peak = true_peak.peak();
+<a href=#375 id=375 data-nosnippet>375</a>            clipping.true_peak_dbtp = true_peak.peak_dbtp();
+<a href=#376 id=376 data-nosnippet>376</a>        }
+<a href=#377 id=377 data-nosnippet>377</a>
+<a href=#378 id=378 data-nosnippet>378</a>        <span class="kw">let </span>fake_stereo =
+<a href=#379 id=379 data-nosnippet>379</a>            <span class="kw">if </span><span class="self">self</span>.stream_valid &amp;&amp; <span class="self">self</span>.selection.enabled(Kind::Stereo) &amp;&amp; <span class="self">self</span>.channels &gt;= <span class="number">2 </span>{
+<a href=#380 id=380 data-nosnippet>380</a>                <span class="kw">super</span>::stereo::is_fake(
+<a href=#381 id=381 data-nosnippet>381</a>                    <span class="self">self</span>.diff_energy,
+<a href=#382 id=382 data-nosnippet>382</a>                    <span class="self">self</span>.l_energy,
+<a href=#383 id=383 data-nosnippet>383</a>                    <span class="self">self</span>.r_energy,
+<a href=#384 id=384 data-nosnippet>384</a>                    <span class="self">self</span>.identical_frames,
+<a href=#385 id=385 data-nosnippet>385</a>                    <span class="self">self</span>.total_frames,
+<a href=#386 id=386 data-nosnippet>386</a>                )
+<a href=#387 id=387 data-nosnippet>387</a>            } <span class="kw">else </span>{
+<a href=#388 id=388 data-nosnippet>388</a>                <span class="bool-val">false
+<a href=#389 id=389 data-nosnippet>389</a>            </span>};
+<a href=#390 id=390 data-nosnippet>390</a>        <span class="kw">let </span>phase = (<span class="self">self</span>.stream_valid &amp;&amp; <span class="self">self</span>.selection.enabled(Kind::Phase))
+<a href=#391 id=391 data-nosnippet>391</a>            .then(|| <span class="kw">super</span>::stereo::analyze_phase(<span class="self">self</span>.l_energy, <span class="self">self</span>.r_energy, <span class="self">self</span>.cross_energy));
+<a href=#392 id=392 data-nosnippet>392</a>        <span class="kw">let </span>high_frequency_stereo = <span class="self">self
+<a href=#393 id=393 data-nosnippet>393</a>            </span>.high_frequency_stereo
+<a href=#394 id=394 data-nosnippet>394</a>            .take()
+<a href=#395 id=395 data-nosnippet>395</a>            .and_then(HighFrequencyStereoMeter::finish);
+<a href=#396 id=396 data-nosnippet>396</a>
+<a href=#397 id=397 data-nosnippet>397</a>        <span class="kw">let </span>measured_depth = <span class="self">self</span>.bit_depth.and_then(|depth| depth.finish(declared_bits));
+<a href=#398 id=398 data-nosnippet>398</a>        <span class="kw">let </span>real_bit_depth = measured_depth.map(|(bits, <span class="kw">_</span>)| bits);
+<a href=#399 id=399 data-nosnippet>399</a>        <span class="kw">let </span>bit_depth_evidence = measured_depth.map(|(<span class="kw">_</span>, evidence)| evidence);
+<a href=#400 id=400 data-nosnippet>400</a>
+<a href=#401 id=401 data-nosnippet>401</a>        <span class="kw">let </span>bandwidth = <span class="self">self
+<a href=#402 id=402 data-nosnippet>402</a>            </span>.upsampling
+<a href=#403 id=403 data-nosnippet>403</a>            .map(UpsamplingMeter::finish)
+<a href=#404 id=404 data-nosnippet>404</a>            .unwrap_or_default();
+<a href=#405 id=405 data-nosnippet>405</a>
+<a href=#406 id=406 data-nosnippet>406</a>        <span class="comment">// Capture programme loudness and M/S maxima before LRA appends 1.5 s of
+<a href=#407 id=407 data-nosnippet>407</a>        // analysis-only silence for its centred 3 s tail windows.
+<a href=#408 id=408 data-nosnippet>408</a>        </span><span class="kw">let </span>integrated_lufs = <span class="self">self
+<a href=#409 id=409 data-nosnippet>409</a>            </span>.loudness
+<a href=#410 id=410 data-nosnippet>410</a>            .as_ref()
+<a href=#411 id=411 data-nosnippet>411</a>            .and_then(LoudnessMeter::integrated_lufs);
+<a href=#412 id=412 data-nosnippet>412</a>        <span class="kw">let </span>loudness_peaks = <span class="self">self</span>.loudness.as_ref().and_then(LoudnessMeter::peaks);
+<a href=#413 id=413 data-nosnippet>413</a>        <span class="kw">let </span>loudness_range_lu = <span class="self">self
+<a href=#414 id=414 data-nosnippet>414</a>            </span>.loudness
+<a href=#415 id=415 data-nosnippet>415</a>            .take()
+<a href=#416 id=416 data-nosnippet>416</a>            .and_then(LoudnessMeter::loudness_range_lu);
+<a href=#417 id=417 data-nosnippet>417</a>
+<a href=#418 id=418 data-nosnippet>418</a>        <span class="kw">let </span>stereo =
+<a href=#419 id=419 data-nosnippet>419</a>            <span class="self">self</span>.stream_valid &amp;&amp; <span class="self">self</span>.selection.enabled(Kind::Stereo) &amp;&amp; <span class="self">self</span>.channels == <span class="number">2</span>;
+<a href=#420 id=420 data-nosnippet>420</a>        <span class="kw">let </span>stereo_mid_side_energy = <span class="kw">if </span>stereo &amp;&amp; <span class="self">self</span>.total_frames &gt; <span class="number">0 </span>{
+<a href=#421 id=421 data-nosnippet>421</a>            StereoMidSideEnergy::from_sum_and_difference(<span class="self">self</span>.mid_energy, <span class="self">self</span>.diff_energy)
+<a href=#422 id=422 data-nosnippet>422</a>        } <span class="kw">else </span>{
+<a href=#423 id=423 data-nosnippet>423</a>            <span class="prelude-val">None
+<a href=#424 id=424 data-nosnippet>424</a>        </span>};
+<a href=#425 id=425 data-nosnippet>425</a>
+<a href=#426 id=426 data-nosnippet>426</a>        AnalysisSummary {
+<a href=#427 id=427 data-nosnippet>427</a>            samples_per_channel: (<span class="self">self</span>.stream_valid &amp;&amp; <span class="self">self</span>.total_frames &gt; <span class="number">0</span>)
+<a href=#428 id=428 data-nosnippet>428</a>                .then_some(<span class="self">self</span>.total_frames),
+<a href=#429 id=429 data-nosnippet>429</a>            cutoff_hz,
+<a href=#430 id=430 data-nosnippet>430</a>            cutoff_ratio,
+<a href=#431 id=431 data-nosnippet>431</a>            spectral_rolloff_85_hz,
+<a href=#432 id=432 data-nosnippet>432</a>            cliff_db,
+<a href=#433 id=433 data-nosnippet>433</a>            above_db,
+<a href=#434 id=434 data-nosnippet>434</a>            spectrum_db,
+<a href=#435 id=435 data-nosnippet>435</a>            clipping,
+<a href=#436 id=436 data-nosnippet>436</a>            pcm_range,
+<a href=#437 id=437 data-nosnippet>437</a>            fake_stereo,
+<a href=#438 id=438 data-nosnippet>438</a>            phase_correlation: phase.as_ref().and_then(|phase| phase.correlation),
+<a href=#439 id=439 data-nosnippet>439</a>            phase_inverted: phase.is_some_and(|phase| phase.likely_inverted),
+<a href=#440 id=440 data-nosnippet>440</a>            stereo_balance: <span class="kw">if </span>stereo {
+<a href=#441 id=441 data-nosnippet>441</a>                <span class="kw">super</span>::stereo::analyze_balance(<span class="self">self</span>.l_energy, <span class="self">self</span>.r_energy)
+<a href=#442 id=442 data-nosnippet>442</a>            } <span class="kw">else </span>{
+<a href=#443 id=443 data-nosnippet>443</a>                <span class="prelude-val">None
+<a href=#444 id=444 data-nosnippet>444</a>            </span>},
+<a href=#445 id=445 data-nosnippet>445</a>            stereo_side_mid: stereo_mid_side_energy.and_then(StereoMidSideEnergy::ratio),
+<a href=#446 id=446 data-nosnippet>446</a>            stereo_mid_side_energy,
+<a href=#447 id=447 data-nosnippet>447</a>            high_frequency_stereo,
+<a href=#448 id=448 data-nosnippet>448</a>            dc_offset: <span class="self">self</span>.dc_offset.take().and_then(DcOffsetMeter::finish),
+<a href=#449 id=449 data-nosnippet>449</a>            local_phase: <span class="self">self</span>.local_phase.take().and_then(LocalPhaseMeter::finish),
+<a href=#450 id=450 data-nosnippet>450</a>            digital_silence,
+<a href=#451 id=451 data-nosnippet>451</a>            real_bit_depth,
+<a href=#452 id=452 data-nosnippet>452</a>            bit_depth_evidence,
+<a href=#453 id=453 data-nosnippet>453</a>            dr_db: dynamics.dr_db,
+<a href=#454 id=454 data-nosnippet>454</a>            rms_dbfs: dynamics.rms_dbfs,
+<a href=#455 id=455 data-nosnippet>455</a>            crest_factor_db: dynamics.crest_factor_db,
+<a href=#456 id=456 data-nosnippet>456</a>            noise_floor: <span class="self">self</span>.noise_floor.map(NoiseFloorMeter::finish),
+<a href=#457 id=457 data-nosnippet>457</a>            integrated_lufs,
+<a href=#458 id=458 data-nosnippet>458</a>            loudness_peaks,
+<a href=#459 id=459 data-nosnippet>459</a>            loudness_range_lu,
+<a href=#460 id=460 data-nosnippet>460</a>            discontinuities: <span class="self">self
+<a href=#461 id=461 data-nosnippet>461</a>                </span>.discontinuities
+<a href=#462 id=462 data-nosnippet>462</a>                .take()
+<a href=#463 id=463 data-nosnippet>463</a>                .and_then(DiscontinuityDetector::finish),
+<a href=#464 id=464 data-nosnippet>464</a>            mdct_cutoff_ratio: bandwidth.cutoff_ratio,
+<a href=#465 id=465 data-nosnippet>465</a>            mdct_dead_db: bandwidth.dead_db,
+<a href=#466 id=466 data-nosnippet>466</a>            mdct_dead_fraction: bandwidth.dead_fraction,
+<a href=#467 id=467 data-nosnippet>467</a>            requant_rate: <span class="prelude-val">None</span>,
+<a href=#468 id=468 data-nosnippet>468</a>        }
+<a href=#469 id=469 data-nosnippet>469</a>    }
+<a href=#470 id=470 data-nosnippet>470</a>}
+<a href=#471 id=471 data-nosnippet>471</a>
+<a href=#472 id=472 data-nosnippet>472</a><span class="attr">#[cfg(test)]
+<a href=#473 id=473 data-nosnippet>473</a>#[path = <span class="string">"../../tests/unit/analysis/analyzer.rs"</span>]
+<a href=#474 id=474 data-nosnippet>474</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>
