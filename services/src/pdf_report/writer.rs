@@ -190,7 +190,11 @@ pub(super) fn encode(
     pages: &[Page],
     tracks: &[ReportTrack<'_>],
     info: &ReportInfo<'_>,
-) -> Result<Vec<u8>, String> {
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Option<Vec<u8>>, String> {
+    if cancelled() {
+        return Ok(None);
+    }
     let fonts = Fonts::new()?;
     let face = |weight: Weight| {
         let axis = [(Tag::new(b"wght"), weight.axis())];
@@ -205,6 +209,9 @@ pub(super) fn encode(
     };
     let mut document = Document::new();
     for page in pages {
+        if cancelled() {
+            return Ok(None);
+        }
         let size = PageSettings::from_wh(WIDTH, HEIGHT).ok_or("Invalid page size.")?;
         let mut sheet = document.start_page_with(size);
         let mut surface = sheet.surface();
@@ -230,6 +237,9 @@ pub(super) fn encode(
         outline.push_child(OutlineNode::new("Summary".into(), top_of(0)));
     }
     for (index, track) in tracks.iter().enumerate() {
+        if cancelled() {
+            return Ok(None);
+        }
         let name = super::text::clean(&track.analysis.file_name);
         outline.push_child(OutlineNode::new(name, top_of(opening + index)));
     }
@@ -240,5 +250,12 @@ pub(super) fn encode(
             .creator(info.generator.into())
             .language("en".into()),
     );
-    document.finish().map_err(|error| format!("{error:?}"))
+    if cancelled() {
+        return Ok(None);
+    }
+    let result = document.finish();
+    if cancelled() {
+        return Ok(None);
+    }
+    result.map(Some).map_err(|error| format!("{error:?}"))
 }

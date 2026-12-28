@@ -1,6 +1,8 @@
 //! Compose native spectral measurements with optional track tags for a PNG.
 
-use flaccompagnon_core::spectrogram::{self, AnalysisOptions, ImageLabels, RenderOptions};
+use flaccompagnon_core::spectrogram::{
+    self, AnalysisOptions, ImageLabels, RenderOptions, SpectrumSource,
+};
 use std::path::Path;
 
 mod export;
@@ -19,8 +21,27 @@ pub fn render_png(
     ffmpeg: Option<&str>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Vec<u8>, String> {
-    let (data, info) =
-        spectrogram::analyze_file(input, analysis, ffmpeg, cancelled).map_err(|e| e.to_string())?;
+    render_with_preview(input, analysis, style, generator, ffmpeg, None, cancelled)
+        .map(|png| png.bytes)
+}
+
+struct RenderedPng {
+    bytes: Vec<u8>,
+    source: SpectrumSource,
+}
+
+fn render_with_preview(
+    input: &Path,
+    analysis: &AnalysisOptions,
+    style: &RenderOptions,
+    generator: &str,
+    ffmpeg: Option<&str>,
+    preview: Option<flaccompagnon_core::inspection::PreviewSink<'_>>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<RenderedPng, String> {
+    let (data, info, source) =
+        spectrogram::analyze_file_with_source(input, analysis, ffmpeg, preview, cancelled)
+            .map_err(|e| e.to_string())?;
     let tags = crate::tags::read_tags_with_pictures(input, false).ok();
     let labels = ImageLabels {
         generator: generator.into(),
@@ -45,5 +66,8 @@ pub fn render_png(
     if cancelled() {
         return Err("Spectrogram generation cancelled".into());
     }
-    Ok(png)
+    if !source.is_current() {
+        return Err("The audio source changed while rendering the PNG.".into());
+    }
+    Ok(RenderedPng { bytes: png, source })
 }

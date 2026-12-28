@@ -1,6 +1,6 @@
-//! Everything a track page draws, measured in one decode of the file.
+//! Chart measurements for one track page.
 
-use flaccompagnon_core::inspection::Source;
+use flaccompagnon_core::inspection::{PreviewSink, Source};
 use flaccompagnon_core::spectrogram::{
     requires_dsd_decoder, AnalysisOptions, Color, ColorStop, Palette, Spectrogram,
 };
@@ -8,13 +8,13 @@ use std::path::Path;
 use std::sync::Arc;
 
 /// About 230 dots per inch at the printed width.
-const IMAGE: (u32, u32) = (1600, 560);
+pub const SPECTROGRAM_SIZE: (u32, u32) = (1600, 560);
 /// The colors span these levels, in dBFS per bin.
 const LEVELS: (f64, f64) = (-120.0, -20.0);
 /// Two-decibel color steps look continuous and compress to half the size.
 const SHADES: usize = 51;
 /// More points than the printed lines can resolve only enlarge the file.
-const POINTS: usize = 950;
+pub(super) const POINTS: usize = 950;
 
 /// Row-major RGB pixels, from the highest frequency down.
 #[derive(Debug, Clone)]
@@ -33,12 +33,12 @@ pub struct Charts {
     pub(super) picture: Arc<Picture>,
     /// Lowest and highest sample of equal time slices.
     pub(super) waveform: Vec<(f32, f32)>,
-    /// Seconds and LUFS.
-    pub(super) momentary: Vec<(f64, f32)>,
-    pub(super) short_term: Vec<(f64, f32)>,
+    /// Seconds and measured LUFS, preserving gaps where the sound could not be measured.
+    pub(super) momentary: Vec<(f64, Option<f32>)>,
+    pub(super) short_term: Vec<(f64, Option<f32>)>,
 }
 
-/// Decode a track once and measure its spectrogram, waveform and loudness.
+/// Measure a track's spectrogram, waveform and loudness.
 /// If an analysis checksum is available, omit charts for a different file revision.
 /// `ffmpeg` is only used for DSD rates the built-in decoder does not cover.
 pub fn measure_charts(
@@ -47,32 +47,40 @@ pub fn measure_charts(
     ffmpeg: impl FnOnce() -> Option<String>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Charts, String> {
+    measure_charts_with_preview(path, expected_crc32, ffmpeg, &|_| {}, cancelled)
+}
+
+/// Use the same measurements for the live preview and the printable charts.
+pub fn measure_charts_with_preview(
+    path: &Path,
+    expected_crc32: Option<&str>,
+    ffmpeg: impl FnOnce() -> Option<String>,
+    preview: PreviewSink<'_>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Charts, String> {
     let decoder = requires_dsd_decoder(path).then(ffmpeg).flatten();
     let options = AnalysisOptions {
-        width: IMAGE.0,
-        height: IMAGE.1,
+        width: SPECTROGRAM_SIZE.0,
+        height: SPECTROGRAM_SIZE.1,
         ..Default::default()
     };
-    let (source, overview, spectrogram) =
-        Source::open_with_preview(path, decoder, Some((&options, &|_| {})), &|_| {}, cancelled)
-            .map_err(|error| error.to_string())?;
-    if expected_crc32.is_some_and(|expected| {
-        !expected.is_empty() && !expected.eq_ignore_ascii_case(overview.file_crc32())
-    }) {
-        return Err(
-            "The file has changed since analysis. Analyze it again to include charts.".into(),
-        );
-    }
+    let (source, overview, spectrogram) = Source::open_with_checked_preview(
+        path,
+        decoder,
+        expected_crc32,
+        Some((&options, preview)),
+        &|_| {},
+        cancelled,
+    )
+    .map_err(|error| error.to_string())?;
     let spectrogram = spectrogram.ok_or("The spectrogram could not be measured.")?;
     let loudness = source
         .loudness(cancelled)
         .map_err(|error| error.to_string())?;
-    let every = loudness.len().div_ceil(POINTS).max(1);
     let curve = |level: fn(&flaccompagnon_core::inspection::LoudnessPoint) -> Option<f32>| {
         loudness
             .iter()
-            .step_by(every)
-            .filter_map(|point| Some((point.time, level(point)?)))
+            .map(|point| (point.time, level(point)))
             .collect()
     };
     Ok(Charts {

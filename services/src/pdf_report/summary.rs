@@ -105,7 +105,12 @@ fn findings(tracks: &[ReportTrack<'_>], clean: usize) -> Table {
 }
 
 /// Totals, findings and the track table, on as many pages as it needs.
-pub(super) fn pages(tracks: &[ReportTrack<'_>], info: &ReportInfo<'_>, fonts: &Fonts) -> Vec<Page> {
+pub(super) fn pages(
+    tracks: &[ReportTrack<'_>],
+    info: &ReportInfo<'_>,
+    fonts: &Fonts,
+    cancelled: &dyn Fn() -> bool,
+) -> Option<Vec<Page>> {
     let files: Vec<_> = tracks.iter().map(|track| track.analysis).collect();
     let clean = tracks
         .iter()
@@ -137,10 +142,10 @@ pub(super) fn pages(tracks: &[ReportTrack<'_>], info: &ReportInfo<'_>, fonts: &F
         &findings(tracks, clean),
     );
 
-    let entries: Vec<_> = tracks
+    let entries = tracks
         .iter()
-        .map(|track| Entry::new(track, fonts))
-        .collect();
+        .map(|track| (!cancelled()).then(|| Entry::new(track, fonts)))
+        .collect::<Option<Vec<_>>>()?;
     // Split first: a row shows its page number, which counts these pages.
     let first = y + height + 16.0;
     let mut starts = vec![0];
@@ -154,6 +159,9 @@ pub(super) fn pages(tracks: &[ReportTrack<'_>], info: &ReportInfo<'_>, fonts: &F
     }
     let mut pages = Vec::with_capacity(starts.len());
     for (sheet, &start) in starts.iter().enumerate() {
+        if cancelled() {
+            return None;
+        }
         let end = starts.get(sheet + 1).copied().unwrap_or(entries.len());
         let mut y = header(
             &mut page,
@@ -171,5 +179,5 @@ pub(super) fn pages(tracks: &[ReportTrack<'_>], info: &ReportInfo<'_>, fonts: &F
         }
         pages.push(std::mem::take(&mut page));
     }
-    pages
+    Some(pages)
 }

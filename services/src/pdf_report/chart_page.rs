@@ -1,6 +1,6 @@
 //! The three charts of a track page: spectrogram, waveform and loudness.
 
-use super::charts::Charts;
+use super::charts::{Charts, POINTS};
 use super::format::{clock, number, step, time_step};
 use super::page::{
     style, Color, Item, Page, Rect, Style, BLUE, BODY, BOTTOM, FRAME, INK, LEFT, RED, RIGHT, RULE,
@@ -63,16 +63,34 @@ impl Plot<'_> {
     }
 
     /// Passages below the scale leave a gap instead of a line along its floor.
-    fn curve(&mut self, points: &[(f64, f32)], color: Color, width: f32) {
-        for run in points.split(|&(_, lufs)| f64::from(lufs) < MIN_LUFS) {
+    fn curve(&mut self, points: &[(f64, Option<f32>)], color: Color, width: f32) {
+        let every = points.len().div_ceil(POINTS).max(1);
+        for run in points.split(|&(_, lufs)| {
+            lufs.is_none_or(|level| !level.is_finite() || f64::from(level) < MIN_LUFS)
+        }) {
             let points: Vec<_> = run
                 .iter()
-                .map(|&(time, lufs)| {
+                .enumerate()
+                .filter(|(index, _)| index.is_multiple_of(every) || *index + 1 == run.len())
+                .filter_map(|(_, &(time, lufs))| {
+                    let lufs = lufs?;
                     let depth = (f64::from(lufs) / MIN_LUFS).clamp(0.0, 1.0);
-                    (self.x(time), self.area.y + self.area.h * depth as f32)
+                    Some((self.x(time), self.area.y + self.area.h * depth as f32))
                 })
                 .collect();
-            if points.len() > 1 {
+            if let &[(x, y)] = points.as_slice() {
+                let size = width * 2.0;
+                let area = self.area;
+                self.page.items.push(Item::Fill(
+                    Rect {
+                        x: (x - size / 2.0).clamp(area.x, area.x + area.w - size),
+                        y: (y - size / 2.0).clamp(area.y, area.y + area.h - size),
+                        w: size,
+                        h: size,
+                    },
+                    color,
+                ));
+            } else if points.len() > 1 {
                 self.page.items.push(Item::Line {
                     points,
                     color,
@@ -202,7 +220,12 @@ fn waveform(plot: &mut Plot<'_>, charts: &Charts) {
 fn loudness(plot: &mut Plot<'_>, charts: &Charts) {
     let mut x = title(plot, "Loudness") + 12.0;
     let y = plot.area.y - 6.0;
-    if charts.momentary.is_empty() && charts.short_term.is_empty() {
+    if charts
+        .momentary
+        .iter()
+        .chain(&charts.short_term)
+        .all(|(_, level)| level.is_none())
+    {
         let note = "Too short or too quiet to measure over time";
         plot.page.text(plot.fonts, x, y, SMALL, note);
     } else {

@@ -153,7 +153,7 @@ fn nothing_overlaps_on_ordinary_or_extreme_pages() {
                     charts: Ok(charts.clone()),
                 })
                 .collect();
-            let pages = layout(&tracks, &INFO, &fonts);
+            let pages = layout(&tracks, &INFO, &fonts, &|| false).unwrap();
             assert_readable(&pages, &fonts);
         }
     }
@@ -170,7 +170,7 @@ fn a_cutoff_label_stays_clear_of_the_axes_at_any_height() {
             warnings: &[],
             charts: Ok(charts.clone()),
         };
-        assert_readable(&layout(&[track], &INFO, &fonts), &fonts);
+        assert_readable(&layout(&[track], &INFO, &fonts, &|| false).unwrap(), &fonts);
     }
 }
 
@@ -189,7 +189,7 @@ fn axes_stay_readable_for_any_length_and_sample_rate() {
                 warnings: &[],
                 charts: Ok(charts.clone()),
             };
-            assert_readable(&layout(&[track], &INFO, &fonts), &fonts);
+            assert_readable(&layout(&[track], &INFO, &fonts, &|| false).unwrap(), &fonts);
         }
     }
 }
@@ -213,7 +213,7 @@ fn failures_keep_the_page_and_say_why() {
             charts: Err("No such file or directory ".repeat(40)),
         },
     ];
-    let pages = layout(&tracks, &INFO, &fonts);
+    let pages = layout(&tracks, &INFO, &fonts, &|| false).unwrap();
     assert_readable(&pages, &fonts);
     let text = |page: &Page| {
         let texts = boxes(page, &fonts);
@@ -237,9 +237,12 @@ fn one_track_has_no_summary_and_rows_link_to_their_pages() {
             })
             .collect()
     };
-    assert_eq!(layout(&tracks(1), &INFO, &fonts).len(), 1);
+    assert_eq!(
+        layout(&tracks(1), &INFO, &fonts, &|| false).unwrap().len(),
+        1
+    );
 
-    let pages = layout(&tracks(60), &INFO, &fonts);
+    let pages = layout(&tracks(60), &INFO, &fonts, &|| false).unwrap();
     let targets: Vec<_> = pages
         .iter()
         .flat_map(|page| &page.items)
@@ -251,6 +254,69 @@ fn one_track_has_no_summary_and_rows_link_to_their_pages() {
     let summary = pages.len() - 60;
     assert!(summary > 1);
     assert_eq!(targets, (summary..summary + 60).collect::<Vec<_>>());
+}
+
+#[test]
+fn the_pdf_loudness_line_does_not_connect_across_silence() {
+    let fonts = Fonts::new().unwrap();
+    let (_, mut charts) = track();
+    charts.duration = 4.0;
+    charts.momentary = vec![
+        (0.5, Some(-15.0)),
+        (1.0, Some(-16.0)),
+        (1.5, None),
+        (2.0, Some(-14.0)),
+        (2.5, None),
+        (3.0, Some(-17.0)),
+        (3.5, Some(-18.0)),
+    ];
+    charts.short_term.clear();
+    let mut page = Page::default();
+    chart_page::draw(&mut page, &fonts, 200.0, &charts, 0, None);
+    let lengths: Vec<_> = page
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Line { points, color, .. } if *color == super::page::BLUE => Some(points.len()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lengths, [2, 2]);
+    let markers = page
+        .items
+        .iter()
+        .filter(|item| {
+            matches!(item,
+                Item::Fill(_, color) if *color == super::page::BLUE
+            )
+        })
+        .count();
+    assert_eq!(
+        markers, 1,
+        "keep an isolated measurement without connecting it across silence"
+    );
+}
+
+#[test]
+fn cancelling_after_the_first_page_stops_pdf_encoding() {
+    let fonts = Fonts::new().unwrap();
+    let (analysis, charts) = track();
+    let tracks: Vec<_> = (0..3)
+        .map(|_| ReportTrack {
+            analysis: &analysis,
+            warnings: &[],
+            charts: Ok(charts.clone()),
+        })
+        .collect();
+    let pages = layout(&tracks, &INFO, &fonts, &|| false).unwrap();
+    let polls = std::cell::Cell::new(0);
+    let bytes = writer::encode(&pages, &tracks, &INFO, &|| {
+        polls.set(polls.get() + 1);
+        polls.get() > 2
+    })
+    .unwrap();
+    assert!(bytes.is_none());
+    assert_eq!(polls.get(), 3);
 }
 
 #[test]

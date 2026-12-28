@@ -2,7 +2,7 @@
 
 use crate::export_names::portable_file_name_key;
 use flaccompagnon_core::is_supported_audio;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
@@ -76,7 +76,8 @@ fn output_names(paths: &[PathBuf]) -> Vec<String> {
         .collect()
 }
 
-/// Pair each requested track with its PNG filename, reserving names for siblings.
+/// Pair each requested track with its PNG filename in the requested order.
+/// Assign names in a stable sibling order so a change of display order cannot move a PNG to another track.
 pub fn output_plan(paths: &[PathBuf], should_cancel: &dyn Fn() -> bool) -> Vec<(PathBuf, String)> {
     let requested: HashSet<_> = paths.iter().map(PathBuf::as_path).collect();
     let parents: HashSet<_> = paths.iter().filter_map(|path| path.parent()).collect();
@@ -111,10 +112,14 @@ pub fn output_plan(paths: &[PathBuf], should_cancel: &dyn Fn() -> bool) -> Vec<(
     }
     let siblings: Vec<_> = siblings.into_iter().collect();
     let names = output_names(&siblings);
-    siblings
+    let mut planned: HashMap<_, _> = siblings
         .into_iter()
         .zip(names)
         .filter(|(path, _)| requested.contains(path.as_path()))
+        .collect();
+    paths
+        .iter()
+        .filter_map(|path| planned.remove(path).map(|name| (path.clone(), name)))
         .collect()
 }
 

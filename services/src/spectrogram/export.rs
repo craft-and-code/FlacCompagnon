@@ -3,7 +3,7 @@
 use flaccompagnon_core::report;
 use flaccompagnon_core::spectrogram::{AnalysisOptions, Palette, PlotSize, RenderOptions};
 use serde::Deserialize;
-use std::path::Path;
+use std::{cell::Cell, path::Path};
 
 /// Preferred plot size; the legacy `half` storage value now means 1200×627.
 #[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
@@ -118,6 +118,18 @@ impl PngExport {
         ffmpeg: Option<&str>,
         cancelled: &dyn Fn() -> bool,
     ) -> Result<(), String> {
+        self.write_with_preview(input, output, ffmpeg, None, cancelled)
+    }
+
+    /// Stream the current image without changing the atomic publication policy.
+    pub fn write_with_preview(
+        &self,
+        input: &Path,
+        output: &Path,
+        ffmpeg: Option<&str>,
+        preview: Option<flaccompagnon_core::inspection::PreviewSink<'_>>,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<(), String> {
         self.validate(input, output)?;
         let (width, height) = self.size.dimensions();
         let options = AnalysisOptions {
@@ -129,13 +141,51 @@ impl PngExport {
             palette: self.color.palette(),
             ..Default::default()
         };
-        let bytes = super::render_png(input, &options, &style, "FlacCompagnon", ffmpeg, cancelled)
-            .map_err(|error| format!("Cannot render the spectrogram: {error}"))?;
+        let png = super::render_with_preview(
+            input,
+            &options,
+            &style,
+            "FlacCompagnon",
+            ffmpeg,
+            preview,
+            cancelled,
+        )
+        .map_err(|error| format!("Cannot render the spectrogram: {error}"))?;
+        self.publish(output, png, cancelled)
+    }
+
+    fn publish(
+        &self,
+        output: &Path,
+        png: super::RenderedPng,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<(), String> {
+        let changed = Cell::new(false);
+        // The atomic writer calls this again after staging and just before publication.
+        let stop = || {
+            if cancelled() {
+                return true;
+            }
+            let stale = !png.source.is_current();
+            changed.set(stale);
+            stale
+        };
         if self.replace_existing {
-            report::write_atomic_bytes_cancellable(output, &bytes, cancelled)
+            report::write_atomic_bytes_cancellable(output, &png.bytes, &stop)
         } else {
-            report::write_new_atomic_bytes(output, &bytes, cancelled)
+            report::write_new_atomic_bytes(output, &png.bytes, &stop)
         }
-        .map_err(|error| format!("Cannot write PNG to {}: {error}", output.display()))
+        .map_err(|error| {
+            let reason = if changed.get() {
+                "The audio source changed during export.".into()
+            } else {
+                error.to_string()
+            };
+            format!("Cannot write PNG to {}: {reason}", output.display())
+        })
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/spectrogram/export.rs"]
+mod tests;
