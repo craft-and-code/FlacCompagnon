@@ -1,7 +1,79 @@
 //! Human-readable analysis measurements.
 
 use crate::args::Args;
-use flaccompagnon_core::{decode::FlacMd5Status, FileAnalysis};
+use flaccompagnon_core::{
+    analysis::{local_phase::PhaseSummary, loudness_peaks::LoudnessPeak, stereo::StereoBalance},
+    decode::FlacMd5Status,
+    FileAnalysis,
+};
+use std::path::Path;
+
+pub(crate) fn heading(path: &Path, args: &Args, total: usize) {
+    // Keep a single -a result compact while making redirected batches self-contained.
+    if args.show_results || total > 1 {
+        println!("{}", path.display());
+    }
+}
+
+fn reading<T>(value: Option<T>, format: impl FnOnce(T) -> String) -> String {
+    value.map(format).unwrap_or_else(|| "—".into())
+}
+
+fn yes_no(value: Option<bool>) -> &'static str {
+    match value {
+        Some(true) => "yes",
+        Some(false) => "no",
+        None => "—",
+    }
+}
+
+fn peak_text(peak: Option<LoudnessPeak>) -> String {
+    reading(peak, |p| {
+        format!("{:.2} LUFS at {:.3} s", p.lufs, p.start_secs)
+    })
+}
+
+fn phase_text(phase: Option<PhaseSummary>) -> String {
+    reading(phase, |p| {
+        format!(
+            "{:.4}, minimum {:.4} at {:.3} s, {:.1}% opposed ({} eligible windows)",
+            p.correlation,
+            p.minimum_correlation,
+            p.minimum_start_secs,
+            p.opposed_fraction * 100.0,
+            p.eligible_windows,
+        )
+    })
+}
+
+fn display_phase(file: &FileAnalysis) {
+    println!(
+        "  Phase: global correlation {}, inverted {}",
+        reading(file.phase_correlation, |r| format!("{r:.4}")),
+        yes_no(file.phase_inverted),
+    );
+    if let Some(local) = &file.local_phase {
+        println!(
+            "    Local: {} windows of {:.1} ms, {:.1} ms hop",
+            local.analyzed_windows,
+            local.window_secs * 1000.0,
+            local.hop_secs * 1000.0,
+        );
+        println!("    Broadband: {}", phase_text(local.broadband));
+        for band in &local.bands {
+            if band.high_hz > band.low_hz {
+                println!(
+                    "    {}–{} Hz: {}",
+                    band.low_hz,
+                    band.high_hz,
+                    phase_text(band.summary)
+                );
+            }
+        }
+    } else {
+        println!("    Local: —");
+    }
+}
 
 pub(crate) fn flac_md5_label(status: Option<&FlacMd5Status>) -> String {
     let Some(status) = status else {
@@ -24,8 +96,9 @@ fn clipping_text(file: &FileAnalysis) -> String {
         }
     };
     format!(
-        "{} events, {}, {}",
+        "{} event{}, {}, {}",
         clipping.clip_events,
+        if clipping.clip_events == 1 { "" } else { "s" },
         level(clipping.peak_dbfs, "dBFS"),
         level(clipping.true_peak_dbtp, "dBTP")
     )
@@ -37,11 +110,15 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
         return;
     }
     if args.selected("authenticity") {
-        println!(
-            "  Authenticity: {} — {}",
-            file.detections.display_status(),
-            file.detections.detail
-        );
+        let status = file.detections.display_status();
+        let detail = file.detections.detail.trim();
+        if detail.is_empty() || detail == status {
+            println!("  Authenticity: {status}");
+        } else if detail.starts_with(&format!("{status} — ")) {
+            println!("  Authenticity: {detail}");
+        } else {
+            println!("  Authenticity: {status} — {detail}");
+        }
     }
     if args.selected("bit-depth") {
         println!(
@@ -52,7 +129,10 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
         );
     }
     if args.selected("spectrum") {
-        println!("  Spectral cutoff: {:?} Hz", file.cutoff_hz);
+        println!(
+            "  Spectral cutoff: {}",
+            reading(file.cutoff_hz, |hz| format!("{hz:.0} Hz"))
+        );
         if let Some(hint) = file.lossy_bandwidth_hint.as_ref() {
             println!(
                 "  Bandwidth hint: {} kbps audio, effective cutoff around {:.1} kHz. Source material and encoder settings can affect the cutoff.",
@@ -65,27 +145,43 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
         }
     }
     if args.selected("stereo") {
+        let balance = reading(file.stereo_balance, |value| match value {
+            StereoBalance::Measured {
+                right_minus_left_db,
+            } => format!("R − L {right_minus_left_db:+.2} dB"),
+            StereoBalance::LeftSilent => "left silent".into(),
+            StereoBalance::RightSilent => "right silent".into(),
+        });
         println!(
-            "  Stereo: fake {:?}, balance {:?}",
-            file.fake_stereo, file.stereo_balance
+            "  Stereo: nearly identical channels = {}, balance {balance}",
+            yes_no(file.fake_stereo)
         );
     }
     if args.selected("phase") {
-        println!(
-            "  Phase: global {:?}, inverted {:?}, local {:?}",
-            file.phase_correlation, file.phase_inverted, file.local_phase
-        );
+        display_phase(file);
     }
     if args.selected("hf-stereo") {
-        println!("  HF stereo: {:?}", file.high_frequency_stereo);
+        let width = reading(file.high_frequency_stereo, |hf| {
+            format!(
+                "Side/Mid {:.2} dB, reference {:.2} dB, narrowed {} ({:.1}% of blocks)",
+                hf.side_to_mid_db,
+                hf.reference_side_to_mid_db,
+                yes_no(Some(hf.narrowed)),
+                hf.narrowed_block_fraction * 100.0,
+            )
+        });
+        println!("  HF stereo: {width}");
     }
     if args.selected("clipping") {
         println!("  Clipping: {}", clipping_text(file));
     }
     if args.selected("loudness") {
         println!(
-            "  Loudness: integrated {:?} LUFS, peaks {:?}, range {:?} LU",
-            file.integrated_lufs, file.loudness_peaks, file.loudness_range_lu
+            "  Loudness: integrated {}, range {}, momentary max {}, short-term max {}",
+            reading(file.integrated_lufs, |v| format!("{v:.2} LUFS")),
+            reading(file.loudness_range_lu, |v| format!("{v:.2} LU")),
+            peak_text(file.loudness_peaks.and_then(|p| p.momentary)),
+            peak_text(file.loudness_peaks.and_then(|p| p.short_term)),
         );
     }
     if args.selected("dynamics") {
@@ -115,20 +211,27 @@ pub(crate) fn display(file: &FileAnalysis, args: &Args) {
             None => println!("  Noise floor estimate: unavailable"),
         }
     }
-    if args.selected("clicks") {
-        println!(
-            "  Suspected clicks: {:?}",
-            file.discontinuities.as_ref().map(|d| d.clicks.count)
-        );
-    }
-    if args.selected("dropouts") {
-        println!(
-            "  Suspected dropouts: {:?}",
-            file.discontinuities.as_ref().map(|d| d.dropouts.count)
-        );
+    let events = file.discontinuities.as_ref();
+    for (name, count) in [
+        ("clicks", events.map(|d| d.clicks.count)),
+        ("dropouts", events.map(|d| d.dropouts.count)),
+    ] {
+        if args.selected(name) {
+            println!("  Suspected {name}: {}", reading(count, |n| n.to_string()));
+        }
     }
     if args.selected("dc-offset") {
-        println!("  DC offset: {:?}", file.dc_offset);
+        let offset = reading(file.dc_offset.as_ref(), |dc| {
+            let means = dc
+                .channel_means
+                .iter()
+                .enumerate()
+                .map(|(i, mean)| format!("Ch {} {:+.5}%", i + 1, mean * 100.0))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!("max {:.5}% of full scale ({means})", dc.max_abs * 100.0)
+        });
+        println!("  DC offset: {offset}");
     }
     if args.selected("flac-md5") {
         println!("  FLAC MD5: {}", flac_md5_label(file.flac_md5.as_ref()));

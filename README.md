@@ -318,7 +318,7 @@ The Cargo workspace contains five crates.
 
 ### Command line and Aède
 
-The command accepts files, folders or a mix of both. Use `--show-results` to print the measurements. The `--json` option writes the same complete, re-importable report as the desktop app.
+The command accepts files, folders or a mix of both. Use `--show-results` to print the file path with each set of measurements. A FLAC MD5 mismatch identifies the affected file on stderr and returns exit code 1 even when decoding succeeds. The `--json` option writes the same complete, re-importable report as the desktop app.
 
 ```bash
 cargo run --release -p flaccompagnon-cli -- ~/Music/Album --json ~/Music/Album/FlacCompagnon.json

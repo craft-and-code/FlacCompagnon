@@ -107,7 +107,9 @@ fn analyze(mut args: Args) -> Result<(), String> {
     if args.md5_only() {
         return integrity::run(&paths, &cached, &args).and(images);
     }
-    let mut failed = false;
+    let mut analysis_failed = false;
+    let mut integrity_failed = false;
+    let total = paths.len();
     for (folder, paths, destination) in groups {
         let mut files = Vec::with_capacity(paths.len());
         let mut changed = false;
@@ -142,14 +144,15 @@ fn analyze(mut args: Args) -> Result<(), String> {
                     core::analyze_file_selected(path, &options, args.selection())
                 })
             };
-            failed |= file.error.is_some() || integrity::check_failed(file.flac_md5.as_ref());
             if args.show_results || !args.analyses.is_empty() {
+                display::heading(path, &args, total);
                 display::display(&file, &args);
             }
             if let Some(error) = &file.error {
                 eprintln!("{}: {error}", path.display());
-            } else if let Some(core::FlacMd5Status::Error(error)) = &file.flac_md5 {
-                eprintln!("{}: FLAC MD5 check error: {error}", path.display());
+                analysis_failed = true;
+            } else {
+                integrity_failed |= integrity::report_failure(path, file.flac_md5.as_ref());
             }
             files.push(file);
         }
@@ -167,8 +170,11 @@ fn analyze(mut args: Args) -> Result<(), String> {
             }
         }
     }
-    if failed {
+    if analysis_failed {
         return Err("one or more files could not be analyzed".into());
+    }
+    if integrity_failed {
+        return Err(integrity::FAILURE.into());
     }
     images
 }

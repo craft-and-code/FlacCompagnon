@@ -30,7 +30,7 @@ Les exemples suivants supposent que le dossier de l’exécutable figure dans vo
 flaccompagnon "Music/Album/01 - Track.flac"
 ```
 
-La progression indique chaque fichier avant son analyse. Les mesures restent masquées par défaut ; `--show-results` les affiche. Un indicateur animé accompagne la préparation et le décodage dans un terminal interactif. Les guillemets conservent ensemble un chemin contenant des espaces. Une valeur Rust indisponible peut apparaître sous la forme `None` : ce n’est pas un zéro mesuré. La progression est envoyée sur stderr et les mesures demandées sur stdout.
+La progression et les erreurs sont envoyées sur stderr. Utilisez `--show-results` pour afficher le chemin de chaque fichier et ses mesures sur stdout. Un tiret (—) indique une mesure indisponible. Avec `-a` seul, un fichier unique affiche uniquement les mesures demandées. Pour un lot, le chemin précède chaque résultat. Un indicateur animé accompagne la préparation et le décodage dans un terminal interactif. Entourez de guillemets les chemins qui contiennent des espaces.
 
 Pour analyser un album, y compris ses sous-dossiers :
 
@@ -167,6 +167,8 @@ flaccompagnon [OPTIONS] <FILE|FOLDER>...
 | `2`  | Arguments de commande invalides                                 |
 
 Un chemin passé en argument provoque le code 1 s’il est introuvable, inaccessible ou s’il désigne un fichier non pris en charge. La CLI l’indique sur la sortie d’erreur et traite les entrées disponibles. Un rapport JSON peut tout de même contenir leurs résultats. Le parcours des dossiers continue d’ignorer les fichiers de formats non pris en charge et les liens cassés qu’il y découvre.
+
+Si la signature du FLAC ne correspond pas à l’audio décodé, stderr indique le chemin du fichier et le message `FLAC MD5 mismatch`, même sans `--show-results`. La commande renvoie le code 1. Le rapport JSON conserve les autres mesures.
 
 Une détection d’authenticité ou un événement de clipping ne provoque **pas** le code 1. Un script doit consulter les résultats JSON pour réagir à ces observations. Un rapport peut être écrit avant une sortie avec le code 1. Une erreur de contrôle d’intégrité FLAC renvoie ce code même quand les autres mesures ont abouti.
 

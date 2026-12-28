@@ -30,7 +30,7 @@ The examples below assume the executable's folder has been added to your `PATH`.
 flaccompagnon "Music/Album/01 - Track.flac"
 ```
 
-Progress shows each file before analysis. Measurements are hidden by default; add `--show-results` to print them. An animated loader appears during file discovery and decoding in an interactive terminal. Quotation marks keep a path containing spaces together. An unavailable Rust value may appear as `None`; it is not a measured zero. Progress is sent to stderr; requested results go to stdout.
+Progress and errors go to stderr. Use `--show-results` to print each file path and its measurements to stdout. A dash (—) marks a missing reading. With `-a` alone, a single file prints just the requested measurements. Batches include the path above each result. An animated loader appears during file discovery and decoding in an interactive terminal. Quote paths containing spaces.
 
 To scan an album, including its subfolders:
 
@@ -163,6 +163,8 @@ flaccompagnon [OPTIONS] <FILE|FOLDER>...
 | `2`  | Invalid command-line arguments                             |
 
 An explicitly named path that is missing, inaccessible or an unsupported file causes exit code 1. The CLI reports the path on stderr and processes the available inputs. A JSON report may still contain the results for those inputs. Directory scans continue to skip unsupported files and broken links discovered inside the folder.
+
+If the decoded FLAC audio differs from the stored signature, stderr identifies the path and reports `FLAC MD5 mismatch` even without `--show-results`. The command exits with code 1. Other measurements remain available in the JSON report.
 
 An authenticity finding or a clipping event does **not** cause exit code 1. Inspect the JSON results if a script needs to react to those findings. A report may contain error entries and still be written before the process exits with code 1. This includes a FLAC integrity check error even if the remaining measurements succeeded. Do not treat its existence alone as success.
 

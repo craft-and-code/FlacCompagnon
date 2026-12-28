@@ -1,20 +1,26 @@
 //! FLAC integrity checks that do not run the authenticity detection pipeline.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use flaccompagnon_core::{
     decode::{is_flac_source, verify_flac_md5},
     FileAnalysis, FlacMd5Status,
 };
 
-use crate::{args::Args, display::flac_md5_label, progress, reports};
+use crate::{args::Args, display, progress, reports};
 
-pub(crate) fn check_failed(status: Option<&FlacMd5Status>) -> bool {
-    matches!(
-        status,
-        Some(FlacMd5Status::Mismatch | FlacMd5Status::Error(_))
-    )
+pub(crate) const FAILURE: &str = "one or more FLAC integrity checks failed";
+
+pub(crate) fn report_failure(path: &Path, status: Option<&FlacMd5Status>) -> bool {
+    match status {
+        Some(FlacMd5Status::Mismatch) => eprintln!("{}: FLAC MD5 mismatch", path.display()),
+        Some(FlacMd5Status::Error(error)) => {
+            eprintln!("{}: FLAC MD5 check error: {error}", path.display());
+        }
+        _ => return false,
+    }
+    true
 }
 
 pub(crate) fn run(
@@ -49,11 +55,12 @@ pub(crate) fn run(
                 Err(error) => Some(FlacMd5Status::Error(error.to_string())),
             })
         };
-        failed |= check_failed(status.as_ref());
-        println!("  FLAC MD5: {}", flac_md5_label(status.as_ref()));
+        failed |= report_failure(path, status.as_ref());
+        display::heading(path, args, paths.len());
+        println!("  FLAC MD5: {}", display::flac_md5_label(status.as_ref()));
     }
     if failed {
-        Err("one or more FLAC integrity checks failed".into())
+        Err(FAILURE.into())
     } else {
         Ok(())
     }

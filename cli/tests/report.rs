@@ -41,6 +41,12 @@ fn cli_json_round_trips_as_a_desktop_report() {
         "the terminal shows analysis progress"
     );
     let progress = String::from_utf8_lossy(&result.stderr);
+    let text = String::from_utf8_lossy(&result.stdout);
+    assert!(text.contains("Spectral cutoff: —"), "{text}");
+    assert!(text.contains("Suspected clicks: 0"), "{text}");
+    for internal in ["Some(", "None", "DcOffset {", "Clean — Clean"] {
+        assert!(!text.contains(internal), "{text}");
+    }
     assert!(!progress.contains('\r'), "redirected logs must not animate");
     assert!(
         !progress.contains('\u{1b}'),

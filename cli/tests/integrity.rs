@@ -67,6 +67,39 @@ fn flac_md5_only_returns_failure_for_a_mismatching_signature() {
 }
 
 #[test]
+fn a_decodable_mismatch_names_only_the_affected_file_even_without_show_results() {
+    let dir = tempfile::tempdir().unwrap();
+    let good = dir.path().join("good.flac");
+    let bad = dir.path().join("bad.flac");
+    let mut bytes = flac_fixture();
+    std::fs::write(&good, &bytes).unwrap();
+    bytes[26] ^= 1;
+    std::fs::write(&bad, bytes).unwrap();
+    for args in [vec![], vec!["-a", "flac-md5"], vec!["--show-results"]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_flaccompagnon"))
+            .args(&args)
+            .arg(&good)
+            .arg(&bad)
+            .output()
+            .unwrap();
+        let log = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{log}");
+        assert!(log.contains("bad.flac: FLAC MD5 mismatch"), "{log}");
+        assert!(!log.contains("good.flac: FLAC MD5 mismatch"));
+        assert!(!log.contains("could not be analyzed"), "{log}");
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert!(!text.contains("Clean — Clean"), "{text}");
+        if args.is_empty() {
+            assert!(text.is_empty());
+        } else {
+            for path in [&good, &bad] {
+                assert!(text.contains(&path.display().to_string()), "{text}");
+            }
+        }
+    }
+}
+
+#[test]
 fn flac_md5_only_distinguishes_unsigned_audio_from_malformed_files() {
     let dir = tempfile::tempdir().expect("temporary directory");
     let path = dir.path().join("unsigned.flac");
