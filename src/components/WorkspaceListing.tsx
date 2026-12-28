@@ -1,3 +1,5 @@
+import { Show } from "solid-js";
+import { StreamPlot } from "../inspection/SpectrumCanvas";
 import * as api from "../api";
 import { commonDir } from "../format";
 import { TrackPreview } from "../inspection/TrackPreview";
@@ -32,7 +34,20 @@ export function WorkspaceListing(props: {
         onToast={app.toastState.showToast}
         onShowTags={inspection.canReopenTags() ? inspection.openTags : undefined}
       />
-      {!tagsOnly() && <TrackPreview inspection={inspection} />}
+      <Show when={app.analysis.spectrogramPreview()} fallback={!tagsOnly() && <TrackPreview inspection={inspection} />}>
+        {(stream) => {
+          const label = () => {
+            const file = stream().file();
+            if (!file) return "Rendering spectrograms…";
+            return file.unavailable ? `Charts unavailable · ${file.file}` : file.file;
+          };
+          return (
+            <section class="track-preview batch-preview" aria-label="Rendering spectrograms">
+              <StreamPlot compact preview={stream().growing()} label={label()} />
+            </section>
+          );
+        }}
+      </Show>
       <ResultsTable
         scrollRef={app.resultsTableRef}
         onRenderedPaths={app.setRenderedPaths}

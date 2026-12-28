@@ -42,3 +42,9 @@
   color: var(--muted);
   font-size: 10px;
 }
+.freq-marks.freq-compact {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding-block: 8px;
+}

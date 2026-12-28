@@ -20,6 +20,7 @@ import type {
   FolderReport,
   InspectionEnvelope,
   InspectionLoudnessPoint,
+  InspectionOpenOptions,
   InspectionTransform,
   LookupCandidate,
   LookupRelease,
@@ -118,11 +119,12 @@ export const openUpdateInstaller = (path: string) =>
   invoke<void>("open_update_installer", { path });
 export const openReleasePage = (page: string) => invoke<void>("open_release_page", { page });
 
-export const generateSpectrograms = (
+export const generateSpectrograms = <T>(
   targets: string[],
   size: SpectrogramSize = "half",
   color: SpectrogramColor = DEFAULT_SPECTROGRAM_COLOR,
-) => invoke<SpectroSummary>("generate_spectrograms", { targets, size, color });
+  preview: Channel<T>,
+) => invoke<SpectroSummary>("generate_spectrograms", { targets, size, color, preview });
 
 export const syncSpectrogramSize = (size: SpectrogramSize) => emit("spectrogram://size", size);
 export const syncSpectrogramColor = (color: SpectrogramColor) => emit("spectrogram://color", color);
@@ -142,8 +144,8 @@ export const saveReportJson = (dest: string, report: FolderReport) =>
   invoke<string>("save_report_json", { dest, report });
 
 // One PDF for the selected tracks; charts are measured from the audio again.
-export const savePdfReport = (dest: string, tracks: PdfTrack[], created: string) =>
-  invoke<PdfSummary>("save_pdf_report", { dest, tracks, created });
+export const savePdfReport = <T>(dest: string, tracks: PdfTrack[], created: string, preview: Channel<T>) =>
+  invoke<PdfSummary>("save_pdf_report", { dest, tracks, created, preview });
 
 // Re-imports a previously-saved JSON report (dropped onto the window).
 export const loadReport = (path: string) => invoke<FolderReport>("load_report", { path });
@@ -227,8 +229,14 @@ export const listAddableTags = (path: string) =>
 // match the `playback://finished` event to the track that was actually
 // still playing when it fired (a fast stop+replay could otherwise let a
 // stale "finished" from the previous track trigger auto-advance).
-export const playTrack = (path: string, output?: PlaybackOutputSettings, startSeconds?: number) =>
-  invoke<number>("play_track", { path, output, ...(startSeconds == null ? {} : { startSeconds }) });
+export const playTrack = (
+  path: string, output?: PlaybackOutputSettings, startSeconds?: number, inspectionId?: number,
+) => invoke<number>("play_track", {
+  path,
+  output,
+  ...(startSeconds == null ? {} : { startSeconds }),
+  ...(inspectionId == null ? {} : { inspectionId }),
+});
 export const playbackGain = () => invoke<PlaybackGain>("playback_gain");
 export const playbackProfile = (
   profile: string | null = null,
@@ -264,12 +272,15 @@ export const stopPlayback = () => invoke("stop_playback");
 // and forgets the position, this keeps both, so resuming is instant.
 /** Control only the exact accepted Play request, never whichever track starts later. */
 export const pausePlayback = (requestId: number) => invoke("pause_playback", { requestId });
-export const resumePlayback = (requestId: number) => invoke("resume_playback", { requestId });
+export const resumePlayback = (requestId: number, inspectionId?: number) =>
+  invoke("resume_playback", { requestId, ...(inspectionId == null ? {} : { inspectionId }) });
 
 // Playback: move the current track's playhead — the footer's seek bar,
 // dragged or clicked.
-export const seekPlayback = (requestId: number, seconds: number, seekRevision: number) =>
-  invoke("seek_playback", { requestId, seconds, seekRevision });
+export const seekPlayback = (requestId: number, seconds: number, seekRevision: number, inspectionId?: number) =>
+  invoke("seek_playback", {
+    requestId, seconds, seekRevision, ...(inspectionId == null ? {} : { inspectionId }),
+  });
 export const playbackWaveform = (requestId: number, path: string, prefetch = false) =>
   invoke<PlaybackWaveform>(
     "playback_waveform",
@@ -343,17 +354,19 @@ export const convertFiles = (
     copyOthers,
   });
 
-/** With `fast`, stream a spectrogram during decoding if there are no saved views. */
+/** Stream a whole-track spectrogram during decoding unless a saved view or cache can supply it. */
 export const openInspection = <T>(
   id: number,
   path: string,
   prefix: string,
-  fast: boolean,
+  options: InspectionOpenOptions,
   preview: Channel<T>,
-) => invoke<OpenedInspection>("open_inspection", { id, path, prefix, fast, preview });
+) => invoke<OpenedInspection>("open_inspection", { id, path, prefix, options, preview });
 export const closeInspection = (id: number) => invoke<void>("close_inspection", { id });
-export const inspectionSpectrum = (id: number, request: InspectionTransform) =>
-  invoke<ArrayBuffer>("inspection_spectrum", { id, request });
+export const verifyInspectionSource = (id: number) => invoke<void>("verify_inspection_source", { id });
+export const inspectionSpectrum = <T>(
+  id: number, request: InspectionTransform, fast: boolean, preview?: Channel<T>,
+) => invoke<ArrayBuffer>("inspection_spectrum", { id, request, fast, preview: preview ?? new Channel<T>(), retry: !preview });
 export const inspectionWaveform = (
   id: number,
   start: number,

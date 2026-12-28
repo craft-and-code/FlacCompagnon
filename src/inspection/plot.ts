@@ -91,20 +91,37 @@ export function drawEvents(frame: Frame, span: Span, events: Finding[], channel:
   }
 }
 
-export function drawSpectrum(
-  frame: Frame,
-  result: Spectrum,
-  view: Snapshot,
-  rate: number,
-  cutoff?: number | null,
-) {
-  const { ctx, w, h, line, text, color } = frame;
+/** Each plot keeps only its latest raster. A resize, retry or new
+ * frequency scale invalidates it. Previously settled columns are immutable. */
+export function spectrumPainter() {
+  let raster: ReturnType<typeof spectrumRaster> | undefined;
+  return (frame: Frame, result: Spectrum, view: Snapshot, rate: number,
+    cutoff?: number | null, done = result.columns) => {
+    const { ctx, w, h, line, text, color } = frame;
+    // A channel update can arrive while a panel is hidden, before its resize notification.
+    if (w === 0 || h === 0) return;
+    const { options: o, band } = view;
+    const key = [h, rate, band.low, band.high, o.log, o.palette, o.floor, o.ceiling].join("/");
+    if (raster?.source !== result || raster.key !== key || done < raster.drawn) {
+      raster = spectrumRaster(key, result, view, rate, h);
+    }
+    raster.paint(done);
+    ctx.drawImage(raster.canvas, 0, 0, w, h);
+    if (cutoff && cutoff > band.low && cutoff < band.high - 10) {
+      const y = h * position(cutoff, band, o.log);
+      line(0, y, w, y, color("warning"), true);
+      text(hz(cutoff), w - 6, clamp(y - 10, 10, h - 10), "right", color("warning"));
+    }
+  };
+}
+
+function spectrumRaster(key: string, source: Spectrum, view: Snapshot, rate: number, h: number) {
   const { options: o, band } = view;
-  const { bins, columns, powers } = result;
-  const scratch = document.createElement("canvas");
-  scratch.width = columns;
-  scratch.height = h;
-  const pen = scratch.getContext("2d")!;
+  const { bins, columns, powers } = source;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(256, columns);
+  canvas.height = h;
+  const pen = canvas.getContext("2d")!;
   const gradient = pen.createLinearGradient(0, 0, 256, 0);
   ramps[o.palette].forEach((value, i, ramp) =>
     gradient.addColorStop(i / (ramp.length - 1), "#" + value),
@@ -112,33 +129,30 @@ export function drawSpectrum(
   pen.fillStyle = gradient;
   pen.fillRect(0, 0, 256, 1);
   const lut = new Uint32Array(pen.getImageData(0, 0, 256, 1).data.buffer);
-  const image = pen.createImageData(columns, h),
-    pixels = new Uint32Array(image.data.buffer);
-  const bin = (y: number) =>
-    clamp(Math.round((frequency(y / h, band, o.log) * (bins - 1) * 2) / rate), 0, bins - 1);
-  for (let y = 0; y < h; y++) {
-    const lo = bin(y + 1),
-      hi = bin(y);
-    for (let i = 0; i < columns; i++) {
-      let power = 0;
-      for (let k = lo; k <= hi; k++) power = Math.max(power, powers[i * bins + k]);
-      pixels[y * columns + i] =
-        lut[
-          clamp(
-            Math.round(((10 * Math.log10(power) - o.floor) * 255) / (o.ceiling - o.floor)),
-            0,
-            255,
-          )
-        ];
+  if (columns < 256) canvas.width = columns;
+  pen.fillStyle = "#" + ramps[o.palette][0];
+  pen.fillRect(0, 0, columns, h);
+  const edges = Array.from({ length: h + 1 }, (_, y) =>
+    clamp(Math.round((frequency(y / h, band, o.log) * (bins - 1) * 2) / rate), 0, bins - 1));
+  let drawn = 0;
+  function paint(done: number) {
+    const width = done - drawn;
+    if (!width) return;
+    const image = pen.createImageData(width, h);
+    const pixels = new Uint32Array(image.data.buffer);
+    for (let i = 0; i < width; i++) {
+      const base = (drawn + i) * bins;
+      for (let y = 0; y < h; y++) {
+        let power = 0;
+        for (let k = edges[y + 1]; k <= edges[y]; k++) power = Math.max(power, powers[base + k]);
+        const intensity = Math.round(((10 * Math.log10(power) - o.floor) * 255) / (o.ceiling - o.floor));
+        pixels[y * width + i] = lut[clamp(intensity, 0, 255)];
+      }
     }
+    pen.putImageData(image, drawn, 0);
+    drawn = done;
   }
-  pen.putImageData(image, 0, 0);
-  ctx.drawImage(scratch, 0, 0, w, h);
-  if (cutoff && cutoff > band.low && cutoff < band.high - 10) {
-    const y = h * position(cutoff, band, o.log);
-    line(0, y, w, y, color("warning"), true);
-    text(hz(cutoff), w - 6, clamp(y - 10, 10, h - 10), "right", color("warning"));
-  }
+  return { key, source, canvas, paint, get drawn() { return drawn; } };
 }
 
 export function drawMean(

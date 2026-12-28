@@ -1,15 +1,15 @@
 # Native PNG spectrograms
 
-Choose **Spectrograms → Generate Spectrograms** to create one PNG per listed track in a
+Choose **Spectrograms → Generate Spectrograms** to create one PNG per listed track in table order in a
 `spectrograms/` folder beside the audio. Tracks with the same filename stem in a
 folder get separate PNGs, including case and equivalent Unicode spellings of
 accents. The same names are used when you render a subset of the tracks from
 that folder. Very long PNG names are shortened to leave room for the extension
 and any disambiguating number. The source files are opened read-only. The reader chooses the audio
 format from the file contents, even when the extension differs.
-Successful PNGs replace previous images atomically. Errors and cancellation preserve them.
+Successful PNGs replace previous images atomically. If the audio changes before the export is written, the previous PNG is preserved.
 
-If any track fails, **Spectrogram results** shows its path and the error, along
+The live preview marks failed renders as unavailable. **Spectrogram results** shows each failed track’s path and the error, along
 with the folders where PNGs were written successfully.
 
 The complete calculation, image composition, text and PNG encoding run in Rust.
@@ -30,14 +30,14 @@ The CLI requires `--force` to replace existing PNGs. Requesting only images skip
 
 ## One file without analysis
 
-Drop one audio file on **Preview one file** on the start screen or click the block to choose it. **Spectrograms → Open File Spectrogram…** also works from the results table. The viewer shows a single file's whole-track spectrogram in Fast mode, drawn while the file is decoded, whatever the inspector's quality setting. It runs no check and writes nothing. A kHz scale sits on the right, and optional dashed guides at 16, 20 and 22 kHz mark the usual low-pass of MP3/AAC around 128 kbps, of MP3 around 256–320 kbps, and the full CD band. When saved inspector views already exist beside the file, the same whole-track view is computed from the decoded audio instead of streamed. See the [user guide](user-guide.md#analyze-files-by-drag-and-drop).
+Drop one audio file on **Preview one file** on the start screen or click the block to choose it. **Spectrograms → Open File Spectrogram…** also works from the results table. The viewer shows a single file's whole-track spectrogram in Fast mode, drawn while the file is decoded, whatever the inspector's quality setting. It runs no analysis checks and writes nothing. It verifies the file before showing a cached channel. Switching back to a channel that is still rendering resumes its live preview. Click the selected channel again to retry a failed plot. A kHz scale sits on the right, and optional dashed guides at 16, 20 and 22 kHz mark the usual low-pass of MP3/AAC around 128 kbps, of MP3 around 256–320 kbps, and the full CD band. The viewer always draws live audio, even when saved views exist. The table still prefers saved PNGs. During a PNG batch, the area above the table shows each file as its columns finish. A plot is accepted only if the source still matches after the last FFT windows. Only completed images are written. See the [user guide](user-guide.md#analyze-files-by-drag-and-drop).
 
 ## Browse saved images
 
-When you select a result, the compact preview can reuse a PNG named after the
-track in `spectrograms/` or the older `spectres/` folder. Use **Compute spectrogram** in the top-right corner of that image to calculate the live preview. In **Full analysis →
+When you select a result, the compact preview can reuse the track’s PNG in
+`spectrograms/` or the older `spectres/` folder. It uses the filename assigned by the batch export, including any number added for a duplicate base name. If several spellings match, it prefers the file with the exact export name when its PNG header is valid. An image with an invalid header does not replace the live preview, including an annotated image. Use **Compute spectrogram** in the top-right corner of that image to calculate the live preview. In **Full analysis →
 Advanced → Saved images**, select a thumbnail to view a saved spectrum or
-waveform at a larger size, including versions with notes. The inspector opens on the interactive spectrogram. With multiple saved images, the viewer shows the current position and total. Use the side buttons or arrow keys to move between images. **Save view** exports a spectrogram and the waveform of the same time range in one PNG.
+waveform at a larger size, including versions with notes. The inspector opens on the interactive spectrogram. It verifies the file before reusing a decoded preview or a spectrogram already computed in the session. With multiple saved images, the viewer shows the current position and total. Use the side buttons or arrow keys to move between images. **Save view** exports a spectrogram and the waveform of the same time range in one PNG after verifying that the audio file still matches the view. The image appears in the gallery once the save completes.
 
 Switch to **Waveform** to read the sample peak, RMS level and crest factor for the visible interval. Each sample has equal weight regardless of the display resolution. The [whole-track levels](dynamic-range.md) in the report stay fixed while you zoom or select a channel.
 

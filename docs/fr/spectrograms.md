@@ -1,6 +1,6 @@
 # Spectrogrammes PNG natifs
 
-**Spectrograms → Generate Spectrograms** crée un PNG par piste présente dans la liste, dans
+**Spectrograms → Generate Spectrograms** crée un PNG par piste dans l’ordre du tableau, dans
 un dossier `spectrograms/` à côté des fichiers audio. Les pistes de même nom de
 base dans un dossier reçoivent des PNG distincts, y compris lorsque la casse ou
 l’encodage d’un accent diffère. Les noms restent les mêmes lorsque seules certaines
@@ -9,9 +9,9 @@ raccourcis pour laisser la place à l’extension et au numéro ajouté en cas d
 doublon. Les sources restent en lecture seule.
 Le lecteur identifie le format audio d’après le contenu du fichier, même si son
 extension diffère. Un rendu réussi remplace l’image précédente de façon atomique.
-Une erreur ou une annulation la préserve.
+Une erreur ou une annulation la préserve. Si le fichier audio change avant l’écriture du PNG, l’image précédente est conservée.
 
-Si le rendu échoue pour une piste, **Spectrogram results** indique son chemin
+Si le rendu échoue pour une piste, l’aperçu l’indique. **Spectrogram results** indique le chemin de cette piste
 et la cause de l’échec, ainsi que les dossiers où des PNG ont été créés.
 
 Le calcul, la composition, les textes et l’encodage PNG sont entièrement écrits
@@ -33,15 +33,15 @@ La CLI exige `--force` pour remplacer des PNG existants. Si vous demandez unique
 
 ## Un seul fichier sans analyse
 
-Déposez un fichier audio sur **Preview one file** à l’accueil ou cliquez sur le bloc pour le choisir. **Spectrograms → Open File Spectrogram…** reste accessible depuis le tableau de résultats. L’aperçu affiche le spectrogramme complet d’un seul fichier en mode Fast, dessiné pendant le décodage, quel que soit le réglage de qualité de l’inspecteur. Aucun contrôle n’est exécuté et rien n’est écrit. Une échelle en kHz figure à droite, et des repères pointillés facultatifs à 16, 20 et 22 kHz marquent le filtre passe-bas habituel du MP3/AAC vers 128 kbps, du MP3 vers 256–320 kbps, et la bande complète du CD. Si des vues de l’inspecteur sont déjà enregistrées à côté du fichier, la même vue complète est calculée à partir de l’audio décodé au lieu d’être diffusée. Voir le [guide d’utilisation](user-guide.md#analyser-des-fichiers-par-glisser-deposer).
+Déposez un fichier audio sur **Preview one file** à l’accueil ou cliquez sur le bloc pour le choisir. **Spectrograms → Open File Spectrogram…** reste accessible depuis le tableau de résultats. L’aperçu affiche le spectrogramme complet d’un seul fichier en mode Fast, dessiné pendant le décodage, quel que soit le réglage de qualité de l’inspecteur. L’aperçu ne lance aucune analyse et n’écrit rien. Il vérifie le fichier avant d’afficher un canal déjà calculé. Si vous revenez à un canal dont le calcul est encore en cours, son tracé progressif reprend à l’écran. Recliquez sur le canal sélectionné pour relancer un calcul qui a échoué. Une échelle en kHz figure à droite, et des repères pointillés facultatifs à 16, 20 et 22 kHz marquent le filtre passe-bas habituel du MP3/AAC vers 128 kbps, du MP3 vers 256–320 kbps, et la bande complète du CD. Cet aperçu utilise toujours le signal audio, même si des vues enregistrées existent. Le tableau privilégie les PNG déjà présents. Pendant un export par lot, le spectrogramme du fichier en cours se dessine au-dessus du tableau. Le spectrogramme est validé si le fichier correspond toujours après les dernières fenêtres FFT. Seules les images terminées sont enregistrées. Voir le [guide d’utilisation](user-guide.md#analyser-des-fichiers-par-glisser-deposer).
 
 ## Consulter les images enregistrées
 
 Quand vous sélectionnez un résultat, l’aperçu peut réutiliser un PNG portant le
-nom de la piste dans `spectrograms/` ou dans l’ancien dossier `spectres/`.
+nom attribué à la piste dans `spectrograms/` ou dans l’ancien dossier `spectres/`. L’aperçu tient compte du numéro ajouté par l’export quand plusieurs pistes portent le même nom de base. Si plusieurs variantes correspondent, il privilégie le nom exact de l’export lorsque son en-tête PNG est valide. Une image dont l’en-tête est invalide laisse place à l’aperçu calculé, même si elle est annotée.
 Cliquez sur **Compute spectrogram** en haut à droite de cette image pour calculer l’aperçu à partir de l’audio.
 Dans **Full analysis → Advanced → Saved images**, cliquez sur une miniature
-pour agrandir un spectre ou une forme d’onde, y compris les versions avec notes. L’inspecteur s’ouvre sur le spectrogramme interactif. Si plusieurs images sont disponibles, la visionneuse indique la position et le total. Les boutons latéraux et les touches fléchées permettent de passer d’une image à l’autre. **Save view** enregistre le spectrogramme et la forme d’onde du même passage dans un seul PNG.
+pour agrandir un spectre ou une forme d’onde, y compris les versions avec notes. L’inspecteur s’ouvre sur le spectrogramme interactif. Il vérifie le fichier avant de réutiliser un aperçu décodé ou un spectrogramme déjà calculé pendant la session. Si plusieurs images sont disponibles, la visionneuse indique la position et le total. Les boutons latéraux et les touches fléchées permettent de passer d’une image à l’autre. **Save view** vérifie que le fichier correspond toujours à la vue, puis enregistre le spectrogramme et la forme d’onde du même passage dans un seul PNG. L’image apparaît dans la galerie une fois l’enregistrement terminé.
 
 Passez à **Waveform** pour lire la crête échantillon, le niveau RMS et le facteur de crête du passage affiché. Chaque échantillon a le même poids, quelle que soit la résolution du graphique. Les [niveaux de la piste entière](dynamic-range.md) dans le rapport restent fixes quand vous zoomez ou sélectionnez un canal.
 

@@ -3,6 +3,7 @@ import type { OpenStage } from "./previewStream";
 /** The decoder's stages and the compact preview's optional saved views. */
 export type OpenStep =
   | { stage: "waiting" }
+  | { stage: "verifying" }
   | OpenStage
   | { stage: "views"; done: number; total: number };
 
@@ -12,6 +13,7 @@ export const OPEN_STEPS = [
     label: "Read and fingerprint the file",
     detail: "SHA-256 and CRC32 tie the report and saved views to these exact bytes",
   },
+  { stage: "counting", label: "Count audio samples", detail: "find the exact length for the time axis" },
   { stage: "decoding", label: "Decode every sample", detail: "" },
   {
     stage: "measuring",
@@ -66,8 +68,12 @@ export function openingStageLabel(step: OpenStep): string {
   switch (step.stage) {
     case "waiting":
       return "Starting the decoder";
+    case "verifying":
+      return "Checking the audio file";
     case "hashing":
       return "Reading the file";
+    case "counting":
+      return "Counting audio samples";
     case "decoding":
       return "Decoding audio";
     case "measuring":

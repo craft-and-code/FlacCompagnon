@@ -8,6 +8,8 @@ const bundled = await buildSolid({
   stdin: {
     contents: `export { previewStream } from "./src/inspection/previewStream";
     export * from "./src/inspection/spectrogramPrefs";
+    export { spectrumPainter } from "./src/inspection/plot";
+    export { initialView } from "./src/inspection/model";
     export { roundTicks } from "./src/inspection/RawSpectrogram";
     export { channels } from "@tauri-apps/api/core";`,
     resolveDir: process.cwd(),
@@ -40,6 +42,49 @@ function columns(first, ...values) {
   return bytes;
 }
 
+test("an unopened or saved-image preview does not register a Tauri channel", () => {
+  const count = actual.channels.length;
+  const stream = actual.previewStream();
+  assert.equal(stream.growing(), undefined);
+  assert.equal(actual.channels.length, count);
+  assert.equal(stream.channel, stream.channel);
+  assert.equal(actual.channels.length, count + 1);
+});
+
+test("incremental drawing only paints new columns and invalidates on palette or source changes", () => {
+  const previous = globalThis.document;
+  const writes = [];
+  const context = {
+    createLinearGradient: () => ({ addColorStop() {} }),
+    fillRect() {},
+    getImageData: () => ({ data: new Uint8ClampedArray(256 * 4) }),
+    createImageData: (width, height) => ({ width, data: new Uint8ClampedArray(width * height * 4) }),
+    putImageData: ({ width }, x) => writes.push([x, width]),
+    drawImage() {},
+  };
+  globalThis.document = { createElement: () => ({ getContext: () => context }) };
+  try {
+    const draw = actual.spectrumPainter();
+    const frame = { ctx: context, w: 200, h: 32 };
+    const view = actual.initialView({ duration: 1, sampleRate: 44100 });
+    const data = { powers: new Float32Array(20), columns: 4, bins: 5 };
+    draw({ ...frame, h: 0 }, data, view, 44100, null, 1);
+    assert.deepEqual(writes, [], "a hidden canvas does not allocate or paint a raster");
+    draw(frame, data, view, 44100, null, 1);
+    draw(frame, data, view, 44100, null, 3);
+    draw(frame, data, view, 44100);
+    draw(frame, data, view, 44100);
+    assert.deepEqual(writes, [[0, 1], [1, 2], [3, 1]]);
+    view.options.palette = view.options.palette === "mono" ? "blue" : "mono";
+    draw(frame, data, view, 44100);
+    draw(frame, { ...data }, view, 44100, null, 2);
+    assert.deepEqual(writes.slice(3), [[0, 4], [0, 2]]);
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});
+
 test("the Fast preview fills in from the left and completes with every column", async () => {
   const stream = actual.previewStream();
   const send = stream.channel.send;
@@ -58,6 +103,19 @@ test("the Fast preview fills in from the left and completes with every column", 
   assert.equal(stream.growing().done, 3);
 });
 
+test("an abandoned preview clears its columns and ignores late acceptance", async () => {
+  const stream = actual.previewStream();
+  const send = stream.channel.send;
+  send({ sampleRate: 4, frames: 12, width: 2, height: 1 });
+  send(columns(0, 1));
+  stream.opened();
+  stream.discard();
+  send(columns(1, 2));
+  send({ ready: true });
+  await assert.rejects(stream.complete, /incomplete/);
+  assert.equal(stream.growing(), undefined);
+});
+
 test("the Fast preview uses the accepted retry instead of the completed first attempt", async () => {
   const stream = actual.previewStream();
   const send = stream.channel.send;
@@ -68,6 +126,8 @@ test("the Fast preview uses the accepted retry instead of the completed first at
 
   // The ordered channel can still be delivering the retry after the invoke returns.
   stream.opened();
+  send({ stage: "hashing", done: 0, total: 100 });
+  assert.equal(stream.growing(), undefined);
   send(info);
   assert.equal(stream.growing(), undefined);
   send(columns(0, 3, 4));
@@ -90,7 +150,7 @@ test("an incomplete accepted retry never reuses a complete rejected preview", as
   send({ ready: true });
   stream.opened();
   await assert.rejects(stream.complete, /incomplete/);
-  assert.equal(stream.growing().confirmed, false);
+  assert.equal(stream.growing(), undefined);
 });
 
 test("a preview that stops short gives up shortly after the track opened", async () => {
@@ -102,6 +162,26 @@ test("a preview that stops short gives up shortly after the track opened", async
     stream.opened();
     mock.timers.tick(2000);
     await assert.rejects(stream.complete, /incomplete/);
+    assert.equal(stream.growing(), undefined);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("columns arriving after the command returns keep the live preview active", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const stream = actual.previewStream();
+    const send = stream.channel.send;
+    send({ sampleRate: 4, frames: 12, width: 3, height: 1 });
+    send(columns(0, 1));
+    stream.opened();
+    mock.timers.tick(1500);
+    send(columns(1, 2));
+    mock.timers.tick(1500);
+    send(columns(2, 3));
+    send({ ready: true });
+    assert.deepEqual([...(await stream.complete).powers], [1, 2, 3]);
   } finally {
     mock.timers.reset();
   }

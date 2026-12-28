@@ -12,7 +12,7 @@ import { Findings } from "./Findings";
 import { InspectorPlayback } from "./InspectorPlayback";
 import { useSeekSlider } from "../components/useSeekSlider";
 import { SignalPlot } from "./SignalPlot";
-import { RawSpectrogram, useRawShortcut } from "./RawSpectrogram";
+import { useRawSpectrogram } from "./RawSpectrogram";
 import { useSpectrogramGuides } from "./spectrogramPrefs";
 import type { Driver } from "./driver";
 import type { Capture } from "./capture";
@@ -160,9 +160,7 @@ export function Inspector(props: {
   }
   const spec = () => options().graph === "spectrum";
   const [showGuides, toggleGuides] = useSpectrogramGuides("inspector");
-  const [raw, setRaw] = createSignal(false);
-  const fullscreen = () => (spec() && signal.image() ? () => setRaw(true) : undefined);
-  useRawShortcut(() => fullscreen()?.());
+  const raw = useRawSpectrogram(props, signal);
   const events = () =>
     (selected() ? [selected()!] : items().filter((item) => item.warning)).filter(
       (item) => item.time != null,
@@ -198,37 +196,20 @@ export function Inspector(props: {
           buffer={buffer}
           width={width()}
           names={channelNames}
-          fullscreen={fullscreen()}
+          fullscreen={raw.open()}
           showGuides={showGuides()}
           toggleGuides={toggleGuides}
           selection={clearableArea() ? "area" : zoomBeforeSelection() ? "zoom" : undefined}
           clearSelection={clearSelection}
         />
-        <Show when={raw()}>
-          <RawSpectrogram
-            image={signal.image()}
-            view={props.view}
-            audio={props.audio}
-            track={props.track}
-            close={() => setRaw(false)}
-          />
-        </Show>
-        <Show when={signal.failed()}>
-          <p role="alert">
-            {t(
-              "Audio processing failed. Try a shorter track.",
-              "Le calcul a échoué. Essayez un extrait plus court.",
-            )}
-          </p>
-        </Show>
+        <raw.Overlay />
         <SignalPlot
           view={props.view}
           tool={tool()}
           cursor={slider.position()}
           rate={rate}
-          image={signal.image()}
+          signal={signal}
           showGuides={showGuides()}
-          waves={signal.waves()}
           draft={draft()?.note}
           events={events()}
           loudness={props.driver.loudness}

@@ -1,6 +1,8 @@
 .opening-status {
   display: grid;
+  align-self: start;
   place-items: center;
+  grid-template-columns: minmax(0, 1fr);
   min-block-size: 124px;
   padding: 16px;
   border: 1px solid var(--border);
@@ -10,12 +12,14 @@
 }
 .opening-status-content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  width: min(100%, 400px);
+  inline-size: min(100%, 640px);
 }
 .opening-status-head,
 .opening-status-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
@@ -31,7 +35,6 @@
   padding-top: 10px;
 }
 .opening-status-details > .opening-status-footer {
-  flex-wrap: wrap;
   margin-bottom: 8px;
 }
 .opening-status-facts {

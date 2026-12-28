@@ -42,13 +42,13 @@ export function usePlaybackControls(props: Options) {
       gate.close();
     });
   });
-  const togglePause = async () => {
+  const togglePause = async (inspectionId?: number) => {
     if (!props.nowPlaying?.transport || props.nowPlaying.requestId == null) return;
     const owner = props.nowPlaying.requestId;
     const next = !props.paused;
     props.setPaused(next);
     const result = await pauseRequest.run(() =>
-      next ? api.pausePlayback(owner) : api.resumePlayback(owner),
+      next ? api.pausePlayback(owner) : api.resumePlayback(owner, inspectionId),
     );
     if (
       result.status !== "error" ||
@@ -58,13 +58,13 @@ export function usePlaybackControls(props: Options) {
     props.setPaused(!next);
     props.onToast(String(result.error), "error");
   };
-  const seek = (seconds: number) => {
+  const seek = (seconds: number, inspectionId?: number) => {
     if (!props.nowPlaying?.transport || props.nowPlaying.requestId == null) return;
     const owner = props.nowPlaying.requestId;
     const request = { owner, revision: ++seekRevision };
     pendingSeek = request;
     props.setPosition(seconds);
-    void api.seekPlayback(owner, seconds, request.revision).catch((error) => {
+    void api.seekPlayback(owner, seconds, request.revision, inspectionId).catch((error) => {
       if (pendingSeek !== request || props.current.current?.requestId !== owner) return;
       pendingSeek = undefined;
       if (nativePosition?.request_id === owner) props.setPosition(nativePosition.position_secs);

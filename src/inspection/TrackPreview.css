@@ -13,17 +13,10 @@
   margin-bottom: var(--app-pane-gap);
   overflow: hidden;
 }
-.track-preview-plot {
+.track-preview > .track-preview-plot {
   grid-area: 1 / 1;
-  display: grid;
-  place-items: center;
   position: relative;
-  min-height: 0;
-  padding: 0;
   cursor: pointer;
-  background: var(--background);
-  color: var(--muted);
-  border: 0;
   border-right: 1px solid var(--border);
 }
 .track-preview > .track-preview-compute.icon-btn {
@@ -36,39 +29,6 @@
 }
 .track-preview-plot:focus-visible {
   outline-offset: -3px;
-}
-.track-preview-plot canvas,
-.track-preview-plot img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.track-preview-plot [role="status"] {
-  position: relative;
-  padding: 10px;
-  max-height: 100%;
-  overflow: auto;
-  font-size: 13px;
-}
-.track-preview-caption,
-.track-preview-scale {
-  position: absolute;
-  top: 9px;
-  padding: 4px 8px;
-  background: color-mix(in srgb, var(--background) 86%, transparent);
-  color: var(--text);
-  border-radius: var(--radius-sm);
-}
-.track-preview-caption {
-  left: 10px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.track-preview-scale {
-  right: 10px;
-  font: 11px var(--mono);
 }
 .track-preview-data {
   display: grid;
@@ -142,6 +102,9 @@
   .track-preview-scale {
     display: none;
   }
+  .track-preview-caption {
+    max-width: calc(100% - 20px);
+  }
   .track-preview .inspect-metrics {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -162,6 +125,7 @@
   }
   .track-preview-caption {
     left: 4px;
+    max-width: calc(100% - 8px);
     font-size: 11px;
   }
 }
@@ -171,4 +135,8 @@
   gap: 8px;
   text-align: center;
   font-size: 12px;
+}
+.track-preview.batch-preview {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 10px 8px;
 }

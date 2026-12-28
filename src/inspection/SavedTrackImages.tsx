@@ -66,14 +66,14 @@ function ImageGrid(props: { track: Track; items: SavedInspectionImages }) {
   const [images] = createResource(async () => {
     const { path, file_name } = props.track;
     const stem = prefix(file_name);
-    const { images, digest } = props.items;
+    const { images, digest, batchName } = props.items;
     const loaded: GalleryImage[] = [];
     for (const candidate of images) {
       if (closed) break;
       try {
         const bytes = await api.inspectionSavedImage(path, stem, candidate);
         const file = new File([bytes], candidate.name, { type: "image/png" });
-        const version = await readAssociatedImage(file, file_name, digest);
+        const version = await readAssociatedImage(file, batchName, digest);
         if (version) loaded.push({ ...version, folder: candidate.folder });
       } catch {
         // A missing file should not hide the rest of the gallery.

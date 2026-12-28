@@ -6,7 +6,7 @@ export type Playback = ReturnType<typeof usePlayback>;
 
 /** Share the footer's native transport, including its request ownership and gain.
  * A local cue must never seek another track, or auto-start playback. */
-export function useNativeListen(playback: Playback, path: string, initial: number) {
+export function useNativeListen(playback: Playback, path: string, initial: number, inspectionId: number) {
   const [cue, setCue] = createSignal(initial);
   const [loop, setLoop] = createSignal(false);
   const mine = () => playback.nowPlaying?.path === path;
@@ -17,7 +17,7 @@ export function useNativeListen(playback: Playback, path: string, initial: numbe
   function seek(time: number, span?: Span) {
     setCue(time);
     if (span && playing()) selection = span;
-    if (ready()) playback.seek(time);
+    if (ready()) playback.seek(time, inspectionId);
   }
   function stop() {
     selection = undefined;
@@ -31,11 +31,11 @@ export function useNativeListen(playback: Playback, path: string, initial: numbe
     selection = span;
     setCue(from);
     if (ready()) {
-      if (from !== playback.position) playback.seek(from);
-      if (playback.paused) void playback.togglePause();
+      if (from !== playback.position) playback.seek(from, inspectionId);
+      if (playback.paused) void playback.togglePause(inspectionId);
     } else {
       openingAt = from;
-      void playback.audition(path, from);
+      void playback.audition(path, from, inspectionId);
     }
   }
   onCleanup(
@@ -45,7 +45,7 @@ export function useNativeListen(playback: Playback, path: string, initial: numbe
       setCue(start);
       if (loop()) {
         openingAt = start;
-        void playback.audition(path, start);
+        void playback.audition(path, start, inspectionId);
       } else playback.stopIfPlaying(path);
       return true;
     }),
@@ -63,7 +63,7 @@ export function useNativeListen(playback: Playback, path: string, initial: numbe
       const openedAt = openingAt;
       openingAt = undefined;
       if (pendingCue !== openedAt) {
-        playback.seek(pendingCue);
+        playback.seek(pendingCue, inspectionId);
         return;
       }
     }

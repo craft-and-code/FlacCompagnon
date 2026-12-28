@@ -11,6 +11,8 @@ import { ReportDetails } from "./ReportDetails";
 import { TrackReportTables } from "./TrackReportTables";
 import { AudioPanel } from "./AudioPanel";
 import type { FindingRequest } from "./Inspector";
+import { StreamPlot } from "./SpectrumCanvas";
+import { useSpectrogramGuides } from "./spectrogramPrefs";
 import { OpeningStatus } from "./OpeningStatus";
 import type { useInspection } from "./useInspection";
 import { SavedTrackImages } from "./SavedTrackImages";
@@ -191,24 +193,41 @@ function TrackBody(props: Pick<Context, "app" | "audio"> & {
 }
 
 function NativePanel(props: { track: FileAnalysis; audio: ReturnType<typeof useInspection>; findingRequest?: FindingRequest }) {
-  const { session, error } = props.audio;
+  const { inspectorSession, error } = props.audio;
+  const [guides] = useSpectrogramGuides("inspector");
   return (
     <>
       <Show when={error()}>
         <p role="alert">{error()}</p>
       </Show>
       <Show
-        when={session()}
+        when={inspectorSession()}
         keyed
         fallback={
           <Show when={!error()}>
-            <OpeningStatus
-              step={props.audio.step()}
-              since={props.audio.since()}
-              stageSince={props.audio.stageSince()}
-              track={props.track}
-              fast={props.audio.fast()}
-            />
+            <div class="track-opening">
+              <Show
+                when={props.audio.growing()}
+                fallback={
+                  <OpeningStatus
+                    step={props.audio.step()}
+                    since={props.audio.since()}
+                    stageSince={props.audio.stageSince()}
+                    track={props.track}
+                    fast={props.audio.fast()}
+                  />
+                }
+              >
+                {(preview) => (
+                  <StreamPlot
+                    preview={preview()}
+                    label={props.audio.fast() ? "Computing (Fast)" : "Computing (Normal)"}
+                    cutoff={props.track.cutoff_hz}
+                    guides={guides()}
+                  />
+                )}
+              </Show>
+            </div>
           </Show>
         }
       >

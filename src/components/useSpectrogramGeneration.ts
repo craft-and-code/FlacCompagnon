@@ -2,9 +2,11 @@ import { createSignal, type Accessor } from "solid-js";
 // Generate Spectrograms: one PNG per listed track, in display order. Failures
 // are kept for a dismissible report rather than a toast, since there can be many.
 import * as api from "../api";
+import type { WithPreview } from "../inspection/previewStream";
 import type { SpectrogramColor, SpectrogramSize } from "../types";
 
 interface Options {
+  withPreview: WithPreview;
   busy: Accessor<boolean>;
   paths: () => string[];
   start: (label: string) => void;
@@ -28,7 +30,9 @@ export function useSpectrogramGeneration(options: Options) {
       size === "full" ? "Rendering full-size spectrograms…" : "Rendering spectrograms…",
     );
     try {
-      const s = await api.generateSpectrograms(paths, size, color);
+      const s = await options.withPreview((channel) =>
+        api.generateSpectrograms(paths, size, color, channel),
+      );
       const failures = s.failed ? ` (${s.failed} failed)` : "";
       const message = s.cancelled
         ? `Spectrograms cancelled — ${s.rendered}/${s.total} rendered${failures}.`

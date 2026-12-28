@@ -6,7 +6,7 @@ import { channels, initialView, type Channel } from "../inspection/model";
 import { openingLine } from "../inspection/openingSteps";
 import { FAST_FFT, useSpectrogramGuides } from "../inspection/spectrogramPrefs";
 import { GUIDES } from "../inspection/frequencyGuideMarks";
-import { SpectrumCanvas } from "../inspection/TrackPreview";
+import { SpectrumCanvas } from "../inspection/SpectrumCanvas";
 import type { useOneFileSpectrogram } from "./useOneFileSpectrogram";
 import { FrequencyMarks } from "./FrequencyMarks";
 import "./OneFileSpectrogram.css";
@@ -45,7 +45,7 @@ export function OneFileSpectrogram(props: {
         {(v) => {
           const growing = () => oneFile.growing();
           const image = () =>
-            v().spectrum ?? (v().channel === "mix" ? growing()?.spectrum : undefined);
+            v().spectrum ?? growing()?.spectrum;
           const rate = () => v().sampleRate ?? growing()?.sampleRate ?? 0;
           const duration = () => v().duration ?? growing()?.duration ?? 0;
           const view = () => {
@@ -54,11 +54,13 @@ export function OneFileSpectrogram(props: {
           };
           const caption = () => {
             const g = growing();
-            if (!v().spectrum && g && v().channel === "mix")
-              return `Computing (Fast) · ${Math.floor((100 * g.done) / g.spectrum.columns)}%`;
+            if (!v().spectrum && g)
+              return "Computing (Fast)";
             return `Fast · ${CHANNEL_LABELS[v().channel]}`;
           };
-          const waiting = () => v().error ?? openingLine(oneFile.stage() ?? { stage: "waiting" });
+          const waiting = () => v().error ?? (v().duration != null
+            ? "Computing spectrogram…"
+            : openingLine(oneFile.stage() ?? { stage: "waiting" }));
           return (
             <>
               <div class="one-file-head">
@@ -102,7 +104,7 @@ export function OneFileSpectrogram(props: {
                 <div class="track-preview-plot one-file-plot">
                   <SpectrumCanvas
                     image={image}
-                    redraw={() => growing()?.done}
+                    done={v().spectrum ? undefined : growing()?.done}
                     view={view()}
                     rate={rate()}
                     duration={duration()}

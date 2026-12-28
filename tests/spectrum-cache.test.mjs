@@ -24,3 +24,20 @@ test("the spectrum cache limits bytes and evicts the least recently used result"
   assert.equal(cache.get("oversized"), undefined);
   assert.equal(cache.get("a").digest, "larger-replacement");
 });
+
+test("two paths share one opening spectrum and both miss after its eviction", () => {
+  const cache = new SpectrumCache(16);
+  const entry = {
+    digest: "identical",
+    spectrum: { bins: 2, columns: 1, powers: new Float32Array(2), mean: new Float32Array(2) },
+  };
+  cache.set("shared", entry);
+  cache.rememberOpening("/a.flac", true, "shared");
+  cache.rememberOpening("/b.flac", true, "shared");
+  assert.equal(cache.getOpening("/a.flac", true), entry);
+  assert.equal(cache.getOpening("/b.flac", true), entry);
+  assert.equal(cache.getOpening("/b.flac", false), undefined);
+  cache.set("other", { ...entry, digest: "other" });
+  assert.equal(cache.getOpening("/a.flac", true), undefined);
+  assert.equal(cache.getOpening("/b.flac", true), undefined);
+});

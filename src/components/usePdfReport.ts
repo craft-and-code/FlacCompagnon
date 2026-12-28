@@ -4,9 +4,11 @@ import { save } from "@tauri-apps/plugin-dialog";
 import * as api from "../api";
 import { besideFiles, reportNameFrom } from "../format";
 import { english, reportWarnings } from "../inspection/coverage";
+import type { WithPreview } from "../inspection/previewStream";
 import type { FileAnalysis } from "../types";
 
 interface Options {
+  withPreview: WithPreview;
   busy: Accessor<boolean>;
   start: () => void;
   finish: () => Promise<void>;
@@ -44,7 +46,9 @@ export function usePdfReport(options: Options) {
     const created = new Date().toLocaleDateString("en-GB", { dateStyle: "long" });
     options.start();
     try {
-      const result = await api.savePdfReport(dest, tracks, created);
+      const result = await options.withPreview((channel) =>
+        api.savePdfReport(dest, tracks, created, channel),
+      );
       const missing = result.without_charts.length;
       options.onToast(
         result.cancelled

@@ -1,0 +1,61 @@
+.track-preview-plot {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 0;
+  background: var(--background);
+  color: var(--muted);
+  border: 0;
+}
+.freq-marks-plot > .track-preview-plot {
+  position: absolute;
+  inset: 0;
+  cursor: default;
+}
+.track-preview-plot canvas,
+.track-preview-plot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.track-preview-plot [role="status"] {
+  position: relative;
+  padding: 10px;
+  max-height: 100%;
+  overflow: auto;
+  font-size: 13px;
+}
+.track-preview-caption,
+.track-preview-scale {
+  position: absolute;
+  top: 9px;
+  padding: 4px 8px;
+  background: color-mix(in srgb, var(--background) 86%, transparent);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+}
+.track-preview-caption {
+  left: 10px;
+  max-width: calc(100% - 150px);
+  white-space: nowrap;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: normal;
+}
+.track-preview-scale {
+  right: 10px;
+  font: 11px var(--mono);
+}
+.track-preview-caption > span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.stream-plot .freq-marks {
+  height: 100%;
+  margin: 0;
+}

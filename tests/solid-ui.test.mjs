@@ -69,7 +69,8 @@ let conversionResult, jsonExportError, jsonExportGate, convertImportGates;
 let trackTags, tagReadGate, lookupCandidates, lookupRelease, coverExtraction, tagWriteResult;
 let dropHandler, files, nextCover, openResult, saveResult, analysisGate, analysisResult, spectrogramResult;
 let albumGate, albumResult;
-let inspectionRevisions, streamFastPreview, savedInspectionImages, legacyImages, thumbnailRequests;
+let inspectionRevisions, inspectionCrcs, streamFastPreview, savedInspectionImages, legacyImages, thumbnailRequests;
+let inspectionSources;
 let cancelGate, reportGate, renameGate, missingFixtures, missingCheckGate, relocationFixtures;
 let signingGate;
 let notificationPermission, notificationError;
@@ -224,13 +225,20 @@ const native = {
           ...[...savedInspectionImages.keys()].map((name) => ({ folder: "spectrograms", name })),
           ...[...legacyImages.keys()].map((name) => ({ folder: "spectres", name })),
         ].filter(({ name }) => name === batch || name.startsWith(args.prefix + "_"));
-        return { images, digest: inspectionRevisions.get(args.path) ?? args.path };
+        return { images, digest: inspectionRevisions.get(args.path) ?? args.path, batchName: batch };
       }
       case "inspection_saved_image":
         return (args.folder === "spectres" ? legacyImages : savedInspectionImages).get(args.name);
       case "open_inspection": {
+        const { fast, policy, expectedCrc32 } = args.options;
+        const crc = inspectionCrcs.get(args.path) ??
+          (files.find((file) => file.path === args.path)?.file_crc32 ?? "12345678").toLowerCase();
+        if (expectedCrc32 && expectedCrc32.toLowerCase() !== crc)
+          throw Error("The file has changed since analysis. Analyze it again.");
+        const digest = inspectionRevisions.get(args.path) ?? args.path;
+        inspectionSources.set(args.id, { path: args.path, digest });
         const savedViews = [...savedInspectionImages.keys()];
-        const fastPreview = args.fast && savedViews.length === 0;
+        const fastPreview = fast && policy !== "cached" && (policy === "live" || savedViews.length === 0);
         if (fastPreview && streamFastPreview) {
           const height = 2048 / 2 + 1;
           args.preview.onmessage({ sampleRate: 44100, frames: 180 * 44100, width: 1, height });
@@ -239,12 +247,21 @@ const native = {
         }
         return {
           duration: 180, sampleRate: 44100, numberOfChannels: 2,
-          fastPreview, savedViews,
-          digest: inspectionRevisions.get(args.path) ?? args.path, crc: "12345678",
+          streamed: fastPreview, savedViews,
+          digest, crc,
           overview: { min: [-1], max: [1], rms: [0.5], mean_square: 0.25 },
           peaks: { peak: 0.9, truePeak: 0.95, time: 12, channel: 1, count: 0, clips: [] },
         };
       }
+      case "verify_inspection_source": {
+        const source = inspectionSources.get(args.id);
+        if (!source || (inspectionRevisions.get(source.path) ?? source.path) !== source.digest)
+          throw Error("Invalid or changed inspection source or range");
+        return;
+      }
+      case "close_inspection":
+        inspectionSources.delete(args.id);
+        return;
       case "inspection_image":
         return savedInspectionImages.get(args.name);
       case "inspection_spectrum":
@@ -362,6 +379,8 @@ async function appFixture({ fileCount = 3, playbackOutput, spectrogramColor, pre
   albumGate = undefined;
   albumResult = undefined;
   inspectionRevisions = new Map();
+  inspectionCrcs = new Map();
+  inspectionSources = new Map();
   savedInspectionImages = new Map();
   legacyImages = new Map();
   thumbnailRequests = new Map();
@@ -470,8 +489,14 @@ async function inspectionFixture(options) {
   };
 }
 
-test("the advanced graph shows compact opening progress with the step details visible", async (t) => {
+test("the advanced opening card fits its steps and the report stays scrollable during the plot", async (t) => {
   const dispose = await inspectionFixture();
+  const styles = document.createElement("style");
+  styles.textContent = (await Promise.all(["TrackInspector", "OpeningStatus"].map((name) =>
+    readFile(new URL(`../src/inspection/${name}.css`, import.meta.url), "utf8"),
+  ))).join("\n");
+  document.head.appendChild(styles);
+  t.after(() => styles.remove());
   const invoke = native.invoke.bind(native);
   let finishOpening;
   const gate = new Promise((resolve) => (finishOpening = resolve));
@@ -480,6 +505,7 @@ test("the advanced graph shows compact opening progress with the step details vi
     if (command === "open_inspection") {
       openingRequest = args;
       await gate;
+      return { ...(await invoke(command, args)), streamed: true };
     }
     return invoke(command, args);
   });
@@ -490,7 +516,24 @@ test("the advanced graph shows compact opening progress with the step details vi
     click(button("Full analysis"));
     await tick();
     assert.ok(openingRequest);
-    openingRequest.preview.onmessage({ stage: "decoding", done: 25, total: 100 });
+    const send = openingRequest.preview.onmessage;
+    send({ stage: "hashing", done: 123, total: 123456 });
+    await new Promise((resolve) => setTimeout(resolve, 260));
+    assert.equal(progress().getAttribute("aria-label"), "Reading the file");
+    const body = status().closest(".track-body");
+    const slot = status().parentElement;
+    assert.equal(getComputedStyle(body).overflow, "auto");
+    assert.equal(getComputedStyle(slot).flexShrink, "0");
+    assert.equal(getComputedStyle(slot).minBlockSize, "100%");
+    assert.equal(getComputedStyle(status()).alignSelf, "start");
+    assert.equal(getComputedStyle(status().querySelector(".opening-status-head")).flexWrap, "wrap");
+    body.scrollTop = 218;
+    send({ stage: "counting" });
+    await tick();
+    assert.equal(progress().getAttribute("aria-label"), "Counting audio samples");
+    assert.equal(progress().hasAttribute("aria-valuenow"), false);
+    assert.match(status().querySelector('[aria-current="step"]').textContent, /Count audio samples/);
+    send({ stage: "decoding", done: 25, total: 100 });
     await new Promise((resolve) => setTimeout(resolve, 600));
 
     assert.equal(status().querySelector('[role="status"]').textContent, "Decoding audio");
@@ -508,12 +551,111 @@ test("the advanced graph shows compact opening progress with the step details vi
     assert.equal(progress().hasAttribute("aria-valuenow"), false);
     assert.equal(status().querySelector(".opening-status-timing"), null);
 
+    send({ sampleRate: 44100, frames: 180 * 44100, width: 4, height: 2049 });
+    send(new ArrayBuffer(4 + 2049 * 4));
+    await tick();
+    assert.ok(slot.querySelector(".stream-plot canvas"));
+    assert.equal(body.scrollTop, 218);
+    body.scrollTop = 345;
+    const rest = new ArrayBuffer(4 + 3 * 2049 * 4);
+    new DataView(rest).setUint32(0, 1, true);
+    send(rest);
+    send({ ready: true });
     finishOpening();
     await tick();
     assert.equal(status(), null);
-    assert.ok(root.querySelector(".track-inspector .inspect-plot"));
+    assert.equal(root.querySelector(".track-inspector .track-body"), body);
+    assert.equal(body.scrollTop, 345);
+    assert.ok(body.querySelector(".inspect-plot"));
   } finally {
     finishOpening();
+    dispose();
+    await tick();
+  }
+});
+
+test("Normal keeps the live preview when expanding and never computes the same spectrum twice", async (t) => {
+  const dispose = await inspectionFixture();
+  const invoke = native.invoke.bind(native);
+  let finish, request;
+  const gate = new Promise((resolve) => (finish = resolve));
+  t.mock.method(native, "invoke", async (cmd, args) => {
+    if (cmd !== "open_inspection") return invoke(cmd, args);
+    request = args;
+    const info = await invoke(cmd, args);
+    await gate;
+    return { ...info, streamed: true };
+  });
+  try {
+    await drop(["/fixture"]);
+    await new Promise((resolve) => setTimeout(resolve, 210));
+    assert.equal(request.options.fast, false);
+    assert.equal(request.options.policy, "auto");
+    const send = request.preview.onmessage;
+    send({ sampleRate: 44100, frames: 180 * 44100, width: 4, height: 2049 });
+    send(new ArrayBuffer(4 + 2049 * 4));
+    await tick();
+    assert.match(root.querySelector(".track-preview-caption").textContent, /25%/);
+    click(button("Full analysis"));
+    await tick();
+    assert.match(root.querySelector(".track-inspector .track-preview-caption").textContent, /25%/);
+    assert.ok(!button("Save view") || button("Save view").disabled);
+    const next = new ArrayBuffer(4 + 2049 * 4);
+    new DataView(next).setUint32(0, 1, true);
+    send(next);
+    await tick();
+    assert.match(root.querySelector(".track-inspector .track-preview-caption").textContent, /50%/);
+    const rest = new ArrayBuffer(4 + 2 * 2049 * 4);
+    new DataView(rest).setUint32(0, 2, true);
+    send(rest);
+    send({ ready: true });
+    finish();
+    await tick();
+    assert.equal(button("Save view").disabled, false);
+    assert.equal(calls.filter(([cmd]) => cmd === "inspection_spectrum").length, 0);
+  } finally {
+    finish();
+    dispose();
+    await tick();
+  }
+});
+
+test("full screen follows the live transform and saving waits for acceptance", async (t) => {
+  const dispose = await inspectionFixture();
+  const invoke = native.invoke.bind(native);
+  let finish, request;
+  const gate = new Promise((resolve) => (finish = resolve));
+  t.mock.method(native, "invoke", async (cmd, args) => {
+    if (cmd !== "inspection_spectrum") return invoke(cmd, args);
+    request = args;
+    return gate;
+  });
+  try {
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    const send = request.preview.onmessage;
+    send({ sampleRate: 44100, frames: 180 * 44100, width: 4, height: 2049 });
+    send(new ArrayBuffer(4 + 2049 * 4));
+    await tick();
+    assert.equal(button("Save view").disabled, true);
+    click(button("Full screen (F)"));
+    const header = document.querySelector(".raw-spectrogram header");
+    assert.match(header.textContent, /25%/);
+    const rest = new ArrayBuffer(4 + 3 * 2049 * 4);
+    new DataView(rest).setUint32(0, 1, true);
+    send(rest);
+    assert.match(header.textContent, /100%/);
+    assert.equal(button("Save view").disabled, true);
+    finish(new ArrayBuffer(0));
+    send({ ready: true });
+    await tick();
+    assert.doesNotMatch(header.textContent, /100%/);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "f" }));
+    assert.equal(button("Save view").disabled, false);
+    assert.equal(calls.filter(([cmd]) => cmd === "open_inspection").length, 1);
+  } finally {
+    finish();
     dispose();
     await tick();
   }
@@ -580,6 +722,11 @@ test("dropping an album shows findings and a spectrum before any selection", asy
     assert.equal(report.open, true);
     assert.match(report.textContent, /Clipping/);
     assert.equal(sent("open_inspection").length, 1, "expanding reuses the decoded audio");
+    assert.deepEqual(
+      sent("verify_inspection_source").map(({ id }) => id),
+      [sent("open_inspection")[0].id, sent("open_inspection")[0].id],
+      "both the inspector opening and the cached plot verify the same session",
+    );
     assert.equal(sent("inspection_spectrum").length, 1, "expanding reuses the spectrum");
     click(button("Back to table"));
     click(root.querySelectorAll("tr[data-path] .fname")[1]);
@@ -593,6 +740,64 @@ test("dropping an album shows findings and a spectrum before any selection", asy
     dispose();
   }
 });
+
+test("expanding a preview after the file was replaced hides the stale signal and keeps the report", async (t) => {
+  await checkReplacedPreview(t, false);
+});
+
+test("closing the inspector before a failed check still clears the table preview", async (t) => {
+  await checkReplacedPreview(t, true);
+});
+
+async function checkReplacedPreview(t, closeBeforeCheck) {
+  const dispose = await inspectionFixture();
+  const invoke = native.invoke.bind(native);
+  const { promise: check, resolve } = Promise.withResolvers();
+  let verifyingId;
+  t.mock.method(native, "invoke", async (command, args) => {
+    if (command === "verify_inspection_source") {
+      verifyingId = args.id;
+      await check;
+    }
+    return invoke(command, args);
+  });
+  const inspector = () => root.querySelector(".track-inspector");
+  try {
+    menu("spectrogram_load_click");
+    await drop(["/fixture"]);
+    click(button("Load spectrogram"));
+    await tick();
+    assert.ok(root.querySelector(".track-preview canvas"));
+    const [{ id }] = calls.filter(([name]) => name === "open_inspection").map(([, args]) => args);
+
+    inspectionRevisions.set(files[0].path, "replaced-audio");
+    click(button("Full analysis"));
+    await tick();
+    assert.equal(verifyingId, id);
+    assert.equal(inspector().querySelector("canvas"), null, "wait for native verification");
+    assert.equal(button("Save view"), undefined);
+
+    if (closeBeforeCheck) click(button("Back to table"));
+    resolve();
+    await tick();
+    if (!closeBeforeCheck) {
+      assert.match(inspector().textContent, /The audio file has changed or is unavailable/);
+      assert.ok(inspector().querySelector(".inspect-report"));
+      assert.equal(inspector().querySelector(".reader-audio"), null);
+      click(button("Back to table"));
+    }
+    assert.equal(calls.filter(([name]) => name === "open_inspection").length, 1);
+    assert.ok(calls.some(([name, args]) => name === "close_inspection" && args.id === id));
+
+    assert.equal(root.querySelector(".track-preview canvas"), null);
+    assert.match(root.querySelector(".track-preview").textContent, /Analyze the file again/);
+  } finally {
+    resolve();
+    menu("spectrogram_load_auto");
+    dispose();
+    await tick();
+  }
+}
 
 test("clicking the spectrogram keeps the preview and measurements behind the inspector", async () => {
   const dispose = await inspectionFixture();
@@ -690,11 +895,15 @@ test("the live inspector follows colour changes until a local palette is chosen"
     click(button("Full screen (F)"));
     const scale = document.querySelector(".raw-spectrogram-scale");
     const blue = scale.style.background;
+    const levelTicks = document.querySelector(".raw-spectrogram-db");
+    const initialTicks = levelTicks.textContent;
+    input(root.querySelector('.inspect-settings input[type="range"]'), "-60");
+    assert.notEqual(levelTicks.textContent, initialTicks, "the full-screen dB axis follows the display limits");
     menu("spectrogram_color_violet");
     assert.equal(inspectorPalette().value, "violet");
     assert.notEqual(scale.style.background, blue, "the full-screen legend follows the plot");
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "f" }));
-    assert.equal(root.querySelector('.inspect-settings input[type="range"]').value, "-95");
+    assert.equal(root.querySelector('.inspect-settings input[type="range"]').value, "-60");
     inspectorPalette().value = "mono";
     inspectorPalette().dispatchEvent(new Event("change", { bubbles: true }));
     menu("spectrogram_color_amber");
@@ -734,7 +943,7 @@ test("a saved editable PNG stays in the gallery and leaves the live palette unch
 
 test("the native menu sets preview loading and the quality of the next decode", async () => {
   const dispose = await inspectionFixture();
-  const opened = () => calls.filter(([name]) => name === "open_inspection").map(([, args]) => args);
+  const opened = () => calls.filter(([name]) => name === "open_inspection").map(([, args]) => args.options);
   try {
     menu("spectrogram_load_click");
     await drop(["/fixture"]);
@@ -743,6 +952,7 @@ test("the native menu sets preview loading and the quality of the next decode", 
     await new Promise((resolve) => setTimeout(resolve, 200));
     assert.deepEqual(opened(), []);
 
+    streamFastPreview = true;
     menu("spectrogram_speed_fast");
     click(button("Full analysis"));
     await tick();
@@ -768,9 +978,10 @@ test("the native menu sets preview loading and the quality of the next decode", 
   }
 });
 
-test("revisiting a track reuses its spectrum until the audio changes", async () => {
+test("revisiting a track skips the opening transform even if its spectrum was computed after opening", async () => {
   const dispose = await inspectionFixture();
   const count = () => calls.filter(([name]) => name === "inspection_spectrum").length;
+  const policy = () => calls.findLast(([name]) => name === "open_inspection")[1].options.policy;
   try {
     await drop(["/fixture"]);
     click(button("Full analysis"));
@@ -782,6 +993,7 @@ test("revisiting a track reuses its spectrum until the audio changes", async () 
 
     click(button("Inspect previous track"));
     await tick();
+    assert.equal(policy(), "cached", "the native opener skips its own transform");
     assert.equal(button("Save view").disabled, false, "the spectrum is ready to use");
     assert.equal(count(), 2, "returning to the first track reuses its transform");
 
@@ -799,7 +1011,7 @@ test("revisiting a track reuses its spectrum until the audio changes", async () 
 
 test("revisiting a Fast preview skips streaming unless the verified file changed", async () => {
   const dispose = await inspectionFixture();
-  const opened = () => calls.filter(([name]) => name === "open_inspection").map(([, args]) => args);
+  const opened = () => calls.filter(([name]) => name === "open_inspection").map(([, args]) => args.options);
   try {
     streamFastPreview = true;
     menu("spectrogram_speed_fast");
@@ -810,7 +1022,7 @@ test("revisiting a Fast preview skips streaming unless the verified file changed
     await tick();
     click(button("Inspect previous track"));
     await tick();
-    assert.deepEqual(opened().map(({ fast }) => fast), [true, true, false]);
+    assert.deepEqual(opened().map(({ policy }) => policy), ["live", "live", "cached"]);
     assert.equal(button("Save view").disabled, false, "the spectrum is ready to use");
 
     click(button("Inspect next track"));
@@ -818,9 +1030,57 @@ test("revisiting a Fast preview skips streaming unless the verified file changed
     inspectionRevisions.set(files[0].path, "replaced-audio");
     click(button("Inspect previous track"));
     await tick();
-    assert.deepEqual(opened().slice(-3).map(({ fast }) => fast), [false, false, true]);
-    assert.equal(calls.filter(([name]) => name === "inspection_spectrum").length, 0,
-      "complete Fast previews do not request the regular transform");
+    assert.deepEqual(opened().map(({ policy }) => policy), ["live", "live", "cached", "cached", "cached"]);
+    const transforms = calls.filter(([name]) => name === "inspection_spectrum");
+    assert.equal(transforms.length, 1, "only changed audio requires a fresh transform");
+    assert.equal(transforms[0][1].fast, true);
+  } finally {
+    menu("spectrogram_speed_normal");
+    dispose();
+    await tick();
+  }
+});
+
+test("byte-identical tracks both keep their Fast opening cache entry", async () => {
+  const dispose = await inspectionFixture();
+  const policies = () => calls
+    .filter(([name]) => name === "open_inspection")
+    .map(([, args]) => args.options.policy);
+  try {
+    inspectionRevisions.set(files[1].path, files[0].path);
+    streamFastPreview = true;
+    menu("spectrogram_speed_fast");
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    for (const step of ["Inspect next track", "Inspect previous track", "Inspect next track"]) {
+      click(button(step));
+      await tick();
+      assert.equal(button("Save view").disabled, false);
+    }
+    assert.deepEqual(policies(), ["live", "live", "cached", "cached"]);
+  } finally {
+    menu("spectrogram_speed_normal");
+    dispose();
+    await tick();
+  }
+});
+
+test("a report checksum is sent before the inspector requests a live trace", async () => {
+  const dispose = await inspectionFixture();
+  try {
+    files[0].file_crc32 = "ABCDEF01";
+    inspectionCrcs.set(files[0].path, "12345678");
+    streamFastPreview = true;
+    menu("spectrogram_speed_fast");
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    const request = calls.find(([name]) => name === "open_inspection")[1].options;
+    assert.equal(request.expectedCrc32, "ABCDEF01");
+    assert.match(root.querySelector(".track-inspector").textContent, /The file has changed since analysis/);
+    assert.equal(root.querySelector(".track-inspector canvas"), null);
+    assert.equal(root.querySelector(".track-inspector .track-opening"), null);
   } finally {
     menu("spectrogram_speed_normal");
     dispose();
@@ -866,7 +1126,7 @@ test("a batch PNG stays in the table while full analysis opens the live signal",
     assert.ok(button("Saved images (1)"));
     assert.equal(button("Inspect the signal"), undefined);
     assert.equal(opened(), 1);
-    assert.equal(transforms(), 1);
+    assert.equal(transforms(), 0, "the inspector streams the mix during opening");
     assert.equal(root.querySelector(".reader-preview"), null);
     click(button("Saved images (1)"));
     await tick();
@@ -912,12 +1172,84 @@ test("the saved preview can switch to a computed spectrogram without opening the
     assert.equal(sent("open_inspection").length, 1);
     assert.equal(sent("inspection_spectrum").length, 1);
 
+    const canvas = plot().querySelector("canvas");
     click(plot());
     await tick();
-    assert.ok(root.querySelector(".track-inspector"));
+    const inspector = root.querySelector(".track-inspector");
+    assert.ok(inspector);
     assert.equal(sent("open_inspection").length, 1);
     assert.equal(sent("inspection_spectrum").length, 1);
+
+    click(inspector.querySelector(".inspect-report summary"));
+    click(inspector.querySelector(".reader-measurements summary"));
+    albumResult = {
+      album_updates: {
+        [files[0].path]: {
+          version: 1,
+          files: [{ path: files[0].path }],
+          measurement: { integrated_lufs: -19.25 },
+        },
+      },
+      measured: 1, errors: [], cancelled: false,
+    };
+    click(button("Measure album"));
+    await tick();
+    assert.match(inspector.querySelector(".inspect-report").textContent, /-19\.25 LUFS/);
+    click(button("Back to table"));
+    assert.equal(plot().querySelector("canvas"), canvas, "updating album loudness keeps the chosen live preview");
+    assert.equal(plot().querySelector("img"), null);
   } finally {
+    menu("spectrogram_load_auto");
+    dispose();
+    await tick();
+  }
+});
+
+test("measuring album loudness from the table keeps the calculated preview mounted", async () => {
+  const dispose = await inspectionFixture();
+  let finishAlbum;
+  albumGate = new Promise((resolve) => (finishAlbum = resolve));
+  const plot = () => root.querySelector(".track-preview-plot");
+  const callsTo = (command) => calls.filter(([name]) => name === command).length;
+  try {
+    files[0].path = "/fixture/Track 0.flac";
+    savedInspectionImages.set("Track 0.png", savedSpectrogramPng);
+    menu("spectrogram_load_click");
+    await drop(["/fixture"]);
+    click(button("Load spectrogram"));
+    await tick();
+    click(button("Compute spectrogram"));
+    await tick();
+    const canvas = plot().querySelector("canvas");
+    assert.ok(canvas);
+    const openings = callsTo("open_inspection");
+    const closings = callsTo("close_inspection");
+    const transforms = callsTo("inspection_spectrum");
+
+    await measureAlbums();
+    assert.ok(button("Cancel album measurement"));
+    assert.equal(plot().querySelector("canvas"), canvas, "the canvas stays visible while measurement runs");
+
+    albumResult = {
+      album_updates: {
+        [files[0].path]: {
+          version: 1,
+          files: [{ path: files[0].path }],
+          measurement: { integrated_lufs: -19.25 },
+        },
+      },
+      measured: 1, errors: [], cancelled: false,
+    };
+    finishAlbum();
+    await tick();
+    assert.equal(button("Cancel album measurement"), undefined);
+    assert.equal(plot().querySelector("canvas"), canvas, "updated album measurements keep the live preview");
+    assert.equal(plot().querySelector("img"), null);
+    assert.equal(callsTo("open_inspection"), openings);
+    assert.equal(callsTo("close_inspection"), closings);
+    assert.equal(callsTo("inspection_spectrum"), transforms);
+  } finally {
+    finishAlbum();
     menu("spectrogram_load_auto");
     dispose();
     await tick();
@@ -1689,6 +2021,48 @@ test("the Advanced spectrogram renders with 256- and 512-point FFTs", async () =
   }
 });
 
+test("reopening a zoom follows Inspector Quality unless the FFT was selected explicitly", async () => {
+  const dispose = await inspectionFixture();
+  const lastTransform = () => calls.findLast(([name]) => name === "inspection_spectrum")[1].request;
+  const settingsFft = () => root.querySelector('.inspect-settings select:has(option[value="16384"])');
+  async function returnToTrack() {
+    click(button("Inspect next track"));
+    await tick();
+    click(button("Inspect previous track"));
+    await tick();
+  }
+  try {
+    streamFastPreview = true;
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    click(button("Zoom in"));
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const zoom = lastTransform();
+    assert.equal(zoom.fft, 4096);
+    assert.ok(zoom.end - zoom.start < 180);
+
+    menu("spectrogram_speed_fast");
+    await returnToTrack();
+    assert.deepEqual(lastTransform(), { ...zoom, fft: 2048 });
+
+    click(button("Settings"));
+    const sizes = settingsFft();
+    sizes.value = "8192";
+    sizes.dispatchEvent(new Event("change", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    assert.equal(lastTransform().fft, 8192);
+    menu("spectrogram_speed_normal");
+    await returnToTrack();
+    click(button("Settings"));
+    assert.equal(settingsFft().value, "8192");
+  } finally {
+    menu("spectrogram_speed_normal");
+    dispose();
+    await tick();
+  }
+});
+
 test("Advanced toggles the spectrogram reference lines without recomputing the signal", async () => {
   const dispose = await inspectionFixture();
   const guides = () => [...root.querySelectorAll(".inspect-plot .frequency-guide")];
@@ -1766,6 +2140,52 @@ test("the preview target opens one audio file without analyzing or importing the
   }
 });
 
+test("the one-file counter and canvas advance together after the first packet", async (t) => {
+  const dispose = await inspectionFixture();
+  const invoke = native.invoke.bind(native);
+  let finish, request;
+  const gate = new Promise((resolve) => (finish = resolve));
+  t.mock.method(native, "invoke", async (cmd, args) => {
+    if (cmd !== "open_inspection") return invoke(cmd, args);
+    request = args;
+    await gate;
+    return invoke(cmd, args);
+  });
+  t.mock.method(ResizeObserver.prototype, "observe", function (element) {
+    if (!element.matches(".one-file canvas")) return;
+    Object.defineProperty(element, "clientWidth", { value: 320 });
+    this.resize();
+  });
+  const canvas = dom.window.HTMLCanvasElement.prototype;
+  const context = canvas.getContext();
+  const paints = [];
+  context.putImageData = (_, first) => paints.push(first);
+  canvas.getContext = () => context;
+  try {
+    openResult = "/music/Preview.flac";
+    menu("open_file_spectrogram");
+    await tick();
+    const send = request.preview.onmessage;
+    send({ sampleRate: 44100, frames: 180 * 44100, width: 4, height: 1025 });
+    const caption = () => root.querySelector(".one-file .track-preview-caption").textContent;
+    for (let i = 0; i < 4; i++) {
+      const chunk = new ArrayBuffer(4 + 1025 * 4);
+      new DataView(chunk).setUint32(0, i, true);
+      send(chunk);
+      assert.ok(caption().includes(25 * (i + 1) + "%"));
+    }
+    assert.deepEqual(paints, [0, 1, 2, 3]);
+    send({ ready: true });
+    finish();
+    await tick();
+    assert.equal(caption(), "Fast · Mix");
+  } finally {
+    finish();
+    dispose();
+    await tick();
+  }
+});
+
 test("the Spectrograms menu opens a single-file preview with or without listed tracks", async () => {
   const dispose = await inspectionFixture();
   const analyzeCalls = () => calls.filter(([name]) => name === "analyze_paths");
@@ -1805,7 +2225,7 @@ test("the Spectrograms menu opens a single-file preview with or without listed t
     assert.deepEqual(listed(), before);
     assert.equal(analyzeCalls().length, 1, "only the drop ran analysis");
     assert.ok(calls.some(([name, args]) =>
-      name === "open_inspection" && args.path === openResult && args.fast));
+      name === "open_inspection" && args.path === openResult && args.options.fast));
     assert.ok(calls.some(([name, args]) => name === "close_inspection" && args.id === tableSession.id));
     click(preview().querySelector(".cover-modal-close"));
     await tick();
@@ -1837,6 +2257,7 @@ test("track inspection keeps the table, exposes the report and seeks without pau
     name.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     await tick();
     assert.deepEqual(sent("open_inspection").map(a => a.path), [files[0].path]);
+    const inspectionId = sent("open_inspection")[0].id;
     assert.match(root.querySelector(".inspect-results").textContent, /12.0 dB/);
     assert.match(root.querySelector(".inspect-report").textContent, /Full analysis results/);
     assert.equal(root.querySelector(".track-groups tbody tr") != null, true);
@@ -1857,6 +2278,7 @@ test("track inspection keeps the table, exposes the report and seeks without pau
     click(root.querySelector(".inspect-loudness-hit"), { clientX: 50, detail: 1 });
     await tick();
     assert.equal(sent("play_track").at(-1).startSeconds, 90);
+    assert.equal(sent("play_track").at(-1).inspectionId, inspectionId);
     for (const listener of listeners.get("playback://started") ?? [])
       listener({ payload: { request_id: 42, transport: pcmTransport } });
     await tick();
@@ -1883,7 +2305,7 @@ test("track inspection keeps the table, exposes the report and seeks without pau
     commit();
     position(90.3, 0);
     assert.equal(slider.valueAsNumber, 36);
-    assert.deepEqual(sent("seek_playback"), [{ requestId: 42, seconds: 36, seekRevision: 1 }]);
+    assert.deepEqual(sent("seek_playback"), [{ requestId: 42, seconds: 36, seekRevision: 1, inspectionId }]);
 
     pointer("pointerdown");
     input(slider, "41");
@@ -1898,8 +2320,8 @@ test("track inspection keeps the table, exposes the report and seeks without pau
     position(33.1, 2);
     assert.equal(slider.valueAsNumber, 33.1);
     assert.deepEqual(sent("seek_playback"), [
-      { requestId: 42, seconds: 36, seekRevision: 1 },
-      { requestId: 42, seconds: 33, seekRevision: 2 },
+      { requestId: 42, seconds: 36, seekRevision: 1, inspectionId },
+      { requestId: 42, seconds: 33, seekRevision: 2, inspectionId },
     ]);
     assert.deepEqual(sent("pause_playback"), []);
     assert.equal(sent("play_track").length, 1);
@@ -1913,7 +2335,7 @@ test("track inspection keeps the table, exposes the report and seeks without pau
     click(root.querySelector('.inspect-player [aria-label="Pause"]'));
     input(slider, "25");
     commit();
-    assert.deepEqual(sent("seek_playback").at(-1), { requestId: 42, seconds: 25, seekRevision: 3 });
+    assert.deepEqual(sent("seek_playback").at(-1), { requestId: 42, seconds: 25, seekRevision: 3, inspectionId });
     assert.deepEqual(sent("pause_playback"), [{ requestId: 42 }]);
     assert.deepEqual(sent("resume_playback"), []);
     click(button("Waveform"));
@@ -2911,6 +3333,48 @@ test("playing a row outside a multi-selection can advance through the table", as
   }
 });
 
+test("PDF chart generation shows live columns and restores the table after cancellation", async (t) => {
+  const dispose = await inspectionFixture();
+  const invoke = native.invoke.bind(native);
+  let finish, preview;
+  const gate = new Promise((resolve) => (finish = resolve));
+  t.mock.method(native, "invoke", async (cmd, args) => {
+    if (cmd !== "save_pdf_report") return invoke(cmd, args);
+    preview = args.preview;
+    return gate;
+  });
+  const panel = () => root.querySelector(".batch-preview");
+  try {
+    await drop(["/fixture"]);
+    saveResult = "/fixture/report.pdf";
+    click(root.querySelector("tr[data-path] .fname"));
+    menu("export_pdf");
+    await tick();
+    preview.onmessage({ file: "Chart.flac" });
+    preview.onmessage({ sampleRate: 44100, frames: 44100, width: 4, height: 2 });
+    preview.onmessage(new ArrayBuffer(4 + 8));
+    assert.match(panel().textContent, /Chart.flac.*25%/);
+    preview.onmessage({ file: "Chart.flac", unavailable: true });
+    assert.match(panel().textContent, /Charts unavailable · Chart\.flac/);
+    assert.equal(panel().querySelector("canvas"), null);
+    for (const handle of listeners.get("pdf://progress") ?? []) {
+      handle({ payload: { current: 1, total: 1, file: "" } });
+    }
+    assert.equal(root.querySelector("#progress-text").textContent, "Writing PDF report…");
+    assert.equal(root.querySelector(".progress-track"), null);
+    click(button("Cancel"));
+    finish({ cancelled: true, tracks: 1, without_charts: [] });
+    await tick();
+    assert.equal(panel(), null);
+    assert.ok(button("Full analysis"));
+    assert.match(root.textContent, /PDF report cancelled/);
+  } finally {
+    finish();
+    dispose();
+    await tick();
+  }
+});
+
 test("File Export PDF sends one selected track and prompts only with a selection", async () => {
   const dispose = await appFixture();
   try {
@@ -3801,6 +4265,38 @@ test("spectrogram rendering uses the listed tracks instead of expanding a droppe
     );
     assert.match(root.textContent, /Rendered 14\/14 spectrograms/);
   } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("batch preview drops the previous image as soon as the next track starts", async () => {
+  const dispose = await inspectionFixture();
+  let finish;
+  spectrogramResult = new Promise((resolve) => (finish = resolve));
+  const preview = () => root.querySelector(".batch-preview");
+  try {
+    await drop(["/fixture"]);
+    menu("generate_spectrograms");
+    await tick();
+    const send = calls.find(([name]) => name === "generate_spectrograms")[1].preview.onmessage;
+    send({ file: "First.flac" });
+    send({ sampleRate: 44100, frames: 44100, width: 2, height: 2 });
+    send(new ArrayBuffer(4 + 8));
+    assert.match(preview().textContent, /First.flac.*50%/);
+    const next = new ArrayBuffer(4 + 8);
+    new DataView(next).setUint32(0, 1, true);
+    send(next);
+    assert.match(preview().textContent, /First.flac.*100%/);
+    send({ file: "Next.flac" });
+    assert.match(preview().textContent, /Next.flac/);
+    assert.doesNotMatch(preview().textContent, /First.flac|50%/);
+    assert.equal(preview().querySelector("canvas"), null);
+    finish({ rendered: 3, total: 3, failed: 0, cancelled: false, errors: [], spectrogram_dirs: [] });
+    await tick();
+    assert.equal(preview(), null);
+  } finally {
+    finish();
     dispose();
     await tick();
   }

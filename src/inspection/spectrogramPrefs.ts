@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { defaults, type AnalysisRequest } from "./model";
 
 /** Normal keeps the precise overlapping transform; Fast draws the whole track
  * during the opening decode, one non-overlapping 2048-point FFT per step. */
@@ -56,3 +57,14 @@ export function useSpectrogramGuides(view: "inspector" | "oneFile") {
 
 /** Transform length of the Fast preview, matching the Rust side. */
 export const FAST_FFT = 2048 as const;
+
+/** Match the whole-track transform streamed by the native opener. */
+export function openingSpectrumRequest(duration: number, fast: boolean): AnalysisRequest {
+  return {
+    start: 0,
+    end: duration,
+    fft: fast ? FAST_FFT : defaults.fft,
+    window: defaults.window,
+    channel: defaults.channel,
+  };
+}

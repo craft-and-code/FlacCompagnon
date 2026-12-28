@@ -16,13 +16,21 @@ self.onmessage = ({ data }: MessageEvent<Work>) => {
     } else if ("peaks" in data) {
       self.postMessage({ peaks: locate(audio, rate) });
     } else {
-      const result = spectrum(audio, rate, data.request);
+      let first = 0;
+      const result = spectrum(audio, rate, data.request, undefined, ({ columns, bins, powers }, done) => {
+        const chunk = powers.slice(first * bins, done * bins);
+        self.postMessage(
+          { id: data.id, columns, bins, first, powers: chunk },
+          { transfer: [chunk.buffer] },
+        );
+        first = done;
+      });
       self.postMessage(
         { id: data.id, spectrum: result },
         { transfer: [result.powers.buffer, result.mean.buffer] },
       );
     }
   } catch {
-    self.postMessage({ error: true });
+    self.postMessage({ error: true, id: "request" in data ? data.id : undefined });
   }
 };

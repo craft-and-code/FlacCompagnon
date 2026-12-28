@@ -7,6 +7,7 @@ use aede_audio::{
     dop::output::Player as DopPlayer,
     output::{MinimalPlayer, Snapshot},
 };
+use flaccompagnon_core::inspection::{VerifiedSource, SOURCE_CHANGED};
 use std::{path::Path, time::Duration};
 
 pub(super) enum Session {
@@ -23,8 +24,18 @@ impl Session {
         options: &OutputSettings,
         cache: &mut aede_audio::loudness::ProgrammeCache,
         admit: impl Fn() -> Result<(), String> + Send + Sync + 'static,
+        inspection_source: Option<VerifiedSource>,
     ) -> Result<Self, String> {
         let prepared = super::profiles::prepare(path, options, cache, &admit)?;
+        // Checking the file belongs at decoder admission, after any long profile measurement.
+        let admit = move || {
+            admit()?;
+            if let Some(source) = &inspection_source {
+                source.check().map_err(|_| SOURCE_CHANGED.to_owned())?;
+            }
+            Ok(())
+        };
+        admit()?;
         match options.mode {
             OutputMode::Pcm => match prepared {
                 Some(prepared) => {

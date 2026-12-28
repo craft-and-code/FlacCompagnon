@@ -78,6 +78,7 @@ pub fn run() {
             commands::spectrograms::generate_spectrograms,
             commands::inspection::open_inspection,
             commands::inspection::close_inspection,
+            commands::inspection::verify_inspection_source,
             commands::inspection::inspection_spectrum,
             commands::inspection::inspection_waveform,
             commands::inspection::inspection_loudness,

@@ -1,6 +1,7 @@
 //! Thin Tauri adapter. IPC queues mutations synchronously; only this control
 //! thread opens, replaces or closes device sessions. Audio callbacks emit no IPC.
 use aede_audio::output::Gain;
+use flaccompagnon_core::inspection::{Source, VerifiedSource};
 use serde::Serialize;
 use std::{
     path::PathBuf,
@@ -29,6 +30,8 @@ pub fn profile_document(text: Option<&str>) -> Result<String, String> {
 }
 #[path = "playback/session.rs"]
 mod session;
+#[path = "playback/source.rs"]
+mod source;
 pub use options::{Device, OutputSettings, Transport};
 
 enum Cmd {
@@ -37,12 +40,13 @@ enum Cmd {
         options: OutputSettings,
         start_seconds: f64,
         id: u64,
+        inspection_source: Option<Source>,
     },
     Stop(u64),
     Quiet(u64, mpsc::Sender<Result<(), String>>),
     Pause(u64),
-    Resume(u64),
-    Seek(u64, f64, u32),
+    Resume(u64, Option<Source>),
+    Seek(u64, f64, u32, Option<Source>),
     Muted,
     Profile(
         u64,
@@ -158,6 +162,7 @@ pub fn request_play(
     path: PathBuf,
     options: OutputSettings,
     start_seconds: f64,
+    inspection_source: Option<Source>,
 ) -> Result<u64, String> {
     aede_audio::output::validate_position(start_seconds)?;
     aede_audio::room_capture::admit_playback()?;
@@ -169,6 +174,7 @@ pub fn request_play(
             options,
             start_seconds,
             id,
+            inspection_source,
         })
         .map_err(|_| "Playback engine is not running.")?;
     Ok(id)
@@ -212,16 +218,23 @@ pub fn request_pause(owner: u64) -> Result<(), String> {
     request_control(owner, || Cmd::Pause(owner))
 }
 /// Queue resume for the exact displayed request.
-pub fn request_resume(owner: u64) -> Result<(), String> {
-    request_control(owner, || Cmd::Resume(owner))
+pub fn request_resume(owner: u64, inspection_source: Option<Source>) -> Result<(), String> {
+    request_control(owner, || Cmd::Resume(owner, inspection_source))
 }
 /// Validate seconds and queue a seek for the exact displayed request.
-pub fn request_seek(owner: u64, seconds: f64, revision: u32) -> Result<(), String> {
+pub fn request_seek(
+    owner: u64,
+    seconds: f64,
+    revision: u32,
+    inspection_source: Option<Source>,
+) -> Result<(), String> {
     aede_audio::output::validate_position(seconds)?;
     if revision == 0 {
         return Err("Seek revision must be positive.".into());
     }
-    request_control(owner, || Cmd::Seek(owner, seconds, revision))
+    request_control(owner, || {
+        Cmd::Seek(owner, seconds, revision, inspection_source)
+    })
 }
 /// PCM volume is retained for PCM only; it never changes a DoP carrier.
 pub fn set_volume(volume: f32) {
@@ -240,6 +253,9 @@ pub fn set_muted(muted: bool) -> Result<(), String> {
 pub fn devices() -> Result<Vec<Device>, String> {
     options::devices()
 }
+#[cfg(test)]
+#[path = "../tests/unit/playback/fixtures.rs"]
+pub(crate) mod fixtures;
 #[cfg(test)]
 #[path = "../tests/unit/playback.rs"]
 mod tests;

@@ -5,11 +5,15 @@
 //! is deliberately a manual action — it writes files, and analysis on its own
 //! never does.
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+};
 
+use flaccompagnon_core::inspection::PreviewSink;
 use flaccompagnon_services::spectrogram::{batch_directory, output_plan};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{ipc::Channel, AppHandle, Emitter};
 
 use super::batch::{start_batch, Progress};
 use super::file_name;
@@ -29,10 +33,13 @@ pub struct SpectroSummary {
 // These are paths from the listing. A directory replacing a track must be
 // reported as a failed track because its contents were never selected.
 fn spectrogram_inputs(targets: &[String]) -> Vec<PathBuf> {
-    let mut paths: Vec<_> = targets.iter().map(PathBuf::from).collect();
-    paths.sort();
-    paths.dedup();
-    paths
+    let mut seen = HashSet::new();
+    targets
+        .iter()
+        .map(Path::new)
+        .filter(|path| seen.insert(*path))
+        .map(Path::to_owned)
+        .collect()
 }
 
 fn render_track(
@@ -40,10 +47,18 @@ fn render_track(
     name: String,
     size: SpectrogramSize,
     color: SpectrogramColor,
+    preview: Option<PreviewSink<'_>>,
     should_cancel: &dyn Fn() -> bool,
 ) -> Result<PathBuf, String> {
     let directory = batch_directory(input)?;
-    spectrogram::render(input, &directory.join(name), size, color, should_cancel)?;
+    spectrogram::render(
+        input,
+        &directory.join(name),
+        size,
+        color,
+        preview,
+        should_cancel,
+    )?;
     Ok(directory)
 }
 
@@ -51,6 +66,7 @@ fn render_batch(
     paths: &[PathBuf],
     size: SpectrogramSize,
     color: SpectrogramColor,
+    preview: Option<&Channel>,
     should_cancel: &dyn Fn() -> bool,
     mut on_progress: impl FnMut(Progress),
 ) -> SpectroSummary {
@@ -68,7 +84,16 @@ fn render_batch(
             file: file_name(&path),
         });
 
-        match render_track(&path, name, size, color, should_cancel) {
+        let label = file_name(&path);
+        let sink = super::inspection::stream::for_file(preview, &label, size.dimensions());
+        match render_track(
+            &path,
+            name,
+            size,
+            color,
+            preview.map(|_| &sink as PreviewSink<'_>),
+            should_cancel,
+        ) {
             Ok(directory) => {
                 rendered += 1;
                 let directory = directory.to_string_lossy().into_owned();
@@ -77,7 +102,12 @@ fn render_batch(
                 }
             }
             Err(_) if should_cancel() => break,
-            Err(error) => errors.push(format!("{}: {error}", path.display())),
+            Err(error) => {
+                if let Some(preview) = preview {
+                    super::inspection::stream::export_file(preview, &label, true);
+                }
+                errors.push(format!("{}: {error}", path.display()));
+            }
         }
     }
 
@@ -100,6 +130,7 @@ pub async fn generate_spectrograms(
     targets: Vec<String>,
     size: Option<SpectrogramSize>,
     color: Option<SpectrogramColor>,
+    preview: Channel,
 ) -> Result<SpectroSummary, String> {
     if targets.is_empty() {
         return Err("Nothing to render.".to_string());
@@ -112,6 +143,7 @@ pub async fn generate_spectrograms(
             &paths,
             size.unwrap_or_default(),
             color.unwrap_or_default(),
+            Some(&preview),
             &|| batch.cancelled(),
             |progress| {
                 let _ = app.emit("spectro://progress", progress);

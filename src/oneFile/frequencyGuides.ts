@@ -16,12 +16,12 @@ export function guidesFor(rate: number, log: boolean): FrequencyMark[] {
 
 /** Ticks for the scale beside the plot: every 2 kHz at CD rates on a linear
  * axis (coarser for high rates), decades of 1-2-5 on a log axis. */
-export function scaleFor(rate: number, log: boolean): FrequencyMark[] {
+export function scaleFor(rate: number, log: boolean, compact = false): FrequencyMark[] {
   const nyquist = rate / 2;
   if (!(nyquist > 0)) return [];
   const values = log
     ? [100, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000]
-    : roundTicks(0, nyquist, 12, [1000, 2000, 5000, 10_000, 20_000, 50_000]);
+    : roundTicks(0, nyquist, compact ? 5 : 12, [1000, 2000, 5000, 10_000, 20_000, 50_000]);
   return values
     .filter((hz) => hz <= nyquist)
     .map((hz) => ({ hz, label: kHz(hz), top: top(hz, rate, log) }));

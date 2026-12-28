@@ -38,6 +38,7 @@ fn native_renderer_writes_a_png_without_modifying_audio() {
         &output,
         SpectrogramSize::Half,
         SpectrogramColor::Green,
+        None,
         &|| false,
     )
     .unwrap();
@@ -62,6 +63,7 @@ fn a_spectrogram_link_cannot_overwrite_the_original_audio() {
         &output,
         SpectrogramSize::Half,
         SpectrogramColor::Green,
+        None,
         &|| false,
     )
     .unwrap_err();
@@ -79,6 +81,7 @@ fn a_wrong_destination_cannot_replace_the_source_audio() {
         &input,
         SpectrogramSize::Half,
         SpectrogramColor::Green,
+        None,
         &|| false
     )
     .is_err());
@@ -96,6 +99,7 @@ fn cancellation_and_decode_failure_preserve_an_existing_png() {
         &output,
         SpectrogramSize::Half,
         SpectrogramColor::Green,
+        None,
         &|| true
     )
     .is_err());
@@ -105,6 +109,7 @@ fn cancellation_and_decode_failure_preserve_an_existing_png() {
         &output,
         SpectrogramSize::Half,
         SpectrogramColor::Green,
+        None,
         &|| false
     )
     .is_err());
@@ -128,4 +133,49 @@ fn persisted_palette_names_include_monochrome_multicolor_and_legacy_choices() {
         assert!(decoded.palette().stops.len() >= 2);
     }
     assert!(serde_json::from_str::<SpectrogramColor>("\"unknown\"").is_err());
+}
+
+#[test]
+fn export_preview_streams_the_whole_plot_without_altering_the_png() {
+    use flaccompagnon_core::inspection::PreviewEvent;
+    let folder = tempfile::tempdir().unwrap();
+    let input = folder.path().join("silent.wav");
+    let output = folder.path().join("preview.png");
+    let reference = folder.path().join("reference.png");
+    fixture(&input);
+    let columns = std::sync::Mutex::new(0);
+    let size = SpectrogramSize::Half;
+    let (width, height) = size.dimensions();
+    let sink = |event: PreviewEvent<'_>| {
+        if let PreviewEvent::Columns { first, powers } = event {
+            let mut next = columns.lock().unwrap();
+            assert_eq!(first, *next);
+            assert!(powers.iter().all(|&power| power == 0.0));
+            assert_eq!(powers.len() % height as usize, 0);
+            *next += powers.len() as u32 / height;
+        }
+    };
+    render(
+        &input,
+        &output,
+        size,
+        SpectrogramColor::Blue,
+        Some(&sink),
+        &|| false,
+    )
+    .unwrap();
+    assert_eq!(*columns.lock().unwrap(), width);
+    render(
+        &input,
+        &reference,
+        size,
+        SpectrogramColor::Blue,
+        None,
+        &|| false,
+    )
+    .unwrap();
+    assert_eq!(
+        std::fs::read(output).unwrap(),
+        std::fs::read(reference).unwrap()
+    );
 }

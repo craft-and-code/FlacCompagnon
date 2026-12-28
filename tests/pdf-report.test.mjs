@@ -5,6 +5,7 @@ import { loadSolid } from "./solid-build.mjs";
 // The real hook over a fake save dialog and a fake `invoke`.
 const actual = await loadSolid(
   `export { usePdfReport } from "./src/components/usePdfReport";
+  export { useExportPreview } from "./src/inspection/previewStream";
   export { reportWarnings, english } from "./src/inspection/coverage";
   export { besideFiles, reportNameFrom } from "./src/format";`,
   {
@@ -53,6 +54,7 @@ function fixture({ dest = "/music/Album/Album.pdf", answer } = {}) {
     },
   };
   const generate = actual.usePdfReport({
+    withPreview: actual.useExportPreview().run,
     busy: () => busy,
     start: () => seen.steps.push("start"),
     finish: async () => seen.steps.push("finish"),

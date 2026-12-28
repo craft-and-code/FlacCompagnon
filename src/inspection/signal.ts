@@ -95,6 +95,7 @@ export function spectrum(
   rate: number,
   request: AnalysisRequest,
   columns = 768,
+  progress?: (spectrum: Spectrum, done: number) => void,
 ): Spectrum {
   const { fft: n, window, channel, start, end } = request;
   const left = audio[channel === "right" ? 1 : 0] ?? audio[0],
@@ -124,7 +125,9 @@ export function spectrum(
           : 0.35875 - 0.48829 * Math.cos(a) + 0.14128 * Math.cos(2 * a) - 0.01168 * Math.cos(3 * a);
     sum += win[i];
   }
+  const result = { powers, mean, columns, bins };
   const factor = 4 / (sum * sum);
+  let last = 0;
   for (let x = 0; x < columns; x++) {
     const mid = Math.round(rate * (start + ((end - start) * (x + 0.5)) / columns));
     for (let i = 0; i < n; i++) {
@@ -156,6 +159,10 @@ export function spectrum(
       powers[x * bins + k] = value;
       mean[k] += value / columns;
     }
+    if (progress && x + 1 < columns && (!x || performance.now() - last >= 80)) {
+      progress(result, x + 1);
+      last = performance.now();
+    }
   }
-  return { powers, mean, columns, bins };
+  return result;
 }

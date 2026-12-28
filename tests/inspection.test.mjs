@@ -97,6 +97,19 @@ test("an event remains shaded when its onset is left of the zoomed viewport", ()
 const { spectrum, locate, envelope } = await loadTypeScript(
   new URL("../src/inspection/signal.ts", import.meta.url),
 );
+test("the web reader streams settled columns without changing the final spectrum", () => {
+  const audio = [Float32Array.from({ length: 4096 }, (_, i) => Math.sin(2 * Math.PI * i / 32))];
+  const request = { start: 0, end: 1, fft: 256, window: "Hann", channel: "mix" };
+  const expected = spectrum(audio, 4096, request, 8);
+  const updates = [];
+  const result = spectrum(audio, 4096, request, 8, ({ powers, bins }, done) => {
+    updates.push(done);
+    assert.deepEqual(powers.slice(0, done * bins), expected.powers.slice(0, done * bins));
+  });
+  assert.equal(updates[0], 1);
+  assert.deepEqual(result, expected);
+});
+
 test("window normalization preserves a known sinusoid and antiphase stereo power at all FFT sizes", () => {
   for (const fft of [256, 512, 1024, 2048, 4096, 8192, 16384]) {
     const left = Float32Array.from(
@@ -481,7 +494,7 @@ test("starting inspection playback at a chart cue opens at that time and tracks 
         stopIfPlaying(path){ calls.push(["stop", path]); setTransport(null); },
         observeEnd(listener){ onEnd = listener; return () => {}; },
       };
-      const player = useNativeListen(playback, "track.flac", 0);
+      const player = useNativeListen(playback, "track.flac", 0, 7);
       return {dispose, player, setPosition, calls, opened(){
         setTransport({path: "track.flac", transport: {mode: "pcm"}});
       }, finished(){ return onEnd("track.flac"); }};

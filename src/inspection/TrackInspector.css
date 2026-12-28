@@ -16,16 +16,20 @@
   font: 12px var(--mono);
 }
 .track-body {
-  display: grid;
-  min-height: 0;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
   gap: 14px;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   margin-inline-end: calc(-1 * var(--modal-inline-padding));
   padding: 4px var(--modal-inline-padding) 4px 4px;
+}
+/* Let the body scroll instead of compressing the report and its status card. */
+.track-body > * {
+  flex: none;
 }
 .track-body h2 {
   font-size: 19px;
@@ -45,4 +49,16 @@
 .track-body textarea {
   -webkit-user-select: text;
   user-select: text;
+}
+/* The signal can scroll to the top of the viewport from the first read.
+   Keep the same scroll range when the first columns replace the status. */
+.track-opening {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-block-size: 100%;
+}
+.track-opening .stream-plot {
+  padding: 10px 8px 20px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }

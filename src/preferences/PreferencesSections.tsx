@@ -142,8 +142,8 @@ export function SpectrogramSection(props: {
           label="Inspector quality"
           value={spectrogramSpeed()}
           options={[
-            { value: "normal", label: "Normal (precise)" },
-            { value: "fast", label: "Fast (drawn while decoding)" },
+            { value: "normal", label: "Normal (4096 points)" },
+            { value: "fast", label: "Fast (2048 points)" },
           ]}
           onChange={setSpectrogramSpeed}
         />

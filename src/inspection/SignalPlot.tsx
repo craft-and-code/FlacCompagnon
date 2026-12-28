@@ -1,9 +1,10 @@
 import { createEffect, createSignal, For, onMount, Show } from "solid-js";
 import { MapPin } from "lucide-solid";
-import type { Note, Snapshot, Spectrum, Summary, Tool } from "./model";
+import { spectrumPercent, type Note, type Snapshot, type Tool } from "./model";
+import type { Driver } from "./driver";
 import type { Finding } from "./evidence";
 import { clamp, db, frequency, hz, position, seconds, timeAt, timeFraction } from "./geometry";
-import { canvasFrame, drawEvents, drawMean, drawSpectrum, drawWave, timeTicks } from "./plot";
+import { canvasFrame, drawEvents, drawMean, spectrumPainter, drawWave, timeTicks } from "./plot";
 import { LoudnessPlot, type LoudnessLoader } from "./LoudnessPlot";
 import { Playhead } from "./Playhead";
 import { FrequencyGuides } from "./FrequencyGuides";
@@ -11,13 +12,13 @@ import { guideMarks } from "./frequencyGuideMarks";
 import { useLanguage } from "./translation";
 import { usePlotWidth } from "./usePlotWidth";
 import "./SignalPlot.css";
+import "./SpectrumCanvas.css";
 
 type Point = { x: number; y: number };
 export function SignalPlot(props: {
   view: Snapshot;
-  waves?: Summary[];
+  signal: ReturnType<Driver["signal"]>;
   rate: number;
-  image?: Spectrum;
   showGuides: boolean;
   tool: Tool;
   cursor: number;
@@ -33,7 +34,11 @@ export function SignalPlot(props: {
   refs: (signal: HTMLCanvasElement, average: HTMLCanvasElement) => void;
 }) {
   const t = useLanguage();
+  const waves = () => props.signal.waves();
+  const image = () => props.signal.image();
+  const progress = () => image() ? undefined : props.signal.growing?.();
   let signal!: HTMLCanvasElement, average!: HTMLCanvasElement;
+  const drawSpectrum = spectrumPainter();
   const width = usePlotWidth(() => signal);
   const [readout, setReadout] = createSignal("");
   const [metrics, setMetrics] = createSignal("");
@@ -55,12 +60,15 @@ export function SignalPlot(props: {
     const view = props.view;
     if (spec()) {
       const profile = canvasFrame(average);
-      if (!props.image) return;
-      drawSpectrum(frame, props.image, view, props.rate, props.cutoff);
-      drawMean(profile, props.image, view, props.rate, props.cutoff);
+      const growing = progress();
+      const spectrum = image() ?? growing?.spectrum;
+      if (!spectrum) return;
+      drawSpectrum(frame, spectrum, view, props.rate, props.cutoff, growing?.done);
+      if (!growing) drawMean(profile, spectrum, view, props.rate, props.cutoff);
     } else {
-      if (!props.waves) return;
-      const { peak, rms, crest } = drawWave(frame, props.waves, view.options);
+      const lanes = waves();
+      if (!lanes) return;
+      const { peak, rms, crest } = drawWave(frame, lanes, view.options);
       setMetrics(
         `${t("Peak", "Crête")} ${db(peak)} dBFS · RMS ${db(rms)} dBFS · ` +
           `${t("Crest factor", "Facteur de crête")} ${crest ? db(crest) + " dB" : "—"}`,
@@ -174,7 +182,7 @@ export function SignalPlot(props: {
             fallback={
               <For
                 each={
-                  opts().split && opts().channel === "mix" && props.waves?.length === 2
+                  opts().split && opts().channel === "mix" && waves()?.length === 2
                     ? [0, 1]
                     : [0]
                 }
@@ -221,10 +229,20 @@ export function SignalPlot(props: {
             onPointerCancel={cancel}
             onLostPointerCapture={cancel}
           />
-          <Show when={spec() && props.image && props.showGuides}>
+          <Show when={spec() && (image() || progress()) && props.showGuides}>
             <FrequencyGuides marks={guideMarks(props.view.band, opts().log)} />
           </Show>
-          <Show when={!(spec() ? props.image : props.waves)}>
+          <Show when={spec() && progress()}>
+            {(g) => <span class="track-preview-caption">
+              {t("Computing spectrum", "Calcul du spectre")} · {spectrumPercent(g().done, g().spectrum.columns)}
+            </span>}
+          </Show>
+          <Show when={props.signal.failed()}>
+            <span class="inspect-wait" role="alert">
+              {t("Audio processing failed. Try a shorter track.", "Le calcul a échoué. Essayez un extrait plus court.")}
+            </span>
+          </Show>
+          <Show when={!props.signal.failed() && !(spec() ? image() || progress() : waves())}>
             <span class="inspect-wait">
               {spec()
                 ? t("Computing spectrum…", "Calcul du spectre…")
@@ -248,7 +266,7 @@ export function SignalPlot(props: {
       </div>
       <div class="inspect-line inspect-readout">
         <span>{readout() || t("Move over the signal", "Survolez le signal")}</span>
-        <span>{spec() ? opts().floor + " … " + opts().ceiling + " dBFS" : props.waves && metrics()}</span>
+        <span>{spec() ? opts().floor + " … " + opts().ceiling + " dBFS" : waves() && metrics()}</span>
       </div>
       <Show when={props.loudness} keyed>
         {(load) => (

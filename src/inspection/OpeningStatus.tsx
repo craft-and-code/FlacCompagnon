@@ -67,7 +67,7 @@ export function OpeningStatus(props: {
   function stepDetail(index: number, fallback: string) {
     if (index !== current()) return index < current() ? "Done" : fallback;
     const bytesPerSecond = read()?.perSecond;
-    if (bytesPerSecond) return `${fmtSize(bytesPerSecond)}/s`;
+    if (bytesPerSecond) return `${fmtSize(Math.max(1, Math.round(bytesPerSecond)))}/s`;
     const speed = decode()?.speed;
     return speed ? `×${speed.toFixed(speed < 10 ? 1 : 0)} real time` : fallback;
   }
@@ -123,4 +123,4 @@ export function OpeningStatus(props: {
 }
 
 const decoderNote = (fast: boolean) =>
-  fast ? "the Fast spectrogram is drawn in the same pass" : "kept in memory for the plots";
+  fast ? "the Fast spectrogram is drawn in the same pass" : "the Normal spectrogram uses overlapping windows";

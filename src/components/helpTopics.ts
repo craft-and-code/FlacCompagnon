@@ -53,7 +53,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "PDF report",
-        text: "Select one or more tracks, then choose Generate PDF from File › Export or the context menu. Each track gets a page with measurements, spectrogram, waveform and loudness. Multiple tracks also get a linked summary. Bandwidth for bitrate shows Not checked when the measurement or comparison with the lossy bitrate is unavailable. Clipped samples shows a dash when the check gave no measurement.",
+        text: "Select one or more tracks, then choose Generate PDF from File › Export or the context menu. Each track gets a page with measurements, spectrogram, waveform and loudness. The loudness curves leave gaps where a level could not be measured and show isolated measurements as points. The preview follows each track as its charts are drawn. The progress indicator switches to Writing PDF report once the charts are drawn. Cancel remains available while the PDF pages are prepared and encoded. Multiple tracks also get a linked summary. Bandwidth for bitrate shows Not checked when the measurement or comparison with the lossy bitrate is unavailable. Clipped samples shows a dash when the check gave no measurement.",
       },
       {
         term: "Tools",
@@ -162,11 +162,11 @@ export const HELP_TOPICS: HelpTopic[] = [
     entries: [
       {
         term: "Inspector Quality: Normal",
-        text: "The default. Waits for the decoded track, then draws an overlapping 4096-point FFT: slower, finer detail.",
+        text: "The default. Draws an overlapping 4096-point FFT during decoding. The preview and inspector fill from left to right. Zoom and channel changes also draw progressively.",
       },
       {
         term: "Inspector Quality: Fast",
-        text: "Draws the whole track while it is decoded, one 2048-point FFT per step without overlap. The preview fills in from the left; a long Hi-Res track is ready in about half the time.",
+        text: "Draws the whole track during decoding with a 2048-point FFT and no overlap. Both quality settings preserve analysis results.",
       },
       {
         term: "Preview Loading: Automatically",
@@ -186,15 +186,15 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Where to change them",
-        text: "Choose Inspector Quality or Preview Loading in the Spectrograms menu. Both choices are remembered. Quality applies when a spectrogram starts loading.",
+        text: "Choose Inspector Quality or Preview Loading in the Spectrograms menu. Both choices are remembered. When an inspector opens again, a remembered zoom uses the current quality. An explicitly chosen FFT size or a size from a restored view stays with that view.",
       },
       {
         term: "Opening a track",
-        text: "The spectrogram area shows the current step, its progress and the estimated time left when available. The step list, speeds and elapsed time appear below the bar. Open Saved images to load the gallery.",
+        text: "After Reading the file, Counting audio samples determines the exact length for the time axis. The spectrogram area shows progress and a time estimate when available. The step list, speeds and elapsed time appear below the bar. The inspector and one-file viewer check the file again before showing a cached spectrogram. Analyze the file again if it was replaced. Open Saved images to load the gallery.",
       },
       {
         term: "Graph tools",
-        text: "Choose Spectrogram or Waveform. Drag to zoom and drag the Overview frame to pan. Marker and Area add notes. Use Clear selection beside Area to discard an unsaved area or restore the view from before a drag zoom. The timestamp to the right of the playback slider marks the end of the visible passage. Loop follows it and repeats the passage. Save view stores a numbered PNG in spectrograms/ beside the audio. A saved spectrogram also shows the waveform of the same passage.",
+        text: "Choose Spectrogram or Waveform. Drag to zoom and drag the Overview frame to pan. Marker and Area add notes. Use Clear selection beside Area to discard an unsaved area or restore the view from before a drag zoom. The timestamp to the right of the playback slider marks the end of the visible passage. Loop follows it and repeats the passage. Playback and Save view verify that the file still matches the inspected signal. For playback started here, the footer and media controls also check the file when they resume or seek. Save view adds a numbered PNG to spectrograms/ beside the audio once the save completes. A saved spectrogram also shows the waveform of the same passage.",
       },
       {
         term: "FFT size",
@@ -230,7 +230,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Saved images",
-        text: "The preview and inspector show the track’s quality and detection badges. Hover a badge with the help cursor to read its explanation. A PNG matching the track name in spectrograms/ or spectres/ can fill the preview. Advanced opens on the live signal. Open Saved images to browse spectrograms, waveforms and versions with notes. Click a thumbnail to enlarge it. With several images, the viewer shows the current position and total. Use the side buttons or arrow keys to browse adjacent images.",
+        text: "The preview and inspector show the track’s quality and detection badges. Hover a badge with the help cursor to read its explanation. The preview can use the track’s PNG from spectrograms/ or spectres/, including the numbered filename assigned by the export when tracks share a base name. The exact export name takes priority when its PNG header is valid. Advanced opens on the live signal. Open Saved images to browse spectrograms, waveforms and versions with notes. Click a thumbnail to enlarge it. With several images, the viewer shows the current position and total. Use the side buttons or arrow keys to browse adjacent images.",
       },
       {
         term: "Lines",
@@ -238,11 +238,11 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Full screen",
-        text: "Full screen (F) shows the current spectrogram with only the data: black background, kHz and time axes, a dB scale and the file’s facts.",
+        text: "Full screen (F) shows the current spectrogram with frequency, time and dB scales. During a zoom or channel change, the plot keeps filling in. Save view is available once the plot is complete.",
       },
       {
         term: "PNG spectrograms",
-        text: "Spectrograms › Generate Spectrograms writes one PNG per track. Spectrograms › Size sets the PNG size. Color sets the palette for previews, the inspector and PNG exports.",
+        text: "Spectrograms › Generate Spectrograms writes one PNG per track in table order. The preview follows the current file above the table and indicates when a render fails. If the audio changes before the PNG is saved, the previous image is preserved. Spectrograms › Size sets the PNG size. Color sets the palette for previews, the inspector and PNG exports.",
       },
       {
         term: "Command-line export",

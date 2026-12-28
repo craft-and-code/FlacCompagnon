@@ -43,12 +43,45 @@ fn a_report_reports_progress_and_names_tracks_without_charts() {
     let dest = folder.path().join("report.pdf");
     let mut seen = Vec::new();
 
-    let summary = write_pdf(&dest, &tracks, "22 December 2026", &|| false, |progress| {
-        seen.push((progress.current, progress.total, progress.file));
-    })
+    let updates = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let output = updates.clone();
+    let preview = Channel::new(move |message| {
+        output.lock().unwrap().push(message);
+        Ok(())
+    });
+    let summary = write_pdf(
+        &dest,
+        &tracks,
+        "22 December 2026",
+        &preview,
+        &|| false,
+        |progress| {
+            seen.push((progress.current, progress.total, progress.file));
+        },
+    )
     .unwrap();
 
-    assert_eq!(seen, [(0, 2, "kept.wav".into()), (1, 2, "gone.wav".into())]);
+    assert_eq!(
+        seen,
+        [
+            (0, 2, "kept.wav".into()),
+            (1, 2, "gone.wav".into()),
+            (2, 2, String::new())
+        ]
+    );
+    use tauri::ipc::InvokeResponseBody::{Json, Raw};
+    let updates = updates.lock().unwrap();
+    assert!(matches!(updates.first(), Some(Json(s)) if s.contains("kept.wav")));
+    assert!(matches!(updates.last(), Some(Json(s)) if s.contains("gone.wav")));
+    let bytes: usize = updates
+        .iter()
+        .filter_map(|m| match m {
+            Raw(data) => Some(data.len() - 4),
+            _ => None,
+        })
+        .sum();
+    let (width, height) = pdf_report::SPECTROGRAM_SIZE;
+    assert_eq!(bytes, (width * height) as usize * 4);
     assert_eq!(summary.without_charts, ["gone.wav"]);
     assert!(!summary.cancelled && summary.tracks == 2);
     assert!(std::fs::read(&dest).unwrap().starts_with(b"%PDF-"));
@@ -68,7 +101,15 @@ fn cancelling_keeps_the_previous_report() {
         calls.set(calls.get() + 1);
         calls.get() > 1
     };
-    let summary = write_pdf(&dest, &tracks, "", &cancelled, |_| {}).unwrap();
+    let summary = write_pdf(
+        &dest,
+        &tracks,
+        "",
+        &Channel::new(|_| Ok(())),
+        &cancelled,
+        |_| {},
+    )
+    .unwrap();
     assert!(summary.cancelled);
     assert_eq!(std::fs::read(&dest).unwrap(), b"previous");
 }
@@ -77,13 +118,20 @@ fn cancelling_keeps_the_previous_report() {
 fn an_unwritable_destination_fails_before_any_measuring() {
     let folder = tempfile::tempdir().unwrap();
     let started = Cell::new(false);
-    let result = write_pdf(folder.path(), &[], "", &|| false, |_| started.set(true));
+    let result = write_pdf(
+        folder.path(),
+        &[],
+        "",
+        &Channel::new(|_| Ok(())),
+        &|| false,
+        |_| started.set(true),
+    );
     assert!(result.unwrap_err().contains("PDF report"));
     assert!(!started.get());
 }
 
 #[test]
-fn a_replaced_track_keeps_its_measurements_but_does_not_get_new_charts() {
+fn a_replaced_track_keeps_its_measurements_without_preview_or_charts() {
     let folder = tempfile::tempdir().unwrap();
     let source = folder.path().join("track.wav");
     wav(&source);
@@ -96,8 +144,55 @@ fn a_replaced_track_keeps_its_measurements_but_does_not_get_new_charts() {
     std::fs::write(&source, &bytes).unwrap();
 
     let dest = folder.path().join("report.pdf");
-    let summary = write_pdf(&dest, &tracks, "", &|| false, |_| {}).unwrap();
+    let updates = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let output = updates.clone();
+    let preview = Channel::new(move |message| {
+        output.lock().unwrap().push(message);
+        Ok(())
+    });
+    let summary = write_pdf(&dest, &tracks, "", &preview, &|| false, |_| {}).unwrap();
+    let updates = updates.lock().unwrap();
+    use tauri::ipc::InvokeResponseBody::Json;
+    assert!(
+        matches!(updates.as_slice(), [Json(start), Json(unavailable)]
+        if start.contains("track.wav") && unavailable.contains("\"unavailable\":true"))
+    );
     assert_eq!(summary.without_charts, ["track.wav"]);
     assert!(!summary.cancelled && summary.tracks == 1);
+    assert!(std::fs::read(&dest).unwrap().starts_with(b"%PDF-"));
+}
+
+#[test]
+fn a_late_chart_failure_clears_the_completed_preview() {
+    use tauri::ipc::InvokeResponseBody::{Json, Raw};
+
+    let folder = tempfile::tempdir().unwrap();
+    let source = folder.path().join("track.wav");
+    wav(&source);
+    let tracks = [track(&source)];
+    let moved_source = source.clone();
+    let updates = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let output = updates.clone();
+    let (width, height) = pdf_report::SPECTROGRAM_SIZE;
+    let preview = Channel::new(move |message| {
+        if let Raw(bytes) = &message {
+            let first = u32::from_le_bytes(bytes[..4].try_into().unwrap());
+            let columns = (bytes.len() - 4) / 4 / height as usize;
+            if first as usize + columns == width as usize {
+                // The spectrum is complete. Make the subsequent loudness read fail.
+                std::fs::rename(&moved_source, moved_source.with_extension("moved")).unwrap();
+            }
+        }
+        output.lock().unwrap().push(message);
+        Ok(())
+    });
+    let dest = folder.path().join("report.pdf");
+    let summary = write_pdf(&dest, &tracks, "", &preview, &|| false, |_| {}).unwrap();
+    assert_eq!(summary.without_charts, ["track.wav"]);
+    let updates = updates.lock().unwrap();
+    assert!(updates.iter().any(|message| matches!(message, Raw(_))));
+    assert!(
+        matches!(updates.last(), Some(Json(status)) if status.contains("\"unavailable\":true"))
+    );
     assert!(std::fs::read(&dest).unwrap().starts_with(b"%PDF-"));
 }

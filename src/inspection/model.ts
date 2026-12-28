@@ -44,6 +44,8 @@ export type Note = Span & {
   ink: (typeof inks)[number];
 };
 export type Snapshot = { options: Options; span: Span; band: Band; notes: Note[] };
+/** Keep explicit style and FFT choices apart from settings inherited by the view. */
+export type ViewDraft = { view: Snapshot; palettePinned: boolean; fftPinned: boolean };
 export type Tool = "zoom" | "marker" | "area";
 export type Peaks = import("../types").InspectionPeaks;
 export type AudioSource = {
@@ -56,6 +58,9 @@ export type AudioSource = {
 export type Summary = { min: Float32Array; max: Float32Array; rms: Float32Array; meanSquare: number };
 export type AnalysisRequest = Span & Pick<Options, "fft" | "window" | "channel">;
 export type Spectrum = { powers: Float32Array; mean: Float32Array; columns: number; bins: number };
+export type SpectrumProgress = { spectrum: Spectrum; done: number };
+export const spectrumPercent = (done: number, columns: number) => Math.floor(100 * done / columns) + "%";
+export type PlotColumns = { id: number; columns: number; bins: number; first: number; powers: Float32Array };
 export type PlotResult = { id: number; spectrum: Spectrum };
 export type Translator = (english: string, french: string) => string;
 

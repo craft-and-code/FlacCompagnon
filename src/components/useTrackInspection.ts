@@ -3,7 +3,7 @@ import type { FileAnalysis } from "../types";
 import type { createAppState } from "./createAppState";
 import { useInspection } from "../inspection/useInspection";
 import type { Finding } from "../inspection/evidence";
-import type { ViewDraft } from "../inspection/viewPalette";
+import type { ViewDraft } from "../inspection/model";
 import { SpectrumCache } from "../inspection/spectrumCache";
 
 export const RENAME_CLICK_GAP_MS = 500;
@@ -102,14 +102,17 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
     );
   });
 
-  const source = createMemo(() => {
+  const source = createMemo<FileAnalysis | undefined>((previous) => {
     const current = path();
+    const measuringAlbum = app.analysis.measuringAlbum;
     // Rust keeps one active inspection session. Reopen this track after the
     // one-file viewer closes so neither view uses a retired session.
     if (app.analysis.tagsOnly() || app.oneFile.view()) return;
-    if (app.appBusy() && !(current && app.analysis.measuringAlbum)) return;
+    if (app.appBusy() && !measuringAlbum) return;
     const file = current ? app.displayedFiles().find((f) => f.path === current) : preview();
     if (!file || file.error || app.presence.missing.has(file.path)) return;
+    // Keep the existing table preview during measurement. A different selection can open afterward.
+    if (measuringAlbum && !current && !sameInspectionSource(previous, file)) return;
     return file;
   }, undefined, { equals: sameInspectionSource });
   // Keep the decode alive while expanding the preview into the full inspector.
@@ -120,7 +123,7 @@ export function useTrackInspection(app: ReturnType<typeof createAppState>) {
       expanded: () => !!path(),
       // On report import, let the presence check identify a playable row
       // before starting a decode for the first listed path.
-      readyToPreview: () => !app.presence.checking,
+      readyToPreview: () => !app.presence.checking && !app.analysis.measuringAlbum,
     });
   });
   return {

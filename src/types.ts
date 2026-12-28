@@ -25,7 +25,16 @@ export interface InspectionOverview {
 }
 export interface OpenedInspection extends InspectionOverview {
   savedViews: string[] | null;
-  fastPreview: boolean;
+  streamed: boolean;
+}
+export interface InspectionOpenOptions {
+  fast: boolean;
+  policy: "auto" | "live" | "cached";
+  expectedCrc32?: string | null;
+}
+export interface ExportPreviewFile {
+  file: string;
+  unavailable?: boolean;
 }
 export interface SavedInspectionImage {
   folder: "spectrograms" | "spectres";
@@ -34,6 +43,7 @@ export interface SavedInspectionImage {
 export interface SavedInspectionImages {
   images: SavedInspectionImage[];
   digest: string | null;
+  batchName: string;
 }
 export type InspectionTransform = import("./inspection/model").AnalysisRequest;
 

@@ -1,9 +1,9 @@
 //! Keep one active decoder plus recent overviews that can be reopened without PCM.
 
-use flaccompagnon_core::inspection::{Overview, Source};
+use flaccompagnon_core::inspection::{Overview, Source, VerifiedSource, SOURCE_CHANGED};
 use std::{
     collections::VecDeque,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex, MutexGuard,
@@ -30,6 +30,16 @@ impl Session {
         self.source
             .as_deref()
             .ok_or_else(|| "Track not ready".into())
+    }
+
+    pub(super) fn verify_source(&self) -> Result<(), String> {
+        self.verified_source().map(drop)
+    }
+
+    pub(super) fn verified_source(&self) -> Result<VerifiedSource, String> {
+        self.source()?
+            .verified_source(&|| self.stale())
+            .map_err(|_| SOURCE_CHANGED.into())
     }
 
     pub(super) fn reuse(&self, cached: Option<Opened>) -> Option<Opened> {
@@ -59,6 +69,15 @@ impl Inspection {
             .filter(|s| s.id == id)
             .cloned()
             .ok_or_else(|| "Inspection closed".into())
+    }
+
+    /// Keep a revision check for the playback worker without keeping decoded samples alive.
+    pub(crate) fn playback_source(&self, id: u64, path: Option<&Path>) -> Result<Source, String> {
+        let session = self.session(id)?;
+        if path.is_some_and(|path| path != session.path.as_path()) {
+            return Err("The inspected track does not match the playback request.".into());
+        }
+        Ok(session.source()?.without_samples())
     }
 
     pub(super) fn begin(

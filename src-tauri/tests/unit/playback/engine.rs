@@ -1,5 +1,76 @@
 use super::*;
+use crate::playback::fixtures;
+use flaccompagnon_core::inspection::SOURCE_CHANGED;
 use std::cell::Cell;
+
+#[test]
+fn an_inspection_revision_rejects_replacement_before_and_during_playback_opening() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("track.wav");
+    fixtures::float_sine(&path, 0.1);
+    let (source, _) = Source::open(&path, None, &|| false).unwrap();
+    let intent = PlaybackIntent(AtomicU64::new(0));
+    let owner = intent.next();
+    let verified = admit_inspection_source(&intent, owner, Some(&source))
+        .unwrap()
+        .unwrap();
+    assert!(verified.check().is_ok());
+    let mut revision = PlaybackRevision::default();
+    revision.bind(owner, path.clone(), Some(source.without_samples()));
+    assert!(revision
+        .admit_control(&intent, owner, None)
+        .unwrap()
+        .is_some());
+
+    std::fs::write(&path, b"replacement").unwrap();
+    assert!(
+        verified.check().is_err(),
+        "reject a replacement during startup"
+    );
+    assert_eq!(
+        admit_inspection_source(&intent, owner, Some(&source))
+            .err()
+            .as_deref(),
+        Some(SOURCE_CHANGED)
+    );
+    assert_eq!(
+        revision
+            .admit_control(&intent, owner, None)
+            .err()
+            .as_deref(),
+        Some(SOURCE_CHANGED),
+        "footer controls must retain the inspected revision for the same playback request"
+    );
+    let successor = intent.next();
+    revision.bind(successor, path, None);
+    assert!(revision
+        .admit_control(&intent, successor, None)
+        .unwrap()
+        .is_none());
+}
+
+#[test]
+fn inspector_controls_cannot_attach_the_revision_of_a_different_track() {
+    let dir = tempfile::tempdir().unwrap();
+    let inspected = dir.path().join("inspected.wav");
+    fixtures::float_sine(&inspected, 0.1);
+    let (source, _) = Source::open(&inspected, None, &|| false).unwrap();
+    let intent = PlaybackIntent(AtomicU64::new(0));
+    let owner = intent.next();
+    let mut revision = PlaybackRevision::default();
+    revision.bind(owner, dir.path().join("playing.wav"), None);
+    assert_eq!(
+        revision
+            .admit_control(&intent, owner, Some(&source))
+            .err()
+            .as_deref(),
+        Some("The inspected track does not match the playback request.")
+    );
+    assert!(revision
+        .admit_control(&intent, owner, None)
+        .unwrap()
+        .is_none());
+}
 
 #[test]
 fn a_native_error_after_replacement_is_visible_without_an_admission_rejection() {

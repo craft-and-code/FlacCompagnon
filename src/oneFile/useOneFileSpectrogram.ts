@@ -1,11 +1,11 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { batch, createSignal, onCleanup } from "solid-js";
+import { batch, createSignal, onCleanup, untrack } from "solid-js";
 import * as api from "../api";
 import { AUDIO_EXTS } from "../format";
 import type { Channel, Spectrum } from "../inspection/model";
 import { previewStream, type GrowingPreview, type OpenStage } from "../inspection/previewStream";
-import { FAST_FFT } from "../inspection/spectrogramPrefs";
-import { unpack } from "../inspection/useNativeSignal";
+import { openingSpectrumRequest } from "../inspection/spectrogramPrefs";
+import { reuseSpectrum, transformSpectrum, type TransformJob } from "../inspection/transformSpectrum";
 import { prefix } from "../inspection/versions";
 
 // The Spectrograms menu's one-file viewer shows a whole-track Fast
@@ -31,7 +31,8 @@ const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 export function useOneFileSpectrogram() {
   const [view, setView] = createSignal<OneFileView>();
   const [stream, setStream] = createSignal<ReturnType<typeof previewStream>>();
-  type Session = { id: number; spectra: Map<Channel, Promise<Spectrum>> };
+  type Session = { id: number; spectra: Map<Channel, Spectrum | TransformJob> };
+  const [drawing, setDrawing] = createSignal<{ job: TransformJob }>();
   let active: Session | undefined;
 
   const patch = (session: Session, change: Partial<OneFileView>, channel?: Channel) => {
@@ -43,28 +44,40 @@ export function useOneFileSpectrogram() {
     const session = active;
     active = undefined;
     if (session) void api.closeInspection(session.id).catch(() => {});
+    untrack(stream)?.discard();
     setView(undefined);
     setStream(undefined);
+    setDrawing(undefined);
   }
   onCleanup(close);
 
-  async function transform(session: Session, duration: number, channel: Channel) {
-    const request = { start: 0, end: duration, fft: FAST_FFT, window: "Hann", channel } as const;
-    return unpack(await api.inspectionSpectrum(session.id, request), FAST_FFT);
+  function transform(session: Session, duration: number, channel: Channel) {
+    const request = { ...openingSpectrumRequest(duration, true), channel };
+    return transformSpectrum(session.id, request, true);
   }
 
-  async function display(session: Session, channel: Channel, load: () => Promise<Spectrum>) {
-    // Switching channels can reuse a transform that's still in flight.
-    let pending = session.spectra.get(channel);
-    if (!pending) {
-      pending = load();
-      session.spectra.set(channel, pending);
-    }
+  function channelJob(session: Session, channel: Channel, load: () => TransformJob) {
+    const cached = session.spectra.get(channel);
+    // Follow the same stream until the native result arrives. Afterward, use the cache only after verification.
+    if (cached) return "result" in cached ? cached : reuseSpectrum(session.id, cached);
+    const task = load();
+    session.spectra.set(channel, task);
+    void task.result.then(
+      (spectrum) => session.spectra.set(channel, spectrum),
+      () => session.spectra.delete(channel),
+    );
+    return task;
+  }
+
+  async function display(session: Session, channel: Channel, load: () => TransformJob) {
+    // The same transform can outlive several successive selections of its channel.
+    const selection = { job: channelJob(session, channel, load) };
+    setDrawing(selection);
     try {
-      patch(session, { spectrum: await pending, error: undefined }, channel);
+      const spectrum = await selection.job.result;
+      if (drawing() === selection) patch(session, { spectrum, error: undefined }, channel);
     } catch (e) {
-      if (session.spectra.get(channel) === pending) session.spectra.delete(channel);
-      patch(session, { error: String(e) }, channel);
+      if (drawing() === selection) patch(session, { error: String(e) }, channel);
     }
   }
 
@@ -83,35 +96,47 @@ export function useOneFileSpectrogram() {
     });
     try {
       // Fast is forced here whatever the inspector's quality setting says.
-      const info = await api.openInspection(session.id, path, prefix(name), true, stream.channel);
+      const info = await api.openInspection(
+        session.id, path, prefix(name), { fast: true, policy: "live" }, stream.channel,
+      );
       if (session !== active) return;
       const { sampleRate, numberOfChannels: channels, duration } = info;
       const mix = () => transform(session, duration, "mix");
-      // A stopped stream falls back to one complete transform. Saved views
-      // beside the file prevent streaming and use the same transform directly.
-      if (info.fastPreview) stream.opened();
-      const drawing = display(session, "mix", () =>
-        info.fastPreview
-          ? stream.complete.catch((error) => {
-              if (session !== active) throw error;
-              return mix();
-            })
-          : mix(),
-      );
+      if (info.streamed) stream.opened();
+      else stream.discard();
+      const drawing = display(session, "mix", () => {
+        if (!info.streamed) return mix();
+        const [retry, setRetry] = createSignal<TransformJob>();
+        return {
+          growing: () => {
+            const replacement = retry();
+            return replacement ? replacement.growing?.() : stream.growing();
+          },
+          result: stream.complete.catch((error) => {
+            if (session !== active) throw error;
+            const job = mix();
+            setRetry(job);
+            return job.result;
+          }),
+        };
+      });
       patch(session, { sampleRate, channels, duration });
       await drawing;
     } catch (e) {
       patch(session, { error: String(e) });
+      stream.discard();
     }
   }
 
   async function chooseChannel(channel: Channel) {
     const current = view();
     const session = active;
-    if (!current || current.duration == null || !session || channel === current.channel) return;
+    if (!current || current.duration == null || !session || (channel === current.channel && !current.error)) return;
     const duration = current.duration;
-    patch(session, { channel, spectrum: undefined, error: undefined });
-    await display(session, channel, () => transform(session, duration, channel));
+    await batch(() => {
+      patch(session, { channel, spectrum: undefined, error: undefined });
+      return display(session, channel, () => transform(session, duration, channel));
+    });
   }
 
   async function pick() {
@@ -126,7 +151,11 @@ export function useOneFileSpectrogram() {
   return {
     view,
     /** The Fast preview filling in while Rust decodes. */
-    growing: (): GrowingPreview | undefined => stream()?.growing(),
+    growing: (): GrowingPreview | undefined => {
+      if (view()?.error) return;
+      const selection = drawing();
+      return selection ? selection.job.growing?.() : stream()?.growing();
+    },
     stage: (): OpenStage | undefined => stream()?.stage(),
     pick,
     show,

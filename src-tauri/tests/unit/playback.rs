@@ -68,10 +68,10 @@ fn queued_controls_keep_their_owner_before_the_blocking_wait_is_scheduled() {
     let intent = PlaybackIntent(AtomicU64::new(0));
     let (sender, commands) = mpsc::channel();
     let owner = intent.next();
-    enqueue_control(&sender, &intent, owner, || Cmd::Seek(owner, 12., 1)).unwrap();
+    enqueue_control(&sender, &intent, owner, || Cmd::Seek(owner, 12., 1, None)).unwrap();
     let next = intent.next();
     let mut current = Some((0., next));
-    let Cmd::Seek(captured, seconds, revision) = commands.recv().unwrap() else {
+    let Cmd::Seek(captured, seconds, revision, None) = commands.recv().unwrap() else {
         panic!("wrong queued control")
     };
     assert_eq!(captured, owner);
@@ -167,6 +167,7 @@ fn dop_cannot_send_a_pcm_source_to_a_native_endpoint() {
         &options,
         &mut aede_audio::loudness::ProgrammeCache::default(),
         || Ok(()),
+        None,
     )
     .err()
     .expect("PCM must be refused");

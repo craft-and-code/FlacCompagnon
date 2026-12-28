@@ -1,98 +1,58 @@
 //! Keep inspection PNGs in the source's own spectrogram directory.
 use super::{spawn_blocking, Inspection, Response, State};
-use flaccompagnon_core::{hash::file_digest, is_supported_audio};
+use catalogue::{
+    batch_image_name, candidates, image_directory, matches_batch, matching_images, parent, simple,
+    version_prefix,
+};
+use flaccompagnon_core::{
+    hash::file_digest,
+    inspection::SOURCE_CHANGED,
+    is_supported_audio,
+    report::{open_regular_file, write_new_atomic_bytes},
+    spectrogram::has_png_header,
+};
 use flaccompagnon_services::spectrogram::output_directory;
 use serde::Serialize;
 use std::{
-    fs,
-    io::{Read, Write},
+    io::{ErrorKind, Read},
     path::{Path, PathBuf},
 };
 use tauri::ipc::{InvokeBody, Request};
 
+mod catalogue;
+
 const LIMIT: u64 = 64 * 1024 * 1024;
-const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 const SPECTROGRAMS: &str = "spectrograms";
 const LEGACY_SPECTRA: &str = "spectres";
 
-fn parent(path: &Path) -> Result<&Path, String> {
-    path.parent()
-        .ok_or_else(|| "Audio folder unavailable".into())
-}
-
-fn simple(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 224
-        && s.bytes()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
-}
-
-fn candidates(path: &Path, prefix: &str) -> Result<Vec<String>, String> {
-    matching_images(path, Some(&version_prefix(prefix)?), SPECTROGRAMS)
-}
-
-fn version_prefix(prefix: &str) -> Result<String, String> {
-    if simple(prefix) {
-        Ok(format!("{prefix}_"))
-    } else {
-        Err("Invalid file prefix".into())
-    }
-}
-
-fn matching_images(
+pub(super) fn opening_views(
     path: &Path,
-    version_prefix: Option<&str>,
-    directory: &str,
-) -> Result<Vec<String>, String> {
-    let folder = parent(path)?.join(directory);
-    if !folder.symlink_metadata().is_ok_and(|m| m.is_dir()) {
-        return Ok(vec![]);
+    prefix: &str,
+    prefer_saved: bool,
+) -> (Option<Vec<String>>, bool) {
+    if image_directory(path, SPECTROGRAMS).is_none() {
+        return (Some(vec![]), true);
     }
     let batch_name = batch_image_name(path);
-    let mut files = vec![];
-    for entry in fs::read_dir(folder).map_err(|e| e.to_string())?.flatten() {
-        let Ok(name) = entry.file_name().into_string() else {
-            continue;
-        };
-        if !(name.eq_ignore_ascii_case(&batch_name)
-            || version_prefix
-                .is_some_and(|prefix| name.starts_with(prefix) && name.ends_with(".png")))
-        {
-            continue;
-        }
-        let Ok(meta) = entry.path().symlink_metadata() else {
-            continue;
-        };
-        if meta.is_file() && meta.len() <= LIMIT {
-            files.push((meta.modified().ok(), name))
-        }
-    }
-    files.sort_unstable_by(|a, b| b.cmp(a));
-    Ok(files.into_iter().map(|(_, n)| n).collect())
-}
-
-fn batch_image_name(path: &Path) -> String {
-    path.with_extension("png")
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or_default()
-        .to_owned()
-}
-
-pub(super) fn opening_views(path: &Path, prefix: &str, fast: bool) -> (Option<Vec<String>>, bool) {
-    let views = candidates(path, prefix).ok();
+    let views = candidates(path, prefix, &batch_name).ok();
     // The webview validates each image against the open track before display.
     // If none can be displayed, it requests a transform from that session.
-    let stream = fast && views.as_ref().is_none_or(Vec::is_empty);
-    (views, stream)
+    let stream = !prefer_saved || views.as_ref().is_none_or(Vec::is_empty);
+    let annotated = views.map(|views| {
+        views
+            .into_iter()
+            .filter(|name| !matches_batch(name, &batch_name))
+            .collect()
+    });
+    (annotated, stream)
 }
 
 fn read_image(path: &Path, directory: &str, name: &str) -> Result<Vec<u8>, String> {
     let mut bytes = vec![];
-    fs::File::open(parent(path)?.join(directory).join(name))
+    open_regular_file(&parent(path)?.join(directory).join(name))
         .and_then(|f| f.take(LIMIT + 1).read_to_end(&mut bytes))
         .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > LIMIT || !bytes.starts_with(SIGNATURE) {
+    if bytes.len() as u64 > LIMIT || !has_png_header(&bytes) {
         return Err("Invalid PNG".into());
     }
     Ok(bytes)
@@ -106,15 +66,18 @@ pub async fn inspection_thumbnail(
 ) -> Result<Response, String> {
     check_audio(&path)?;
     spawn_blocking(move || {
-        if !path.is_file() {
-            return Ok(Response::new(Vec::new()));
-        }
         let directory = if legacy_folder == Some(true) {
             LEGACY_SPECTRA
         } else {
             SPECTROGRAMS
         };
-        let bytes = match matching_images(&path, None, directory)?.into_iter().next() {
+        if !path.is_file() || image_directory(&path, directory).is_none() {
+            return Ok(Response::new(Vec::new()));
+        }
+        let bytes = match matching_images(&path, None, directory, &batch_image_name(&path))?
+            .into_iter()
+            .next()
+        {
             Some(name) => read_image(&path, directory, &name)?,
             None => Vec::new(),
         };
@@ -134,7 +97,7 @@ pub async fn inspection_image(
 ) -> Result<Response, String> {
     let path = state.session(id)?.path;
     spawn_blocking(move || {
-        if !candidates(&path, &prefix)?.contains(&name) {
+        if !candidates(&path, &prefix, &batch_image_name(&path))?.contains(&name) {
             return Err("Unknown inspection image".into());
         }
         read_image(&path, SPECTROGRAMS, &name).map(Response::new)
@@ -160,17 +123,23 @@ pub struct SavedInspectionImage {
 
 /// The hash verifies an annotated PNG's association without decoding the track.
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SavedInspectionImages {
     images: Vec<SavedInspectionImage>,
     digest: Option<String>,
+    batch_name: String,
 }
 
-fn associated_images(path: &Path, prefix: &str) -> Result<Vec<SavedInspectionImage>, String> {
+fn associated_images(
+    path: &Path,
+    prefix: &str,
+    batch_name: &str,
+) -> Result<Vec<SavedInspectionImage>, String> {
     let prefix = version_prefix(prefix)?;
     let mut images = Vec::new();
     for folder in [SPECTROGRAMS, LEGACY_SPECTRA] {
         images.extend(
-            matching_images(path, Some(&prefix), folder)?
+            matching_images(path, Some(&prefix), folder, batch_name)?
                 .into_iter()
                 .map(|name| SavedInspectionImage { folder, name }),
         );
@@ -186,17 +155,31 @@ pub async fn inspection_saved_images(
 ) -> Result<SavedInspectionImages, String> {
     check_audio(&path)?;
     spawn_blocking(move || {
-        let images = associated_images(&path, &prefix)?;
+        if [SPECTROGRAMS, LEGACY_SPECTRA]
+            .iter()
+            .all(|folder| image_directory(&path, folder).is_none())
+        {
+            return Ok(SavedInspectionImages {
+                images: vec![],
+                digest: None,
+                batch_name: String::new(),
+            });
+        }
         let batch_name = batch_image_name(&path);
+        let images = associated_images(&path, &prefix, &batch_name)?;
         let digest = if images
             .iter()
-            .any(|image| !image.name.eq_ignore_ascii_case(&batch_name))
+            .any(|image| !matches_batch(&image.name, &batch_name))
         {
             file_digest(&path).ok().map(|value| value.sha256)
         } else {
             None
         };
-        Ok(SavedInspectionImages { images, digest })
+        Ok(SavedInspectionImages {
+            images,
+            digest,
+            batch_name,
+        })
     })
     .await
     .map_err(|e| e.to_string())?
@@ -212,7 +195,7 @@ pub async fn inspection_saved_image(
 ) -> Result<Response, String> {
     check_audio(&path)?;
     spawn_blocking(move || {
-        let found = associated_images(&path, &prefix)?
+        let found = associated_images(&path, &prefix, &batch_image_name(&path))?
             .into_iter()
             .find(|image| image.name == name && image.folder == folder)
             .ok_or("Unknown inspection image")?;
@@ -222,29 +205,46 @@ pub async fn inspection_saved_image(
     .map_err(|e| e.to_string())?
 }
 
-fn save(path: &Path, stem: &str, bytes: &[u8]) -> Result<String, String> {
-    if !simple(stem) || !bytes.starts_with(SIGNATURE) || bytes.len() as u64 > LIMIT {
+fn save(
+    path: &Path,
+    stem: &str,
+    bytes: &[u8],
+    cancelled: &dyn Fn() -> bool,
+) -> Result<String, String> {
+    if !simple(stem) || bytes.len() as u64 > LIMIT || !has_png_header(bytes) {
         return Err("Invalid view".into());
     }
     let dir = output_directory(parent(path)?).map_err(|e| e.to_string())?;
     for n in 1..=99999 {
         let name = format!("{stem}_v{n:02}.png");
         let target = dir.join(&name);
-        match fs::File::create_new(&target) {
-            Ok(mut file) => {
-                file.write_all(bytes)
-                    .and_then(|_| file.sync_all())
-                    .map_err(|e| e.to_string())?;
-                return Ok(name);
+        if target.symlink_metadata().is_ok() {
+            continue;
+        }
+        match write_new_atomic_bytes(&target, bytes, cancelled) {
+            Ok(()) => return Ok(name),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+            Err(e) if e.kind() == ErrorKind::Interrupted && cancelled() => {
+                return Err(SOURCE_CHANGED.into());
             }
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e.to_string()),
         }
     }
     Err("Too many saved views".into())
 }
 
-/// Save an annotated raster. Raw bytes avoid a large JSON array on the webview thread.
+fn save_verified_view(
+    session: &super::sessions::Session,
+    stem: &str,
+    bytes: &[u8],
+) -> Result<String, String> {
+    let source = session.verified_source()?;
+    save(&session.path, stem, bytes, &|| {
+        session.stale() || source.check().is_err()
+    })
+}
+
+/// Save an annotated raster for the matching audio source, passing raw PNG bytes.
 #[tauri::command]
 pub async fn save_inspection(
     state: State<'_, Inspection>,
@@ -260,13 +260,13 @@ pub async fn save_inspection(
     let id = header("x-inspection-id")?
         .parse()
         .map_err(|_| "Invalid inspection")?;
-    let path = state.session(id)?.path;
+    let session = state.session(id)?;
     let stem = header("x-inspection-stem")?.to_owned();
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("Expected PNG bytes".into());
     };
     let bytes = bytes.clone();
-    spawn_blocking(move || save(&path, &stem, &bytes))
+    spawn_blocking(move || save_verified_view(&session, &stem, &bytes))
         .await
         .map_err(|e| e.to_string())?
 }

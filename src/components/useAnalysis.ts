@@ -7,6 +7,7 @@ import type { Progress, ProgressTask } from "../types";
 import { mergeAnalysisReport } from "./analysisReport";
 import { useAlbumMeasurement } from "./useAlbumMeasurement";
 import { useMd5Signing } from "./useMd5Signing";
+import { useExportPreview } from "../inspection/previewStream";
 import { usePdfReport } from "./usePdfReport";
 import { useSpectrogramGeneration } from "./useSpectrogramGeneration";
 import { useFileListing } from "./useFileListing";
@@ -63,6 +64,13 @@ export function useAnalysis(props: UseAnalysisArgs) {
     const active = task();
     const progressTask = active === "signature-refresh" && source === "analysis" ? active : source;
     if (active !== progressTask) return;
+    if (source === "pdf" && p.current === p.total && !p.file) {
+      batch(() => {
+        setProgressLabel("Writing PDF report…");
+        setProgressPercent(null);
+      });
+      return;
+    }
     const verb = progressVerbs[progressTask];
     const complete = Math.min(p.current, p.total);
     const position = p.file ? Math.min(complete + 1, p.total) : complete;
@@ -162,7 +170,11 @@ export function useAnalysis(props: UseAnalysisArgs) {
   const measureAlbumLoudness = useAlbumMeasurement(
     taskOptions("album", "Preparing album loudness…"),
   );
-  const savePdfReport = usePdfReport(taskOptions("pdf", "Preparing PDF report…"));
+  const exports = useExportPreview();
+  const savePdfReport = usePdfReport({
+    ...taskOptions("pdf", "Preparing PDF report…"),
+    withPreview: exports.run,
+  });
   const md5Signing = useMd5Signing({
     ...taskOptions("signature", "Preparing MD5 signatures…"),
     onProgress: ({ position, total, file }) =>
@@ -190,6 +202,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     }
   };
   const spectrograms = useSpectrogramGeneration({
+    withPreview: exports.run,
     busy,
     paths: () => orderedFiles().map((file) => file.path),
     start: (label) => startTask("spectrogram", label),
@@ -254,6 +267,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
     },
     relocateFiles: listing.relocateFiles,
     generateSpectrograms: spectrograms.generate,
+    spectrogramPreview: exports.preview,
     get spectrogramReport() {
       return spectrograms.report;
     },

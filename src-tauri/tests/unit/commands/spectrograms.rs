@@ -1,6 +1,55 @@
 use super::*;
 
 #[test]
+fn the_batch_follows_the_table_order_and_ignores_duplicate_paths() {
+    let root = tempfile::tempdir().unwrap();
+    let first = root.path().join("First.flac");
+    let last = root.path().join("Last.flac");
+    let paths = spectrogram_inputs(&[&last, &first, &last].map(|path| path.display().to_string()));
+    let mut names = Vec::new();
+    let summary = render_batch(
+        &paths,
+        Default::default(),
+        Default::default(),
+        None,
+        &|| false,
+        |p| {
+            names.push(p.file);
+        },
+    );
+    assert_eq!(summary.total, 2);
+    assert_eq!(names, ["Last.flac", "First.flac"]);
+}
+
+#[test]
+fn a_failed_png_export_marks_the_current_preview_unavailable() {
+    use std::sync::{Arc, Mutex};
+    use tauri::ipc::InvokeResponseBody::Json;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Missing.flac");
+    let messages = Arc::new(Mutex::new(Vec::new()));
+    let captured = Arc::clone(&messages);
+    let channel = Channel::new(move |message| {
+        captured.lock().unwrap().push(message);
+        Ok(())
+    });
+    let summary = render_batch(
+        &[path],
+        Default::default(),
+        Default::default(),
+        Some(&channel),
+        &|| false,
+        |_| {},
+    );
+    assert_eq!(summary.failed, 1);
+    assert!(
+        matches!(messages.lock().unwrap().as_slice(), [Json(start), Json(unavailable)]
+        if start.contains("Missing.flac") && unavailable.contains("\"unavailable\":true"))
+    );
+}
+
+#[test]
 fn batch_reports_missing_and_unrenderable_tracks_and_only_successful_folders() {
     let root = tempfile::tempdir().unwrap();
     let album = root.path().join("album");
@@ -30,6 +79,7 @@ fn batch_reports_missing_and_unrenderable_tracks_and_only_successful_folders() {
         &paths,
         Default::default(),
         Default::default(),
+        None,
         &|| false,
         |_| {},
     );
@@ -81,6 +131,7 @@ fn cancelling_a_spectrogram_batch_keeps_finished_pngs_and_reports_the_interrupti
         &paths,
         Default::default(),
         Default::default(),
+        None,
         &|| first.is_file(),
         |_| {},
     );
@@ -108,6 +159,7 @@ fn a_listed_track_replaced_by_a_folder_does_not_render_its_contents() {
         &paths,
         Default::default(),
         Default::default(),
+        None,
         &|| false,
         |_| {},
     );
@@ -135,6 +187,7 @@ fn long_homonymous_track_names_can_both_be_rendered() {
         &paths,
         Default::default(),
         Default::default(),
+        None,
         &|| false,
         |_| {},
     );

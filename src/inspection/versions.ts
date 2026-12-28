@@ -161,8 +161,10 @@ export async function readVersion(file: File, audio: AudioSource): Promise<Versi
 }
 
 /** Browsing a PNG needs its file identity, without restoring any editable state. */
-export async function readAssociatedImage(file: File, audioName: string, digest: string | null) {
+export async function readAssociatedImage(file: File, batchName: string, digest: string | null) {
   const png = await readPng(file);
-  if (!png || (png.entry ? png.entry.digest !== digest : !isBatchPng(file, audioName))) return;
+  if (!png) return;
+  const portableName = (name: string) => name.toLowerCase().normalize("NFC");
+  if (png.entry ? png.entry.digest !== digest : portableName(file.name) !== portableName(batchName)) return;
   return { name: file.name, image: png.image };
 }

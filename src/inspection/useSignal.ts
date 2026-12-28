@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
-import type { AnalysisRequest, Options, Peaks, PlotResult, Spectrum, Summary } from "./model";
+import type { AnalysisRequest, Options, Peaks, PlotColumns, PlotResult, Spectrum, SpectrumProgress, Summary } from "./model";
 import { envelope } from "./signal";
 import type { Span } from "./geometry";
 
@@ -8,6 +8,7 @@ export function useSignal(buffer: AudioBuffer, options: () => Options, span: () 
   const [peaks, setPeaks] = createSignal<Peaks>();
   const [overview, setOverview] = createSignal<Summary>();
   const [image, setImage] = createSignal<Spectrum>();
+  const [growing, setGrowing] = createSignal<SpectrumProgress>();
   const [failed, setFailed] = createSignal(false);
   const audio = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
@@ -29,9 +30,26 @@ export function useSignal(buffer: AudioBuffer, options: () => Options, span: () 
   worker.onerror = () => setFailed(true);
   worker.onmessage = ({
     data,
-  }: MessageEvent<PlotResult | { peaks: Peaks } | { overview: Summary } | { error: true }>) => {
+  }: MessageEvent<PlotResult | PlotColumns | { peaks: Peaks } | { overview: Summary } | { error: true; id?: number }>) => {
     if ("error" in data) {
-      setFailed(true);
+      if (data.id == null || data.id === id) {
+        setGrowing(undefined);
+        setFailed(true);
+      }
+      if (data.id != null) {
+        busy = false;
+        flush();
+      }
+      return;
+    }
+    if ("first" in data) {
+      if (data.id !== id) return;
+      const { columns, bins, first, powers } = data;
+      const spectrum = growing()?.spectrum ?? {
+        columns, bins, powers: new Float32Array(columns * bins), mean: new Float32Array(bins),
+      };
+      spectrum.powers.set(powers, first * bins);
+      setGrowing({ spectrum, done: first + powers.length / bins });
       return;
     }
     if ("peaks" in data) {
@@ -44,7 +62,10 @@ export function useSignal(buffer: AudioBuffer, options: () => Options, span: () 
       return;
     }
     busy = false;
-    if (data.id === id) setImage(data.spectrum);
+    if (data.id === id) {
+      setImage(data.spectrum);
+      setGrowing(undefined);
+    }
     flush();
   };
   const request = createMemo<AnalysisRequest | undefined>(
@@ -65,6 +86,8 @@ export function useSignal(buffer: AudioBuffer, options: () => Options, span: () 
   createEffect(() => {
     const key = request();
     id++;
+    setGrowing(undefined);
+    setFailed(false);
     setImage(undefined);
     pending = key;
     flush();
@@ -86,5 +109,5 @@ export function useSignal(buffer: AudioBuffer, options: () => Options, span: () 
     const current = options();
     if (current.graph === "waveform") return loadWaveform(span(), current);
   });
-  return { waves, overview, peaks, image, loadWaveform, failed };
+  return { waves, overview, peaks, image, growing, loadWaveform, failed };
 }

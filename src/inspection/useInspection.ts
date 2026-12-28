@@ -1,14 +1,13 @@
-import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import * as api from "../api";
-import type { FileAnalysis, InspectionOverview } from "../types";
+import type { FileAnalysis } from "../types";
 import type { Session } from "./AudioPanel";
-import type { AudioSource } from "./model";
-import type { ViewDraft } from "./viewPalette";
+import type { AudioSource, ViewDraft } from "./model";
 import { nativeSignalSource } from "./useNativeSignal";
-import type { SpectrumCache } from "./spectrumCache";
+import { spectrumKey, type SpectrumCache } from "./spectrumCache";
 import type { OpenStep } from "./openingSteps";
 import { previewStream } from "./previewStream";
-import { FAST_FFT, spectrogramLoad, spectrogramSpeed } from "./spectrogramPrefs";
+import { FAST_FFT, openingSpectrumRequest, spectrogramLoad, spectrogramSpeed } from "./spectrogramPrefs";
 import { useNativeListen, type Playback } from "./useNativeListen";
 import { base, prefix, readVersion, type Version } from "./versions";
 
@@ -21,6 +20,7 @@ export function useInspection(
   opening: { expanded: () => boolean; readyToPreview: () => boolean },
 ) {
   const [session, setSession] = createSignal<Session>();
+  const [inspectorSession, setInspectorSession] = createSignal<Session>();
   const [savedPreview, setSavedPreview] = createSignal<Version>();
   const [savedRevision, setSavedRevision] = createSignal(0);
   const [error, setError] = createSignal("");
@@ -29,46 +29,42 @@ export function useInspection(
   const stream = previewStream();
   const batchName = base(track.file_name) + ".png";
   let closed = false;
+  let invalidated = false;
+  let sourceCheck: Promise<void> | undefined;
   // Rust reports its own stages through the preview stream; reading the
   // saved views back afterwards is the webview's own last step.
   const [views, setViews] = createSignal<OpenStep>();
   const [since, setSince] = createSignal(performance.now());
-  const step = (): OpenStep => views() ?? stream.stage() ?? { stage: "waiting" };
+  const verifying = () => opening.expanded() && !!session() && !inspectorSession();
+  const step = (): OpenStep => verifying()
+    ? { stage: "verifying" }
+    : views() ?? stream.stage() ?? { stage: "waiting" };
   // The compact preview may already be decoding when the inspector opens.
   const stage = createMemo(() => step().stage);
   const stageSince = createMemo(() => stage() === "waiting" ? since() : performance.now());
-  function accepted(info: InspectionOverview) {
-    if (closed) return false;
-    if (track.file_crc32 && info.crc !== track.file_crc32.toLowerCase()) {
-      setError(
-        "The file has changed since analysis. Analyze it again to align the signal with this report.",
-      );
-      return false;
-    }
-    return true;
-  }
-  async function load(fast: boolean) {
-    const previewKey = `fast:${track.path}`;
-    const cached = fast ? spectra.get(previewKey) : undefined;
+  async function load(fast: boolean, live: boolean) {
+    const openedInInspector = untrack(opening.expanded);
+    const cached = spectra.getOpening(track.path, fast);
     const stem = prefix(track.file_name);
-    let info = await api.openInspection(id, track.path, stem, fast && !cached, stream.channel);
-    if (!accepted(info)) return;
-    // The path only suggests a cache hit. The newly verified bytes decide whether to reuse it.
-    if (cached && info.digest !== cached.digest && !info.savedViews?.length) {
-      info = await api.openInspection(id, track.path, stem, true, stream.channel);
-      if (!accepted(info)) return;
-    }
-    const reused = cached?.digest === info.digest ? cached.spectrum : undefined;
-    if (info.fastPreview) {
+    const policy = cached ? "cached" : live ? "live" : "auto";
+    const info = await api.openInspection(
+      id, track.path, stem, { fast, policy, expectedCrc32: track.file_crc32 }, stream.channel,
+    );
+    if (closed) return;
+    const request = openingSpectrumRequest(info.duration, fast);
+    // Validate the digest even for a path hit. A changed file already has a
+    // fresh session, so the regular transform can use it without reopening.
+    let image = cached?.digest === info.digest ? cached.spectrum : undefined;
+    if (info.streamed) {
       stream.opened();
-      const digest = info.digest;
-      void stream.complete.then(
-        (spectrum) => {
-          if (!closed) spectra.set(previewKey, { digest, spectrum });
-        },
-        () => {},
-      );
-    }
+      image = await stream.complete.catch(() => undefined);
+      if (closed) return;
+      if (image) {
+        const key = spectrumKey(info.digest, request, fast);
+        spectra.set(key, { digest: info.digest, spectrum: image });
+        spectra.rememberOpening(track.path, fast, key);
+      }
+    } else stream.discard();
     const audio: AudioSource = {
       name: track.file_name,
       buffer: info,
@@ -98,14 +94,8 @@ export function useInspection(
       }
     }
     if (closed) return;
-    // The Fast preview already holds the whole-track view the first plot asks for.
-    const seed: Parameters<typeof nativeSignalSource>[3] = reused || info.fastPreview
-      ? {
-          request: { start: 0, end: info.duration, fft: FAST_FFT, window: "Hann", channel: "mix" },
-          result: reused ? Promise.resolve(reused) : stream.complete,
-        }
-      : undefined;
-    setSession({
+    const seed = image && { request, result: image };
+    const opened: Session = {
       source: audio,
       fft: fast ? FAST_FFT : undefined,
       versions,
@@ -124,16 +114,20 @@ export function useInspection(
       },
       driver: {
         loudness: () => api.inspectionLoudness(id),
-        signal: nativeSignalSource(id, info, spectra, seed),
-        listen: (_channel, _error, initial) => useNativeListen(playback, track.path, initial),
+        signal: nativeSignalSource(id, track.path, info, spectra, fast, seed),
+        listen: (_channel, _error, initial) => useNativeListen(playback, track.path, initial, id),
       },
+    };
+    batch(() => {
+      if (openedInInspector && opening.expanded()) setInspectorSession(opened);
+      setSession(opened);
     });
   }
   const [started, setStarted] = createSignal(false);
   let decoding = false;
   let previewStarted = false;
   let triedLegacy = false;
-  function inspectSignal() {
+  function inspectSignal(live = true) {
     if (decoding || closed) return;
     decoding = true;
     // A selected preview may have been waiting for a click while the menu changed.
@@ -141,13 +135,14 @@ export function useInspection(
     setFast(useFast);
     setSince(performance.now());
     setStarted(true);
-    void load(useFast).catch((e) => {
+    void load(useFast, live).catch((e) => {
       if (!closed) setError(String(e));
+      stream.discard();
     });
   }
 
   function start() {
-    if (previewStarted || closed) return;
+    if (previewStarted || closed || invalidated) return;
     previewStarted = true;
     setStarted(true);
     // Batch PNGs have no editable state. They can be displayed by filename
@@ -157,10 +152,10 @@ export function useInspection(
   async function startPreview(legacy = false): Promise<void> {
     if (legacy) triedLegacy = true;
     const bytes = await api.inspectionThumbnail(track.path, legacy || undefined).catch(() => undefined);
-    if (closed) return;
+    if (closed || invalidated) return;
     if (!bytes?.byteLength) {
       if (!legacy) return startPreview(true);
-      return inspectSignal();
+      return inspectSignal(opening.expanded());
     }
     setSavedPreview({
       name: batchName,
@@ -173,16 +168,52 @@ export function useInspection(
     if (triedLegacy) inspectSignal();
     else void startPreview(true);
   }
+
+  function verifyForInspector(opened: Session) {
+    let active = true;
+    onCleanup(() => { active = false; });
+    setSince(performance.now());
+    sourceCheck ??= api.verifyInspectionSource(id).finally(() => { sourceCheck = undefined; });
+    void sourceCheck.then(
+      () => {
+        if (active && !closed) setInspectorSession(opened);
+      },
+      () => {
+        // Dismissing the inspector leaves the compact preview alive for the same source.
+        if (closed || session() !== opened) return;
+        invalidated = true;
+        batch(() => {
+          setSession(undefined);
+          setInspectorSession(undefined);
+          setSavedPreview(undefined);
+          setError("The audio file has changed or is unavailable. Analyze the file again to inspect it.");
+        });
+        void api.closeInspection(id).catch(() => {});
+      },
+    );
+  }
+
   createEffect(() => {
     // Skip transient selections while moving through a long list.
-    if (opening.expanded()) return inspectSignal();
+    if (opening.expanded()) {
+      const opened = session();
+      if (!opened) return inspectSignal();
+      if (untrack(inspectorSession) !== opened) verifyForInspector(opened);
+      return;
+    }
+    setInspectorSession(undefined);
     if (previewStarted || spectrogramLoad() === "click" || !opening.readyToPreview()) return;
     const timer = setTimeout(start, 160);
     onCleanup(() => clearTimeout(timer));
   });
   onCleanup(() => {
     closed = true;
-    if (decoding) void api.closeInspection(id).catch(() => {});
+    stream.discard();
+    if (decoding && !invalidated) void api.closeInspection(id).catch(() => {});
   });
-  return { session, error, start, started, inspectSignal, savedPreview, rejectPreview, savedRevision, growing: stream.growing, step, since, stageSince, fast };
+  const growing = () => (error() || verifying()) ? undefined : stream.growing();
+  return {
+    session, inspectorSession, error, start, started, inspectSignal, savedPreview, rejectPreview,
+    savedRevision, growing, step, since, stageSince, fast,
+  };
 }

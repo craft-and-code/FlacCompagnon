@@ -1,5 +1,6 @@
 //! IPC performs only synchronous enqueueing so a later Stop cannot overtake
 //! an async Play task before its native intent has even been captured.
+use super::inspection::Inspection;
 use crate::playback;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -8,14 +9,21 @@ use tauri::Manager;
 /// Queue one preview. Started/error events identify its native open result.
 #[tauri::command]
 pub fn play_track(
+    inspection: tauri::State<'_, Inspection>,
     path: String,
     output: Option<playback::OutputSettings>,
     start_seconds: Option<f64>,
+    inspection_id: Option<u64>,
 ) -> Result<u64, String> {
+    let path = PathBuf::from(path);
+    let source = inspection_id
+        .map(|id| inspection.playback_source(id, Some(&path)))
+        .transpose()?;
     playback::request_play(
-        PathBuf::from(path),
+        path,
         output.unwrap_or_default(),
         start_seconds.unwrap_or_default(),
+        source,
     )
 }
 /// Retire current and pending playback; native cleanup is asynchronous.
@@ -30,13 +38,29 @@ pub fn pause_playback(request_id: u64) -> Result<(), String> {
 }
 /// Queue resume for the exact displayed request.
 #[tauri::command]
-pub fn resume_playback(request_id: u64) -> Result<(), String> {
-    playback::request_resume(request_id)
+pub fn resume_playback(
+    inspection: tauri::State<'_, Inspection>,
+    request_id: u64,
+    inspection_id: Option<u64>,
+) -> Result<(), String> {
+    let source = inspection_id
+        .map(|id| inspection.playback_source(id, None))
+        .transpose()?;
+    playback::request_resume(request_id, source)
 }
 /// Queue a bounded seek for the exact displayed request.
 #[tauri::command]
-pub fn seek_playback(request_id: u64, seconds: f64, seek_revision: u32) -> Result<(), String> {
-    playback::request_seek(request_id, seconds, seek_revision)
+pub fn seek_playback(
+    inspection: tauri::State<'_, Inspection>,
+    request_id: u64,
+    seconds: f64,
+    seek_revision: u32,
+    inspection_id: Option<u64>,
+) -> Result<(), String> {
+    let source = inspection_id
+        .map(|id| inspection.playback_source(id, None))
+        .transpose()?;
+    playback::request_seek(request_id, seconds, seek_revision, source)
 }
 /// Read the source envelope outside the transport thread for its current request.
 #[tauri::command]

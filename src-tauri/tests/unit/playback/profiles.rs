@@ -1,7 +1,6 @@
-#[path = "fixtures.rs"]
-mod fixtures;
 use super::super::options::{OutputMode, OutputSettings};
 use super::*;
+use crate::playback::fixtures;
 #[test]
 fn opaque_profiles_validate_without_opening_audio_and_keep_neutral_defaults() {
     let text = profile_document(None).unwrap();

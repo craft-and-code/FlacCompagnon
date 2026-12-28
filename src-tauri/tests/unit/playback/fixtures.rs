@@ -1,6 +1,6 @@
 //! Native adapter fixtures use std only; production encoders are not test dependencies.
 use std::path::Path;
-pub(super) fn float_sine(path: &Path, amplitude: f32) {
+pub(crate) fn float_sine(path: &Path, amplitude: f32) {
     let frames = 96_000u32;
     let mut bytes = b"RIFF".to_vec();
     bytes.extend((36 + frames * 4).to_le_bytes());

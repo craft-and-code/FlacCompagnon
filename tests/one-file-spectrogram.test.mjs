@@ -8,7 +8,7 @@ import { buildSolid } from "./solid-build.mjs";
 const bundled = await buildSolid({
   stdin: {
     contents: `export { useOneFileSpectrogram } from "./src/oneFile/useOneFileSpectrogram";
-    export { createRoot } from "solid-js";
+    export { createEffect, createRoot } from "solid-js";
     export { tauri } from "@tauri-apps/api/core";`,
     resolveDir: process.cwd(),
   },
@@ -32,8 +32,8 @@ const bundled = await buildSolid({
       },
     },
   ],
-});
-const { useOneFileSpectrogram, createRoot, tauri } = await import(
+}, "dom");
+const { useOneFileSpectrogram, createEffect, createRoot, tauri } = await import(
   `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString("base64")}`
 );
 
@@ -44,7 +44,7 @@ const opened = (fastPreview) => ({
   digest: "d",
   crc: "c",
   savedViews: fastPreview ? [] : ["track_fft4096.png"],
-  fastPreview,
+  streamed: fastPreview,
 });
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function called(cmd) {
@@ -75,7 +75,7 @@ test("a picked file opens in Fast mode and runs no analysis", async () => {
   const picking = one.pick();
   const [, args] = await called("open_inspection");
   assert.equal(args.path, "/music/track.flac");
-  assert.equal(args.fast, true);
+  assert.deepEqual(args.options, { fast: true, policy: "live" });
   const send = tauri.channels.at(-1).send;
   send({ sampleRate: 44100, frames: 88200, width: 2, height: 1 });
   send(columns(0, 1, 3));
@@ -90,6 +90,39 @@ test("a picked file opens in Fast mode and runs no analysis", async () => {
   assert.equal(one.view(), undefined);
   assert.equal(commands().at(-1), "close_inspection");
   one.dispose();
+});
+
+test("switching channels streams new columns and caches only the accepted view", async () => {
+  let finish;
+  const gate = new Promise((resolve) => (finish = resolve));
+  tauri.answer = (cmd, args) => {
+    if (cmd === "open_inspection") return opened(false);
+    if (cmd === "inspection_spectrum") {
+      return args.request.channel === "left" ? gate : new Float32Array(1025).buffer;
+    }
+  };
+  const one = hook();
+  try {
+    await one.show("/music/track.flac");
+    const pending = one.chooseChannel("left");
+    const send = tauri.channels.at(-1).send;
+    send({ sampleRate: 44100, frames: 88200, width: 2, height: 1 });
+    send(columns(0, 1));
+    assert.equal(one.growing().done, 1);
+    assert.equal(one.view().spectrum, undefined);
+    send(columns(1, 2));
+    send({ ready: true });
+    finish(new ArrayBuffer(0));
+    await pending;
+    assert.deepEqual([...one.view().spectrum.powers], [1, 2]);
+    await one.chooseChannel("mix");
+    await one.chooseChannel("left");
+    assert.equal(commands().filter((cmd) => cmd === "inspection_spectrum").length, 2);
+    assert.deepEqual([...one.view().spectrum.powers], [1, 2]);
+  } finally {
+    finish();
+    one.dispose();
+  }
 });
 
 test("with saved views beside the file, the same whole-track view is computed", async () => {
@@ -129,6 +162,79 @@ test("a file chosen while another is opening replaces it, and the late result is
 
 const spectrumBytes = (power) => new Float32Array(1025).fill(power).buffer;
 
+test("clicking the selected channel retries its failed transform", async () => {
+  let leftAttempts = 0;
+  tauri.answer = (cmd, args) => {
+    if (cmd === "open_inspection") return opened(false);
+    if (cmd === "inspection_spectrum") {
+      if (args.request.channel !== "left") return spectrumBytes(1);
+      if (++leftAttempts === 1) throw Error("Channel failed");
+      return spectrumBytes(2);
+    }
+  };
+  const one = hook();
+  try {
+    await one.show("/music/track.flac");
+    await one.chooseChannel("left");
+    assert.match(one.view().error, /Channel failed/);
+    await one.chooseChannel("left");
+    assert.equal(one.view().error, undefined);
+    assert.equal(one.view().spectrum.powers[0], 2);
+  } finally {
+    one.dispose();
+  }
+});
+
+test("switching back to a cached channel checks that the original file is still there", async () => {
+  let replaced = false;
+  tauri.answer = (cmd, args) => {
+    if (cmd === "open_inspection") return opened(false);
+    if (cmd === "inspection_spectrum") return spectrumBytes(args.request.channel === "mix" ? 1 : 2);
+    if (cmd === "verify_inspection_source" && replaced) throw Error("The audio file has changed");
+  };
+  const one = hook();
+  try {
+    await one.show("/music/track.flac");
+    await one.chooseChannel("left");
+    assert.equal(one.view().spectrum.powers[0], 2);
+    replaced = true;
+    await one.chooseChannel("mix");
+    assert.equal(one.view().spectrum, undefined);
+    assert.equal(one.growing(), undefined);
+    assert.match(one.view().error, /audio file has changed/);
+    assert.equal(commands().filter((cmd) => cmd === "inspection_spectrum").length, 2);
+  } finally {
+    one.dispose();
+  }
+});
+
+test("an incomplete Fast preview disappears before the replacement can draw", async () => {
+  const { promise: replacement, resolve } = Promise.withResolvers();
+  tauri.answer = (cmd) => {
+    if (cmd === "open_inspection") return opened(true);
+    if (cmd === "inspection_spectrum") return replacement;
+  };
+  const one = hook();
+  try {
+    const opening = one.show("/track.flac");
+    const [, { preview }] = await called("open_inspection");
+    preview.send({ sampleRate: 44100, frames: 88200, width: 2, height: 1 });
+    preview.send(columns(0, 1));
+    assert.equal(one.growing().done, 1);
+    preview.send({ ready: true });
+
+    await called("inspection_spectrum");
+    assert.equal(one.growing(), undefined);
+    assert.equal(one.view().spectrum, undefined);
+    resolve(spectrumBytes(2));
+    await opening;
+    assert.equal(one.view().spectrum.powers[0], 2);
+  } finally {
+    resolve(spectrumBytes(2));
+    one.dispose();
+  }
+});
+
 test("a late transform from an earlier file cannot replace the current file's Mix", async () => {
   const { promise: oldSpectrum, resolve } = Promise.withResolvers();
   let firstSession;
@@ -167,8 +273,8 @@ test("finishing the Mix preview does not paint it over a selected side channel",
   try {
     const opening = one.show("/track.flac");
     await tick();
-    const left = one.chooseChannel("left");
     const send = tauri.channels.at(-1).send;
+    const left = one.chooseChannel("left");
     send({ sampleRate: 44100, frames: 88200, width: 1, height: 1 });
     send(columns(0, 1));
     send({ ready: true });
@@ -179,6 +285,75 @@ test("finishing the Mix preview does not paint it over a selected side channel",
     await left;
     assert.equal(one.view().spectrum.powers[0], 2);
   } finally {
+    one.dispose();
+  }
+});
+
+test("switching channels never exposes the previous channel's preview to the view", async () => {
+  const { promise: leftSpectrum, resolve } = Promise.withResolvers();
+  tauri.answer = (cmd) => {
+    if (cmd === "open_inspection") return opened(true);
+    if (cmd === "inspection_spectrum") return leftSpectrum;
+  };
+  const one = hook();
+  const observations = [];
+  const stop = createRoot((dispose) => {
+    createEffect(() => {
+      if (one.view()?.channel === "left" && one.growing()) observations.push(one.growing().done);
+    });
+    return dispose;
+  });
+  try {
+    const opening = one.show("/track.flac");
+    await tick();
+    const send = tauri.channels[0].send;
+    send({ sampleRate: 44100, frames: 88200, width: 1, height: 1 });
+    send(columns(0, 1));
+    const left = one.chooseChannel("left");
+    assert.deepEqual(observations, []);
+    send({ ready: true });
+    resolve(spectrumBytes(2));
+    await Promise.all([opening, left]);
+    assert.equal(one.view().spectrum.powers[0], 2);
+  } finally {
+    resolve(spectrumBytes(2));
+    stop();
+    one.dispose();
+  }
+});
+
+test("switching back to Mix resumes drawing an unfinished preview", async () => {
+  const { promise: leftSpectrum, resolve } = Promise.withResolvers();
+  tauri.answer = (cmd) => {
+    if (cmd === "open_inspection") return opened(true);
+    if (cmd === "inspection_spectrum") return leftSpectrum;
+  };
+  const one = hook();
+  try {
+    const opening = one.show("/track.flac");
+    await tick();
+    const send = tauri.channels[0].send;
+    send({ sampleRate: 44100, frames: 88200, width: 2, height: 1 });
+    send(columns(0, 1));
+    const left = one.chooseChannel("left");
+    const mix = one.chooseChannel("mix");
+    assert.equal(one.growing().done, 1);
+    send(columns(1, 2));
+    send({ ready: true });
+    assert.equal(one.growing().done, 2, "the final columns remain visible until the result is adopted");
+    await Promise.all([opening, mix]);
+    resolve(spectrumBytes(3));
+    await left;
+    assert.deepEqual([...one.view().spectrum.powers], [1, 2]);
+    assert.equal(commands().filter((cmd) => cmd === "inspection_spectrum").length, 1);
+    assert.ok(!commands().includes("verify_inspection_source"), "an in-flight result is not a cache hit");
+    await one.chooseChannel("left");
+    await one.chooseChannel("mix");
+    assert.deepEqual([...one.view().spectrum.powers], [1, 2]);
+    assert.equal(commands().filter((cmd) => cmd === "verify_inspection_source").length, 2);
+    assert.equal(commands().filter((cmd) => cmd === "inspection_spectrum").length, 1);
+  } finally {
+    resolve(spectrumBytes(3));
     one.dispose();
   }
 });

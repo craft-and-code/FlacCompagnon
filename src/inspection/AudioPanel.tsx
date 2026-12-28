@@ -2,8 +2,8 @@ import { Button } from "@phemios/ui";
 import { Download, Layers, ImagePlus } from "lucide-solid";
 import { createEffect, createMemo, createSignal, For, Show, on, onCleanup } from "solid-js";
 import { Inspector, type FindingRequest } from "./Inspector";
-import { initialView, type AudioSource, type Snapshot } from "./model";
-import { useViewPalette, type ViewDraft } from "./viewPalette";
+import { defaults, initialView, type AudioSource, type Snapshot, type ViewDraft } from "./model";
+import { useViewPalette } from "./viewPalette";
 import type { Track } from "./evidence";
 import { useLanguage } from "./translation";
 import { capture, type Capture } from "./capture";
@@ -31,15 +31,21 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
   const [versions, setVersions] = createSignal(session.versions);
   const cached = session.native || session.current || props.findingRequest ? undefined : versions()[0];
   const withPalette = useViewPalette();
+  const defaultFft = session.fft ?? defaults.fft;
   const [draft, setDraft] = createSignal<ViewDraft>(
     session.current ?? {
       view: cached?.view ?? initialView(audio.buffer, session.fft),
       palettePinned: !!cached?.view,
+      fftPinned: !!cached?.view,
     },
   );
   const view = createMemo(() => {
     const current = draft();
-    return current.palettePinned ? current.view : withPalette(current.view);
+    const { view } = current;
+    const withFft = current.fftPinned || view.options.fft === defaultFft
+      ? view
+      : { ...view, options: { ...view.options, fft: defaultFft } };
+    return current.palettePinned ? withFft : withPalette(withFft);
   });
   const [saving, setSaving] = createSignal(false),
     [message, status] = createSignal("");
@@ -54,9 +60,12 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
     for (const key of urls.values()) URL.revokeObjectURL(key);
   });
   function change(next: Snapshot, restored = false) {
+    const previous = draft();
+    const effective = view();
     const palettePinned =
-      restored || draft().palettePinned || next.options.palette !== view().options.palette;
-    const updated = { view: next, palettePinned };
+      restored || previous.palettePinned || next.options.palette !== effective.options.palette;
+    const fftPinned = restored || previous.fftPinned || next.options.fft !== effective.options.fft;
+    const updated = { view: next, palettePinned, fftPinned };
     setDraft(updated);
     session.current = updated;
   }
@@ -79,13 +88,11 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
               "Version de session. Téléchargez le PNG pour la conserver.",
             ),
       );
-    } catch {
-      status(
-        t(
-          "Could not save this view. Check folder access and note length.",
-          "Enregistrement impossible. Vérifiez l’accès au dossier et la longueur des notes.",
-        ),
-      );
+    } catch (error) {
+      status(session.native && typeof error === "string" ? error : t(
+        "Could not save this view. Check folder access and note length.",
+        "Enregistrement impossible. Vérifiez l’accès au dossier et la longueur des notes.",
+      ));
     } finally {
       setSaving(false);
     }

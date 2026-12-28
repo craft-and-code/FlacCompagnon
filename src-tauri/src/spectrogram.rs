@@ -10,6 +10,7 @@ pub fn render(
     output: &Path,
     size: SpectrogramSize,
     color: SpectrogramColor,
+    preview: Option<flaccompagnon_core::inspection::PreviewSink<'_>>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), String> {
     let dsd = flaccompagnon_core::spectrogram::requires_dsd_decoder(input);
@@ -19,7 +20,7 @@ pub fn render(
         color,
         replace_existing: true,
     }
-    .write(input, output, decoder.as_deref(), cancelled)
+    .write_with_preview(input, output, decoder.as_deref(), preview, cancelled)
 }
 
 #[cfg(test)]

@@ -9,13 +9,14 @@ export function FrequencyMarks(props: {
   rate: number;
   log: boolean;
   guides: boolean;
+  compact?: boolean;
   children: JSX.Element;
 }) {
-  const ticks = () => scaleFor(props.rate, props.log);
+  const ticks = () => scaleFor(props.rate, props.log, props.compact);
   const guides = () => (props.guides ? guidesFor(props.rate, props.log) : []);
   const marked = (hz: number) => guides().some((g) => g.hz === hz);
   return (
-    <div class="freq-marks">
+    <div class="freq-marks" classList={{ "freq-compact": props.compact }}>
       <div class="freq-marks-plot">
         {props.children}
         <FrequencyGuides marks={guides()} edgeLabels />
@@ -32,11 +33,11 @@ export function FrequencyMarks(props: {
                 class={marked(t.hz) ? "freq-tick marked" : "freq-tick"}
                 style={{ top: `${t.top * 100}%` }}
               >
-                {t.label}
+                {t.label}{props.compact && t.hz === 0 ? " kHz" : ""}
               </span>
             )}
           </For>
-          <span class="freq-unit">kHz</span>
+          <Show when={!props.compact}><span class="freq-unit">kHz</span></Show>
         </div>
       </Show>
     </div>

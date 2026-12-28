@@ -5,9 +5,11 @@ mod sessions;
 pub use sessions::Inspection;
 
 use flaccompagnon_core::{
-    inspection::{Envelope, LoudnessPoint, OpenStage, Overview, PreviewEvent, PreviewSink, Source},
-    is_supported_audio,
-    spectrogram::{self, Aggregation, AnalysisOptions, Channels, Window},
+    inspection::{
+        check_report_crc32, Envelope, LoudnessPoint, OpenStage, Overview, PreviewEvent,
+        PreviewSink, Source,
+    },
+    is_supported_audio, spectrogram,
 };
 use std::{
     path::PathBuf,
@@ -26,11 +28,18 @@ pub fn close_inspection(state: State<'_, Inspection>, id: u64) -> Result<(), Str
     state.close(id)
 }
 
-/// Open a signal independently from its report, which may remain useful offline.
-/// Columns of the Fast preview, the full track at this width.
-const PREVIEW_WIDTH: u32 = 800;
-/// Fast preview transform: no window overlap, one 2048-point FFT per hop.
-const PREVIEW_FFT: usize = 2048;
+/// Check that a decoded preview still represents the file on disk.
+#[tauri::command]
+pub async fn verify_inspection_source(state: State<'_, Inspection>, id: u64) -> Result<(), String> {
+    let session = state.session(id)?;
+    spawn_blocking(move || session.verify_source())
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+pub(super) mod stream;
+use stream::Transform;
+
 /// The least time between two decoding progress messages.
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
@@ -41,24 +50,35 @@ pub struct OpenedInspection {
     #[serde(flatten)]
     overview: Overview,
     saved_views: Option<Vec<String>>,
-    fast_preview: bool,
+    streamed: bool,
 }
 
-/// Decode and verify a track once. With `fast`, the same pass also computes
-/// the whole-track spectrogram when there are no saved views, streaming
-/// its finished columns to `preview`:
-/// first `{sampleRate, frames, width, height}` as JSON, then binary messages
-/// of a little-endian `u32` first column followed by `f32` powers. Only
-/// `{ready: true}` confirms the latest attempt, which may have been retried.
-/// In both modes `preview` also hears where opening stands, as JSON with a `stage`
-/// (`hashing`, `decoding` with `done` and `total` frames, `measuring`).
+/// The table can reuse saved views, while an explicit request needs live data.
+#[derive(serde::Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum PreviewPolicy {
+    Auto,
+    Live,
+    Cached,
+}
+
+/// Select the requested transform and check an existing report when available.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenOptions {
+    fast: bool,
+    policy: PreviewPolicy,
+    expected_crc32: Option<String>,
+}
+
+/// Verify the source before drawing. Only the ready event commits the latest attempt.
 #[tauri::command]
 pub async fn open_inspection(
     state: State<'_, Inspection>,
     id: u64,
     path: PathBuf,
     prefix: String,
-    fast: bool,
+    options: OpenOptions,
     preview: Channel,
 ) -> Result<OpenedInspection, String> {
     if !is_supported_audio(&path) || !path.is_absolute() {
@@ -66,51 +86,33 @@ pub async fn open_inspection(
     }
     let (session, cached) = state.begin(id, path)?;
     let completion = preview.clone();
-    let (opened, saved_views, fast_preview) = spawn_blocking(move || {
-        let (saved_views, fast_preview) = images::opening_views(&session.path, &prefix, fast);
-        let reused = if fast_preview {
+    let (opened, saved_views, streamed) = spawn_blocking(move || {
+        let OpenOptions {
+            fast,
+            policy,
+            expected_crc32,
+        } = options;
+        let expected_crc32 = expected_crc32.as_deref();
+        let (saved_views, may_stream) =
+            images::opening_views(&session.path, &prefix, policy == PreviewPolicy::Auto);
+        let streamed = policy != PreviewPolicy::Cached && may_stream;
+        let reused = if streamed {
             None
         } else {
             session.reuse(cached)
         };
         if let Some(opened) = reused {
+            check_report_crc32(opened.1.file_crc32(), expected_crc32)?;
             return Ok((opened, saved_views, false));
         }
         let decoder = spectrogram::requires_dsd_decoder(&session.path)
             .then(crate::ffmpeg::resolve_ffmpeg)
             .flatten();
-        let options = AnalysisOptions {
-            width: PREVIEW_WIDTH,
-            height: (PREVIEW_FFT / 2 + 1) as u32,
-            window: Window::Hann,
-            channels: Channels::MeanPower,
-            fft_size: Some(PREVIEW_FFT),
-            hop_size: Some(PREVIEW_FFT),
-            aggregation: Aggregation::MeanPower,
-            ..Default::default()
-        };
+        let options = stream::opening_options(fast);
         let sink = |event: PreviewEvent<'_>| {
-            let body = match event {
-                PreviewEvent::Started(info) => InvokeResponseBody::Json(
-                    serde_json::json!({
-                        "sampleRate": info.sample_rate,
-                        "frames": info.frames,
-                        "width": PREVIEW_WIDTH,
-                        "height": PREVIEW_FFT / 2 + 1,
-                    })
-                    .to_string(),
-                ),
-                PreviewEvent::Columns { first, powers } => {
-                    let mut bytes = Vec::with_capacity(4 + powers.len() * 4);
-                    bytes.extend_from_slice(&first.to_le_bytes());
-                    for power in powers {
-                        bytes.extend_from_slice(&power.to_le_bytes());
-                    }
-                    InvokeResponseBody::Raw(bytes)
-                }
-            };
-            // A closed window only means nobody is watching any more.
-            let _ = preview.send(body);
+            if !session.stale() {
+                stream::send(&preview, (options.width, options.height), event);
+            }
         };
         // Hashing and decoding report hundreds of steps; ten a second keep
         // the status line moving without flooding the webview. Each stage's
@@ -118,8 +120,13 @@ pub async fn open_inspection(
         let last_step = Mutex::new(None::<Instant>);
         let progress = |stage: OpenStage| {
             let (name, done, total) = match stage {
-                OpenStage::Measuring => {
-                    let json = serde_json::json!({ "stage": "measuring" });
+                OpenStage::Counting | OpenStage::Measuring => {
+                    let name = if stage == OpenStage::Counting {
+                        "counting"
+                    } else {
+                        "measuring"
+                    };
+                    let json = serde_json::json!({ "stage": name });
                     let _ = preview.send(InvokeResponseBody::Json(json.to_string()));
                     return;
                 }
@@ -138,23 +145,30 @@ pub async fn open_inspection(
             let json = serde_json::json!({ "stage": name, "done": done, "total": total });
             let _ = preview.send(InvokeResponseBody::Json(json.to_string()));
         };
-        let preview = fast_preview.then_some((&options, &sink as PreviewSink<'_>));
-        Source::open_with_preview(&session.path, decoder, preview, &progress, &|| {
-            session.stale()
-        })
-        .map(|(source, overview, _)| ((Arc::new(source), overview), saved_views, fast_preview))
+        let preview = streamed.then_some((&options, &sink as PreviewSink<'_>));
+        Source::open_with_checked_preview(
+            &session.path,
+            decoder,
+            expected_crc32,
+            preview,
+            &progress,
+            &|| session.stale(),
+        )
+        // An opening retry may finish decoding without a usable spectrum.
+        // Never accept the columns from the previous attempt in that case.
+        .map(|(source, overview, plot)| ((Arc::new(source), overview), saved_views, plot.is_some()))
     })
     .await
     .map_err(|e| e.to_string())?
     .map_err(|e| e.to_string())?;
     let overview = state.publish(id, opened)?;
-    if fast_preview {
-        let _ = completion.send(InvokeResponseBody::Json(r#"{"ready":true}"#.into()));
+    if streamed {
+        stream::ready(&completion);
     }
     Ok(OpenedInspection {
         overview,
         saved_views,
-        fast_preview,
+        streamed,
     })
 }
 
@@ -184,63 +198,20 @@ pub async fn inspection_loudness(
     .map_err(|e| e.to_string())?
 }
 
-/// Spectral parameters independent of display palette and vertical scaling.
-#[derive(serde::Deserialize)]
-pub struct Transform {
-    start: f64,
-    end: f64,
-    channel: String,
-    fft: usize,
-    window: String,
-}
-
-/// Binary little-endian powers in column order. No PCM crosses IPC.
+/// Recompute a zoom or channel, streaming powers when the client supplies a channel.
 #[tauri::command]
 pub async fn inspection_spectrum(
     state: State<'_, Inspection>,
     id: u64,
     request: Transform,
+    preview: Channel,
+    fast: bool,
+    retry: bool,
 ) -> Result<Response, String> {
     let session = state.session(id)?;
-    let fft = request.fft;
-    if !(256..=16384).contains(&fft) || !fft.is_power_of_two() {
-        return Err("Invalid FFT size".into());
-    }
-    let window = match request.window.as_str() {
-        "Hann" => Window::Hann,
-        "Hamming" => Window::Hamming,
-        "Blackman-Harris" => Window::BlackmanHarris,
-        _ => return Err("Unknown window".into()),
-    };
-    let channels = selected(&request.channel)?.map_or(Channels::MeanPower, Channels::Single);
-    spawn_blocking(move || {
-        // Keep a full FFT bin per row for subsequent frequency zooms.
-        let width = 800;
-        let height = fft / 2 + 1;
-        let options = AnalysisOptions {
-            width: width as u32,
-            height: height as u32,
-            window,
-            channels,
-            fft_size: Some(fft),
-            hop_size: Some(fft / 2),
-            aggregation: Aggregation::MeanPower,
-            ..Default::default()
-        };
-        let result = session
-            .source()?
-            .spectrum(request.start, request.end, options, &|| session.stale())
-            .map_err(|e| e.to_string())?;
-        let mut bytes = Vec::with_capacity(width * height * 4);
-        for col in 0..width {
-            for power in result.power_rows().iter().skip(col).step_by(width) {
-                bytes.extend_from_slice(&power.to_le_bytes());
-            }
-        }
-        Ok(Response::new(bytes))
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    spawn_blocking(move || stream::transform(session, request, (!retry).then_some(preview), fast))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// Peak-preserving lanes for the visible interval.
