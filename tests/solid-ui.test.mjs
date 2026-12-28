@@ -2454,7 +2454,7 @@ test("the analysis screen shows stages, workers, an estimate and findings as fil
     assert.equal(calls.findLast(([name]) => name === "set_dock_status")[1].progress, 67);
     assert.match(text(), /less than a minute left/);
     const review = root.querySelector(".analysis-problems").textContent;
-    assert.match(review, /Track 0\.flac.*FLAC MD5 mismatch.*Identical stereo channels/);
+    assert.match(review, /Track 0\.flac.*FLAC MD5 mismatch.*Nearly identical stereo channels/);
     assert.doesNotMatch(review, /Track 1/);
     assert.match(root.querySelector(".analysis-incomplete").textContent, /unsupported rate\s*1 file/);
     assert.equal(root.querySelectorAll(".analysis-log-line").length, 5);

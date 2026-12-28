@@ -2,7 +2,7 @@
 // tooltip explaining the reasoning, or both. Grouped here so a row stays
 // readable and each cell's colour rules live next to the text that explains
 // them.
-import { stereoBalanceLabel, stereoLabel, stereoStatus } from "../format";
+import { DUAL_MONO_DETAIL, stereoBalanceLabel, stereoLabel, stereoStatus } from "../format";
 import type { FileAnalysis } from "./../types";
 import "./ResultCells.css";
 export function StereoBalanceCell(props: { f: FileAnalysis }) {
@@ -43,12 +43,7 @@ export function StereoCell(props: { f: FileAnalysis }) {
         if (status === "dual-mono") {
           return (
             <td>
-              <span
-                class="c-bad has-tip"
-                title={
-                  'Both channels are identical: this "stereo" file is really mono duplicated onto two channels (fake stereo).'
-                }
-              >
+              <span class="c-bad has-tip" title={DUAL_MONO_DETAIL}>
                 dual-mono
               </span>
             </td>

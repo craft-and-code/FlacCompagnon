@@ -245,6 +245,8 @@ export function pictureTypeLabel(raw: string): string {
 /// whole track are the mono-compatibility concern.
 const PHASE_RISK_CORRELATION = -0.2;
 
+export const DUAL_MONO_DETAIL = "Fake stereo. The two channels carry nearly identical audio.";
+
 export function stereoStatus(
   f: Partial<Pick<FileAnalysis, "channels" | "fake_stereo" | "phase_inverted" | "phase_correlation">>,
 ): "mono" | "unknown" | "dual-mono" | "polarity" | "phase-risk" | "stereo" | "multi" {

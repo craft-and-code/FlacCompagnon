@@ -1,6 +1,6 @@
 import { createMemo, For, Show } from "solid-js";
 import {
-  analysisWasRun, DIGITAL_SILENCE, effectiveDepthLabel, fmtMeasurement, fmtTrackLevel,
+  analysisWasRun, DIGITAL_SILENCE, DUAL_MONO_DETAIL, effectiveDepthLabel, fmtMeasurement, fmtTrackLevel,
   measuredClipping, stereoBalanceLabel, stereoStatus,
 } from "../format";
 import { signatureLabel, type Track } from "./evidence";
@@ -127,7 +127,7 @@ function channelModeMetric(file: Track, t: Translator): Metric {
   if (status === "dual-mono") {
     return {
       label, value: t("Dual mono", "Double mono"),
-      detail: t("Fake stereo. The two channels carry nearly identical audio.",
+      detail: t(DUAL_MONO_DETAIL,
         "Fausse stéréo. Les deux canaux portent un signal presque identique."),
     };
   }

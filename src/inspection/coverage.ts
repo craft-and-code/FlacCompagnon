@@ -185,7 +185,7 @@ export function fileWarnings(f: Track, t: Translator): string[] {
         "Bande passante inhabituellement étroite pour ce débit",
       ),
     );
-  if (f.fake_stereo) reasons.push(t("Identical stereo channels", "Canaux stéréo identiques"));
+  if (f.fake_stereo) reasons.push(t("Nearly identical stereo channels", "Canaux stéréo presque identiques"));
   return reasons;
 }
 

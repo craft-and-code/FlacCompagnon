@@ -73,7 +73,7 @@ test("the selected tracks reach the backend in order with the list's own warning
   assert.equal(command, "save_pdf_report");
   assert.equal(dest, "/music/Album/Album.pdf");
   assert.deepEqual(tracks.map((item) => item.file.path), files.map((file) => file.path));
-  assert.deepEqual(tracks.map((item) => item.warnings), [["Identical stereo channels"], []]);
+  assert.deepEqual(tracks.map((item) => item.warnings), [["Nearly identical stereo channels"], []]);
   assert.match(created, /^\d{1,2} [A-Z][a-z]+ \d{4}$/);
   assert.deepEqual(seen.toasts, [["PDF saved (2 tracks).", undefined]]);
   assert.deepEqual(seen.steps, ["start", "finish"]);
