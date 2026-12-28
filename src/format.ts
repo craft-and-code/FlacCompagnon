@@ -117,6 +117,15 @@ export function coverDataUrl(cover: CoverArt): string | null {
   return `data:${mime};base64,${cover.data_base64}`;
 }
 
+/** A zero duration in a report means the decoder could not establish the length. */
+export function hasDuration(seconds: number): boolean {
+  return Number.isFinite(seconds) && seconds > 0;
+}
+
+export function fmtTrackDuration(seconds: number): string | undefined {
+  return hasDuration(seconds) ? fmtDuration(seconds) : undefined;
+}
+
 export function fmtDuration(secs: number): string {
   const t = Math.round(secs);
   const m = Math.floor(t / 60);
@@ -617,7 +626,7 @@ export function fileSearchFields(f: FileAnalysis, tag?: TagSet | null, albumLufs
     f.declared_bits != null ? `${f.declared_bits}-bit` : "float",
     f.real_bit_depth != null ? `${f.real_bit_depth}-bit real` : "",
     `${(f.sample_rate / 1000).toFixed(1)}k`,
-    fmtDuration(f.duration_secs),
+    fmtTrackDuration(f.duration_secs) ?? "",
     fmtSize(f.size_bytes),
     fmtCutoff(f),
     `${f.channels}ch`,

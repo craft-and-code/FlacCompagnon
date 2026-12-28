@@ -152,6 +152,8 @@ Analysis never writes anything by itself. When you want to keep the results, cli
 
 CSV keeps the same columns for partial and complete checks. A skipped check or a decode failure leaves the corresponding detection flags, clipping results and event counts empty. A completed AAC/MP3 search without a finding exports `transcoding=false`. When the search gives no result, both the flag and score stay empty. A DSD track checked only at the header exports `Not analyzed` with empty detection flags. Measured counts of zero stay `0`. On digital silence, the cutoff, rolloff and peak levels in decibels are empty. The measured raw PCM peak is `0`.
 
+If a file fails to decode, the CSV shows `Error` in `status` and records the reason in the final `analysis_error` column. Unknown sample rates, channel counts and durations stay blank.
+
 The JSON's completeness is not a formatting preference — it is what reloading depends on. A saved analysis that dropped whatever happened to be hidden at save time would lose data rather than merely look different.
 
 To reload a saved analysis, **drop the `.json` file onto the window**, same gesture as dropping a folder — there's no separate button for it. The table renders instantly from the file, with no audio re-decoded. This also means the export reflects exactly what's on screen: rows removed with the trash icon before saving are **not** included in either file, and won't come back on reload.
@@ -377,7 +379,7 @@ The [751-WAV comparison](docs/transcoding.md#validation-study) found the followi
 
 The recent transcoding work took **about 14 hours** of development and validation, including the follow-up on mono MP3. On the timed 32 WAVs, LAC’s overall scan took **27.06 s**, the FlacCompagnon prototype with AAC confidence took **204.85 s**, and the accelerated Octave scripts took **279.02 s**. In the separate paired run, AAC arithmetic optimization reduced FlacCompagnon’s time from **207.30 s to 177.28 s** with identical output. The [protocol and per-file data](docs/research/transcoding/comparison/README.md) identify what each run measured. LAC exposes a single overall verdict, and the musical witnesses have unknown production histories.
 
-The CSV adds `transcode_signatures` and `aac_confidence` after the existing columns. The score is exported as `lattice_score`, and shown in the Detection column's tooltip. An empty value means the search was skipped or did not complete. Common reasons include digital silence, an unsupported sample rate, a short file or a decoding error.
+The CSV includes `transcode_signatures` and `aac_confidence`. The score is exported as `lattice_score`, and shown in the Detection column's tooltip. An empty value means the search was skipped or did not complete. Common reasons include digital silence, an unsupported sample rate, a short file or a decoding error.
 
 The spectral cut-off is still **measured and displayed**, but no longer produces a verdict. A sharp drop below Nyquist is consistent with a lossy low-pass, and equally consistent with an acoustic master, a 1960s tape or a deliberately filtered signal; no threshold separates them. It is information, not an accusation.
 

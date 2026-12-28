@@ -52,7 +52,7 @@ The probe selects new passages at each shift and checks only the predicted posit
 
 The nine-batch experiment used 572 known conversions and 179 witnesses. Making the probe mandatory would have removed 29 known conversions, including 28 FFmpeg AAC files, for two fewer witness alerts. All six false alerts on twelve separate synthetic PCM controls were marked uncertain. The musical witnesses have unknown production histories. These counts describe the development corpus.
 
-The JSON report stores `detections.transcode_signatures` with `mp3` and `aac` on new positive results. The last two CSV columns are `transcode_signatures` and `aac_confidence` (`stable`, `uncertain` or `unverified`). Missing information leaves the corresponding cell empty. The PDF reports the signatures under Authenticity. Older reports still open and can be refreshed by rerunning the authenticity check.
+The JSON report stores `detections.transcode_signatures` with `mp3` and `aac` on new positive results. The CSV columns for these results are `transcode_signatures` and `aac_confidence` (`stable`, `uncertain` or `unverified`). Missing information leaves the corresponding cell empty. The PDF reports the signatures under Authenticity. Older reports still open and can be refreshed by rerunning the authenticity check.
 
 In CSV, `transcoding=false` means the search completed without a finding. If the search is unavailable or incomplete, both `transcoding` and `lattice_score` are empty.
 

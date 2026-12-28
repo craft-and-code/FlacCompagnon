@@ -1,6 +1,32 @@
 use super::*;
 
 #[test]
+fn failed_decodes_export_the_error_without_zero_audio_metadata() {
+    let file = crate::pipeline::analyze_file(
+        std::path::Path::new("missing.flac"),
+        &crate::ScanOptions::default(),
+    );
+    let mut report = crate::folder_report(std::path::Path::new("."), vec![file]);
+    report.files[0].error = Some("Incomplete final frame".into());
+    let csv = build_csv(&report);
+    let mut lines = csv.lines();
+    let header = lines.next().unwrap();
+    let row = lines.next().unwrap().split(',').collect::<Vec<_>>();
+    for (name, expected) in [
+        ("sample_rate", ""),
+        ("channels", ""),
+        ("duration_s", ""),
+        ("status", "Error"),
+        ("analysis_error", "Incomplete final frame"),
+    ] {
+        let i = header.split(',').position(|key| key == name).unwrap();
+        assert_eq!(row[i], expected, "{name}");
+    }
+    report.files[0].error = Some("=SUM(1,2)".into());
+    assert!(build_csv(&report).ends_with(",\"'=SUM(1,2)\"\n"));
+}
+
+#[test]
 fn malicious_text_cells_are_exported_as_text_instead_of_formulas() {
     for text in [
         "=1+1", "+1+1", "-1+1", "@SUM(1)", "  =1+1", "\t=1+1", "\r=1+1", "\n=1+1",
@@ -29,6 +55,7 @@ fn every_untrusted_string_column_is_escaped_without_changing_numeric_cells() {
         &crate::ScanOptions::default(),
     );
     file.file_name = "=1+1".into();
+    file.error = None;
     file.format = "format,with comma".into();
     file.codec = Some("\"quoted\" codec".into());
     file.badge = Some("@SUM(1)".into());

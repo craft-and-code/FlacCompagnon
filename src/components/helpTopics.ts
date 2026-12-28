@@ -29,7 +29,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Read the results",
-        text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. Right-click the header to show or hide columns. Hold a header and drag it to move it. New lists start grouped by album folder. Click File to cycle through filenames A–Z, filenames Z–A and album order. Use Manual order in the header context menu to restore the manual list. Drag past the window’s edge to copy the files to Finder or another app, even with a column sort active.",
+        text: "See Detections, MD5 and Checks for individual results. Hover a cell for details. The bottom bar shows ≥ before a partial duration and only the size if no duration is available. Right-click the header to show or hide columns. Hold a header and drag it to move it. New lists start grouped by album folder. Click File to cycle through filenames A–Z, filenames Z–A and album order. Use Manual order in the header context menu to restore the manual list. Drag past the window’s edge to copy the files to Finder or another app, even with a column sort active.",
       },
       {
         term: "Dock progress",
@@ -49,7 +49,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Save and export",
-        text: "Save… writes a CSV and a JSON report you can reload later. File › Export writes M3U playlists, CSV or JSON in the table’s track order. CSV columns are fixed. Skipped checks and incomplete AAC/MP3 searches leave cells empty. A DSD header alone gives Not analyzed. A measured count of zero stays 0. Digital silence leaves the cutoff, rolloff and both decibel peak cells empty.",
+        text: "Save… writes a CSV and a JSON report you can reload later. File › Export writes M3U playlists, CSV or JSON in the table’s track order. CSV columns are fixed. For failed analyses, status shows Error and the last column, analysis_error, gives the reason. Skipped checks and incomplete AAC/MP3 searches leave cells empty. A DSD header alone gives Not analyzed. A measured count of zero stays 0. Digital silence leaves the cutoff, rolloff and both decibel peak cells empty.",
       },
       {
         term: "PDF report",

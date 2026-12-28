@@ -2392,6 +2392,42 @@ test("the native Analyze Folders menu forwards multiple directories to analysis"
   }
 });
 
+test("a failed decode has no fabricated duration", async () => {
+  const dispose = await inspectionFixture({ fileCount: 1 });
+  try {
+    Object.assign(files[0], {
+      format: "", codec: null, duration_secs: 0, channels: 0, sample_rate: 0,
+      error: "Incomplete final frame",
+    });
+    await drop(["/fixture"]);
+    assert.doesNotMatch(root.querySelector(".footer-stats").textContent, /0:00/);
+    click(button("Full analysis"));
+    await tick();
+    const body = root.querySelector(".track-body");
+    assert.match(body.textContent, /Analysis failed.*Incomplete final frame/);
+    assert.doesNotMatch(body.querySelector(".inspect-line").textContent, /Container:|0:00/);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
+test("the footer distinguishes a partial duration from a complete total", async () => {
+  const dispose = await appFixture({ fileCount: 2 });
+  try {
+    files[0].duration_secs = 65;
+    Object.assign(files[1], { duration_secs: 0, error: "Incomplete final frame" });
+    await drop(["/fixture"]);
+    assert.match(root.querySelector(".footer-stats").textContent, /^≥ 1:05 · /);
+    click(root.querySelector("tr[data-path] .fname"));
+    await tick();
+    assert.match(root.querySelector(".footer-stats-selected").textContent, /· 1 · 1:05 · /);
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("the analysis screen shows stages, workers, an estimate and findings as files finish", async () => {
   const dispose = await appFixture({ fileCount: 3 });
   let finishAnalysis;

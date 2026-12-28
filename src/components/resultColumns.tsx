@@ -21,7 +21,7 @@ import {
   analysisWasRun,
   fmtBitrate,
   fmtCutoff,
-  fmtDuration,
+  fmtTrackDuration,
   fmtModified,
   fmtSize,
   fmtTrackLevel,
@@ -229,7 +229,7 @@ const columns: ColumnDef[] = [
     label: "Length",
     sort: "length",
     defaultVisible: true,
-    render: (f) => <td>{fmtDuration(f.duration_secs)}</td>,
+    render: (f) => <td>{fmtTrackDuration(f.duration_secs) ?? "—"}</td>,
   },
   {
     key: "modified",

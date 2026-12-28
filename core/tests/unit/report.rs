@@ -1051,6 +1051,7 @@ fn csv_keeps_a_fixed_measurement_suffix_and_distinguishes_zero_from_missing() {
         "est_bitrate_basis",
         "transcode_signatures",
         "aac_confidence",
+        "analysis_error",
     ];
     let start = columns.len() - suffix.len();
     assert_eq!(&columns[start..], suffix);
@@ -1069,11 +1070,12 @@ fn csv_keeps_a_fixed_measurement_suffix_and_distinguishes_zero_from_missing() {
         &["0", "0", "0", "", "", "0", "0"]
     );
     assert_eq!(&rows[3][start + 4..start + 8], &[""; 4]);
-    assert_eq!(&rows[0][start + 9..], &["1412", "untested", "", ""]);
-    assert_eq!(&rows[4][start + 1..], &[""; 12]);
+    assert_eq!(&rows[0][start + 9..], &["1412", "untested", "", "", ""]);
+    assert_eq!(&rows[4][start + 1..], &[""; 13]);
     assert_eq!(&rows[5][start + 1..start + 6], &[""; 5]);
     assert_eq!(&rows[5][start + 7..start + 9], &[""; 2]);
-    assert_eq!(&rows[6][start..], &[""; 13]);
+    assert_eq!(&rows[6][start..start + 13], &[""; 13]);
+    assert_eq!(rows[6][start + 13], "Decode failed");
     assert_eq!(
         build_csv(&FolderReport {
             files: vec![],
@@ -1108,15 +1110,15 @@ fn uncertain_aac_keeps_both_signatures_in_reports_and_respects_analysis_selectio
         .lines()
         .next()
         .unwrap()
-        .ends_with(",transcode_signatures,aac_confidence"));
+        .ends_with(",transcode_signatures,aac_confidence,analysis_error"));
     assert!(csv
         .lines()
         .nth(1)
         .unwrap()
-        .ends_with(",MP3 + AAC,uncertain"));
+        .ends_with(",MP3 + AAC,uncertain,"));
     report.files[0].restrict_to(crate::AnalysisSelection::from_names(["stereo"]).unwrap());
     assert_eq!(report.files[0].detections.transcode_signatures, None);
-    assert!(build_csv(&report).lines().nth(1).unwrap().ends_with(",,"));
+    assert!(build_csv(&report).lines().nth(1).unwrap().ends_with(",,,"));
     let legacy = parse_json(&build_json(&report).unwrap()).unwrap();
     assert!(legacy.files[0].detections.transcode_signatures.is_none());
 }

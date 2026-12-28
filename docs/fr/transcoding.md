@@ -52,7 +52,7 @@ Survolez **Transcoded** ou ouvrez les résultats avancés. L’indicateur décri
 
 Les neuf lots de développement rassemblent 572 conversions connues et 179 témoins. Une confirmation obligatoire aurait fait perdre 29 conversions, dont 28 AAC FFmpeg, pour deux alertes de témoins en moins. Sur douze contrôles PCM synthétiques distincts, les six fausses alertes portent la mention « incertain ». L’historique des témoins musicaux reste inconnu. Ces chiffres décrivent le corpus étudié.
 
-Le JSON conserve `detections.transcode_signatures` avec `mp3` et `aac` pour les nouvelles détections positives. Le CSV se termine par `transcode_signatures` et `aac_confidence` (`stable`, `uncertain` ou `unverified`). Les cellules restent vides quand l’information manque. Le PDF indique les signatures dans la rubrique Authenticity. Les anciens rapports restent lisibles. Relancez le contrôle d’authenticité pour les actualiser.
+Le JSON conserve `detections.transcode_signatures` avec `mp3` et `aac` pour les nouvelles détections positives. Le CSV contient `transcode_signatures` et `aac_confidence` (`stable`, `uncertain` ou `unverified`). Les cellules restent vides quand l’information manque. Le PDF indique les signatures dans la rubrique Authenticity. Les anciens rapports restent lisibles. Relancez le contrôle d’authenticité pour les actualiser.
 
 Dans le CSV, `transcoding=false` signifie que la recherche s’est terminée sans détection. Si la recherche est indisponible ou incomplète, `transcoding` et `lattice_score` restent vides.
 

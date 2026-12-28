@@ -4,7 +4,7 @@ import { createEffect, createMemo, createSignal, Show, onMount, onCleanup } from
 import type { createAppState } from "../components/createAppState";
 import { Modal } from "../components/Modal";
 import type { FileAnalysis } from "../types";
-import { fmtDuration } from "../format";
+import { fmtTrackDuration } from "../format";
 import type { Finding } from "./evidence";
 import { AnalysisResults } from "./AnalysisResults";
 import { ReportDetails } from "./ReportDetails";
@@ -148,6 +148,8 @@ function TrackBody(props: Pick<Context, "app" | "audio"> & {
   const album = () => props.app.albumLevels().get(file.path);
   const encoding = audioEncoding(file);
   const compression = encoding && { lossless: "Lossless", lossy: "Lossy", pcm: "Uncompressed PCM" }[encoding];
+  const duration = fmtTrackDuration(file.duration_secs);
+  const details = [file.format && `Container: ${file.format}`, compression, duration].filter(Boolean).join(" · ");
   const measureAlbum = () => {
     if (!props.app.appBusy() && !props.app.presence.missing.has(file.path)) {
       void props.app.analysis.measureAlbumLoudness([file.path]);
@@ -158,9 +160,7 @@ function TrackBody(props: Pick<Context, "app" | "audio"> & {
     <>
       <div class="inspect-line">
         <BadgedTrackTitle file={file} />
-        <small>
-          Container: {[file.format, compression, fmtDuration(file.duration_secs)].filter(Boolean).join(" · ")}
-        </small>
+        <Show when={details}><small>{details}</small></Show>
       </div>
       <AnalysisResults
         track={file}

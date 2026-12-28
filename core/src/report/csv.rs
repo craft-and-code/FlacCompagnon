@@ -41,7 +41,7 @@ pub fn build_csv(report: &FolderReport) -> String {
     let album_values = (!album_values.is_empty()).then_some(&album_values);
     out.push_str(",spectral_rolloff_85_hz,file_md5,file_crc32,album_integrated_lufs,");
     out.push_str(&TRACK_MEASUREMENT_COLUMNS.join(","));
-    out.push('\n');
+    out.push_str(",analysis_error\n");
     for f in &report.files {
         let md5 = f
             .flac_md5
@@ -115,12 +115,18 @@ pub fn build_csv(report: &FolderReport) -> String {
             csv_text(f.codec.as_deref().unwrap_or_default()),
             csv_text(f.badge.as_deref().unwrap_or_default()),
             opt(f.bitrate_kbps),
-            f.sample_rate.to_string(),
+            opt((f.sample_rate > 0).then_some(f.sample_rate)),
             opt(f.declared_bits),
             opt(f.real_bit_depth),
-            format!("{:.3}", f.duration_secs),
+            if f.duration_secs.is_finite() && f.duration_secs > 0.0 {
+                format!("{:.3}", f.duration_secs)
+            } else {
+                String::new()
+            },
             f.size_bytes.to_string(),
-            csv_text(if header_only {
+            csv_text(if f.error.is_some() {
+                "Error"
+            } else if header_only {
                 "Not analyzed"
             } else {
                 detections.display_status()
@@ -133,7 +139,7 @@ pub fn build_csv(report: &FolderReport) -> String {
             f.cutoff_ratio
                 .map(|v| format!("{v:.3}"))
                 .unwrap_or_default(),
-            f.channels.to_string(),
+            opt((f.channels > 0).then_some(f.channels)),
             opt(f.fake_stereo),
             f.phase_correlation
                 .map(|v| format!("{v:.3}"))
@@ -220,6 +226,7 @@ pub fn build_csv(report: &FolderReport) -> String {
                 .unwrap_or_default(),
         );
         row.extend(track_measurements(f, checked, transcoding == Some(true)));
+        row.push(csv_text(f.error.as_deref().unwrap_or_default()));
         out.push_str(&row.join(","));
         out.push('\n');
     }
