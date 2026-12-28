@@ -1,6 +1,6 @@
 import { Button } from "@phemios/ui";
 import { For, Show } from "solid-js";
-import { fmtDurationLong, fmtSize } from "../format";
+import { fmtDurationLong, fmtFileCount, fmtSize } from "../format";
 import type { AnalysisStatus } from "../types";
 import { AnalysisActivity } from "./AnalysisActivity";
 import { AnalysisLog } from "./AnalysisLog";
@@ -72,7 +72,7 @@ export function AnalysisDashboard(props: AnalysisDashboardProps) {
           </div>
           <div class="analysis-headline-foot analysis-muted">
             <span>
-              {s().done} / {s().total} files · {fmtSize(s().done_bytes)} /{" "}
+              {s().done} / {fmtFileCount(s().total)} · {fmtSize(s().done_bytes)} /{" "}
               {fmtSize(s().total_bytes)}
             </span>
             <span>{est().percent}%</span>
@@ -82,7 +82,7 @@ export function AnalysisDashboard(props: AnalysisDashboardProps) {
 
       <Show when={!scanning()}>
         <div class="analysis-tiles">
-          <Tile label="Done" value={String(s().done)} sub={`of ${s().total} files`} />
+          <Tile label="Done" value={String(s().done)} sub={`of ${fmtFileCount(s().total)}`} />
           <Tile
             label="Speed"
             value={fmtRate(est().bytesPerSecond)}
@@ -101,7 +101,7 @@ export function AnalysisDashboard(props: AnalysisDashboardProps) {
           <Tile
             label="To review"
             value={String(props.reviewCount)}
-            sub="files with findings"
+            sub={props.reviewCount === 1 ? "file with findings" : "files with findings"}
             tone={props.reviewCount ? "bad" : undefined}
           />
         </div>
@@ -128,7 +128,7 @@ export function AnalysisDashboard(props: AnalysisDashboardProps) {
                 {([check, count]) => (
                   <div>
                     <dt>{check}</dt>
-                    <dd>{count} {count === 1 ? "file" : "files"}</dd>
+                    <dd>{fmtFileCount(count)}</dd>
                   </div>
                 )}
               </For>

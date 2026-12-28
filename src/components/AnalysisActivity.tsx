@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { fmtSize } from "../format";
+import { fmtFileCount, fmtSize } from "../format";
 import type { AnalysisStatus } from "../types";
 import { fmtElapsed, STAGE_LABELS } from "./analysisStatusFormat";
 import "./AnalysisActivity.css";
@@ -17,7 +17,7 @@ export function AnalysisActivity(props: { status: AnalysisStatus }) {
           <span class="analysis-muted">
             {scanning()
               ? "looking for audio files…"
-              : `${s().found} ${s().found === 1 ? "file" : "files"} · ${(s().scan_ms / 1000).toFixed(1)} s`}
+              : `${fmtFileCount(s().found)} · ${(s().scan_ms / 1000).toFixed(1)} s`}
           </span>
         </li>
         <Show when={!scanning() && s().skipped > 0}>

@@ -2392,7 +2392,7 @@ test("the native Analyze Folders menu forwards multiple directories to analysis"
   }
 });
 
-test("a failed decode has no fabricated duration", async () => {
+test("a single result uses the singular and a failed decode has no fabricated duration", async () => {
   const dispose = await inspectionFixture({ fileCount: 1 });
   try {
     Object.assign(files[0], {
@@ -2400,6 +2400,7 @@ test("a failed decode has no fabricated duration", async () => {
       error: "Incomplete final frame",
     });
     await drop(["/fixture"]);
+    assert.equal(root.querySelector(".results-head .count").textContent.trim(), "1 file");
     assert.doesNotMatch(root.querySelector(".footer-stats").textContent, /0:00/);
     click(button("Full analysis"));
     await tick();

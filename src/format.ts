@@ -117,6 +117,10 @@ export function coverDataUrl(cover: CoverArt): string | null {
   return `data:${mime};base64,${cover.data_base64}`;
 }
 
+export function fmtFileCount(count: number): string {
+  return `${count} ${count === 1 ? "file" : "files"}`;
+}
+
 /** A zero duration in a report means the decoder could not establish the length. */
 export function hasDuration(seconds: number): boolean {
   return Number.isFinite(seconds) && seconds > 0;

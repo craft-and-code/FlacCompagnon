@@ -4,7 +4,7 @@ import { For, Show } from "solid-js";
 // chip rather than a row of zeroes.
 import { Folder, PanelLeftOpen } from "lucide-solid";
 import * as api from "../api";
-import { DIGITAL_SILENCE } from "../format";
+import { DIGITAL_SILENCE, fmtFileCount } from "../format";
 import type { FolderReport } from "../types";
 import { ResultFilterBadge } from "./ResultFilterBadge";
 import type { ResultFilterOption } from "./ResultFilterMenu";
@@ -70,7 +70,7 @@ export function ResultsSummary(props: ResultsSummaryProps) {
         </Show>
         <span class="count">
           {props.tagsOnly && "Tags · "}
-          {props.report.files.length} files
+          {fmtFileCount(props.report.files.length)}
           {props.selectedCount > 0 && (
             <span class="count-filtered"> · {props.selectedCount} selected</span>
           )}

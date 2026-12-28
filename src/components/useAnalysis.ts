@@ -1,6 +1,7 @@
 import { batch, createSignal } from "solid-js";
 // Manual display order drives exports and stays independent of path sorting.
 import * as api from "../api";
+import { fmtFileCount } from "../format";
 import { useAnalysisChecks } from "../preferences/analysisChecks";
 import type { Progress, ProgressTask } from "../types";
 import { mergeAnalysisReport } from "./analysisReport";
@@ -100,7 +101,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
         if (refreshed.length) props.onFilesRefreshed(refreshed);
       });
       const completed = result.report.files.length;
-      const count = `${completed} ${completed === 1 ? "file" : "files"}`;
+      const count = fmtFileCount(completed);
       outcome = result.cancelled ? "cancelled" : "done";
       imported = added;
       if (result.cancelled) {
@@ -110,7 +111,9 @@ export function useAnalysis(props: UseAnalysisArgs) {
       } else if (completed) {
         props.onToast(`Added ${count} — ${merged.files.length} in the list.`);
       } else if (result.skipped) {
-        props.onToast(`All ${result.skipped} files are already in the list.`);
+        props.onToast(result.skipped === 1
+          ? "This file is already in the list."
+          : `All ${result.skipped} files are already in the list.`);
       } else {
         props.onToast("No supported audio files found.");
       }
@@ -139,7 +142,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
         });
       }
       props.onToast(added.length
-        ? `Opened ${added.length} ${added.length === 1 ? "file" : "files"} without analysis.`
+        ? `Opened ${fmtFileCount(added.length)} without analysis.`
         : "These files are already in the list.");
     } catch (error) {
       showImportError(error);
@@ -179,9 +182,7 @@ export function useAnalysis(props: UseAnalysisArgs) {
         setTagsOnly(false);
         setReportLoadVersion((version) => version + 1);
       });
-      props.onToast(
-        `Loaded ${loaded.files.length} ${loaded.files.length === 1 ? "file" : "files"} from report.`,
-      );
+      props.onToast(`Loaded ${fmtFileCount(loaded.files.length)} from report.`);
     } catch (e) {
       showImportError(e);
     } finally {
