@@ -36,7 +36,7 @@
 <a href=#36 id=36 data-nosnippet>36</a>        path: <span class="kw-2">&amp;</span>Path,
 <a href=#37 id=37 data-nosnippet>37</a>        cancelled: <span class="kw-2">&amp;</span><span class="kw">dyn </span>Fn() -&gt; bool,
 <a href=#38 id=38 data-nosnippet>38</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Metadata, AnalysisError&gt; {
-<a href=#39 id=39 data-nosnippet>39</a>        <span class="kw">let </span>current = path.metadata()<span class="question-mark">?</span>;
+<a href=#39 id=39 data-nosnippet>39</a>        <span class="kw">let </span>current = path.symlink_metadata()<span class="question-mark">?</span>;
 <a href=#40 id=40 data-nosnippet>40</a>        <span class="kw">let </span>previous = <span class="self">self</span>.stamp.lock().map_err(|<span class="kw">_</span>| invalid())<span class="question-mark">?</span>.clone();
 <a href=#41 id=41 data-nosnippet>41</a>        <span class="kw">if </span>!same_source(<span class="kw-2">&amp;</span>previous, <span class="kw-2">&amp;</span>current) {
 <a href=#42 id=42 data-nosnippet>42</a>            <span class="comment">// Metadata updates can advance Unix change time alone. Recheck
@@ -61,7 +61,7 @@
 <a href=#61 id=61 data-nosnippet>61</a>    expected: <span class="kw-2">&amp;</span>Metadata,
 <a href=#62 id=62 data-nosnippet>62</a>    cancelled: <span class="kw-2">&amp;</span><span class="kw">dyn </span>Fn() -&gt; bool,
 <a href=#63 id=63 data-nosnippet>63</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(), AnalysisError&gt; {
-<a href=#64 id=64 data-nosnippet>64</a>    <span class="kw">if </span>cancelled() || !same_source(expected, <span class="kw-2">&amp;</span>path.metadata()<span class="question-mark">?</span>) {
+<a href=#64 id=64 data-nosnippet>64</a>    <span class="kw">if </span>cancelled() || !same_source(expected, <span class="kw-2">&amp;</span>path.symlink_metadata()<span class="question-mark">?</span>) {
 <a href=#65 id=65 data-nosnippet>65</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(invalid());
 <a href=#66 id=66 data-nosnippet>66</a>    }
 <a href=#67 id=67 data-nosnippet>67</a>    <span class="prelude-val">Ok</span>(())

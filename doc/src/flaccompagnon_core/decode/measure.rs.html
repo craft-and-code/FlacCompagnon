@@ -86,7 +86,7 @@
 <a href=#86 id=86 data-nosnippet>86</a>    <span class="prelude-val">Ok</span>((consumer, info))
 <a href=#87 id=87 data-nosnippet>87</a>}
 <a href=#88 id=88 data-nosnippet>88</a>
-<a href=#89 id=89 data-nosnippet>89</a><span class="doccomment">/// Supply the complete frame count before visiting the samples used by the consumer.
+<a href=#89 id=89 data-nosnippet>89</a><span class="doccomment">/// Supply the complete frame count before visiting samples and return the checked revision.
 <a href=#90 id=90 data-nosnippet>90</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>selected&lt;T&gt;(
 <a href=#91 id=91 data-nosnippet>91</a>    path: <span class="kw-2">&amp;</span>Path,
 <a href=#92 id=92 data-nosnippet>92</a>    selection: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::dsd::SacdSelection&gt;,
@@ -94,7 +94,7 @@
 <a href=#94 id=94 data-nosnippet>94</a>    cancelled: <span class="kw-2">&amp;</span><span class="kw">dyn </span>Fn() -&gt; bool,
 <a href=#95 id=95 data-nosnippet>95</a>    create: <span class="kw">impl </span>FnOnce(<span class="kw-2">&amp;</span>BasicInfo, u64) -&gt; <span class="prelude-ty">Result</span>&lt;T, AnalysisError&gt;,
 <a href=#96 id=96 data-nosnippet>96</a>    <span class="kw-2">mut </span>push: <span class="kw">impl </span>FnMut(<span class="kw-2">&amp;mut </span>T, <span class="kw-2">&amp;</span>[f32]) -&gt; <span class="prelude-ty">Result</span>&lt;(), AnalysisError&gt;,
-<a href=#97 id=97 data-nosnippet>97</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(T, BasicInfo), AnalysisError&gt; {
+<a href=#97 id=97 data-nosnippet>97</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(T, BasicInfo, Metadata), AnalysisError&gt; {
 <a href=#98 id=98 data-nosnippet>98</a>    <span class="kw">let </span>source = Source {
 <a href=#99 id=99 data-nosnippet>99</a>        path,
 <a href=#100 id=100 data-nosnippet>100</a>        selection,
@@ -112,54 +112,53 @@
 <a href=#112 id=112 data-nosnippet>112</a>    <span class="kw">if </span>count != frames
 <a href=#113 id=113 data-nosnippet>113</a>        || again.sample_rate != info.sample_rate
 <a href=#114 id=114 data-nosnippet>114</a>        || again.channels != info.channels
-<a href=#115 id=115 data-nosnippet>115</a>        || before.len() != after.len()
-<a href=#116 id=116 data-nosnippet>116</a>        || before.modified().ok() != after.modified().ok()
-<a href=#117 id=117 data-nosnippet>117</a>    {
-<a href=#118 id=118 data-nosnippet>118</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(AnalysisError::Decode(
-<a href=#119 id=119 data-nosnippet>119</a>            <span class="string">"audio source changed during measurement"</span>.into(),
-<a href=#120 id=120 data-nosnippet>120</a>        ));
-<a href=#121 id=121 data-nosnippet>121</a>    }
-<a href=#122 id=122 data-nosnippet>122</a>    <span class="prelude-val">Ok</span>((consumer, info))
-<a href=#123 id=123 data-nosnippet>123</a>}
-<a href=#124 id=124 data-nosnippet>124</a>
-<a href=#125 id=125 data-nosnippet>125</a><span class="kw">fn </span>visit(
-<a href=#126 id=126 data-nosnippet>126</a>    path: <span class="kw-2">&amp;</span>Path,
-<a href=#127 id=127 data-nosnippet>127</a>    ffmpeg: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;,
-<a href=#128 id=128 data-nosnippet>128</a>    sink: <span class="kw-2">&amp;mut </span>PcmSink&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#129 id=129 data-nosnippet>129</a>    cancelled: <span class="kw-2">&amp;</span><span class="kw">dyn </span>Fn() -&gt; bool,
-<a href=#130 id=130 data-nosnippet>130</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(BasicInfo, u64), AnalysisError&gt; {
-<a href=#131 id=131 data-nosnippet>131</a>    <span class="kw">if </span><span class="kw">crate</span>::decode::has_dsd_signature(path) {
-<a href=#132 id=132 data-nosnippet>132</a>        <span class="kw">let </span>dsd = <span class="kw">crate</span>::dsd::parse(path)<span class="question-mark">?</span>;
-<a href=#133 id=133 data-nosnippet>133</a>        <span class="kw">let </span>rate = dsd.sample_rate / <span class="number">8</span>;
-<a href=#134 id=134 data-nosnippet>134</a>        <span class="kw">let </span>samples = <span class="kw-2">&amp;mut </span>|block: <span class="kw-2">&amp;</span>[f32]| sink(block, dsd.channels);
-<a href=#135 id=135 data-nosnippet>135</a>        <span class="kw">let </span>frames = <span class="kw">if </span>aede_audio::dsd::supports_pcm_profile(dsd.sample_rate, dsd.channels) {
-<a href=#136 id=136 data-nosnippet>136</a>            <span class="kw">crate</span>::decode::dsd_native::visit(path, dsd.channels, rate, samples, cancelled)<span class="question-mark">?
-<a href=#137 id=137 data-nosnippet>137</a>        </span>} <span class="kw">else </span>{
-<a href=#138 id=138 data-nosnippet>138</a>            <span class="kw">let </span>program = ffmpeg.ok_or_else(|| {
-<a href=#139 id=139 data-nosnippet>139</a>                AnalysisError::Decode(
-<a href=#140 id=140 data-nosnippet>140</a>                    <span class="string">"This DSD rate/layout still requires the optional external decoder"</span>.into(),
-<a href=#141 id=141 data-nosnippet>141</a>                )
-<a href=#142 id=142 data-nosnippet>142</a>            })<span class="question-mark">?</span>;
-<a href=#143 id=143 data-nosnippet>143</a>            <span class="kw">crate</span>::decode::dsd::visit_dsd_pcm(
-<a href=#144 id=144 data-nosnippet>144</a>                program,
-<a href=#145 id=145 data-nosnippet>145</a>                path,
-<a href=#146 id=146 data-nosnippet>146</a>                dsd.channels,
-<a href=#147 id=147 data-nosnippet>147</a>                rate,
-<a href=#148 id=148 data-nosnippet>148</a>                samples,
-<a href=#149 id=149 data-nosnippet>149</a>                cancelled,
-<a href=#150 id=150 data-nosnippet>150</a>            )<span class="question-mark">?
-<a href=#151 id=151 data-nosnippet>151</a>        </span>};
-<a href=#152 id=152 data-nosnippet>152</a>        <span class="prelude-val">Ok</span>((
-<a href=#153 id=153 data-nosnippet>153</a>            BasicInfo {
-<a href=#154 id=154 data-nosnippet>154</a>                sample_rate: rate,
-<a href=#155 id=155 data-nosnippet>155</a>                channels: dsd.channels,
-<a href=#156 id=156 data-nosnippet>156</a>                bits: <span class="prelude-val">None</span>,
-<a href=#157 id=157 data-nosnippet>157</a>                format: <span class="macro">format!</span>(<span class="string">"{} (decoded PCM)"</span>, dsd.label()),
-<a href=#158 id=158 data-nosnippet>158</a>            },
-<a href=#159 id=159 data-nosnippet>159</a>            frames,
-<a href=#160 id=160 data-nosnippet>160</a>        ))
-<a href=#161 id=161 data-nosnippet>161</a>    } <span class="kw">else </span>{
-<a href=#162 id=162 data-nosnippet>162</a>        <span class="kw">super</span>::pcm::visit_pcm_with_channels(path, sink, cancelled)
-<a href=#163 id=163 data-nosnippet>163</a>    }
-<a href=#164 id=164 data-nosnippet>164</a>}
+<a href=#115 id=115 data-nosnippet>115</a>        || !<span class="kw">crate</span>::hash::same_source(<span class="kw-2">&amp;</span>before, <span class="kw-2">&amp;</span>after)
+<a href=#116 id=116 data-nosnippet>116</a>    {
+<a href=#117 id=117 data-nosnippet>117</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(AnalysisError::Decode(
+<a href=#118 id=118 data-nosnippet>118</a>            <span class="string">"audio source changed during measurement"</span>.into(),
+<a href=#119 id=119 data-nosnippet>119</a>        ));
+<a href=#120 id=120 data-nosnippet>120</a>    }
+<a href=#121 id=121 data-nosnippet>121</a>    <span class="prelude-val">Ok</span>((consumer, info, before))
+<a href=#122 id=122 data-nosnippet>122</a>}
+<a href=#123 id=123 data-nosnippet>123</a>
+<a href=#124 id=124 data-nosnippet>124</a><span class="kw">fn </span>visit(
+<a href=#125 id=125 data-nosnippet>125</a>    path: <span class="kw-2">&amp;</span>Path,
+<a href=#126 id=126 data-nosnippet>126</a>    ffmpeg: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;,
+<a href=#127 id=127 data-nosnippet>127</a>    sink: <span class="kw-2">&amp;mut </span>PcmSink&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#128 id=128 data-nosnippet>128</a>    cancelled: <span class="kw-2">&amp;</span><span class="kw">dyn </span>Fn() -&gt; bool,
+<a href=#129 id=129 data-nosnippet>129</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(BasicInfo, u64), AnalysisError&gt; {
+<a href=#130 id=130 data-nosnippet>130</a>    <span class="kw">if </span><span class="kw">crate</span>::decode::has_dsd_signature(path) {
+<a href=#131 id=131 data-nosnippet>131</a>        <span class="kw">let </span>dsd = <span class="kw">crate</span>::dsd::parse(path)<span class="question-mark">?</span>;
+<a href=#132 id=132 data-nosnippet>132</a>        <span class="kw">let </span>rate = dsd.sample_rate / <span class="number">8</span>;
+<a href=#133 id=133 data-nosnippet>133</a>        <span class="kw">let </span>samples = <span class="kw-2">&amp;mut </span>|block: <span class="kw-2">&amp;</span>[f32]| sink(block, dsd.channels);
+<a href=#134 id=134 data-nosnippet>134</a>        <span class="kw">let </span>frames = <span class="kw">if </span>aede_audio::dsd::supports_pcm_profile(dsd.sample_rate, dsd.channels) {
+<a href=#135 id=135 data-nosnippet>135</a>            <span class="kw">crate</span>::decode::dsd_native::visit(path, dsd.channels, rate, samples, cancelled)<span class="question-mark">?
+<a href=#136 id=136 data-nosnippet>136</a>        </span>} <span class="kw">else </span>{
+<a href=#137 id=137 data-nosnippet>137</a>            <span class="kw">let </span>program = ffmpeg.ok_or_else(|| {
+<a href=#138 id=138 data-nosnippet>138</a>                AnalysisError::Decode(
+<a href=#139 id=139 data-nosnippet>139</a>                    <span class="string">"This DSD rate/layout still requires the optional external decoder"</span>.into(),
+<a href=#140 id=140 data-nosnippet>140</a>                )
+<a href=#141 id=141 data-nosnippet>141</a>            })<span class="question-mark">?</span>;
+<a href=#142 id=142 data-nosnippet>142</a>            <span class="kw">crate</span>::decode::dsd::visit_dsd_pcm(
+<a href=#143 id=143 data-nosnippet>143</a>                program,
+<a href=#144 id=144 data-nosnippet>144</a>                path,
+<a href=#145 id=145 data-nosnippet>145</a>                dsd.channels,
+<a href=#146 id=146 data-nosnippet>146</a>                rate,
+<a href=#147 id=147 data-nosnippet>147</a>                samples,
+<a href=#148 id=148 data-nosnippet>148</a>                cancelled,
+<a href=#149 id=149 data-nosnippet>149</a>            )<span class="question-mark">?
+<a href=#150 id=150 data-nosnippet>150</a>        </span>};
+<a href=#151 id=151 data-nosnippet>151</a>        <span class="prelude-val">Ok</span>((
+<a href=#152 id=152 data-nosnippet>152</a>            BasicInfo {
+<a href=#153 id=153 data-nosnippet>153</a>                sample_rate: rate,
+<a href=#154 id=154 data-nosnippet>154</a>                channels: dsd.channels,
+<a href=#155 id=155 data-nosnippet>155</a>                bits: <span class="prelude-val">None</span>,
+<a href=#156 id=156 data-nosnippet>156</a>                format: <span class="macro">format!</span>(<span class="string">"{} (decoded PCM)"</span>, dsd.label()),
+<a href=#157 id=157 data-nosnippet>157</a>            },
+<a href=#158 id=158 data-nosnippet>158</a>            frames,
+<a href=#159 id=159 data-nosnippet>159</a>        ))
+<a href=#160 id=160 data-nosnippet>160</a>    } <span class="kw">else </span>{
+<a href=#161 id=161 data-nosnippet>161</a>        <span class="kw">super</span>::pcm::visit_pcm_with_channels(path, sink, cancelled)
+<a href=#162 id=162 data-nosnippet>162</a>    }
+<a href=#163 id=163 data-nosnippet>163</a>}
 </code></pre></div></section></main></body></html>

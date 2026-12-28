@@ -41,7 +41,7 @@
 <a href=#41 id=41 data-nosnippet>41</a>    <span class="kw">let </span>album_values = (!album_values.is_empty()).then_some(<span class="kw-2">&amp;</span>album_values);
 <a href=#42 id=42 data-nosnippet>42</a>    out.push_str(<span class="string">",spectral_rolloff_85_hz,file_md5,file_crc32,album_integrated_lufs,"</span>);
 <a href=#43 id=43 data-nosnippet>43</a>    out.push_str(<span class="kw-2">&amp;</span>TRACK_MEASUREMENT_COLUMNS.join(<span class="string">","</span>));
-<a href=#44 id=44 data-nosnippet>44</a>    out.push(<span class="string">'\n'</span>);
+<a href=#44 id=44 data-nosnippet>44</a>    out.push_str(<span class="string">",analysis_error\n"</span>);
 <a href=#45 id=45 data-nosnippet>45</a>    <span class="kw">for </span>f <span class="kw">in </span><span class="kw-2">&amp;</span>report.files {
 <a href=#46 id=46 data-nosnippet>46</a>        <span class="kw">let </span>md5 = f
 <a href=#47 id=47 data-nosnippet>47</a>            .flac_md5
@@ -115,218 +115,225 @@
 <a href=#115 id=115 data-nosnippet>115</a>            csv_text(f.codec.as_deref().unwrap_or_default()),
 <a href=#116 id=116 data-nosnippet>116</a>            csv_text(f.badge.as_deref().unwrap_or_default()),
 <a href=#117 id=117 data-nosnippet>117</a>            opt(f.bitrate_kbps),
-<a href=#118 id=118 data-nosnippet>118</a>            f.sample_rate.to_string(),
+<a href=#118 id=118 data-nosnippet>118</a>            opt((f.sample_rate &gt; <span class="number">0</span>).then_some(f.sample_rate)),
 <a href=#119 id=119 data-nosnippet>119</a>            opt(f.declared_bits),
 <a href=#120 id=120 data-nosnippet>120</a>            opt(f.real_bit_depth),
-<a href=#121 id=121 data-nosnippet>121</a>            <span class="macro">format!</span>(<span class="string">"{:.3}"</span>, f.duration_secs),
-<a href=#122 id=122 data-nosnippet>122</a>            f.size_bytes.to_string(),
-<a href=#123 id=123 data-nosnippet>123</a>            csv_text(<span class="kw">if </span>header_only {
-<a href=#124 id=124 data-nosnippet>124</a>                <span class="string">"Not analyzed"
-<a href=#125 id=125 data-nosnippet>125</a>            </span>} <span class="kw">else </span>{
-<a href=#126 id=126 data-nosnippet>126</a>                detections.display_status()
-<a href=#127 id=127 data-nosnippet>127</a>            }),
-<a href=#128 id=128 data-nosnippet>128</a>            opt(auth.then_some(detections.upscaling)),
-<a href=#129 id=129 data-nosnippet>129</a>            opt(auth.then_some(detections.upsampling)),
-<a href=#130 id=130 data-nosnippet>130</a>            opt(transcoding),
-<a href=#131 id=131 data-nosnippet>131</a>            lattice_score.map(|v| <span class="macro">format!</span>(<span class="string">"{v:.4}"</span>)).unwrap_or_default(),
-<a href=#132 id=132 data-nosnippet>132</a>            f.cutoff_hz.map(|v| <span class="macro">format!</span>(<span class="string">"{v:.0}"</span>)).unwrap_or_default(),
-<a href=#133 id=133 data-nosnippet>133</a>            f.cutoff_ratio
-<a href=#134 id=134 data-nosnippet>134</a>                .map(|v| <span class="macro">format!</span>(<span class="string">"{v:.3}"</span>))
-<a href=#135 id=135 data-nosnippet>135</a>                .unwrap_or_default(),
-<a href=#136 id=136 data-nosnippet>136</a>            f.channels.to_string(),
-<a href=#137 id=137 data-nosnippet>137</a>            opt(f.fake_stereo),
-<a href=#138 id=138 data-nosnippet>138</a>            f.phase_correlation
-<a href=#139 id=139 data-nosnippet>139</a>                .map(|v| <span class="macro">format!</span>(<span class="string">"{v:.3}"</span>))
-<a href=#140 id=140 data-nosnippet>140</a>                .unwrap_or_default(),
-<a href=#141 id=141 data-nosnippet>141</a>            opt(f.phase_inverted),
-<a href=#142 id=142 data-nosnippet>142</a>            opt(clip.map(|c| c.clipped)),
-<a href=#143 id=143 data-nosnippet>143</a>            opt(clip.map(|c| c.clip_events)),
-<a href=#144 id=144 data-nosnippet>144</a>            peak(f.clipping.peak_dbfs),
-<a href=#145 id=145 data-nosnippet>145</a>            peak(f.clipping.true_peak_dbtp),
-<a href=#146 id=146 data-nosnippet>146</a>            f.integrated_lufs
-<a href=#147 id=147 data-nosnippet>147</a>                .map(|v| <span class="macro">format!</span>(<span class="string">"{v:.1}"</span>))
-<a href=#148 id=148 data-nosnippet>148</a>                .unwrap_or_default(),
-<a href=#149 id=149 data-nosnippet>149</a>            opt(f.loudness_peaks.and_then(|p| p.momentary).map(|p| p.lufs)),
-<a href=#150 id=150 data-nosnippet>150</a>            opt(f
-<a href=#151 id=151 data-nosnippet>151</a>                .loudness_peaks
-<a href=#152 id=152 data-nosnippet>152</a>                .and_then(|p| p.momentary)
-<a href=#153 id=153 data-nosnippet>153</a>                .map(|p| p.start_secs)),
-<a href=#154 id=154 data-nosnippet>154</a>            opt(f.loudness_peaks.and_then(|p| p.short_term).map(|p| p.lufs)),
-<a href=#155 id=155 data-nosnippet>155</a>            opt(f
-<a href=#156 id=156 data-nosnippet>156</a>                .loudness_peaks
-<a href=#157 id=157 data-nosnippet>157</a>                .and_then(|p| p.short_term)
-<a href=#158 id=158 data-nosnippet>158</a>                .map(|p| p.start_secs)),
-<a href=#159 id=159 data-nosnippet>159</a>            f.loudness_range_lu
-<a href=#160 id=160 data-nosnippet>160</a>                .map(|v| <span class="macro">format!</span>(<span class="string">"{v:.1}"</span>))
-<a href=#161 id=161 data-nosnippet>161</a>                .unwrap_or_default(),
-<a href=#162 id=162 data-nosnippet>162</a>            f.dr_db.map(|v| <span class="macro">format!</span>(<span class="string">"{v:.1}"</span>)).unwrap_or_default(),
-<a href=#163 id=163 data-nosnippet>163</a>            f.rms_dbfs.map(|v| <span class="macro">format!</span>(<span class="string">"{v:.2}"</span>)).unwrap_or_default(),
-<a href=#164 id=164 data-nosnippet>164</a>            f.crest_factor_db
-<a href=#165 id=165 data-nosnippet>165</a>                .map(|v| <span class="macro">format!</span>(<span class="string">"{v:.2}"</span>))
-<a href=#166 id=166 data-nosnippet>166</a>                .unwrap_or_default(),
-<a href=#167 id=167 data-nosnippet>167</a>            md5.to_string(),
-<a href=#168 id=168 data-nosnippet>168</a>            f.bit_depth_evidence
-<a href=#169 id=169 data-nosnippet>169</a>                .map(|e| <span class="kw">match </span>e.method {
-<a href=#170 id=170 data-nosnippet>170</a>                    <span class="kw">crate</span>::analysis::bitdepth::BitDepthMethod::Stored =&gt; <span class="string">"Stored"</span>,
-<a href=#171 id=171 data-nosnippet>171</a>                    <span class="kw">crate</span>::analysis::bitdepth::BitDepthMethod::NarrowGrid =&gt; <span class="string">"NarrowGrid"</span>,
-<a href=#172 id=172 data-nosnippet>172</a>                })
-<a href=#173 id=173 data-nosnippet>173</a>                .unwrap_or(<span class="string">""</span>)
-<a href=#174 id=174 data-nosnippet>174</a>                .to_string(),
-<a href=#175 id=175 data-nosnippet>175</a>            opt(f.bit_depth_evidence.map(|e| e.stored_bits)),
-<a href=#176 id=176 data-nosnippet>176</a>            balance_db,
-<a href=#177 id=177 data-nosnippet>177</a>            silent_channel.to_string(),
-<a href=#178 id=178 data-nosnippet>178</a>            hf_side_to_mid_db,
-<a href=#179 id=179 data-nosnippet>179</a>            hf_reference_side_to_mid_db,
-<a href=#180 id=180 data-nosnippet>180</a>            hf_narrowed_block_fraction,
-<a href=#181 id=181 data-nosnippet>181</a>            hf_stereo_narrowed,
-<a href=#182 id=182 data-nosnippet>182</a>            opt(clicks.map(|v| v.count)),
-<a href=#183 id=183 data-nosnippet>183</a>            opt(gaps.map(|v| v.count)),
-<a href=#184 id=184 data-nosnippet>184</a>            discontinuity_locations(clicks),
-<a href=#185 id=185 data-nosnippet>185</a>            discontinuity_locations(gaps),
-<a href=#186 id=186 data-nosnippet>186</a>            opt(f.modified_unix),
-<a href=#187 id=187 data-nosnippet>187</a>            f.dc_offset
-<a href=#188 id=188 data-nosnippet>188</a>                .as_ref()
-<a href=#189 id=189 data-nosnippet>189</a>                .map(|dc| dc.max_abs.to_string())
-<a href=#190 id=190 data-nosnippet>190</a>                .unwrap_or_default(),
-<a href=#191 id=191 data-nosnippet>191</a>            f.dc_offset
-<a href=#192 id=192 data-nosnippet>192</a>                .as_ref()
-<a href=#193 id=193 data-nosnippet>193</a>                .map(|dc| {
-<a href=#194 id=194 data-nosnippet>194</a>                    dc.channel_means
-<a href=#195 id=195 data-nosnippet>195</a>                        .iter()
-<a href=#196 id=196 data-nosnippet>196</a>                        .map(ToString::to_string)
-<a href=#197 id=197 data-nosnippet>197</a>                        .collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;()
-<a href=#198 id=198 data-nosnippet>198</a>                        .join(<span class="string">";"</span>)
-<a href=#199 id=199 data-nosnippet>199</a>                })
-<a href=#200 id=200 data-nosnippet>200</a>                .unwrap_or_default(),
-<a href=#201 id=201 data-nosnippet>201</a>        ];
-<a href=#202 id=202 data-nosnippet>202</a>        row.extend(phase::values(f.local_phase.as_ref()));
-<a href=#203 id=203 data-nosnippet>203</a>        row.push(
-<a href=#204 id=204 data-nosnippet>204</a>            f.spectral_rolloff_85_hz
-<a href=#205 id=205 data-nosnippet>205</a>                .map(|v| <span class="macro">format!</span>(<span class="string">"{v:.2}"</span>))
+<a href=#121 id=121 data-nosnippet>121</a>            <span class="kw">if </span>f.duration_secs.is_finite() &amp;&amp; f.duration_secs &gt; <span class="number">0.0 </span>{
+<a href=#122 id=122 data-nosnippet>122</a>                <span class="macro">format!</span>(<span class="string">"{:.3}"</span>, f.duration_secs)
+<a href=#123 id=123 data-nosnippet>123</a>            } <span class="kw">else </span>{
+<a href=#124 id=124 data-nosnippet>124</a>                String::new()
+<a href=#125 id=125 data-nosnippet>125</a>            },
+<a href=#126 id=126 data-nosnippet>126</a>            f.size_bytes.to_string(),
+<a href=#127 id=127 data-nosnippet>127</a>            csv_text(<span class="kw">if </span>f.error.is_some() {
+<a href=#128 id=128 data-nosnippet>128</a>                <span class="string">"Error"
+<a href=#129 id=129 data-nosnippet>129</a>            </span>} <span class="kw">else if </span>header_only {
+<a href=#130 id=130 data-nosnippet>130</a>                <span class="string">"Not analyzed"
+<a href=#131 id=131 data-nosnippet>131</a>            </span>} <span class="kw">else </span>{
+<a href=#132 id=132 data-nosnippet>132</a>                detections.display_status()
+<a href=#133 id=133 data-nosnippet>133</a>            }),
+<a href=#134 id=134 data-nosnippet>134</a>            opt(auth.then_some(detections.upscaling)),
+<a href=#135 id=135 data-nosnippet>135</a>            opt(auth.then_some(detections.upsampling)),
+<a href=#136 id=136 data-nosnippet>136</a>            opt(transcoding),
+<a href=#137 id=137 data-nosnippet>137</a>            lattice_score.map(|v| <span class="macro">format!</span>(<span class="string">"{v:.4}"</span>)).unwrap_or_default(),
+<a href=#138 id=138 data-nosnippet>138</a>            f.cutoff_hz.map(|v| <span class="macro">format!</span>(<span class="string">"{v:.0}"</span>)).unwrap_or_default(),
+<a href=#139 id=139 data-nosnippet>139</a>            f.cutoff_ratio
+<a href=#140 id=140 data-nosnippet>140</a>                .map(|v| <span class="macro">format!</span>(<span class="string">"{v:.3}"</span>))
+<a href=#141 id=141 data-nosnippet>141</a>                .unwrap_or_default(),
+<a href=#142 id=142 data-nosnippet>142</a>            opt((f.channels &gt; <span class="number">0</span>).then_some(f.channels)),
+<a href=#143 id=143 data-nosnippet>143</a>            opt(f.fake_stereo),
+<a href=#144 id=144 data-nosnippet>144</a>            f.phase_correlation
+<a href=#145 id=145 data-nosnippet>145</a>                .map(|v| <span class="macro">format!</span>(<span class="string">"{v:.3}"</span>))
+<a href=#146 id=146 data-nosnippet>146</a>                .unwrap_or_default(),
+<a href=#147 id=147 data-nosnippet>147</a>            opt(f.phase_inverted),
+<a href=#148 id=148 data-nosnippet>148</a>            opt(clip.map(|c| c.clipped)),
+<a href=#149 id=149 data-nosnippet>149</a>            opt(clip.map(|c| c.clip_events)),
+<a href=#150 id=150 data-nosnippet>150</a>            peak(f.clipping.peak_dbfs),
+<a href=#151 id=151 data-nosnippet>151</a>            peak(f.clipping.true_peak_dbtp),
+<a href=#152 id=152 data-nosnippet>152</a>            f.integrated_lufs
+<a href=#153 id=153 data-nosnippet>153</a>                .map(|v| <span class="macro">format!</span>(<span class="string">"{v:.1}"</span>))
+<a href=#154 id=154 data-nosnippet>154</a>                .unwrap_or_default(),
+<a href=#155 id=155 data-nosnippet>155</a>            opt(f.loudness_peaks.and_then(|p| p.momentary).map(|p| p.lufs)),
+<a href=#156 id=156 data-nosnippet>156</a>            opt(f
+<a href=#157 id=157 data-nosnippet>157</a>                .loudness_peaks
+<a href=#158 id=158 data-nosnippet>158</a>                .and_then(|p| p.momentary)
+<a href=#159 id=159 data-nosnippet>159</a>                .map(|p| p.start_secs)),
+<a href=#160 id=160 data-nosnippet>160</a>            opt(f.loudness_peaks.and_then(|p| p.short_term).map(|p| p.lufs)),
+<a href=#161 id=161 data-nosnippet>161</a>            opt(f
+<a href=#162 id=162 data-nosnippet>162</a>                .loudness_peaks
+<a href=#163 id=163 data-nosnippet>163</a>                .and_then(|p| p.short_term)
+<a href=#164 id=164 data-nosnippet>164</a>                .map(|p| p.start_secs)),
+<a href=#165 id=165 data-nosnippet>165</a>            f.loudness_range_lu
+<a href=#166 id=166 data-nosnippet>166</a>                .map(|v| <span class="macro">format!</span>(<span class="string">"{v:.1}"</span>))
+<a href=#167 id=167 data-nosnippet>167</a>                .unwrap_or_default(),
+<a href=#168 id=168 data-nosnippet>168</a>            f.dr_db.map(|v| <span class="macro">format!</span>(<span class="string">"{v:.1}"</span>)).unwrap_or_default(),
+<a href=#169 id=169 data-nosnippet>169</a>            f.rms_dbfs.map(|v| <span class="macro">format!</span>(<span class="string">"{v:.2}"</span>)).unwrap_or_default(),
+<a href=#170 id=170 data-nosnippet>170</a>            f.crest_factor_db
+<a href=#171 id=171 data-nosnippet>171</a>                .map(|v| <span class="macro">format!</span>(<span class="string">"{v:.2}"</span>))
+<a href=#172 id=172 data-nosnippet>172</a>                .unwrap_or_default(),
+<a href=#173 id=173 data-nosnippet>173</a>            md5.to_string(),
+<a href=#174 id=174 data-nosnippet>174</a>            f.bit_depth_evidence
+<a href=#175 id=175 data-nosnippet>175</a>                .map(|e| <span class="kw">match </span>e.method {
+<a href=#176 id=176 data-nosnippet>176</a>                    <span class="kw">crate</span>::analysis::bitdepth::BitDepthMethod::Stored =&gt; <span class="string">"Stored"</span>,
+<a href=#177 id=177 data-nosnippet>177</a>                    <span class="kw">crate</span>::analysis::bitdepth::BitDepthMethod::NarrowGrid =&gt; <span class="string">"NarrowGrid"</span>,
+<a href=#178 id=178 data-nosnippet>178</a>                })
+<a href=#179 id=179 data-nosnippet>179</a>                .unwrap_or(<span class="string">""</span>)
+<a href=#180 id=180 data-nosnippet>180</a>                .to_string(),
+<a href=#181 id=181 data-nosnippet>181</a>            opt(f.bit_depth_evidence.map(|e| e.stored_bits)),
+<a href=#182 id=182 data-nosnippet>182</a>            balance_db,
+<a href=#183 id=183 data-nosnippet>183</a>            silent_channel.to_string(),
+<a href=#184 id=184 data-nosnippet>184</a>            hf_side_to_mid_db,
+<a href=#185 id=185 data-nosnippet>185</a>            hf_reference_side_to_mid_db,
+<a href=#186 id=186 data-nosnippet>186</a>            hf_narrowed_block_fraction,
+<a href=#187 id=187 data-nosnippet>187</a>            hf_stereo_narrowed,
+<a href=#188 id=188 data-nosnippet>188</a>            opt(clicks.map(|v| v.count)),
+<a href=#189 id=189 data-nosnippet>189</a>            opt(gaps.map(|v| v.count)),
+<a href=#190 id=190 data-nosnippet>190</a>            discontinuity_locations(clicks),
+<a href=#191 id=191 data-nosnippet>191</a>            discontinuity_locations(gaps),
+<a href=#192 id=192 data-nosnippet>192</a>            opt(f.modified_unix),
+<a href=#193 id=193 data-nosnippet>193</a>            f.dc_offset
+<a href=#194 id=194 data-nosnippet>194</a>                .as_ref()
+<a href=#195 id=195 data-nosnippet>195</a>                .map(|dc| dc.max_abs.to_string())
+<a href=#196 id=196 data-nosnippet>196</a>                .unwrap_or_default(),
+<a href=#197 id=197 data-nosnippet>197</a>            f.dc_offset
+<a href=#198 id=198 data-nosnippet>198</a>                .as_ref()
+<a href=#199 id=199 data-nosnippet>199</a>                .map(|dc| {
+<a href=#200 id=200 data-nosnippet>200</a>                    dc.channel_means
+<a href=#201 id=201 data-nosnippet>201</a>                        .iter()
+<a href=#202 id=202 data-nosnippet>202</a>                        .map(ToString::to_string)
+<a href=#203 id=203 data-nosnippet>203</a>                        .collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;()
+<a href=#204 id=204 data-nosnippet>204</a>                        .join(<span class="string">";"</span>)
+<a href=#205 id=205 data-nosnippet>205</a>                })
 <a href=#206 id=206 data-nosnippet>206</a>                .unwrap_or_default(),
-<a href=#207 id=207 data-nosnippet>207</a>        );
-<a href=#208 id=208 data-nosnippet>208</a>        row.push(csv_text(f.file_md5.as_deref().unwrap_or_default()));
-<a href=#209 id=209 data-nosnippet>209</a>        row.push(csv_text(f.file_crc32.as_deref().unwrap_or_default()));
-<a href=#210 id=210 data-nosnippet>210</a>        row.push(
-<a href=#211 id=211 data-nosnippet>211</a>            album_values
-<a href=#212 id=212 data-nosnippet>212</a>                .and_then(|values| {
-<a href=#213 id=213 data-nosnippet>213</a>                    values.get(std::path::Path::new(<span class="kw-2">&amp;</span>f.path)).or_else(|| {
-<a href=#214 id=214 data-nosnippet>214</a>                        std::path::absolute(<span class="kw-2">&amp;</span>f.path)
-<a href=#215 id=215 data-nosnippet>215</a>                            .ok()
-<a href=#216 id=216 data-nosnippet>216</a>                            .and_then(|p| values.get(<span class="kw-2">&amp;</span>p))
-<a href=#217 id=217 data-nosnippet>217</a>                    })
-<a href=#218 id=218 data-nosnippet>218</a>                })
-<a href=#219 id=219 data-nosnippet>219</a>                .map(|v| <span class="macro">format!</span>(<span class="string">"{v:.1}"</span>))
-<a href=#220 id=220 data-nosnippet>220</a>                .unwrap_or_default(),
-<a href=#221 id=221 data-nosnippet>221</a>        );
-<a href=#222 id=222 data-nosnippet>222</a>        row.extend(track_measurements(f, checked, transcoding == <span class="prelude-val">Some</span>(<span class="bool-val">true</span>)));
-<a href=#223 id=223 data-nosnippet>223</a>        out.push_str(<span class="kw-2">&amp;</span>row.join(<span class="string">","</span>));
-<a href=#224 id=224 data-nosnippet>224</a>        out.push(<span class="string">'\n'</span>);
-<a href=#225 id=225 data-nosnippet>225</a>    }
-<a href=#226 id=226 data-nosnippet>226</a>    out
-<a href=#227 id=227 data-nosnippet>227</a>}
-<a href=#228 id=228 data-nosnippet>228</a>
-<a href=#229 id=229 data-nosnippet>229</a><span class="kw">fn </span>track_measurements(
-<a href=#230 id=230 data-nosnippet>230</a>    file: <span class="kw-2">&amp;</span>FileAnalysis,
-<a href=#231 id=231 data-nosnippet>231</a>    checked: <span class="kw">impl </span>Fn(AnalysisKind) -&gt; bool,
-<a href=#232 id=232 data-nosnippet>232</a>    transcoding_detected: bool,
-<a href=#233 id=233 data-nosnippet>233</a>) -&gt; [String; TRACK_MEASUREMENT_COLUMNS.len()] {
-<a href=#234 id=234 data-nosnippet>234</a>    <span class="kw">if </span>file.error.is_some() {
-<a href=#235 id=235 data-nosnippet>235</a>        <span class="kw">return </span>Default::default();
-<a href=#236 id=236 data-nosnippet>236</a>    }
-<a href=#237 id=237 data-nosnippet>237</a>
-<a href=#238 id=238 data-nosnippet>238</a>    <span class="kw">let </span>range = file.pcm_range.filter(|range| {
-<a href=#239 id=239 data-nosnippet>239</a>        checked(AnalysisKind::Clipping)
-<a href=#240 id=240 data-nosnippet>240</a>            &amp;&amp; range.min.is_finite()
-<a href=#241 id=241 data-nosnippet>241</a>            &amp;&amp; range.max.is_finite()
-<a href=#242 id=242 data-nosnippet>242</a>            &amp;&amp; range.min &lt;= range.max
-<a href=#243 id=243 data-nosnippet>243</a>    });
-<a href=#244 id=244 data-nosnippet>244</a>    <span class="kw">let </span>stereo = file.channels == <span class="number">2 </span>&amp;&amp; checked(AnalysisKind::Stereo);
-<a href=#245 id=245 data-nosnippet>245</a>    <span class="kw">let </span>ratio = file.stereo_side_mid.filter(|<span class="kw">_</span>| stereo);
-<a href=#246 id=246 data-nosnippet>246</a>    <span class="kw">let </span>(ratio_db, ratio_state) = <span class="kw">match </span>ratio {
-<a href=#247 id=247 data-nosnippet>247</a>        <span class="prelude-val">Some</span>(StereoSideMid::Measured { side_to_mid_db }) <span class="kw">if </span>side_to_mid_db.is_finite() =&gt; {
-<a href=#248 id=248 data-nosnippet>248</a>            (<span class="macro">format!</span>(<span class="string">"{side_to_mid_db:.2}"</span>), <span class="string">"measured"</span>)
-<a href=#249 id=249 data-nosnippet>249</a>        }
-<a href=#250 id=250 data-nosnippet>250</a>        <span class="prelude-val">Some</span>(StereoSideMid::MidOnly) =&gt; (String::new(), <span class="string">"mid_only"</span>),
-<a href=#251 id=251 data-nosnippet>251</a>        <span class="prelude-val">Some</span>(StereoSideMid::SideOnly) =&gt; (String::new(), <span class="string">"side_only"</span>),
-<a href=#252 id=252 data-nosnippet>252</a>        <span class="kw">_ </span>=&gt; (String::new(), <span class="string">""</span>),
-<a href=#253 id=253 data-nosnippet>253</a>    };
-<a href=#254 id=254 data-nosnippet>254</a>    <span class="kw">let </span>energy = file.stereo_mid_side_energy.filter(|<span class="kw">_</span>| stereo);
-<a href=#255 id=255 data-nosnippet>255</a>    <span class="kw">let </span>power = |value: <span class="kw-2">&amp;</span>f64| value.is_finite() &amp;&amp; <span class="kw-2">*</span>value &gt;= <span class="number">0.0</span>;
-<a href=#256 id=256 data-nosnippet>256</a>    <span class="kw">let </span>noise = file
-<a href=#257 id=257 data-nosnippet>257</a>        .noise_floor
-<a href=#258 id=258 data-nosnippet>258</a>        .filter(|<span class="kw">_</span>| checked(AnalysisKind::NoiseFloor))
-<a href=#259 id=259 data-nosnippet>259</a>        .and_then(|noise| noise.estimate_dbfs)
-<a href=#260 id=260 data-nosnippet>260</a>        .filter(|dbfs| dbfs.is_finite());
-<a href=#261 id=261 data-nosnippet>261</a>    <span class="kw">let </span>signatures = file
-<a href=#262 id=262 data-nosnippet>262</a>        .detections
-<a href=#263 id=263 data-nosnippet>263</a>        .transcode_signatures
-<a href=#264 id=264 data-nosnippet>264</a>        .filter(|<span class="kw">_</span>| transcoding_detected);
-<a href=#265 id=265 data-nosnippet>265</a>    <span class="kw">let </span>bitrate_estimate = file
-<a href=#266 id=266 data-nosnippet>266</a>        .bitrate_estimate
-<a href=#267 id=267 data-nosnippet>267</a>        .filter(|<span class="kw">_</span>| checked(AnalysisKind::Spectrum));
-<a href=#268 id=268 data-nosnippet>268</a>    [
-<a href=#269 id=269 data-nosnippet>269</a>        opt(file.samples_per_channel.filter(|<span class="kw-2">&amp;</span>count| count &gt; <span class="number">0</span>)),
-<a href=#270 id=270 data-nosnippet>270</a>        opt(range.map(|range| range.min)),
-<a href=#271 id=271 data-nosnippet>271</a>        opt(range.map(|range| range.max)),
-<a href=#272 id=272 data-nosnippet>272</a>        opt(range.map(|range| range.min.abs().max(range.max.abs()))),
-<a href=#273 id=273 data-nosnippet>273</a>        ratio_db,
-<a href=#274 id=274 data-nosnippet>274</a>        ratio_state.into(),
-<a href=#275 id=275 data-nosnippet>275</a>        opt(energy.map(|energy| energy.mid).filter(power)),
-<a href=#276 id=276 data-nosnippet>276</a>        opt(energy.map(|energy| energy.side).filter(power)),
-<a href=#277 id=277 data-nosnippet>277</a>        noise.map(|dbfs| <span class="macro">format!</span>(<span class="string">"{dbfs:.2}"</span>)).unwrap_or_default(),
-<a href=#278 id=278 data-nosnippet>278</a>        opt(bitrate_estimate.map(|estimate| estimate.kbps)),
-<a href=#279 id=279 data-nosnippet>279</a>        opt(bitrate_estimate.map(|estimate| estimate.basis.name())),
-<a href=#280 id=280 data-nosnippet>280</a>        opt(signatures.map(|s| s.codecs())),
-<a href=#281 id=281 data-nosnippet>281</a>        opt(signatures.and_then(|s| s.aac).map(|a| a.name())),
-<a href=#282 id=282 data-nosnippet>282</a>    ]
-<a href=#283 id=283 data-nosnippet>283</a>}
-<a href=#284 id=284 data-nosnippet>284</a>
-<a href=#285 id=285 data-nosnippet>285</a><span class="kw">fn </span>discontinuity_locations(
-<a href=#286 id=286 data-nosnippet>286</a>    summary: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="kw">crate</span>::analysis::discontinuities::EventSummary&gt;,
-<a href=#287 id=287 data-nosnippet>287</a>) -&gt; String {
-<a href=#288 id=288 data-nosnippet>288</a>    summary
-<a href=#289 id=289 data-nosnippet>289</a>        .map(|s| {
-<a href=#290 id=290 data-nosnippet>290</a>            s.events
-<a href=#291 id=291 data-nosnippet>291</a>                .iter()
-<a href=#292 id=292 data-nosnippet>292</a>                .map(|event| {
-<a href=#293 id=293 data-nosnippet>293</a>                    <span class="macro">format!</span>(
-<a href=#294 id=294 data-nosnippet>294</a>                        <span class="string">"ch{}@{:.6}s/{:.6}s"</span>,
-<a href=#295 id=295 data-nosnippet>295</a>                        event.channel, event.start_secs, event.duration_secs
-<a href=#296 id=296 data-nosnippet>296</a>                    )
-<a href=#297 id=297 data-nosnippet>297</a>                })
-<a href=#298 id=298 data-nosnippet>298</a>                .collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;()
-<a href=#299 id=299 data-nosnippet>299</a>                .join(<span class="string">";"</span>)
-<a href=#300 id=300 data-nosnippet>300</a>        })
-<a href=#301 id=301 data-nosnippet>301</a>        .unwrap_or_default()
-<a href=#302 id=302 data-nosnippet>302</a>}
-<a href=#303 id=303 data-nosnippet>303</a>
-<a href=#304 id=304 data-nosnippet>304</a><span class="comment">// Imported reports and file names are untrusted text. Spreadsheet programs
-<a href=#305 id=305 data-nosnippet>305</a>// interpret leading operators even inside quoted CSV fields; an apostrophe
-<a href=#306 id=306 data-nosnippet>306</a>// keeps those cells textual while numeric measurement columns remain numeric.
-<a href=#307 id=307 data-nosnippet>307</a></span><span class="kw">fn </span>csv_text(s: <span class="kw-2">&amp;</span>str) -&gt; String {
-<a href=#308 id=308 data-nosnippet>308</a>    <span class="kw">let </span>dangerous = <span class="macro">matches!</span>(s.chars().next(), <span class="prelude-val">Some</span>(<span class="string">'\t' </span>| <span class="string">'\r' </span>| <span class="string">'\n'</span>))
-<a href=#309 id=309 data-nosnippet>309</a>        || <span class="macro">matches!</span>(s.trim_start().chars().next(), <span class="prelude-val">Some</span>(<span class="string">'=' </span>| <span class="string">'+' </span>| <span class="string">'-' </span>| <span class="string">'@'</span>));
-<a href=#310 id=310 data-nosnippet>310</a>    <span class="kw">if </span>dangerous {
-<a href=#311 id=311 data-nosnippet>311</a>        csv_escape(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"'{s}"</span>))
-<a href=#312 id=312 data-nosnippet>312</a>    } <span class="kw">else </span>{
-<a href=#313 id=313 data-nosnippet>313</a>        csv_escape(s)
-<a href=#314 id=314 data-nosnippet>314</a>    }
-<a href=#315 id=315 data-nosnippet>315</a>}
-<a href=#316 id=316 data-nosnippet>316</a>
-<a href=#317 id=317 data-nosnippet>317</a><span class="kw">fn </span>csv_escape(s: <span class="kw-2">&amp;</span>str) -&gt; String {
-<a href=#318 id=318 data-nosnippet>318</a>    <span class="kw">if </span>s.contains(<span class="string">','</span>) || s.contains(<span class="string">'"'</span>) || s.contains(<span class="string">'\n'</span>) || s.contains(<span class="string">'\r'</span>) {
-<a href=#319 id=319 data-nosnippet>319</a>        <span class="macro">format!</span>(<span class="string">"\"{}\""</span>, s.replace(<span class="string">'"'</span>, <span class="string">"\"\""</span>))
-<a href=#320 id=320 data-nosnippet>320</a>    } <span class="kw">else </span>{
-<a href=#321 id=321 data-nosnippet>321</a>        s.to_string()
-<a href=#322 id=322 data-nosnippet>322</a>    }
-<a href=#323 id=323 data-nosnippet>323</a>}
-<a href=#324 id=324 data-nosnippet>324</a>
-<a href=#325 id=325 data-nosnippet>325</a><span class="kw">fn </span>opt&lt;T: std::fmt::Display&gt;(v: <span class="prelude-ty">Option</span>&lt;T&gt;) -&gt; String {
-<a href=#326 id=326 data-nosnippet>326</a>    v.map(|x| x.to_string()).unwrap_or_default()
-<a href=#327 id=327 data-nosnippet>327</a>}
-<a href=#328 id=328 data-nosnippet>328</a>
-<a href=#329 id=329 data-nosnippet>329</a><span class="attr">#[cfg(test)]
-<a href=#330 id=330 data-nosnippet>330</a>#[path = <span class="string">"../../tests/unit/report/csv.rs"</span>]
-<a href=#331 id=331 data-nosnippet>331</a></span><span class="kw">mod </span>tests;
+<a href=#207 id=207 data-nosnippet>207</a>        ];
+<a href=#208 id=208 data-nosnippet>208</a>        row.extend(phase::values(f.local_phase.as_ref()));
+<a href=#209 id=209 data-nosnippet>209</a>        row.push(
+<a href=#210 id=210 data-nosnippet>210</a>            f.spectral_rolloff_85_hz
+<a href=#211 id=211 data-nosnippet>211</a>                .map(|v| <span class="macro">format!</span>(<span class="string">"{v:.2}"</span>))
+<a href=#212 id=212 data-nosnippet>212</a>                .unwrap_or_default(),
+<a href=#213 id=213 data-nosnippet>213</a>        );
+<a href=#214 id=214 data-nosnippet>214</a>        row.push(csv_text(f.file_md5.as_deref().unwrap_or_default()));
+<a href=#215 id=215 data-nosnippet>215</a>        row.push(csv_text(f.file_crc32.as_deref().unwrap_or_default()));
+<a href=#216 id=216 data-nosnippet>216</a>        row.push(
+<a href=#217 id=217 data-nosnippet>217</a>            album_values
+<a href=#218 id=218 data-nosnippet>218</a>                .and_then(|values| {
+<a href=#219 id=219 data-nosnippet>219</a>                    values.get(std::path::Path::new(<span class="kw-2">&amp;</span>f.path)).or_else(|| {
+<a href=#220 id=220 data-nosnippet>220</a>                        std::path::absolute(<span class="kw-2">&amp;</span>f.path)
+<a href=#221 id=221 data-nosnippet>221</a>                            .ok()
+<a href=#222 id=222 data-nosnippet>222</a>                            .and_then(|p| values.get(<span class="kw-2">&amp;</span>p))
+<a href=#223 id=223 data-nosnippet>223</a>                    })
+<a href=#224 id=224 data-nosnippet>224</a>                })
+<a href=#225 id=225 data-nosnippet>225</a>                .map(|v| <span class="macro">format!</span>(<span class="string">"{v:.1}"</span>))
+<a href=#226 id=226 data-nosnippet>226</a>                .unwrap_or_default(),
+<a href=#227 id=227 data-nosnippet>227</a>        );
+<a href=#228 id=228 data-nosnippet>228</a>        row.extend(track_measurements(f, checked, transcoding == <span class="prelude-val">Some</span>(<span class="bool-val">true</span>)));
+<a href=#229 id=229 data-nosnippet>229</a>        row.push(csv_text(f.error.as_deref().unwrap_or_default()));
+<a href=#230 id=230 data-nosnippet>230</a>        out.push_str(<span class="kw-2">&amp;</span>row.join(<span class="string">","</span>));
+<a href=#231 id=231 data-nosnippet>231</a>        out.push(<span class="string">'\n'</span>);
+<a href=#232 id=232 data-nosnippet>232</a>    }
+<a href=#233 id=233 data-nosnippet>233</a>    out
+<a href=#234 id=234 data-nosnippet>234</a>}
+<a href=#235 id=235 data-nosnippet>235</a>
+<a href=#236 id=236 data-nosnippet>236</a><span class="kw">fn </span>track_measurements(
+<a href=#237 id=237 data-nosnippet>237</a>    file: <span class="kw-2">&amp;</span>FileAnalysis,
+<a href=#238 id=238 data-nosnippet>238</a>    checked: <span class="kw">impl </span>Fn(AnalysisKind) -&gt; bool,
+<a href=#239 id=239 data-nosnippet>239</a>    transcoding_detected: bool,
+<a href=#240 id=240 data-nosnippet>240</a>) -&gt; [String; TRACK_MEASUREMENT_COLUMNS.len()] {
+<a href=#241 id=241 data-nosnippet>241</a>    <span class="kw">if </span>file.error.is_some() {
+<a href=#242 id=242 data-nosnippet>242</a>        <span class="kw">return </span>Default::default();
+<a href=#243 id=243 data-nosnippet>243</a>    }
+<a href=#244 id=244 data-nosnippet>244</a>
+<a href=#245 id=245 data-nosnippet>245</a>    <span class="kw">let </span>range = file.pcm_range.filter(|range| {
+<a href=#246 id=246 data-nosnippet>246</a>        checked(AnalysisKind::Clipping)
+<a href=#247 id=247 data-nosnippet>247</a>            &amp;&amp; range.min.is_finite()
+<a href=#248 id=248 data-nosnippet>248</a>            &amp;&amp; range.max.is_finite()
+<a href=#249 id=249 data-nosnippet>249</a>            &amp;&amp; range.min &lt;= range.max
+<a href=#250 id=250 data-nosnippet>250</a>    });
+<a href=#251 id=251 data-nosnippet>251</a>    <span class="kw">let </span>stereo = file.channels == <span class="number">2 </span>&amp;&amp; checked(AnalysisKind::Stereo);
+<a href=#252 id=252 data-nosnippet>252</a>    <span class="kw">let </span>ratio = file.stereo_side_mid.filter(|<span class="kw">_</span>| stereo);
+<a href=#253 id=253 data-nosnippet>253</a>    <span class="kw">let </span>(ratio_db, ratio_state) = <span class="kw">match </span>ratio {
+<a href=#254 id=254 data-nosnippet>254</a>        <span class="prelude-val">Some</span>(StereoSideMid::Measured { side_to_mid_db }) <span class="kw">if </span>side_to_mid_db.is_finite() =&gt; {
+<a href=#255 id=255 data-nosnippet>255</a>            (<span class="macro">format!</span>(<span class="string">"{side_to_mid_db:.2}"</span>), <span class="string">"measured"</span>)
+<a href=#256 id=256 data-nosnippet>256</a>        }
+<a href=#257 id=257 data-nosnippet>257</a>        <span class="prelude-val">Some</span>(StereoSideMid::MidOnly) =&gt; (String::new(), <span class="string">"mid_only"</span>),
+<a href=#258 id=258 data-nosnippet>258</a>        <span class="prelude-val">Some</span>(StereoSideMid::SideOnly) =&gt; (String::new(), <span class="string">"side_only"</span>),
+<a href=#259 id=259 data-nosnippet>259</a>        <span class="kw">_ </span>=&gt; (String::new(), <span class="string">""</span>),
+<a href=#260 id=260 data-nosnippet>260</a>    };
+<a href=#261 id=261 data-nosnippet>261</a>    <span class="kw">let </span>energy = file.stereo_mid_side_energy.filter(|<span class="kw">_</span>| stereo);
+<a href=#262 id=262 data-nosnippet>262</a>    <span class="kw">let </span>power = |value: <span class="kw-2">&amp;</span>f64| value.is_finite() &amp;&amp; <span class="kw-2">*</span>value &gt;= <span class="number">0.0</span>;
+<a href=#263 id=263 data-nosnippet>263</a>    <span class="kw">let </span>noise = file
+<a href=#264 id=264 data-nosnippet>264</a>        .noise_floor
+<a href=#265 id=265 data-nosnippet>265</a>        .filter(|<span class="kw">_</span>| checked(AnalysisKind::NoiseFloor))
+<a href=#266 id=266 data-nosnippet>266</a>        .and_then(|noise| noise.estimate_dbfs)
+<a href=#267 id=267 data-nosnippet>267</a>        .filter(|dbfs| dbfs.is_finite());
+<a href=#268 id=268 data-nosnippet>268</a>    <span class="kw">let </span>signatures = file
+<a href=#269 id=269 data-nosnippet>269</a>        .detections
+<a href=#270 id=270 data-nosnippet>270</a>        .transcode_signatures
+<a href=#271 id=271 data-nosnippet>271</a>        .filter(|<span class="kw">_</span>| transcoding_detected);
+<a href=#272 id=272 data-nosnippet>272</a>    <span class="kw">let </span>bitrate_estimate = file
+<a href=#273 id=273 data-nosnippet>273</a>        .bitrate_estimate
+<a href=#274 id=274 data-nosnippet>274</a>        .filter(|<span class="kw">_</span>| checked(AnalysisKind::Spectrum));
+<a href=#275 id=275 data-nosnippet>275</a>    [
+<a href=#276 id=276 data-nosnippet>276</a>        opt(file.samples_per_channel.filter(|<span class="kw-2">&amp;</span>count| count &gt; <span class="number">0</span>)),
+<a href=#277 id=277 data-nosnippet>277</a>        opt(range.map(|range| range.min)),
+<a href=#278 id=278 data-nosnippet>278</a>        opt(range.map(|range| range.max)),
+<a href=#279 id=279 data-nosnippet>279</a>        opt(range.map(|range| range.min.abs().max(range.max.abs()))),
+<a href=#280 id=280 data-nosnippet>280</a>        ratio_db,
+<a href=#281 id=281 data-nosnippet>281</a>        ratio_state.into(),
+<a href=#282 id=282 data-nosnippet>282</a>        opt(energy.map(|energy| energy.mid).filter(power)),
+<a href=#283 id=283 data-nosnippet>283</a>        opt(energy.map(|energy| energy.side).filter(power)),
+<a href=#284 id=284 data-nosnippet>284</a>        noise.map(|dbfs| <span class="macro">format!</span>(<span class="string">"{dbfs:.2}"</span>)).unwrap_or_default(),
+<a href=#285 id=285 data-nosnippet>285</a>        opt(bitrate_estimate.map(|estimate| estimate.kbps)),
+<a href=#286 id=286 data-nosnippet>286</a>        opt(bitrate_estimate.map(|estimate| estimate.basis.name())),
+<a href=#287 id=287 data-nosnippet>287</a>        opt(signatures.map(|s| s.codecs())),
+<a href=#288 id=288 data-nosnippet>288</a>        opt(signatures.and_then(|s| s.aac).map(|a| a.name())),
+<a href=#289 id=289 data-nosnippet>289</a>    ]
+<a href=#290 id=290 data-nosnippet>290</a>}
+<a href=#291 id=291 data-nosnippet>291</a>
+<a href=#292 id=292 data-nosnippet>292</a><span class="kw">fn </span>discontinuity_locations(
+<a href=#293 id=293 data-nosnippet>293</a>    summary: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="kw">crate</span>::analysis::discontinuities::EventSummary&gt;,
+<a href=#294 id=294 data-nosnippet>294</a>) -&gt; String {
+<a href=#295 id=295 data-nosnippet>295</a>    summary
+<a href=#296 id=296 data-nosnippet>296</a>        .map(|s| {
+<a href=#297 id=297 data-nosnippet>297</a>            s.events
+<a href=#298 id=298 data-nosnippet>298</a>                .iter()
+<a href=#299 id=299 data-nosnippet>299</a>                .map(|event| {
+<a href=#300 id=300 data-nosnippet>300</a>                    <span class="macro">format!</span>(
+<a href=#301 id=301 data-nosnippet>301</a>                        <span class="string">"ch{}@{:.6}s/{:.6}s"</span>,
+<a href=#302 id=302 data-nosnippet>302</a>                        event.channel, event.start_secs, event.duration_secs
+<a href=#303 id=303 data-nosnippet>303</a>                    )
+<a href=#304 id=304 data-nosnippet>304</a>                })
+<a href=#305 id=305 data-nosnippet>305</a>                .collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;()
+<a href=#306 id=306 data-nosnippet>306</a>                .join(<span class="string">";"</span>)
+<a href=#307 id=307 data-nosnippet>307</a>        })
+<a href=#308 id=308 data-nosnippet>308</a>        .unwrap_or_default()
+<a href=#309 id=309 data-nosnippet>309</a>}
+<a href=#310 id=310 data-nosnippet>310</a>
+<a href=#311 id=311 data-nosnippet>311</a><span class="comment">// Imported reports and file names are untrusted text. Spreadsheet programs
+<a href=#312 id=312 data-nosnippet>312</a>// interpret leading operators even inside quoted CSV fields; an apostrophe
+<a href=#313 id=313 data-nosnippet>313</a>// keeps those cells textual while numeric measurement columns remain numeric.
+<a href=#314 id=314 data-nosnippet>314</a></span><span class="kw">fn </span>csv_text(s: <span class="kw-2">&amp;</span>str) -&gt; String {
+<a href=#315 id=315 data-nosnippet>315</a>    <span class="kw">let </span>dangerous = <span class="macro">matches!</span>(s.chars().next(), <span class="prelude-val">Some</span>(<span class="string">'\t' </span>| <span class="string">'\r' </span>| <span class="string">'\n'</span>))
+<a href=#316 id=316 data-nosnippet>316</a>        || <span class="macro">matches!</span>(s.trim_start().chars().next(), <span class="prelude-val">Some</span>(<span class="string">'=' </span>| <span class="string">'+' </span>| <span class="string">'-' </span>| <span class="string">'@'</span>));
+<a href=#317 id=317 data-nosnippet>317</a>    <span class="kw">if </span>dangerous {
+<a href=#318 id=318 data-nosnippet>318</a>        csv_escape(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"'{s}"</span>))
+<a href=#319 id=319 data-nosnippet>319</a>    } <span class="kw">else </span>{
+<a href=#320 id=320 data-nosnippet>320</a>        csv_escape(s)
+<a href=#321 id=321 data-nosnippet>321</a>    }
+<a href=#322 id=322 data-nosnippet>322</a>}
+<a href=#323 id=323 data-nosnippet>323</a>
+<a href=#324 id=324 data-nosnippet>324</a><span class="kw">fn </span>csv_escape(s: <span class="kw-2">&amp;</span>str) -&gt; String {
+<a href=#325 id=325 data-nosnippet>325</a>    <span class="kw">if </span>s.contains(<span class="string">','</span>) || s.contains(<span class="string">'"'</span>) || s.contains(<span class="string">'\n'</span>) || s.contains(<span class="string">'\r'</span>) {
+<a href=#326 id=326 data-nosnippet>326</a>        <span class="macro">format!</span>(<span class="string">"\"{}\""</span>, s.replace(<span class="string">'"'</span>, <span class="string">"\"\""</span>))
+<a href=#327 id=327 data-nosnippet>327</a>    } <span class="kw">else </span>{
+<a href=#328 id=328 data-nosnippet>328</a>        s.to_string()
+<a href=#329 id=329 data-nosnippet>329</a>    }
+<a href=#330 id=330 data-nosnippet>330</a>}
+<a href=#331 id=331 data-nosnippet>331</a>
+<a href=#332 id=332 data-nosnippet>332</a><span class="kw">fn </span>opt&lt;T: std::fmt::Display&gt;(v: <span class="prelude-ty">Option</span>&lt;T&gt;) -&gt; String {
+<a href=#333 id=333 data-nosnippet>333</a>    v.map(|x| x.to_string()).unwrap_or_default()
+<a href=#334 id=334 data-nosnippet>334</a>}
+<a href=#335 id=335 data-nosnippet>335</a>
+<a href=#336 id=336 data-nosnippet>336</a><span class="attr">#[cfg(test)]
+<a href=#337 id=337 data-nosnippet>337</a>#[path = <span class="string">"../../tests/unit/report/csv.rs"</span>]
+<a href=#338 id=338 data-nosnippet>338</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

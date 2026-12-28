@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["OpenStage","PreviewEvent"],"struct":["Clip","Envelope","LoudnessPoint","Overview","Peaks","Source"],"type":["OpenProgress","PreviewSink"]};
+window.SIDEBAR_ITEMS = {"constant":["SOURCE_CHANGED"],"enum":["OpenStage","PreviewEvent"],"fn":["check_report_crc32"],"struct":["Clip","Envelope","LoudnessPoint","Overview","Peaks","Source","VerifiedSource"],"type":["OpenProgress","PreviewSink"]};
