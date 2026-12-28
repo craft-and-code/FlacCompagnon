@@ -19,6 +19,19 @@ pub use render::{render_png, ImageLabels, Marker, MarkerAxis, RenderOptions, The
 /// Cyrillic, for hosts that draw matching text outside the image.
 pub static NOTO_SANS: &[u8] = include_bytes!("../assets/NotoSans-Variable.ttf");
 
+/// Bytes occupied by the PNG signature and the complete IHDR chunk.
+pub const PNG_HEADER_LEN: usize = 33;
+
+/// Check the first PNG chunk without parsing or allocating the raster.
+pub fn has_png_header(bytes: &[u8]) -> bool {
+    let Some(header) = bytes.get(..PNG_HEADER_LEN) else {
+        return false;
+    };
+    png::Decoder::new(std::io::Cursor::new(header))
+        .read_header_info()
+        .is_ok()
+}
+
 /// A configuration, input or rendering failure; no partial image is returned.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

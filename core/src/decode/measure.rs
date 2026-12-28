@@ -86,7 +86,7 @@ pub(crate) fn once<T: Default>(
     Ok((consumer, info))
 }
 
-/// Supply the complete frame count before visiting the samples used by the consumer.
+/// Supply the complete frame count before visiting samples and return the checked revision.
 pub(crate) fn selected<T>(
     path: &Path,
     selection: Option<crate::dsd::SacdSelection>,
@@ -94,7 +94,7 @@ pub(crate) fn selected<T>(
     cancelled: &dyn Fn() -> bool,
     create: impl FnOnce(&BasicInfo, u64) -> Result<T, AnalysisError>,
     mut push: impl FnMut(&mut T, &[f32]) -> Result<(), AnalysisError>,
-) -> Result<(T, BasicInfo), AnalysisError> {
+) -> Result<(T, BasicInfo, Metadata), AnalysisError> {
     let source = Source {
         path,
         selection,
@@ -112,14 +112,13 @@ pub(crate) fn selected<T>(
     if count != frames
         || again.sample_rate != info.sample_rate
         || again.channels != info.channels
-        || before.len() != after.len()
-        || before.modified().ok() != after.modified().ok()
+        || !crate::hash::same_source(&before, &after)
     {
         return Err(AnalysisError::Decode(
             "audio source changed during measurement".into(),
         ));
     }
-    Ok((consumer, info))
+    Ok((consumer, info, before))
 }
 
 fn visit(

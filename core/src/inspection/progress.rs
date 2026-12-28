@@ -1,9 +1,7 @@
 //! How far opening a track for the inspector has got, for a live status line.
 //!
-//! Opening reads the file twice over: once to hash it (the report and the
-//! saved views are tied to its exact bytes), then once to decode every
-//! sample. On a long Hi-Res file that takes seconds, which a plain spinner
-//! cannot explain.
+//! Opening fingerprints the file, counts the decoded frames, then decodes
+//! again to measure the signal and draw any requested spectrogram.
 
 /// One step of [`super::Source::open_with_preview`], reported as it happens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,6 +14,8 @@ pub enum OpenStage {
         /// Bytes in the whole file.
         total: u64,
     },
+    /// Counting decoded frames before the exact length is known.
+    Counting,
     /// Decoding samples: `done` of `total` frames so far.
     Decoding {
         /// Frames decoded so far.

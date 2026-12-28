@@ -10,12 +10,18 @@ mod reopen;
 mod revision;
 use crate::analysis::{analyzer::CLIP_THRESHOLD, clipping::ClipState, truepeak::TruePeak};
 use crate::spectrogram::{AnalysisOptions, SignalInfo, Spectrogram};
-use crate::{decode::measure, hash::file_digest_reporting, AnalysisError};
+use crate::{
+    decode::measure,
+    hash::{file_digest_reporting, FileDigest},
+    AnalysisError,
+};
 pub use envelope::Envelope;
 pub use loudness::LoudnessPoint;
 pub use overview::{Clip, Overview, Peaks};
+pub(crate) use preview::Progressive;
 pub use preview::{PreviewEvent, PreviewSink};
 pub use progress::{OpenProgress, OpenStage};
+pub use reopen::VerifiedSource;
 use revision::{unchanged, Revision};
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
@@ -30,8 +36,24 @@ pub struct Source {
     pcm: Option<Vec<f32>>,
 }
 
+/// Message for actions that require the audio revision already on screen.
+pub const SOURCE_CHANGED: &str =
+    "The audio file has changed or is unavailable. Analyze the file again to inspect it.";
+
 fn invalid() -> AnalysisError {
     AnalysisError::Decode("Invalid or changed inspection source or range".into())
+}
+
+/// Verify a report checksum against the current fingerprint or a verified overview.
+pub fn check_report_crc32(actual: &str, expected: Option<&str>) -> Result<(), AnalysisError> {
+    if expected
+        .is_some_and(|expected| !expected.is_empty() && !expected.eq_ignore_ascii_case(actual))
+    {
+        return Err(AnalysisError::Decode(
+            "The file has changed since analysis. Analyze it again.".into(),
+        ));
+    }
+    Ok(())
 }
 
 impl Source {
@@ -55,18 +77,42 @@ impl Source {
         progress: OpenProgress<'_>,
         cancelled: &dyn Fn() -> bool,
     ) -> Result<(Self, Overview, Option<Spectrogram>), AnalysisError> {
-        let stamp = path.metadata()?;
-        let result = Self::open_once(path, decoder.clone(), preview, progress, cancelled, &stamp);
+        Self::open_with_checked_preview(path, decoder, None, preview, progress, cancelled)
+    }
+
+    /// Open with a preview after checking the file against a report's CRC32, when supplied.
+    /// Check the digest from the opening read before decoding or emitting any preview columns.
+    pub fn open_with_checked_preview(
+        path: &Path,
+        decoder: Option<String>,
+        expected_crc32: Option<&str>,
+        preview: Option<(&AnalysisOptions, PreviewSink<'_>)>,
+        progress: OpenProgress<'_>,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<(Self, Overview, Option<Spectrogram>), AnalysisError> {
+        let stamp = path.symlink_metadata()?;
+        let open = |stamp: &Metadata| {
+            Self::open_once(
+                path,
+                decoder.clone(),
+                expected_crc32,
+                preview,
+                progress,
+                cancelled,
+                stamp,
+            )
+        };
+        let result = open(&stamp);
         if result.is_ok() || cancelled() {
             return result;
         }
-        let Ok(after) = path.metadata() else {
+        let Ok(after) = path.symlink_metadata() else {
             return result;
         };
         if crate::hash::same_file_and_mtime(&stamp, &after)
             && !crate::hash::same_source(&stamp, &after)
         {
-            Self::open_once(path, decoder, preview, progress, cancelled, &after)
+            open(&after)
         } else {
             result
         }
@@ -75,17 +121,33 @@ impl Source {
     fn open_once(
         path: &Path,
         decoder: Option<String>,
+        expected_crc32: Option<&str>,
         preview: Option<(&AnalysisOptions, PreviewSink<'_>)>,
         progress: OpenProgress<'_>,
         cancelled: &dyn Fn() -> bool,
         stamp: &Metadata,
     ) -> Result<(Self, Overview, Option<Spectrogram>), AnalysisError> {
+        let digest = file_digest_reporting(path, cancelled, &|done, total| {
+            progress(OpenStage::Hashing { done, total });
+        })?;
+        unchanged(path, stamp, cancelled)?;
+        check_report_crc32(&digest.crc32, expected_crc32)?;
         std::thread::scope(|scope| {
             let worker =
                 preview.map(|(options, sink)| preview::Worker::spawn(scope, options.clone(), sink));
-            let (source, overview) =
-                Self::decode_once(path, decoder, &worker, progress, cancelled, stamp)?;
-            Ok((source, overview, worker.and_then(preview::Worker::finish)))
+            match Self::decode_once(path, decoder, &worker, digest, progress, cancelled, stamp) {
+                Ok((source, overview)) => {
+                    let spectrum = worker.and_then(|worker| worker.finish(cancelled));
+                    unchanged(path, stamp, cancelled)?;
+                    Ok((source, overview, spectrum))
+                }
+                Err(error) => {
+                    if let Some(worker) = worker {
+                        worker.abort();
+                    }
+                    Err(error)
+                }
+            }
         })
     }
 
@@ -93,24 +155,23 @@ impl Source {
         path: &Path,
         decoder: Option<String>,
         worker: &Option<preview::Worker<'_>>,
+        digest: FileDigest,
         progress: OpenProgress<'_>,
         cancelled: &dyn Fn() -> bool,
         stamp: &Metadata,
     ) -> Result<(Self, Overview), AnalysisError> {
-        let digest = file_digest_reporting(path, cancelled, &|done, total| {
-            progress(OpenStage::Hashing { done, total });
-        })?;
-        unchanged(path, stamp, cancelled)?;
         let mut clip = ClipState::new(CLIP_THRESHOLD);
         let mut clips = Vec::new();
         let mut index = 0u64;
         let mut reported = 0u64;
-        let ((source, mut meter, mut overview), _) = measure::selected(
+        progress(OpenStage::Counting);
+        let ((source, mut meter, mut overview), _, _) = measure::selected(
             path,
             None,
             decoder.as_deref(),
             cancelled,
             |info, frames| {
+                unchanged(path, stamp, cancelled)?;
                 let channels = info.channels;
                 if !(1..=32).contains(&channels) || info.sample_rate == 0 || frames == 0 {
                     return Err(invalid());

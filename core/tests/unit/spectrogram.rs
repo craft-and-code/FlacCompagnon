@@ -81,6 +81,28 @@ fn truncated_audio_and_malformed_files_are_rejected() {
 }
 
 #[test]
+fn png_spectrum_rejects_replacement_during_the_final_columns() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("opposed.wav");
+    fixture(&path);
+    // This fixture ends before the first full FFT window, so the decoder has already closed it.
+    let options = AnalysisOptions {
+        width: 80,
+        height: 257,
+        fft_size: Some(16384),
+        ..Default::default()
+    };
+    let sink = |event: crate::inspection::PreviewEvent<'_>| {
+        if matches!(event, crate::inspection::PreviewEvent::Columns { .. }) {
+            std::fs::write(&path, b"replacement").unwrap();
+        }
+    };
+    let error =
+        analyze_file_with_preview(&path, &options, None, Some(&sink), &|| false).unwrap_err();
+    assert!(error.to_string().contains("audio source changed"));
+}
+
+#[test]
 fn cancellation_stops_before_opening_the_source() {
     assert!(analyze_file(
         Path::new("absent.wav"),

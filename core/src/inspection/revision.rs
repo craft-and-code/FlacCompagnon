@@ -36,7 +36,7 @@ impl Revision {
         path: &Path,
         cancelled: &dyn Fn() -> bool,
     ) -> Result<Metadata, AnalysisError> {
-        let current = path.metadata()?;
+        let current = path.symlink_metadata()?;
         let previous = self.stamp.lock().map_err(|_| invalid())?.clone();
         if !same_source(&previous, &current) {
             // Metadata updates can advance Unix change time alone. Recheck
@@ -61,7 +61,7 @@ pub(super) fn unchanged(
     expected: &Metadata,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), AnalysisError> {
-    if cancelled() || !same_source(expected, &path.metadata()?) {
+    if cancelled() || !same_source(expected, &path.symlink_metadata()?) {
         return Err(invalid());
     }
     Ok(())

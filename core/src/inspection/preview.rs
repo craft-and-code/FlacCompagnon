@@ -8,7 +8,11 @@
 //! transform concurrently in one pass; reimplemented here, no Spek code used.
 
 use crate::spectrogram::{AnalysisOptions, SignalInfo, Spectrogram, SpectrogramBuilder};
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender},
+    Arc,
+};
 use std::thread::{Scope, ScopedJoinHandle};
 use std::time::{Duration, Instant};
 
@@ -42,10 +46,13 @@ enum Message {
 /// Packets in flight between the decoder and the transform thread. Small:
 /// a slower transform makes the decoder wait rather than buffer the track.
 const QUEUE: usize = 16;
+const FINISH_POLL: Duration = Duration::from_millis(20);
 
 pub(super) struct Worker<'scope> {
     sender: SyncSender<Message>,
     handle: ScopedJoinHandle<'scope, Option<Spectrogram>>,
+    aborted: Arc<AtomicBool>,
+    completion: Receiver<()>,
 }
 
 impl<'scope> Worker<'scope> {
@@ -55,8 +62,20 @@ impl<'scope> Worker<'scope> {
         sink: PreviewSink<'env>,
     ) -> Self {
         let (sender, receiver) = sync_channel(QUEUE);
-        let handle = scope.spawn(move || build(&receiver, options, sink));
-        Self { sender, handle }
+        let (finished, completion) = sync_channel(1);
+        let aborted = Arc::new(AtomicBool::new(false));
+        let stop = aborted.clone();
+        let handle = scope.spawn(move || {
+            let result = build(&receiver, options, sink, &|| stop.load(Ordering::Relaxed));
+            let _ = finished.send(());
+            result
+        });
+        Self {
+            sender,
+            handle,
+            aborted,
+            completion,
+        }
     }
 
     /// The decoded track's real dimensions, once the decoder knows them.
@@ -68,9 +87,28 @@ impl<'scope> Worker<'scope> {
         let _ = self.sender.send(Message::Samples(samples.to_vec()));
     }
 
+    /// Cancel an abandoned decode before draining queued FFT work.
+    pub(super) fn abort(self) {
+        self.aborted.store(true, Ordering::Relaxed);
+    }
+
     /// The finished spectrogram, or `None` if it could not be completed.
-    pub(super) fn finish(self) -> Option<Spectrogram> {
+    pub(super) fn finish(self, cancelled: &dyn Fn() -> bool) -> Option<Spectrogram> {
         drop(self.sender);
+        // The cancellation callback belongs to the decoder thread. Keep checking
+        // it while the transform drains the last packets and boundary windows.
+        loop {
+            if cancelled() {
+                self.aborted.store(true, Ordering::Relaxed);
+                break;
+            }
+            if !matches!(
+                self.completion.recv_timeout(FINISH_POLL),
+                Err(RecvTimeoutError::Timeout)
+            ) {
+                break;
+            }
+        }
         self.handle.join().ok().flatten()
     }
 }
@@ -79,42 +117,110 @@ fn build(
     receiver: &Receiver<Message>,
     options: AnalysisOptions,
     sink: PreviewSink<'_>,
+    cancelled: &dyn Fn() -> bool,
 ) -> Option<Spectrogram> {
     let Ok(Message::Start(info)) = receiver.recv() else {
         return None;
     };
-    sink(PreviewEvent::Started(info));
-    let mut builder = SpectrogramBuilder::new(info, options).ok();
-    let (mut sent, mut last) = (0, Instant::now());
+    if cancelled() {
+        return None;
+    }
+    let mut builder = Progressive::new(info, options, Some(sink)).ok()?;
     for message in receiver {
-        let (Some(target), Message::Samples(samples)) = (builder.as_mut(), message) else {
-            continue;
-        };
-        if target.push_interleaved(&samples).is_err() {
-            builder = None;
-        } else if last.elapsed() >= EVERY && target.settled_columns() > sent {
-            let settled = target.settled_columns();
-            let powers = target.columns(sent, settled);
-            sink(PreviewEvent::Columns {
-                first: sent,
-                powers: &powers,
-            });
-            (sent, last) = (settled, Instant::now());
+        if cancelled() {
+            return None;
+        }
+        if let Message::Samples(samples) = message {
+            builder.push(&samples, cancelled).ok()?;
         }
     }
-    // Ends with the sender: `finish` rejects a stream that stopped early.
-    let done = builder?.finish().ok()?;
-    let (width, height) = done.dimensions();
-    let rows = done.power_rows();
-    let powers: Vec<f32> = (sent..width)
-        .flat_map(|column| (0..height).map(move |row| (row, column)))
-        .map(|(row, column)| rows[(row * width + column) as usize])
-        .collect();
-    sink(PreviewEvent::Columns {
-        first: sent,
-        powers: &powers,
-    });
-    Some(done)
+    if cancelled() {
+        return None;
+    }
+    builder.finish(cancelled).ok()
+}
+
+/// Publish only immutable columns, including the boundary windows at the end.
+pub(crate) struct Progressive<'a> {
+    builder: SpectrogramBuilder,
+    sink: Option<PreviewSink<'a>>,
+    sent: u32,
+    last: Instant,
+}
+
+impl<'a> Progressive<'a> {
+    pub(crate) fn new(
+        info: SignalInfo,
+        options: AnalysisOptions,
+        sink: Option<PreviewSink<'a>>,
+    ) -> Result<Self, crate::spectrogram::Error> {
+        let builder = SpectrogramBuilder::new(info, options)?;
+        if let Some(send) = sink {
+            send(PreviewEvent::Started(info));
+        }
+        Ok(Self {
+            builder,
+            sink,
+            sent: 0,
+            last: Instant::now(),
+        })
+    }
+
+    pub(crate) fn push(
+        &mut self,
+        samples: &[f32],
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<(), crate::spectrogram::Error> {
+        self.builder
+            .push_interleaved_cancellable(samples, cancelled)?;
+        if cancelled() {
+            return Err(crate::spectrogram::Error::Cancelled);
+        }
+        if let Some(send) = self.sink {
+            let settled = self.builder.settled_columns();
+            if settled > self.sent && (self.sent == 0 || self.last.elapsed() >= EVERY) {
+                let powers = self.builder.columns(self.sent, settled);
+                if cancelled() {
+                    return Err(crate::spectrogram::Error::Cancelled);
+                }
+                send(PreviewEvent::Columns {
+                    first: self.sent,
+                    powers: &powers,
+                });
+                self.sent = settled;
+                self.last = Instant::now();
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn finish(
+        self,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Spectrogram, crate::spectrogram::Error> {
+        let done = self.builder.finish_cancellable(cancelled)?;
+        if cancelled() {
+            return Err(crate::spectrogram::Error::Cancelled);
+        }
+        if let Some(send) = self.sink {
+            let (width, height) = done.dimensions();
+            let rows = done.power_rows();
+            if self.sent < width {
+                let mut powers = Vec::with_capacity((width - self.sent) as usize * height as usize);
+                for column in self.sent..width {
+                    powers.extend(rows.iter().skip(column as usize).step_by(width as usize));
+                }
+                if cancelled() {
+                    return Err(crate::spectrogram::Error::Cancelled);
+                }
+                send(PreviewEvent::Columns {
+                    first: self.sent,
+                    powers: &powers,
+                });
+            }
+        }
+        Ok(done)
+    }
 }
 
 #[cfg(test)]

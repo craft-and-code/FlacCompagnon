@@ -94,7 +94,7 @@ fn opening_reports_hashing_then_rising_decode_progress_then_measuring() {
     Source::open_with_preview(&path, None, None, &record, &|| false).unwrap();
     let stages = stages.into_inner().unwrap();
     let size = std::fs::metadata(&path).unwrap().len();
-    // Hashing counts the file's bytes from none to all, then decoding starts.
+    // Hashing counts file bytes. A separate pass counts samples before measured decoding.
     assert_eq!(
         stages.first(),
         Some(&OpenStage::Hashing {
@@ -113,8 +113,9 @@ fn opening_reports_hashing_then_rising_decode_progress_then_measuring() {
             total: size
         })
     );
+    assert_eq!(stages.get(hashed + 1), Some(&OpenStage::Counting));
     assert_eq!(
-        stages.get(hashed + 1),
+        stages.get(hashed + 2),
         Some(&OpenStage::Decoding {
             done: 0,
             total: 40_000
@@ -166,7 +167,21 @@ fn revisiting_an_inspected_file_reuses_its_overview_only_while_the_source_matche
     assert_eq!(serde_json::to_value(lanes).unwrap()[0]["max"][0], 0.0625);
 
     std::fs::write(&path, b"replacement").unwrap();
+    assert!(source.verify_current(&|| false).is_err());
     assert!(recent.verify_current(&|| false).is_err());
+}
+
+#[test]
+#[cfg(unix)]
+fn a_symbolic_link_to_the_original_file_is_not_its_verified_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("track.wav");
+    let link = dir.path().join("link.wav");
+    std::fs::write(&path, b"audio").unwrap();
+    let stamp = path.metadata().unwrap();
+    std::os::unix::fs::symlink(&path, &link).unwrap();
+    assert!(super::revision::unchanged(&path, &stamp, &|| false).is_ok());
+    assert!(super::revision::unchanged(&link, &stamp, &|| false).is_err());
 }
 
 #[test]

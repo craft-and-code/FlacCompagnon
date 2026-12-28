@@ -6,7 +6,25 @@
 
 use crate::{AnalysisError, BasicInfo};
 pub use flaccompagnon_spectrogram::*;
-use std::path::Path;
+use std::{
+    fs::Metadata,
+    path::{Path, PathBuf},
+};
+
+/// File revision used by a completed measurement. Exporters can check it again before publishing.
+pub struct SpectrumSource {
+    path: PathBuf,
+    stamp: Metadata,
+}
+
+impl SpectrumSource {
+    /// Check that the path still points to the file revision that supplied the samples.
+    pub fn is_current(&self) -> bool {
+        self.path
+            .metadata()
+            .is_ok_and(|current| crate::hash::same_source(&self.stamp, &current))
+    }
+}
 
 /// Measure an audio file at its native decoded rate, without an external renderer.
 /// Admitted DSF/DFF, DST and SACD programmes use the shared native wideband decoder.
@@ -17,7 +35,30 @@ pub fn analyze_file(
     ffmpeg: Option<&str>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(Spectrogram, BasicInfo), AnalysisError> {
-    analyze_source(path, None, options, ffmpeg, cancelled)
+    analyze_file_with_preview(path, options, ffmpeg, None, cancelled)
+}
+
+/// Report settled columns while computing the exact spectrum used for PNG export.
+pub fn analyze_file_with_preview(
+    path: &Path,
+    options: &AnalysisOptions,
+    ffmpeg: Option<&str>,
+    preview: Option<crate::inspection::PreviewSink<'_>>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(Spectrogram, BasicInfo), AnalysisError> {
+    analyze_file_with_source(path, options, ffmpeg, preview, cancelled)
+        .map(|(spectrum, info, _)| (spectrum, info))
+}
+
+/// Measure and stream the spectrum, returning the source revision for the exporter to recheck.
+pub fn analyze_file_with_source(
+    path: &Path,
+    options: &AnalysisOptions,
+    ffmpeg: Option<&str>,
+    preview: Option<crate::inspection::PreviewSink<'_>>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(Spectrogram, BasicInfo, SpectrumSource), AnalysisError> {
+    analyze_source(path, None, options, ffmpeg, preview, cancelled)
 }
 /// Measure only one checked SACD track; no extraction or whole-programme substitution.
 pub fn analyze_sacd_selection(
@@ -26,41 +67,47 @@ pub fn analyze_sacd_selection(
     options: &AnalysisOptions,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(Spectrogram, BasicInfo), AnalysisError> {
-    analyze_source(path, Some(selection), options, None, cancelled)
+    analyze_source(path, Some(selection), options, None, None, cancelled)
+        .map(|(spectrum, info, _)| (spectrum, info))
 }
 fn analyze_source(
     path: &Path,
     selection: Option<crate::dsd::SacdSelection>,
     options: &AnalysisOptions,
     ffmpeg: Option<&str>,
+    preview: Option<crate::inspection::PreviewSink<'_>>,
     cancelled: &dyn Fn() -> bool,
-) -> Result<(Spectrogram, BasicInfo), AnalysisError> {
-    let (builder, info) = crate::decode::measure::selected(
+) -> Result<(Spectrogram, BasicInfo, SpectrumSource), AnalysisError> {
+    let (builder, info, stamp) = crate::decode::measure::selected(
         path,
         selection,
         ffmpeg,
         cancelled,
         |info, frames| {
-            SpectrogramBuilder::new(
+            crate::inspection::Progressive::new(
                 SignalInfo {
                     sample_rate: info.sample_rate,
                     channels: info.channels,
                     frames,
                 },
                 options.clone(),
+                preview,
             )
             .map_err(convert_error)
         },
-        |builder, samples| {
-            builder
-                .push_interleaved_cancellable(samples, cancelled)
-                .map_err(convert_error)
-        },
+        |builder, samples| builder.push(samples, cancelled).map_err(convert_error),
     )?;
-    let data = builder
-        .finish_cancellable(cancelled)
-        .map_err(convert_error)?;
-    Ok((data, info))
+    let data = builder.finish(cancelled).map_err(convert_error)?;
+    let source = SpectrumSource {
+        path: path.into(),
+        stamp,
+    };
+    if cancelled() || !source.is_current() {
+        return Err(AnalysisError::Decode(
+            "audio source changed or spectrogram generation cancelled".into(),
+        ));
+    }
+    Ok((data, info, source))
 }
 
 /// Format actual decoded properties for a standalone image; unknown depth stays unknown.
