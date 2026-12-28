@@ -60,6 +60,14 @@ pub(super) struct ListedEvidence {
 }
 
 impl ListedEvidence {
+    pub(super) fn check_album_track(&self) -> Result<(), &'static str> {
+        core::album_loudness::check_track(
+            self.analysis_failed,
+            self.flac_md5.as_ref(),
+            self.analyses_run.as_deref(),
+        )
+    }
+
     fn modified(&self) -> Option<(i64, u32)> {
         self.modified_unix.zip(self.modified_subsec_nanos)
     }

@@ -31,7 +31,6 @@ fn listed_track_data(path: &Path, proof: Option<Value>) -> Value {
         "decoder_provenance": core::provenance::DECODER_PROVENANCE,
         "lossy_bandwidth_checked": true,
         "has_album_evidence": proof.is_some(),
-        "album_eligible": true,
         "album_loudness": proof,
     })
 }
@@ -95,18 +94,49 @@ fn cancelling_the_second_album_keeps_the_first_measurement() {
 }
 
 #[test]
+fn album_refusals_explain_the_failed_check_instead_of_suggesting_reimport() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = write_track(dir.path(), "A/01.flac");
+    for (field, value, reason) in [
+        (
+            "flac_md5",
+            json!({"state": "Mismatch"}),
+            "FLAC MD5 mismatch",
+        ),
+        ("analysis_failed", json!(true), "analysis failed"),
+        ("analyses_run", json!(["clipping"]), "Enable Loudness"),
+    ] {
+        let mut data = listed_track_data(&path, None);
+        data["format"] = json!("FLAC");
+        data["codec"] = json!("FLAC");
+        data[field] = value;
+        let track = serde_json::from_value(data).unwrap();
+        let batch = measure_listed_albums(vec![track], &[], &|| false, |_| {});
+        assert_eq!(batch.measured, 0);
+        assert!(batch.album_updates.is_empty());
+        assert_eq!(batch.errors.len(), 1);
+        let error = &batch.errors[0];
+        assert!(
+            error.contains("01.flac") && error.contains(reason),
+            "{error}"
+        );
+        assert!(!error.contains("Add 01.flac again"), "{error}");
+    }
+}
+
+#[test]
 fn unavailable_members_do_not_publish_partial_evidence_or_prevent_other_albums() {
     let dir = tempfile::tempdir().unwrap();
     let first = write_track(dir.path(), "A/01.mp3");
     let missing = write_track(dir.path(), "A/02.mp3");
     let ineligible = write_track(dir.path(), "B/01.mp3");
     let good = write_track(dir.path(), "C/01.mp3");
-    let mut excluded = listed_track(&ineligible, None);
-    excluded.album_eligible = false;
+    let mut excluded = listed_track_data(&ineligible, None);
+    excluded["analyses_run"] = json!(["bit-depth"]);
     let listed = vec![
         listed_track(&first, None),
         listed_track(&missing, None),
-        excluded,
+        serde_json::from_value(excluded).unwrap(),
         listed_track(&good, None),
     ];
     std::fs::remove_file(missing).unwrap();
@@ -115,7 +145,7 @@ fn unavailable_members_do_not_publish_partial_evidence_or_prevent_other_albums()
     assert_eq!(result.measured, 1);
     assert_eq!(result.errors.len(), 2);
     assert!(result.errors[0].contains("Add 02.mp3 again"));
-    assert!(result.errors[1].contains("Add 01.mp3 again"));
+    assert!(result.errors[1].contains("01.mp3 — Enable Loudness"));
     assert_eq!(result.album_updates.len(), 1);
     assert!(result.album_updates[good.to_str().unwrap()].is_some());
 }

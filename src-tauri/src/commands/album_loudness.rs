@@ -21,7 +21,6 @@ use super::{
 pub struct AlbumTrack {
     #[serde(flatten)]
     listed: ListedTrack,
-    album_eligible: bool,
     album_loudness: Option<Value>,
 }
 
@@ -125,7 +124,11 @@ fn measure_album(
             if cancelled() {
                 return Err("Album loudness cancelled.".into());
             }
-            if !track.album_eligible || !track.listed.evidence.is_current(path) {
+            let evidence = &track.listed.evidence;
+            evidence
+                .check_album_track()
+                .map_err(|reason| format!("{} — {reason}", file_name(path)))?;
+            if !evidence.is_current(path) {
                 return Err(format!(
                     "Add {} again before measuring the album.",
                     file_name(path)

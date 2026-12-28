@@ -142,6 +142,8 @@ Right-click a table header to show either optional column. CSV and JSON include 
 
 Choose **Analysis → Measure Album Loudness**. Selecting tracks chooses their albums. With no selection, the command measures every album in the list. Each measurement uses all listed tracks in the album’s folder, including those in numbered disc subfolders. Import every track before measuring an album for use in Phémios.
 
+If an album cannot be measured, the message identifies the track and the reason. For a FLAC MD5 mismatch, check the source file. For a failed analysis, read the error in the table. If you skipped **Loudness**, enable it in **Settings → Analysis** and add the track again.
+
 In **Full analysis results → Additional measurements**, use **Measure album** in the **Album loudness** row to measure the open track's album. The live graph stays in place and the inspector shows the value when the measurement completes. Available album loudness is separate from integrated loudness for the track alone.
 
 The **Album LUFS** column shows the measurement on each track it covers. It shows a dash when a track has no album reading. You can sort or filter by the album value. Removing a track from the list keeps the measurement on its remaining tracks.

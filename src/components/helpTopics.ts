@@ -222,7 +222,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         term: "Channel mode and album loudness",
-        text: "Stereo & signal shows the channel mode and L/R balance. The decoder supplies the channel count. On two-channel tracks, Dual mono means the analysis found nearly identical audio on both channels. Use Measure album under Full analysis results → Additional measurements to measure the open track's album.",
+        text: "Stereo & signal shows the channel mode and L/R balance. The decoder supplies the channel count. On two-channel tracks, Dual mono means the analysis found nearly identical audio on both channels. Use Measure album under Full analysis results → Additional measurements to measure the open track's album. If a FLAC MD5 mismatch blocks the measurement, check the source file.",
       },
       {
         term: "Noise floor estimate",

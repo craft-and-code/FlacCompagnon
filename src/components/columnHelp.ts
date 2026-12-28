@@ -74,7 +74,7 @@ export const COLUMN_HELP: Record<ColumnKey, string> = {
   year: "Year or date tag.",
   genre: "Genre tag.",
   encoder: "The tool that produced the file, when it left its name (FLAC vendor string, ID3 TSSE).",
-  md5: "FLAC only: whether the decoded audio matches the MD5 stored in the file. Mismatch means the audio is damaged.",
+  md5: "For FLAC files, OK means the decoded audio matches the stored MD5. A mismatch can indicate damaged audio or an incorrect stored signature.",
   folder: "Name of the folder holding the track; hover for the full path.",
   path: "Full folder path of the track.",
   fileMd5:

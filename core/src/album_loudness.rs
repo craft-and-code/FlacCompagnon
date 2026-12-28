@@ -1,5 +1,5 @@
 //! Album evidence uses the shared listening-PCM meter, never averages of track LUFS.
-use crate::{AnalysisSelection, FileAnalysis};
+use crate::{AnalysisKind, AnalysisSelection, FileAnalysis, FlacMd5Status};
 use aede_audio::loudness::ProgrammeCache;
 use std::{
     collections::{BTreeMap, HashMap},
@@ -61,10 +61,32 @@ pub fn analyze(files: &mut [FileAnalysis], cancelled: &dyn Fn() -> bool) -> Resu
 }
 /// Whether a completed track result can contribute to album evidence.
 pub fn can_measure(file: &FileAnalysis) -> bool {
-    file.error.is_none()
-        && !matches!(file.flac_md5, Some(crate::FlacMd5Status::Mismatch))
-        && AnalysisSelection::from_names(["loudness"])
-            .is_ok_and(|selection| file.covers_selection(selection))
+    check_track(
+        file.error.is_some(),
+        file.flac_md5.as_ref(),
+        file.analyses_run.as_deref(),
+    )
+    .is_ok()
+}
+
+/// Check the same track evidence in full reports and the desktop's compact listing.
+pub fn check_track(
+    analysis_failed: bool,
+    signature: Option<&FlacMd5Status>,
+    checks: Option<&[String]>,
+) -> Result<(), &'static str> {
+    if analysis_failed {
+        return Err("Track analysis failed. Check the file error in the results table.");
+    }
+    if matches!(signature, Some(FlacMd5Status::Mismatch)) {
+        return Err("FLAC MD5 mismatch. Check the integrity of the source file.");
+    }
+    if let Some(names) = checks {
+        if !AnalysisSelection::from_names(names).is_ok_and(|s| s.enabled(AnalysisKind::Loudness)) {
+            return Err("Enable Loudness in Settings and analyze this track again.");
+        }
+    }
+    Ok(())
 }
 
 /// Measure an ordered album programme, checking the freshness of any supplied evidence.

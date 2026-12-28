@@ -128,6 +128,8 @@ Un clic droit sur un en-tête du tableau permet d’afficher les deux colonnes f
 
 Choisissez **Analysis → Measure Album Loudness**. Sélectionnez une ou plusieurs pistes pour mesurer leurs albums. Sans sélection, la commande mesure tous les albums de la liste. Elle prend en compte toutes les pistes présentes dans la liste pour chaque dossier d’album, y compris les sous-dossiers de disques numérotés. Importez toutes les pistes de l’album avant de le mesurer pour Phémios.
 
+Si la mesure échoue, le message indique la piste concernée et le motif. En cas de discordance MD5, vérifiez le FLAC source. Si l’analyse a échoué, consultez l’erreur dans le tableau. Si vous avez désactivé **Loudness**, réactivez-le dans **Settings → Analysis** et ajoutez la piste à nouveau.
+
 Dans **Full analysis results → Additional measurements**, le bouton **Measure album** de la ligne **Album loudness** lance la mesure de l’album de la piste ouverte. Le graphique reste en place et l’inspecteur affiche la valeur dès qu’elle est disponible. La sonie de l’album et la sonie intégrée de la piste sont deux mesures distinctes.
 
 La colonne **Album LUFS** affiche la mesure sur chacune des pistes qu’elle couvre. Un tiret indique qu’aucune valeur d’album n’est disponible pour la piste. Vous pouvez trier ou filtrer la liste selon cette valeur. Le retrait d’une ligne conserve la mesure sur les autres pistes qu’elle couvre. Actualiser d’autres contrôles conserve la mesure tant que les sources sont les mêmes. Ajouter ou modifier une piste invalide la mesure de l’album concerné. Une mesure historique est également retirée quand une piste relocalisée est analysée de nouveau.

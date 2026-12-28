@@ -3,7 +3,6 @@
 import { startDrag } from "@crabnebula/tauri-plugin-drag";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
-import { analysisWasRun } from "./format";
 import { DEFAULT_SPECTROGRAM_COLOR } from "./spectrogramColors";
 import type {
   AddableTag,
@@ -98,10 +97,6 @@ export const measureAlbumLoudness = (
   invoke<AlbumBatch>("measure_album_loudness", {
     listed: files.map((file) => ({
       ...listedTrack(file),
-      album_eligible:
-        file.error == null &&
-        file.flac_md5?.state !== "Mismatch" &&
-        analysisWasRun(file, "loudness"),
       album_loudness: file.album_loudness ?? null,
     })),
     selected,
