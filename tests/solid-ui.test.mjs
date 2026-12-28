@@ -937,7 +937,8 @@ test("a broken compact PNG falls back to the live spectrum", async () => {
     await tick();
     assert.equal(root.querySelector(".track-preview img"), null);
     assert.ok(root.querySelector(".track-preview canvas"));
-    assert.equal(calls.filter(([name]) => name === "inspection_spectrum").length, 1);
+    const requests = calls.filter(([name]) => name === "inspection_spectrum");
+    assert.equal(requests.length, 1, JSON.stringify(calls.filter(([name]) => name.includes("inspection"))));
   } finally {
     dispose();
     await tick();
