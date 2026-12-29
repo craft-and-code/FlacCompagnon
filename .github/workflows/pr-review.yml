@@ -1,0 +1,37 @@
+name: Contribution review
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions: {}
+
+jobs:
+  verification-notes:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check that the verification notes are filled in
+        # The description is untrusted data. No checkout or token is needed.
+        run: |
+          node <<'JS'
+          const event = JSON.parse(require("node:fs").readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+          const body = (event.pull_request.body ?? "").replace(/<!--[\s\S]*?-->/g, "");
+          const sections = new Set();
+          let current;
+          for (const raw of body.split(/\r?\n/)) {
+            const line = raw.trim();
+            if (/^#{1,2}\s/.test(line)) {
+              current = line.replace(/^#+\s+/, "").toLowerCase();
+            } else if (/[\p{L}\p{N}]/u.test(line) && !/^(?:tbd|todo|n\/a)[.!]?$/i.test(line)) {
+              sections.add(current);
+            }
+          }
+          for (const name of ["Checks run", "Observed behavior", "Coverage and dependencies"]) {
+            if (!sections.has(name.toLowerCase())) {
+              console.error("::error::Please fill in the '## " + name + "' section of the PR description.");
+              process.exitCode = 1;
+            }
+          }
+          JS
