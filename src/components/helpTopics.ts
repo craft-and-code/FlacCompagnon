@@ -21,7 +21,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     entries: [
       {
         term: "Analyze",
-        text: "Drop folders or audio files on the window, or click the analysis block or Add titles… to open the native picker. On macOS the picker accepts files and folders together. On Windows and Linux, choose files in the picker or use File → Analyze Folders… for folders. The analysis screen shows progress, stages and findings as files finish; the table replaces it at the end. Drop an audio file on Preview one file or click the block to choose it. Spectrograms → Open File Spectrogram… also works from the results table. The viewer shows one file’s Fast spectrogram without analyzing it or adding it to the list, with a kHz scale and optional guides at 16, 20 and 22 kHz.",
+        text: "Drop folders or audio files on the window, or click the analysis block or Add titles… to open the native picker. On macOS the picker accepts files and folders together. On Windows and Linux, choose files in the picker or use File → Analyze Folders… for folders. The analysis screen shows progress, stages and findings as files finish. Speed shows the thread limit shared by files and AAC/MP3 searches. The table appears when analysis ends. Drop an audio file on Preview one file or click the block to choose it. Spectrograms → Open File Spectrogram… also works from the results table. The viewer shows one file’s Fast spectrogram without analyzing it or adding it to the list, with a kHz scale and optional guides at 16, 20 and 22 kHz.",
       },
       {
         term: "Open without analysis",

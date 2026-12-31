@@ -6,9 +6,9 @@
 //! `analysis` would make `spectrograms` import from a sibling for no reason
 //! other than history.
 
-use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicU8, Ordering};
 
+use flaccompagnon_core::parallel::AnalysisPool;
 use serde::Serialize;
 
 pub(crate) use flaccompagnon_core::{display_root, gather_targets};
@@ -75,18 +75,6 @@ pub fn cancel_task() {
     BATCH.cancel();
 }
 
-/// How many worker threads to run over `total` items: one per CPU core minus
-/// one (so the UI thread still gets scheduled on a busy machine), at least
-/// one, and never more than there are items to do.
-pub(crate) fn worker_count(total: usize) -> usize {
-    std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(4)
-        .saturating_sub(1)
-        .max(1)
-        .min(total)
-}
-
 /// Run a batch whose caller rolls back completed work on cancellation.
 pub(crate) fn parallel_map_ordered<T, R, C, F, P>(
     items: &[T],
@@ -101,57 +89,18 @@ where
     F: Fn(&T) -> R + Sync,
     P: Fn(usize, &T) + Sync,
 {
-    let completed =
-        parallel_map_completed(items, &is_cancelled, |item| Some(work(item)), on_progress);
+    // Conversion keeps its existing limit independently of the analysis
+    // scheduler. The desktop pauses playback before converting a batch.
+    let workers = std::thread::available_parallelism()
+        .map_or(4, usize::from)
+        .saturating_sub(1);
+    let completed = AnalysisPool::new(workers, workers).map_completed(
+        items,
+        &is_cancelled,
+        |item| Some(work(item)),
+        on_progress,
+    );
     (items.is_empty() || (!is_cancelled() && completed.len() == items.len())).then_some(completed)
-}
-
-/// Return completed work in input order. A worker that interrupts an item
-/// returns `None` so it neither fills a slot nor advances completion.
-pub(crate) fn parallel_map_completed<T, R, C, F, P>(
-    items: &[T],
-    is_cancelled: C,
-    work: F,
-    on_progress: P,
-) -> Vec<R>
-where
-    T: Sync,
-    R: Send + Sync,
-    C: Fn() -> bool + Sync,
-    F: Fn(&T) -> Option<R> + Sync,
-    // `done` is 1-based: how many items have finished, this one included.
-    P: Fn(usize, &T) + Sync,
-{
-    let total = items.len();
-    // Workers pull the next index off a shared counter rather than being handed
-    // a fixed slice each: with per-file times varying by an order of magnitude,
-    // a static split would leave most threads idle waiting for one straggler.
-    let next = AtomicUsize::new(0);
-    let completed = Mutex::new(0);
-    let slots: Vec<OnceLock<R>> = (0..total).map(|_| OnceLock::new()).collect();
-
-    std::thread::scope(|s| {
-        for _ in 0..worker_count(total) {
-            s.spawn(|| loop {
-                if is_cancelled() {
-                    break;
-                }
-                let i = next.fetch_add(1, Ordering::SeqCst);
-                if i >= total {
-                    break;
-                }
-                if let Some(result) = work(&items[i]) {
-                    let _ = slots[i].set(result);
-                    // Publish in count order even when workers finish together.
-                    let mut done = completed.lock().unwrap_or_else(|error| error.into_inner());
-                    *done += 1;
-                    on_progress(*done, &items[i]);
-                }
-            });
-        }
-    });
-
-    slots.into_iter().filter_map(OnceLock::into_inner).collect()
 }
 
 #[cfg(test)]

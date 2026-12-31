@@ -537,3 +537,35 @@ fn selected_analyses_with_json_fail_before_scanning_or_changing_reports() {
         assert_eq!(std::fs::read_dir(dir.path()).expect("directory").count(), 1);
     }
 }
+
+#[test]
+fn parallel_scan_keeps_cached_and_new_rows_in_order_and_reports_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    let album = dir.path();
+    let path = album.join("report.json");
+    silent_audio(&album.join("02 cached.wav"));
+    let scan = || run(&["--json", path.to_str().unwrap(), "--show-results"], album);
+    assert!(scan().status.success());
+    silent_audio(&album.join("01 new.wav"));
+    std::fs::write(album.join("03 damaged.wav"), b"broken").unwrap();
+    let result = scan();
+    assert!(!result.status.success());
+    let log = String::from_utf8_lossy(&result.stderr);
+    assert_eq!(log.matches("Reusing ").count(), 1, "{log}");
+    assert_eq!(log.matches("Analyzing ").count(), 2, "{log}");
+    assert!(log.contains("[3/3]"), "{log}");
+    let files = report::read_json(&path).unwrap().files;
+    assert_eq!(
+        files
+            .iter()
+            .map(|f| f.file_name.as_str())
+            .collect::<Vec<_>>(),
+        ["01 new.wav", "02 cached.wav", "03 damaged.wav"]
+    );
+    assert!(files[0].error.is_none() && files[1].error.is_none());
+    assert!(files[2].error.is_some());
+    let output = String::from_utf8_lossy(&result.stdout);
+    let at = |name| output.find(name).unwrap();
+    assert!(at("01 new.wav") < at("02 cached.wav"));
+    assert!(at("02 cached.wav") < at("03 damaged.wav"));
+}

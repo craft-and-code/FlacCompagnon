@@ -10,6 +10,7 @@ import {
   fmtFinishAt,
   fmtRate,
   fmtRemaining,
+  fmtThreadLimit,
   type Estimate,
   type LogLine,
 } from "./analysisStatusFormat";
@@ -86,7 +87,7 @@ export function AnalysisDashboard(props: AnalysisDashboardProps) {
           <Tile
             label="Speed"
             value={fmtRate(est().bytesPerSecond)}
-            sub={`${fmtFileRate(est().filesPerSecond)} · ${s().threads} threads`}
+            sub={`${fmtFileRate(est().filesPerSecond)} · ${fmtThreadLimit(s().threads)}`}
           />
           <Tile
             label="Elapsed"

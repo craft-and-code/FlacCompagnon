@@ -23,7 +23,7 @@ use tauri::{AppHandle, Emitter};
 
 use super::album_loudness::{changed_album_sources, invalidate_album_evidence};
 use super::analysis_status::Tracker;
-use super::batch::{display_root, parallel_map_completed, start_batch, worker_count, Progress};
+use super::batch::{display_root, start_batch, Progress};
 use super::file_name;
 
 /// Previously listed track, with the information needed for album measurements.
@@ -242,7 +242,7 @@ pub async fn analyze_paths(
         let (paths, skipped) =
             analysis_paths(&targets, &listed, opts.recursive, selection, &cancelled)?;
         let total = paths.len();
-        tracker.scanned(&paths, skipped, worker_count(total));
+        tracker.scanned(&paths, skipped);
         if paths
             .iter()
             .take_while(|_| !cancelled())
@@ -261,7 +261,7 @@ pub async fn analyze_paths(
             );
         };
         let files = tracker.ticking(|| {
-            parallel_map_completed(
+            core::parallel::ANALYSIS.map_completed(
                 &paths,
                 cancelled,
                 |path| {

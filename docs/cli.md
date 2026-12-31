@@ -2,6 +2,8 @@
 
 The **CLI** is FlacCompagnon without the graphical window: type a command in Terminal or PowerShell, give it a file or folder, and read the results there. It uses the same Rust analysis engine and the same JSON report schema as the desktop app. It reads your audio without changing it.
 
+The CLI can analyze several files at once within a report group. File analysis and the AAC/MP3 searches share the same thread limit. Progress lines identify jobs as they start. The terminal bar counts completed files. Results and exported rows keep the scan order.
+
 With `-a flac-md5` alone and no export options, the CLI decodes and verifies FLAC integrity only. It skips spectral analyses, transcoding detection and whole-file fingerprints. A failed MD5 comparison or decode returns a nonzero exit status. Other explicit selections also run only their requested measurements. JSON output keeps the complete analysis. Native and Ogg FLAC are admitted by their actual codec, including `.oga`/`.ogg` files. When verification is enabled, the CLI checks a retained FLAC whose report only recorded the presence of a signature. Qualified 32-bit native FLAC uses the same original-integer verifier when the fused analysis reader cannot decode it. Integrity-only checks always call the Rust `flaccompagnon-core` verifier; an installed `flac` executable is not invoked.
 
 ## Install and check

@@ -1,7 +1,8 @@
 use super::*;
+use flaccompagnon_core::parallel::ANALYSIS;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicUsize};
 
 #[test]
 fn a_second_batch_cannot_clear_the_running_batches_cancellation() {
@@ -199,7 +200,7 @@ fn an_empty_batch_succeeds_with_nothing() {
 #[test]
 fn worker_count_stays_between_one_and_the_item_count() {
     for total in 1..=64usize {
-        let n = worker_count(total);
+        let n = ANALYSIS.workers(total);
         assert!(n >= 1, "total={total} gave {n}");
         assert!(n <= total, "total={total} gave {n}");
     }
@@ -244,7 +245,7 @@ fn cancelling_retains_completed_items_and_drops_interrupted_items() {
     let stop = AtomicBool::new(false);
     let items = [0, 1, 2, 3];
     let seen = std::sync::Mutex::new(Vec::new());
-    let completed = parallel_map_completed(
+    let completed = ANALYSIS.map_completed(
         &items,
         || stop.load(Ordering::SeqCst),
         |&item| {

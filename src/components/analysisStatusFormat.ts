@@ -95,6 +95,11 @@ function clock(date: Date): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
 }
 
+/** The ceiling includes codec searches inside a track, even for a single file. */
+export function fmtThreadLimit(threads: number): string {
+  return `up to ${threads} ${threads === 1 ? "thread" : "threads"}`;
+}
+
 export function scanLines(status: AnalysisStatus, now = new Date()): LogLine[] {
   const at = clock(now);
   const lines: LogLine[] = [
@@ -114,7 +119,7 @@ export function scanLines(status: AnalysisStatus, now = new Date()): LogLine[] {
     lines.push({
       at,
       kind: "scan",
-      text: `${status.total} to analyze · ${fmtSize(status.total_bytes)} · ${status.threads} worker threads`,
+      text: `${status.total} to analyze · ${fmtSize(status.total_bytes)} · ${fmtThreadLimit(status.threads)}`,
     });
   return lines;
 }

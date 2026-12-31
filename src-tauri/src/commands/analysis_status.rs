@@ -9,10 +9,7 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Mutex,
-    },
+    sync::{mpsc, Mutex},
     time::{Duration, Instant},
 };
 
@@ -77,7 +74,6 @@ struct State {
     found: usize,
     skipped: usize,
     scan_ms: u64,
-    threads: usize,
     files: HashMap<PathBuf, PendingFile>,
     total_bytes: u64,
     done: usize,
@@ -107,7 +103,6 @@ impl Tracker {
                 found: 0,
                 skipped: 0,
                 scan_ms: 0,
-                threads: 0,
                 files: HashMap::new(),
                 total_bytes: 0,
                 done: 0,
@@ -124,7 +119,7 @@ impl Tracker {
     }
 
     /// The scan is over: `pending` will be analyzed, `skipped` were reused.
-    pub(crate) fn scanned(&self, pending: &[PathBuf], skipped: usize, threads: usize) {
+    pub(crate) fn scanned(&self, pending: &[PathBuf], skipped: usize) {
         let files: HashMap<_, _> = pending
             .iter()
             .enumerate()
@@ -139,7 +134,6 @@ impl Tracker {
             state.found = pending.len() + skipped;
             state.skipped = skipped;
             state.scan_ms = millis(self.started.elapsed());
-            state.threads = threads;
             state.total_bytes = files.values().map(|file| file.size_bytes).sum();
             state.files = files;
         }
@@ -203,7 +197,7 @@ impl Tracker {
                 done: state.done,
                 done_bytes: state.done_bytes,
                 elapsed_ms: millis(self.started.elapsed()),
-                threads: state.threads,
+                threads: flaccompagnon_core::parallel::ANALYSIS.thread_limit(),
                 active,
             }
         };
@@ -212,23 +206,29 @@ impl Tracker {
 
     /// Send a snapshot every half second while `work` runs, so elapsed times
     /// and stages move even when no file finishes for a while.
-    pub(crate) fn ticking<R: Send>(&self, work: impl FnOnce() -> R + Send) -> R {
-        let stop = AtomicBool::new(false);
-        let result = std::thread::scope(|scope| {
-            let ticker = scope.spawn(|| {
-                while !stop.load(Ordering::Relaxed) {
-                    std::thread::park_timeout(Duration::from_millis(500));
-                    if !stop.load(Ordering::Relaxed) {
-                        self.emit();
-                    }
-                }
-            });
-            let result = work();
-            stop.store(true, Ordering::Relaxed);
-            ticker.thread().unpark();
-            result
-        });
+    pub(crate) fn ticking<R>(&self, work: impl FnOnce() -> R) -> R {
+        let result = with_ticker(|| self.emit(), work);
         self.emit();
         result
     }
 }
+
+fn with_ticker<R>(tick: impl Fn() + Send, work: impl FnOnce() -> R) -> R {
+    std::thread::scope(|scope| {
+        // A failed worker unwinds through this scope. Dropping the sender
+        // wakes the ticker before the scope joins it, even on that path.
+        let (_stop, rx) = mpsc::channel::<()>();
+        scope.spawn(move || {
+            while let Err(mpsc::RecvTimeoutError::Timeout) =
+                rx.recv_timeout(Duration::from_millis(500))
+            {
+                tick();
+            }
+        });
+        work()
+    })
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/commands/analysis_status.rs"]
+mod tests;

@@ -113,22 +113,15 @@ fn analyze(mut args: Args) -> Result<(), String> {
     for (folder, paths, destination) in groups {
         let mut files = Vec::with_capacity(paths.len());
         let mut changed = false;
-        for (index, path) in paths.iter().enumerate() {
-            let existing = cached
-                .get(&reports::path_key(path))
-                .filter(|file| reports::matches_requested(file, path, &args));
-            let file = if let Some(saved) = existing {
-                eprintln!(
-                    "  ▸ [{}/{}] Reusing {}",
-                    index + 1,
-                    paths.len(),
-                    path.display()
-                );
+        let results = progress::analyze(
+            &paths,
+            |path| {
+                let saved = cached
+                    .get(&reports::path_key(path))
+                    .filter(|file| reports::matches_requested(file, path, &args))?;
                 let mut file = saved.clone();
-                // Fresh analyses already have profile-specific coverage and
-                // explanations. Only a cached report may need narrowing.
                 file.restrict_to(args.selection());
-                changed |= file.analyses_run != saved.analyses_run;
+                let narrowed = file.analyses_run != saved.analyses_run;
                 if destination.is_some() {
                     file.path = path.to_string_lossy().into_owned();
                     file.file_name = path
@@ -137,13 +130,17 @@ fn analyze(mut args: Args) -> Result<(), String> {
                         .to_string_lossy()
                         .into_owned();
                 }
-                file
-            } else {
-                changed = true;
-                progress::with_analysis(path, index, paths.len(), || {
-                    core::analyze_file_selected(path, &options, args.selection())
-                })
-            };
+                Some((file, narrowed))
+            },
+            |path| {
+                (
+                    core::analyze_file_selected(path, &options, args.selection()),
+                    true,
+                )
+            },
+        );
+        for (path, (file, updated)) in paths.iter().zip(results) {
+            changed |= updated;
             if args.show_results || !args.analyses.is_empty() {
                 display::heading(path, &args, total);
                 display::display(&file, &args);

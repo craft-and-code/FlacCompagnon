@@ -2898,7 +2898,13 @@ test("the analysis screen shows stages, workers, an estimate and findings as fil
     const updated = status.active.map((file) =>
       file.index === 0 ? { ...file, elapsed_ms: 5_300 } : { ...file, stage: "decoding" },
     );
-    await send("analyze://status", { ...status, active: updated.reverse() });
+    const speed = () =>
+      [...root.querySelectorAll(".analysis-tile")]
+        .find((tile) => tile.querySelector(".analysis-card-title").textContent === "Speed")
+        .querySelector(".analysis-muted").textContent;
+    assert.match(speed(), /up to 2 threads$/);
+    await send("analyze://status", { ...status, threads: 1, active: updated.reverse() });
+    assert.match(speed(), /up to 1 thread$/);
     assert.deepEqual(names(), ["A / Track.flac", "B / Track.flac"]);
     assert.equal(activeRows()[0], first, "updates preserve the mounted row");
     assert.match(activeRows()[1].textContent, /Decoding and measuring/);
@@ -2909,6 +2915,7 @@ test("the analysis screen shows stages, workers, an estimate and findings as fil
     });
     await send("analyze://file", { file: { ...files[1], sample_rate: 192000 }, elapsed_ms: 1_800 });
     await send("analyze://status", { ...status, done: 1, done_bytes: 2_000_000, elapsed_ms: 20_800 });
+    assert.match(speed(), /up to 2 threads$/);
     await send("analyze://progress", { current: 1, total: 3, file: "Second track.flac" });
     assert.equal(root.querySelector(".analysis-bar").style.width, "67%");
     assert.equal(calls.findLast(([name]) => name === "set_dock_status")[1].progress, 67);

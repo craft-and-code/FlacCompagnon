@@ -1,8 +1,10 @@
 //! Terminal-width-aware feedback, with plain log lines for redirected output.
 
+use flaccompagnon_core::parallel::ANALYSIS;
 use indicatif::{ProgressBar, ProgressStyle};
 use std::io::IsTerminal;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::Duration;
 
 const LOADING_TEMPLATE: &str = "  {spinner:2.cyan} {elapsed_precise} {wide_msg}";
@@ -45,30 +47,63 @@ pub(crate) fn with_loading<T>(message: &str, operation: impl FnOnce() -> T) -> T
     with_feedback(bar, message.to_string(), operation)
 }
 
-pub(crate) fn with_analysis<T>(
-    path: &Path,
-    completed: usize,
-    total: usize,
-    operation: impl FnOnce() -> T,
-) -> T {
-    // Keep the full path once in the log. Only the filename is animated so a
-    // deeply nested album cannot flood terminal scrollback at every tick.
-    eprintln!(
-        "  ▸ [{}/{}] Analyzing {}",
-        completed + 1,
-        total,
-        path.display()
-    );
-    if !interactive() {
-        return operation();
-    }
-    let bar = ProgressBar::new(total as u64).with_style(style(ANALYSIS_TEMPLATE));
-    bar.set_position(completed as u64);
-    let filename = path
-        .file_name()
+/// Keep one terminal bar per batch. A log line identifies each job as it
+/// starts, while the bar counts completed files regardless of finish order.
+pub(crate) fn analyze<T: Send + Sync>(
+    paths: &[PathBuf],
+    reuse: impl Fn(&Path) -> Option<T> + Sync,
+    analyze: impl Fn(&Path) -> T + Sync,
+) -> Vec<T> {
+    let bar = interactive().then(|| {
+        let bar = ProgressBar::new(paths.len() as u64).with_style(style(ANALYSIS_TEMPLATE));
+        bar.set_message("Processing files");
+        bar.enable_steady_tick(Duration::from_millis(100));
+        Loading(bar)
+    });
+    let started = Mutex::new(0);
+    ANALYSIS.map_completed(
+        paths,
+        || false,
+        |path| {
+            let saved = reuse(path);
+            let action = if saved.is_some() {
+                "Reusing"
+            } else {
+                "Analyzing"
+            };
+            {
+                let mut count = started.lock().unwrap_or_else(|e| e.into_inner());
+                *count += 1;
+                let line = format!(
+                    "  ▸ [{}/{}] {action} {}",
+                    *count,
+                    paths.len(),
+                    path.display()
+                );
+                if let Some(Loading(bar)) = &bar {
+                    bar.println(line);
+                    if paths.len() == 1 {
+                        bar.set_message(format!("{action} {}", filename(path)));
+                    }
+                } else {
+                    eprintln!("{line}");
+                }
+            }
+            Some(saved.unwrap_or_else(|| analyze(path)))
+        },
+        |done, path| {
+            if let Some(Loading(bar)) = &bar {
+                bar.set_message(format!("Completed {}", filename(path)));
+                bar.set_position(done as u64);
+            }
+        },
+    )
+}
+
+fn filename(path: &Path) -> std::borrow::Cow<'_, str> {
+    path.file_name()
         .unwrap_or(path.as_os_str())
-        .to_string_lossy();
-    with_feedback(bar, format!("Analyzing {filename}"), operation)
+        .to_string_lossy()
 }
 
 #[cfg(test)]

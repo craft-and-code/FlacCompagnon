@@ -38,6 +38,8 @@ For floating-point APE or WavPack, hybrid WavPack base streams and Musepack (`.m
 2. Drop a folder or audio files on the large central area, or click it to open the native audio picker.
 3. The list shows the files and their findings, including the integrated LUFS for each track, when the analysis finishes. If the import fails, the reason stays visible and earlier results stay in the list.
 
+The **Speed** tile shows the current thread limit. Processing files and searching for AAC/MP3 signatures share this limit. The limit matches the number of available logical CPUs.
+
 While the files are analyzed, the window shows what is happening instead of a bare bar: the folder, the time left and when the batch should finish (estimated from the data read so far, after about 10 seconds), the files done, the speed, the elapsed time and the playing time already checked. **Stages** lists the folder scan, any unchanged files reused from earlier results, and each file a worker is on with its current step: reading and fingerprinting, opening, decoding and measuring, or the transcoding search. **To review** lists the latest files with findings as they finish. **Incomplete checks** counts files by check when a result is missing. **Live log** has one line per finished file with its format, duration of analysis and findings; **Copy log** puts the whole log on the clipboard. The usual table replaces this screen when the analysis ends.
 
 **Add titles…** opens the same picker. On macOS, you can select several files and folders together. On Windows and Linux, the picker selects files and **File → Analyze Folders…** selects folders. Drag and drop works on all three platforms.

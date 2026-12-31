@@ -313,6 +313,7 @@ export interface AnalysisStatus {
   done: number;
   done_bytes: number;
   elapsed_ms: number;
+  /** Current compute limit across all files and their codec searches. */
   threads: number;
   active: AnalysisActiveFile[];
 }
