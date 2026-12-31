@@ -16,21 +16,27 @@ pub(super) fn analyze_selected_cancellable(
     selection: AnalysisSelection,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> FileAnalysis {
-    let analyze = || analyze_once(path, opts, selection, cancelled);
-    let result = match analyze() {
-        // macOS may add file access attributes while opening a file. A change
-        // time alone could also be a write that restored mtime, so discard
-        // the first attempt and measure the current bytes again from scratch.
-        Err(SourceChange::ChangeTime) if !cancelled() => analyze(),
-        result => result,
-    };
-    result.unwrap_or_else(|_| {
-        let (mut refreshed, _) = skeleton(path, false, cancelled);
-        refreshed.error = Some(
-            "Audio source changed during analysis. Add the file again to reanalyze it.".into(),
-        );
-        refreshed.restrict_to(selection);
-        refreshed
+    crate::parallel::with_worker(cancelled, || {
+        let analyze = || analyze_once(path, opts, selection, cancelled);
+        let result = match analyze() {
+            // macOS may add file access attributes while opening a file. A change
+            // time alone could also be a write that restored mtime, so discard
+            // the first attempt and measure the current bytes again from scratch.
+            Err(SourceChange::ChangeTime) if !cancelled() => analyze(),
+            result => result,
+        };
+        result.unwrap_or_else(|_| {
+            let (mut refreshed, _) = skeleton(path, false, cancelled);
+            refreshed.error = Some(
+                "Audio source changed during analysis. Add the file again to reanalyze it.".into(),
+            );
+            refreshed.restrict_to(selection);
+            refreshed
+        })
+    })
+    .unwrap_or_else(|| {
+        let (record, _) = skeleton(path, false, cancelled);
+        analyze_contents(path, opts, selection, &|| true, record)
     })
 }
 

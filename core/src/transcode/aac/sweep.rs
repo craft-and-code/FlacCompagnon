@@ -21,11 +21,7 @@ impl Sweep<'_> {
         if offsets.is_empty() {
             return Some(());
         }
-        let workers = std::thread::available_parallelism()
-            .map_or(1, usize::from)
-            .min(offsets.len());
         let mut results = vec![[Peak::default(); 2]; offsets.len()];
-        let per = offsets.len().div_ceil(workers);
         let win = Windows::new();
         let run = |keys: &[usize], out: &mut [Cell]| {
             let mut worker = Worker::new();
@@ -37,21 +33,15 @@ impl Sweep<'_> {
             }
             Some(())
         };
-        if workers == 1 {
-            run(offsets, &mut results)?;
-        } else {
-            std::thread::scope(|scope| {
-                let jobs = offsets
-                    .chunks(per)
-                    .zip(results.chunks_mut(per))
-                    .map(|(keys, part)| scope.spawn(move || run(keys, part)))
-                    .collect::<Vec<_>>();
-                for j in jobs {
-                    j.join().unwrap_or_else(|e| std::panic::resume_unwind(e))?;
-                }
-                Some(())
-            })?;
-        }
+        crate::parallel::sweep(
+            offsets.len(),
+            self.cancelled,
+            |workers| {
+                let per = offsets.len().div_ceil(workers);
+                offsets.chunks(per).zip(results.chunks_mut(per))
+            },
+            |(keys, part)| run(keys, part),
+        )?;
         for (&idx, result) in offsets.iter().zip(results) {
             *grid.get_mut(idx)? = Some(result);
         }

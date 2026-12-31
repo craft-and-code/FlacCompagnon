@@ -403,78 +403,56 @@ fn sweep<const MONO: bool>(
         pcm.extend(source.window(signal, start..start.checked_add(span)?)?);
     }
     let capture = MONO && alignments == GRANULE_LEN;
-    let threads = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(1)
-        .min(alignments);
-
-    let pcm = pcm.as_slice();
-    let results: Vec<_> = std::thread::scope(|scope| {
-        let handles: Vec<_> = params
-            .alignment_ranges(threads)
-            .map(|range| {
-                scope.spawn(move || {
-                    let windows = Windows::new();
-                    let mut worker = Worker::new();
-                    let mut best = (0.0f64, range.start);
-                    let mut scores = Vec::new();
-                    for offset in range {
-                        if cancelled() {
-                            return None;
-                        }
-                        let mut hits = 0usize;
-                        let mut trials = 0usize;
-                        for block in pcm.chunks_exact(span) {
-                            let three = block.get(offset..offset + 3 * GRANULE_LEN)?;
-                            let (h, t) = worker.measure(
-                                &three[..GRANULE_LEN],
-                                &three[GRANULE_LEN..2 * GRANULE_LEN],
-                                &three[2 * GRANULE_LEN..],
-                                bands,
-                                &windows,
-                            );
-                            hits += h;
-                            trials += t;
-                        }
-                        let ratio = if trials == 0 {
-                            0.0
-                        } else {
-                            hits as f64 / trials as f64
-                        };
-                        if ratio > best.0 {
-                            best = (ratio, offset);
-                        }
-                        if capture {
-                            scores.push(contrast::Score {
-                                fraction: ratio,
-                                trials,
-                            });
-                        }
-                    }
-                    Some((best, scores))
-                })
-            })
-            .collect();
-        handles
-            .into_iter()
-            .map(|h| match h.join() {
-                Ok(v) => v,
-                // A worker panicked. `.ok()` used to turn that into `None`,
-                // which the caller reads as "no answer" and the UI as
-                // **clean** — a crash silently rebranded as a verdict, with
-                // nothing printed anywhere. Re-raising it makes the bug
-                // impossible to miss instead of impossible to see. This is a
-                // programming fault by construction: every index in the sweep
-                // is derived from constants, never from the file.
-                Err(payload) => std::panic::resume_unwind(payload),
-            })
-            .collect()
-    });
+    let run = |lo: usize, hi: usize| {
+        let windows = Windows::new();
+        let mut worker = Worker::new();
+        let mut best = (0.0f64, lo);
+        let mut scores = Vec::new();
+        for offset in lo..hi {
+            if cancelled() {
+                return None;
+            }
+            let mut hits = 0usize;
+            let mut trials = 0usize;
+            for block in pcm.chunks_exact(span) {
+                let three = block.get(offset..offset + 3 * GRANULE_LEN)?;
+                let (h, t) = worker.measure(
+                    &three[..GRANULE_LEN],
+                    &three[GRANULE_LEN..2 * GRANULE_LEN],
+                    &three[2 * GRANULE_LEN..],
+                    bands,
+                    &windows,
+                );
+                hits += h;
+                trials += t;
+            }
+            let ratio = if trials == 0 {
+                0.0
+            } else {
+                hits as f64 / trials as f64
+            };
+            if ratio > best.0 {
+                best = (ratio, offset);
+            }
+            if capture {
+                scores.push(contrast::Score {
+                    fraction: ratio,
+                    trials,
+                });
+            }
+        }
+        Some((best, scores))
+    };
+    let results = crate::parallel::sweep(
+        alignments,
+        cancelled,
+        |threads| params.alignment_ranges(threads),
+        |range| run(range.start, range.end),
+    )?;
 
     let mut best = (0.0f64, 0usize);
     let mut scores = Vec::new();
-    for result in results {
-        let ((ratio, offset), chunk) = result?;
+    for ((ratio, offset), chunk) in results {
         scores.extend(chunk);
         if ratio > best.0 {
             best = (ratio, offset);
