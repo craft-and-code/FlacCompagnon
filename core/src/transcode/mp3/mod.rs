@@ -36,17 +36,17 @@
 //! [`super::mp3_tables`] with the other constants of the standard, and the
 //! filterbank in [`super::pqmf`].
 
-use super::criterion::{scalefactor_grid, subband_thresholds, PreparedSubband, TARGET_PROBABILITY};
+use super::criterion::{subband_thresholds, PreparedSubband, QuantizerGrid, TARGET_PROBABILITY};
 // No `mean_energy_db` here, unlike the AAC path: that one compares the two
 // signals of each stereo pair and sweeps only the louder. This one sweeps all
 // four, so there is nothing to compare.
-use super::frames::{mid_side, mp3_groups};
+use super::{frames::mp3_groups, source::Signal, Source};
 mod agreement;
 mod contrast;
 use super::mdct::Mdct;
 use super::mp3_tables::{
     butterfly_coefficients, long_bands, short_bands, Windows, GRANULE_LEN, GRANULE_SIZE, N_LONG,
-    N_SHORT, PQMF_BANDS, SF_BIAS, SHORT_COUNT, SHORT_OFFSET,
+    N_SHORT, PQMF_BANDS, SHORT_COUNT, SHORT_OFFSET,
 };
 use super::pqmf::{flip_odd_subbands, Pqmf};
 use super::{supported_rate_khz, Band, TranscodeEvidence};
@@ -99,6 +99,16 @@ impl Mp3Params {
     pub(super) fn alignment_count(&self) -> usize {
         self.alignments.clamp(1, GRANULE_LEN)
     }
+
+    fn alignment_ranges(&self, workers: usize) -> impl Iterator<Item = std::ops::Range<usize>> {
+        let count = self.alignment_count();
+        let per = count.div_ceil(workers.max(1));
+        // A rounded-up chunk size can leave workers with no offsets. Each
+        // worker builds its own filterbank, so spawn only for actual chunks.
+        (0..count)
+            .step_by(per)
+            .map(move |lo| lo..(lo + per).min(count))
+    }
 }
 
 /// Run the detector over normalized channels of unknown bit depth.
@@ -125,7 +135,7 @@ pub(crate) fn detect_with_depth(
     params: &Mp3Params,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Option<TranscodeEvidence> {
-    Some(search(channels, sample_rate, bits, params, cancelled)?.resolve(false))
+    Some(search(Source::new(channels)?, sample_rate, bits, params, cancelled)?.resolve(false))
 }
 
 /// Band layouts, thresholds and the scalefactor grid, built once per file.
@@ -134,7 +144,7 @@ struct BandSet {
     short: Vec<Band>,
     tau_long: Vec<f64>,
     tau_short: Vec<f64>,
-    deltas: Vec<f64>,
+    deltas: QuantizerGrid,
 }
 
 impl BandSet {
@@ -150,7 +160,7 @@ impl BandSet {
             tau_short: subband_thresholds(&widths_short, TARGET_PROBABILITY),
             long,
             short,
-            deltas: scalefactor_grid(params.delta_min, params.delta_max, params.scalefactors),
+            deltas: QuantizerGrid::mp3(params),
         })
     }
 }
@@ -311,9 +321,7 @@ impl Worker {
                 continue;
             };
             trials += bands.deltas.len();
-            if self.sub.prepare(slice, SF_BIAS) {
-                hits += self.sub.on_grid_count(&bands.deltas, SF_BIAS, tau);
-            }
+            hits += bands.deltas.count_band(&mut self.sub, slice, tau)[0];
         }
         (hits, trials)
     }
@@ -332,9 +340,7 @@ impl Worker {
                 continue;
             };
             trials += bands.deltas.len();
-            if self.sub.prepare(slice, SF_BIAS) {
-                hits += self.sub.on_grid_count(&bands.deltas, SF_BIAS, tau);
-            }
+            hits += bands.deltas.count_band(&mut self.sub, slice, tau)[0];
         }
         (hits, trials)
     }
@@ -376,43 +382,50 @@ struct Sweep {
 /// Sweep every alignment of one signal. Keep the score profile only for
 /// the mono path, which has no second group for comparison.
 fn sweep<const MONO: bool>(
-    signal: &[f64],
+    source: Source<'_>,
+    signal: Signal,
     picked: &[usize],
     bands: &BandSet,
     params: &Mp3Params,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Option<Sweep> {
-    if picked.len() != params.frames || picked.is_empty() || bands.deltas.is_empty() {
+    if picked.len() != params.frames || picked.is_empty() || bands.deltas.len() == 0 {
         return None;
     }
 
     let alignments = params.alignment_count();
+    // Copy each selected span once, including the last alignment.
+    // The filterbank sees exactly the same history at every offset.
+    let span = 3 * GRANULE_LEN + alignments - 1;
+    let mut pcm = Vec::with_capacity(span.checked_mul(picked.len())?);
+    for &f in picked {
+        let start = f.checked_mul(GRANULE_LEN)?;
+        pcm.extend(source.window(signal, start..start.checked_add(span)?)?);
+    }
     let capture = MONO && alignments == GRANULE_LEN;
     let threads = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(1)
         .min(alignments);
-    let per = alignments.div_ceil(threads);
 
+    let pcm = pcm.as_slice();
     let results: Vec<_> = std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..threads)
-            .map(|t| {
-                let lo = t * per;
-                let hi = ((t + 1) * per).min(alignments);
+        let handles: Vec<_> = params
+            .alignment_ranges(threads)
+            .map(|range| {
                 scope.spawn(move || {
                     let windows = Windows::new();
                     let mut worker = Worker::new();
-                    let mut best = (0.0f64, lo);
+                    let mut best = (0.0f64, range.start);
                     let mut scores = Vec::new();
-                    for offset in lo..hi {
+                    for offset in range {
                         if cancelled() {
                             return None;
                         }
                         let mut hits = 0usize;
                         let mut trials = 0usize;
-                        for &f in picked {
-                            let at = f * GRANULE_LEN + offset;
-                            let three = signal.get(at..at + 3 * GRANULE_LEN)?;
+                        for block in pcm.chunks_exact(span) {
+                            let three = block.get(offset..offset + 3 * GRANULE_LEN)?;
                             let (h, t) = worker.measure(
                                 &three[..GRANULE_LEN],
                                 &three[GRANULE_LEN..2 * GRANULE_LEN],

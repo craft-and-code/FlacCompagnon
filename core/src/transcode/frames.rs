@@ -142,14 +142,21 @@ impl FrameOrder {
 
 /// Prefer energetic MP3 windows without full-scale samples in either input.
 pub(super) fn mp3_groups<'a>(
-    signal: &[f64],
-    channels: &'a [Vec<f64>],
+    source: super::Source<'a>,
     params: &super::Mp3Params,
     bits: Option<u32>,
 ) -> Option<impl FnMut() -> Option<Vec<usize>> + 'a> {
+    use super::source::Signal;
     use super::{mp3_tables::GRANULE_LEN, pqmf::CARRY_START};
     let wanted = params.frames;
-    let energies = candidate_energies(signal, GRANULE_LEN, 3, wanted)?;
+    let count = (source.len() / GRANULE_LEN).saturating_sub(3);
+    if wanted == 0 || count < wanted {
+        return None;
+    }
+    let mid = source.mid(0.5);
+    let energies = (0..count)
+        .map(|f| source.energy(mid, f * GRANULE_LEN..(f + 2) * GRANULE_LEN, 1.))
+        .collect::<Option<Vec<_>>>()?;
     let mut ranked = FrameOrder::new(&energies, 3);
     // Signed PCM is divided by 2^(bits - 1). The positive endpoint is
     // one step below unity, or rounds to unity in the f32 decode.
@@ -166,14 +173,14 @@ pub(super) fn mp3_groups<'a>(
                 return false;
             }
             let start = i * GRANULE_LEN;
-            channels.iter().take(2).all(|ch| {
-                ch.get(start + CARRY_START..start + end)
-                    .is_some_and(|samples| {
-                        samples
-                            .iter()
-                            .all(|&x| x != -1.0 && x != positive && x != 1.0)
+            let clear = |signal| {
+                source
+                    .window(signal, start + CARRY_START..start + end)
+                    .is_some_and(|mut samples| {
+                        samples.all(|x| x != -1.0 && x != positive && x != 1.0)
                     })
-            })
+            };
+            clear(Signal::Left) && (!source.stereo() || clear(Signal::Right))
         })
     })
 }
@@ -206,9 +213,9 @@ pub fn mid_side(left: &[f64], right: &[f64], k: f64) -> (Vec<f64>, Vec<f64>) {
     let n = left.len().min(right.len());
     let mut mid = Vec::with_capacity(n);
     let mut side = Vec::with_capacity(n);
-    for i in 0..n {
-        mid.push((left[i] + right[i]) * k);
-        side.push((left[i] - right[i]) * k);
+    for (&l, &r) in left.iter().zip(right) {
+        mid.push(super::source::Signal::Mid(k).sample(l, r));
+        side.push(super::source::Signal::Side(k).sample(l, r));
     }
     (mid, side)
 }

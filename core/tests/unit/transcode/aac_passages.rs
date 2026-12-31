@@ -30,8 +30,8 @@ fn virtual_shifts_match_explicit_padding_and_trimming_at_both_gains() {
                 );
             }
         }
-        let (w, pad) = Shift(delta).window(&channels[0], 0, 3 * LONG_LEN).unwrap();
-        assert_eq!(w, &explicit[0][pad..3 * LONG_LEN]);
+        let (w, pad) = Shift(delta).window(0, 3 * LONG_LEN).unwrap();
+        assert_eq!(&channels[0][w], &explicit[0][pad..3 * LONG_LEN]);
     }
 }
 

@@ -1,5 +1,19 @@
 use super::*;
 
+#[test]
+fn uneven_alignment_batches_never_start_idle_workers_or_skip_offsets() {
+    for (alignments, workers) in [(13, 12), (GRANULE_LEN, 28), (1, 8), (17, 1)] {
+        let params = Mp3Params {
+            alignments,
+            ..Default::default()
+        };
+        let ranges: Vec<_> = params.alignment_ranges(workers).collect();
+        assert!(ranges.len() <= workers);
+        assert!(ranges.iter().all(|range| !range.is_empty()));
+        assert!(ranges.into_iter().flatten().eq(0..alignments));
+    }
+}
+
 fn params_fast() -> Mp3Params {
     // `alignments` is the one parameter safe to reduce alone: fewer
     // alignments can only lower the score, never raise it, so a clean

@@ -90,7 +90,7 @@ pub struct PreparedSubband {
 }
 
 mod grid;
-pub(super) use grid::AacGrid;
+pub(super) use grid::QuantizerGrid;
 
 impl PreparedSubband {
     /// Prepare an empty subband; fill it with [`PreparedSubband::prepare`].

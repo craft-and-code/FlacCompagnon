@@ -1,32 +1,8 @@
 //! Rank each displaced Mid grid once. Materialize only the selected spans,
 //! so neither a shift nor the attenuated pass copies another whole track.
-use super::{mid_side, LONG_LEN};
-use crate::transcode::frames::FrameOrder;
-
-pub(super) struct Source<'a> {
-    left: &'a [f64],
-    right: Option<&'a [f64]>,
-    stereo: Option<(Vec<f64>, Vec<f64>)>,
-}
-
-impl<'a> Source<'a> {
-    pub(super) fn new(ch: &'a [Vec<f64>]) -> Option<Self> {
-        let left = ch.first()?.as_slice();
-        let right = ch.get(1).map(Vec::as_slice);
-        let stereo = right.map(|r| mid_side(left, r, 1.));
-        Some(Self {
-            left,
-            right,
-            stereo,
-        })
-    }
-    pub(super) fn signals(&self) -> [&[f64]; 4] {
-        match (&self.stereo, self.right) {
-            (Some((mid, side)), Some(r)) => [self.left, r, mid, side],
-            _ => [self.left; 4],
-        }
-    }
-}
+use super::{Source, LONG_LEN};
+use crate::transcode::{frames::FrameOrder, source::Signal};
+use std::ops::Range;
 
 pub(super) struct Passage {
     pub(super) signals: Vec<Vec<f64>>,
@@ -36,24 +12,20 @@ pub(super) struct Passage {
 struct Shift(isize);
 
 impl Shift {
-    fn window(self, s: &[f64], frame: usize, span: usize) -> Option<(&[f64], usize)> {
+    fn window(self, frame: usize, span: usize) -> Option<(Range<usize>, usize)> {
         let at = frame.checked_mul(LONG_LEN)?;
         let pad = (self.0.max(0) as usize).saturating_sub(at);
         let start = at.checked_add(pad)?.checked_add_signed(-self.0)?;
-        Some((
-            s.get(start..start.checked_add(span.checked_sub(pad)?)?)?,
-            pad,
-        ))
+        Some((start..start.checked_add(span.checked_sub(pad)?)?, pad))
     }
-    fn energy(self, s: &[f64], f: usize, gain: f64) -> Option<f64> {
-        let (window, _) = self.window(s, f, 2 * LONG_LEN)?;
-        let sum = window.iter().map(|x| x * x).sum::<f64>();
-        Some(10.0 * (sum * gain * gain).log10())
+    fn energy(self, src: Source<'_>, signal: Signal, f: usize, gain: f64) -> Option<f64> {
+        let (window, _) = self.window(f, 2 * LONG_LEN)?;
+        src.energy(signal, window, gain)
     }
 }
 
 pub(super) struct Selection<'a> {
-    signals: [&'a [f64]; 4],
+    src: Source<'a>,
     order: FrameOrder,
     shift: Shift,
     gain: f64,
@@ -61,19 +33,18 @@ pub(super) struct Selection<'a> {
 }
 
 impl<'a> Selection<'a> {
-    pub(super) fn new(src: &'a Source<'_>, frames: usize, delta: isize, gain: f64) -> Option<Self> {
-        let signals = src.signals();
+    pub(super) fn new(src: &Source<'a>, frames: usize, delta: isize, gain: f64) -> Option<Self> {
         let shift = Shift(delta);
-        let mid = signals[2];
-        let count = (mid.len().checked_add_signed(delta)? / LONG_LEN).saturating_sub(2);
+        let mid = src.mid(1.);
+        let count = (src.len().checked_add_signed(delta)? / LONG_LEN).saturating_sub(2);
         if count < frames || frames == 0 {
             return None;
         }
         let energies = (0..count)
-            .map(|i| shift.energy(mid, i, gain))
+            .map(|i| shift.energy(*src, mid, i, gain))
             .collect::<Option<Vec<_>>>()?;
         Some(Self {
-            signals,
+            src: *src,
             order: FrameOrder::new(&energies, 2),
             shift,
             gain,
@@ -90,26 +61,32 @@ impl<'a> Selection<'a> {
 
     pub(super) fn next(&mut self) -> Option<Passage> {
         let frames = self.order.next(self.frames, |_| true)?;
-        let avg = |s: &[f64]| {
+        let avg = |s| {
             let sum = frames
                 .iter()
-                .map(|&f| self.shift.energy(s, f, self.gain))
+                .map(|&f| self.shift.energy(self.src, s, f, self.gain))
                 .sum::<Option<f64>>()?;
             Some(sum / self.frames as f64)
         };
         let mut signals = Vec::with_capacity(2);
-        for [a, b] in self.signals.as_chunks::<2>().0 {
-            let same = std::ptr::eq(*a, *b);
-            let chosen = if same || avg(a)? >= avg(b)? { *a } else { *b };
+        for [a, b] in [
+            [Signal::Left, Signal::Right],
+            [Signal::Mid(1.), Signal::Side(1.)],
+        ] {
+            let chosen = if !self.src.stereo() || avg(a)? >= avg(b)? {
+                a
+            } else {
+                b
+            };
             // Each frame needs room for the long window at the final offset.
             let mut pcm = Vec::with_capacity(self.frames.checked_mul(3 * LONG_LEN)?);
             for &f in &frames {
-                let (w, pad) = self.shift.window(chosen, f, 3 * LONG_LEN)?;
+                let (w, pad) = self.shift.window(f, 3 * LONG_LEN)?;
                 pcm.resize(pcm.len() + pad, 0.);
-                pcm.extend(w.iter().map(|x| x * self.gain));
+                pcm.extend(self.src.window(chosen, w)?.map(|x| x * self.gain));
             }
             signals.push(pcm);
-            if same {
+            if !self.src.stereo() {
                 break;
             }
         }

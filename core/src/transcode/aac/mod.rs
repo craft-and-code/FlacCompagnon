@@ -21,13 +21,13 @@
 //! buffers together. Splitting the frame kernel would scatter its
 //! normalization and band counts. Passage ranking lives in submodules.
 
+use super::Source;
 use crate::transcode::aac_tables::{
     long_bands, short_bands, Windows, LONG_LEN, SHORT_COUNT, SHORT_LEN, SHORT_OFFSET,
 };
 use crate::transcode::criterion::{
-    subband_thresholds, AacGrid, PreparedSubband, TARGET_PROBABILITY,
+    subband_thresholds, PreparedSubband, QuantizerGrid, TARGET_PROBABILITY,
 };
-use crate::transcode::frames::mid_side;
 mod passages;
 mod profile;
 mod search;
@@ -98,7 +98,8 @@ pub fn detect(
     params: &AacParams,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Option<TranscodeEvidence> {
-    Some(search(channels, sample_rate, params, false, cancelled)?.0)
+    let source = Source::new(channels)?;
+    search(source, sample_rate, params, false, cancelled).map(|(evidence, _)| evidence)
 }
 
 /// Band layouts and everything derived from them, built once per file.
@@ -107,7 +108,7 @@ struct BandSet {
     short: Vec<Band>,
     tau_long: Vec<f64>,
     tau_short: Vec<f64>,
-    deltas: AacGrid,
+    deltas: QuantizerGrid,
 }
 
 impl BandSet {
@@ -124,7 +125,7 @@ impl BandSet {
             tau_short: subband_thresholds(&widths_short, TARGET_PROBABILITY),
             long,
             short,
-            deltas: AacGrid::new(params.delta_min, params.delta_max, params.scalefactors),
+            deltas: QuantizerGrid::aac(params),
         })
     }
 }
@@ -190,7 +191,7 @@ fn count_bands(
     spectrum: &[f64],
     bands: &[Band],
     taus: &[f64],
-    deltas: &AacGrid,
+    deltas: &QuantizerGrid,
 ) -> ([usize; 2], usize) {
     let mut hits = [0; 2];
     let mut trials = 0;

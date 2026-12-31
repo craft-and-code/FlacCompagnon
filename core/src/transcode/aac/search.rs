@@ -1,7 +1,7 @@
 //! Agreement across independent passages, followed by a confidence probe
 //! which cannot promote or suppress any finding.
 use super::{
-    passages::{Passage, Selection, Source},
+    passages::{Passage, Selection},
     profile::{Peak, Profile, Ranking},
     sweep::Sweep,
     *,
@@ -122,7 +122,7 @@ fn retain_supported(live: &mut Vec<usize>, grid: &Profile, delta: isize, sig: f6
 }
 
 pub(crate) fn search(
-    ch: &[Vec<f64>],
+    source: Source<'_>,
     rate: u32,
     params: &AacParams,
     mp3: bool,
@@ -132,7 +132,6 @@ pub(crate) fn search(
         return None;
     }
     let bands = BandSet::new(supported_rate_khz(rate)?, params)?;
-    let source = Source::new(ch)?;
     let search = Search {
         sweep: Sweep {
             bands: &bands,
@@ -145,7 +144,7 @@ pub(crate) fn search(
     let mut sel = Selection::new(&source, params.frames, 0, 1.)?;
     let first = search.profile(&sel.next()?)?;
     let peak = first.peaks[0];
-    let full = ch.len() > 1 && search.offsets.len() == LONG_LEN;
+    let full = source.stereo() && search.offsets.len() == LONG_LEN;
     let Some(two) = full.then(|| sel.next()).flatten() else {
         let hit = peak.score > params.significance;
         return Some((peak.verdict(hit), hit.then_some(AacConfidence::Unverified)));

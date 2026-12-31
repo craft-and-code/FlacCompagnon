@@ -64,6 +64,8 @@ pub mod mdct;
 pub mod mp3;
 pub mod mp3_tables;
 pub mod pqmf;
+mod source;
+pub(crate) use source::Source;
 
 pub use aac::AacParams;
 pub use mp3::Mp3Params;
@@ -128,21 +130,37 @@ pub fn search(
     mp3_params: &Mp3Params,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Result<CodecSearch, LatticeSkip> {
+    search_source(
+        Source::new(channels),
+        rate,
+        bits,
+        aac_params,
+        mp3_params,
+        cancelled,
+    )
+}
+
+pub(crate) fn search_source(
+    source: Option<Source<'_>>,
+    rate: u32,
+    bits: Option<u32>,
+    aac_params: &AacParams,
+    mp3_params: &Mp3Params,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Result<CodecSearch, LatticeSkip> {
     if cancelled() {
         return Err(LatticeSkip::Cancelled);
     }
     if supported_rate_khz(rate).is_none() {
         return Err(LatticeSkip::UnsupportedRate(rate));
     }
-    if channels.first().is_none_or(Vec::is_empty) {
-        return Err(LatticeSkip::NoSamples);
-    }
-    let mp3 = mp3::search(channels, rate, bits, mp3_params, cancelled);
+    let source = source.ok_or(LatticeSkip::NoSamples)?;
+    let mp3 = mp3::search(source, rate, bits, mp3_params, cancelled);
     if cancelled() {
         return Err(LatticeSkip::Cancelled);
     }
     let primary = mp3.as_ref().is_some_and(|m| m.primary.detected);
-    let result = aac::search(channels, rate, aac_params, primary, cancelled);
+    let result = aac::search(source, rate, aac_params, primary, cancelled);
     if cancelled() {
         return Err(LatticeSkip::Cancelled);
     }

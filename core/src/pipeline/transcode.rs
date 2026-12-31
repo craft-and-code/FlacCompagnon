@@ -12,21 +12,16 @@
 //! running statistics, and drops them. That is what lets a 200-track folder be
 //! analyzed in parallel without filling memory.
 //!
-//! The detectors cannot work that way. They re-measure the same frames at
-//! 1024 different sample alignments, so they need the whole signal resident,
-//! in `f64`, for the duration. A five-minute stereo track at 44.1 kHz is about
-//! 210 MB in that form — acceptable for one file at a time, ruinous for a
-//! dozen decoded in parallel.
-//!
-//! The file is decoded again here and the buffer is released after its
-//! sweeps. Concurrent callers each hold their own buffer; this function
-//! does not serialize them or impose a global memory ceiling.
+//! The detectors rank overlapping windows across the track. Borrow the
+//! decoder's interleaved f32 buffer and widen only while ranking or
+//! collecting the selected spans. Five minutes of stereo at 44.1 kHz
+//! takes about 101 MiB of PCM. Concurrent scans each hold their own buffer.
 
 use std::path::Path;
 
 use crate::decode::decode_to_pcm_cancellable;
 use crate::transcode::{
-    search, supported_rate_khz, AacParams, LatticeResult, LatticeSkip, Mp3Params, Signatures,
+    search_source, AacParams, LatticeResult, LatticeSkip, Mp3Params, Signatures, Source,
     TranscodeEvidence,
 };
 
@@ -85,17 +80,8 @@ pub(super) fn detect_with_depth(
         Err(_) if cancelled() => return Err(LatticeSkip::Cancelled),
         Err(error) => return Err(LatticeSkip::Undecodable(error.to_string())),
     };
-    if supported_rate_khz(pcm.sample_rate).is_none() {
-        return Err(LatticeSkip::UnsupportedRate(pcm.sample_rate));
-    }
-    let channels = deinterleave(&pcm.samples, pcm.channels).ok_or(LatticeSkip::NoSamples)?;
-    // Dropped before the sweep starts: the interleaved `f32` copy is dead
-    // weight from here on, and this is the one place in the app where holding
-    // an extra copy of a whole track actually matters.
-    drop(pcm.samples);
-
-    let found = search(
-        &channels,
+    let found = search_source(
+        Source::interleaved(&pcm.samples, pcm.channels),
         pcm.sample_rate,
         bits,
         aac_params,

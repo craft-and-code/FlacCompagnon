@@ -1,24 +1,37 @@
 //! Evaluate independent quantizer steps in parallel lanes. Pooled scores
 //! never mix the evidence count and the wider AAC localization count.
 use super::{scalefactor_grid, PreparedSubband};
-use crate::transcode::aac_tables::SF_BIAS;
+use crate::transcode::{aac_tables, mp3_tables, AacParams, Mp3Params};
 
-pub(in crate::transcode) struct AacGrid {
+pub(in crate::transcode) struct QuantizerGrid {
     deltas: Vec<f64>,
     uniform: bool,
+    bias: f64,
 }
 
-impl AacGrid {
-    pub(in crate::transcode) fn new(min: f64, max: f64, n: usize) -> Self {
-        let defaults = crate::transcode::AacParams::default();
+impl QuantizerGrid {
+    pub(in crate::transcode) fn aac(params: &AacParams) -> Self {
+        let defaults = AacParams::default();
         Self {
-            deltas: scalefactor_grid(min, max, n),
-            uniform: n == 64
-                && min == defaults.delta_min
-                && max == defaults.delta_max
-                && n == defaults.scalefactors,
+            deltas: scalefactor_grid(params.delta_min, params.delta_max, params.scalefactors),
+            bias: aac_tables::SF_BIAS,
+            uniform: params.scalefactors == 64
+                && params.delta_min == defaults.delta_min
+                && params.delta_max == defaults.delta_max,
         }
     }
+
+    pub(in crate::transcode) fn mp3(params: &Mp3Params) -> Self {
+        let defaults = Mp3Params::default();
+        Self {
+            deltas: scalefactor_grid(params.delta_min, params.delta_max, params.scalefactors),
+            bias: mp3_tables::SF_BIAS,
+            uniform: params.scalefactors == 8
+                && params.delta_min == defaults.delta_min
+                && params.delta_max == defaults.delta_max,
+        }
+    }
+
     pub(in crate::transcode) fn len(&self) -> usize {
         self.deltas.len()
     }
@@ -33,7 +46,7 @@ impl AacGrid {
             // Square roots give x^(3/4) without a general libm power.
             // Recompute the original band if an error or the zero-cell
             // guard comes close enough for rounding to affect a count.
-            if !sub.prepare_with(coeffs, SF_BIAS, |x| {
+            if !sub.prepare_with(coeffs, self.bias, |x| {
                 let root = x.sqrt();
                 root * root.sqrt()
             }) {
@@ -45,7 +58,7 @@ impl AacGrid {
                 }
             }
         }
-        if !sub.prepare(coeffs, SF_BIAS) {
+        if !sub.prepare(coeffs, self.bias) {
             return [0; 2];
         }
         if self.uniform && sub.sf_max.abs() <= 128. && coeffs.len() <= 1024 {
@@ -53,7 +66,7 @@ impl AacGrid {
                 return hits;
             }
         }
-        sub.grid_counts(&self.deltas, SF_BIAS, tau)
+        sub.grid_counts(&self.deltas, self.bias, tau)
     }
 
     fn uniform_counts(
@@ -64,16 +77,17 @@ impl AacGrid {
     ) -> Option<[usize; 2]> {
         let mut hits = [0; 2];
         let inv = 1. / sub.mag34.len() as f64;
-        // The default 64 deltas form an arithmetic progression, so their
-        // factors form a geometric one. Anchor each block with an exact
-        // exp2 and use at most seven products between anchors.
+        // A uniform delta grid gives a geometric progression. Advance
+        // eight factors together so consecutive blocks are independent
+        // of the number of coefficients in the band.
         let stride = (-3. / 16. * ((self.deltas[1] - self.deltas[0]) * sub.sf_max)).exp2();
+        let mut factors = [sub.factor(self.deltas[0], self.bias); 8];
+        for i in 1..8 {
+            factors[i] = factors[i - 1] * stride;
+        }
+        let block_stride = stride.powi(8);
         let mut squared_norm = None;
         for ds in self.deltas.as_chunks::<8>().0 {
-            let mut factors = [sub.factor(ds[0], SF_BIAS); 8];
-            for i in 1..8 {
-                factors[i] = factors[i - 1] * stride;
-            }
             let max_peak = sub.peak34 * factors[0].max(factors[7]);
             let errors = if max_peak < 0.5 - rounding_bound(max_peak) {
                 // All scaled coefficients round to zero for this block of
@@ -84,15 +98,26 @@ impl AacGrid {
             } else {
                 sub.residuals(factors)
             };
+            let block = factors;
+            factors = factors.map(|f| f * block_stride);
+            // Most blocks have no hit. A single conservative bound covers
+            // every lane. The zero-cell guard matters only for a hit.
+            let reject = tau + rounding_bound(max_peak);
+            if errors
+                .iter()
+                .fold(true, |all, &sum| all & (sum * inv > reject))
+            {
+                continue;
+            }
             for i in 0..8 {
-                let peak = sub.peak34 * factors[i];
+                let peak = sub.peak34 * block[i];
                 let mean = errors[i] * inv;
                 let bound = rounding_bound(peak);
                 if (mean - tau).abs() <= bound || (peak - 0.5).abs() <= bound {
                     if approximate_power {
                         return None;
                     }
-                    let exact = sub.grid_counts(&ds[i..=i], SF_BIAS, tau);
+                    let exact = sub.grid_counts(&ds[i..=i], self.bias, tau);
                     hits[0] += exact[0];
                     hits[1] += exact[1];
                 } else if mean < tau {
@@ -106,7 +131,7 @@ impl AacGrid {
 }
 
 // Squared distance to the nearest integer is 1-Lipschitz. With
-// |sf_max| <= 128 and at most 1024 terms, this bound covers rounding in
+// |sf_max| <= 128, at most 63 strides and 1024 terms, this covers rounding in
 // the roots, the factor recurrence and the rearranged sum of squares.
 // A close call uses the original power and accumulation.
 fn rounding_bound(peak: f64) -> f64 {

@@ -102,17 +102,17 @@ fn resolve_groups(groups: &[Group]) -> Option<Search> {
 const GROUPS: usize = 4;
 
 pub(crate) fn search(
-    channels: &[Vec<f64>],
+    source: Source<'_>,
     rate: u32,
     bits: Option<u32>,
     params: &Mp3Params,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Option<Search> {
     let bands = BandSet::new(supported_rate_khz(rate)?, params)?;
-    let first = channels.first()?;
-    let Some(right) = channels.get(1) else {
-        let frames = mp3_groups(first, channels, params, bits)?()?;
-        let result = sweep::<true>(first, &frames, &bands, params, cancelled)?;
+    let mut pick = mp3_groups(source, params, bits)?;
+    if !source.stereo() {
+        let frames = pick()?;
+        let result = sweep::<true>(source, Signal::Left, &frames, &bands, params, cancelled)?;
         return Some(Search {
             primary: result.evidence,
             late: None,
@@ -120,17 +120,21 @@ pub(crate) fn search(
             weak_contrast: result.weak_contrast,
         });
     };
-    let (mid, side) = mid_side(first, right, 0.5);
-    let mut pick = mp3_groups(&mid, channels, params, bits)?;
     let mut groups = Vec::<Group>::with_capacity(GROUPS);
     for _ in 0..GROUPS {
         if cancelled() {
             return None;
         }
         let Some(frames) = pick() else { break };
-        let run =
-            |x: &[f64]| sweep::<false>(x, &frames, &bands, params, cancelled).map(|s| s.evidence);
-        let group = Group::new([run(first)?, run(right)?, run(&mid)?, run(&side)?]);
+        let run = |signal| {
+            sweep::<false>(source, signal, &frames, &bands, params, cancelled).map(|s| s.evidence)
+        };
+        let group = Group::new([
+            run(Signal::Left)?,
+            run(Signal::Right)?,
+            run(Signal::Mid(0.5))?,
+            run(Signal::Side(0.5))?,
+        ]);
         let done = groups
             .first()
             .is_some_and(|g| repeated(g.best, group.best).is_some());

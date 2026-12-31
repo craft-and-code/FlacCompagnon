@@ -266,34 +266,69 @@ fn batched_grid_preserves_scalar_rounding_and_the_protected_denominator() {
 }
 
 #[test]
-fn accelerated_aac_grid_matches_direct_counts_even_at_rounding_boundaries() {
-    use crate::transcode::aac_tables::SF_BIAS;
-    let grid = AacGrid::new(0.3, 0.7, 64);
-    let deltas = scalefactor_grid(0.3, 0.7, 64);
+fn accelerated_grids_match_direct_counts_even_at_rounding_boundaries() {
+    use crate::transcode::{aac_tables, mp3_tables};
+    check_grid(
+        QuantizerGrid::aac(&Default::default()),
+        0.3,
+        64,
+        aac_tables::SF_BIAS,
+    );
+    check_grid(
+        QuantizerGrid::mp3(&Default::default()),
+        0.5,
+        8,
+        mp3_tables::SF_BIAS,
+    );
+}
+
+#[test]
+fn custom_mp3_grid_keeps_the_partial_last_block() {
+    use crate::transcode::{mp3_tables, Mp3Params};
+    let params = Mp3Params {
+        scalefactors: 13,
+        delta_min: 0.4,
+        ..Default::default()
+    };
+    let grid = QuantizerGrid::mp3(&params);
     let mut sub = PreparedSubband::new();
-    for width in [4usize, 16, 96, 256] {
+    let deltas = scalefactor_grid(params.delta_min, params.delta_max, params.scalefactors);
+    let band = [0.125, -0.5, 0.25, 0.75];
+    assert!(sub.prepare(&band, mp3_tables::SF_BIAS));
+    for tau in [0.01, 0.08, 0.26] {
+        let expected = sub.grid_counts(&deltas, mp3_tables::SF_BIAS, tau);
+        assert_eq!(grid.count_band(&mut sub, &band, tau), expected);
+    }
+}
+
+fn check_grid(grid: QuantizerGrid, min: f64, steps: usize, bias: f64) {
+    let deltas = scalefactor_grid(min, 0.7, steps);
+    let mut sub = PreparedSubband::new();
+    for width in [4usize, 16, 96, 256, 1024] {
         let tau = subband_thresholds(&[width], TARGET_PROBABILITY)[0];
         for power in -64..=6 {
             let signal: Vec<_> = (0..width)
                 .map(|k| ((k * 393 + 17) as f64).cos() * 2f64.powi(power))
                 .collect();
-            assert!(sub.prepare(&signal, SF_BIAS));
-            // An error exactly on a trial boundary exercises the recomputation.
-            let k = (-3. / 16. * (deltas[37] * sub.sf_max - SF_BIAS)).exp2();
-            let boundary = sub
-                .mag34
-                .iter()
-                .map(|m| {
-                    let z = m * k;
-                    let d = z.round() - z;
-                    d * d
-                })
-                .sum::<f64>()
-                * (1. / width as f64);
-            for t in [tau, boundary, boundary.next_up(), boundary.next_down()] {
-                let expected = sub.grid_counts(&deltas, SF_BIAS, t);
-                assert_eq!(grid.count_band(&mut sub, &signal, t), expected);
-                assert!(sub.prepare(&signal, SF_BIAS));
+            assert!(sub.prepare(&signal, bias));
+            // Check an interior lane as well as the longest factor recurrence.
+            for index in [37 % steps, steps - 1] {
+                let k = (-3. / 16. * (deltas[index] * sub.sf_max - bias)).exp2();
+                let boundary = sub
+                    .mag34
+                    .iter()
+                    .map(|m| {
+                        let z = m * k;
+                        let d = z.round() - z;
+                        d * d
+                    })
+                    .sum::<f64>()
+                    * (1. / width as f64);
+                for t in [tau, boundary, boundary.next_up(), boundary.next_down()] {
+                    let expected = sub.grid_counts(&deltas, bias, t);
+                    assert_eq!(grid.count_band(&mut sub, &signal, t), expected);
+                    assert!(sub.prepare(&signal, bias));
+                }
             }
         }
     }

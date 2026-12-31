@@ -48,8 +48,8 @@ const CARRY: usize = GRANULE_LEN - CARRY_START;
 /// The analysis filterbank, with its cosine matrix built once.
 pub struct Pqmf {
     /// `cos((2i + 1)(k − 16)π / 64)` for `i` in `0..32`, `k` in `0..64`,
-    /// stored row-major.
-    modulation: Vec<f64>,
+    /// stored by input so independent bands can accumulate in parallel.
+    modulation: Vec<[f64; PQMF_BANDS]>,
     /// Scratch: the 512 windowed products, then folded to 64.
     window: Vec<f64>,
     folded: Vec<f64>,
@@ -61,14 +61,15 @@ impl Pqmf {
     /// Build the filterbank. Cheap, but done once per worker rather than per
     /// granule — a sweep runs this thousands of times.
     pub fn new() -> Self {
-        let mut modulation = Vec::with_capacity(PQMF_BANDS * 64);
-        for i in 0..PQMF_BANDS {
-            for k in 0..64 {
-                let angle =
-                    (2.0 * i as f64 + 1.0) * (k as f64 - 16.0) * std::f64::consts::PI / 64.0;
-                modulation.push(angle.cos());
-            }
-        }
+        let modulation = (0..64)
+            .map(|k| {
+                std::array::from_fn(|i| {
+                    let angle =
+                        (2.0 * i as f64 + 1.0) * (k as f64 - 16.0) * std::f64::consts::PI / 64.0;
+                    angle.cos()
+                })
+            })
+            .collect();
         Self {
             modulation,
             window: vec![0.0; PQMF_WINDOW_LEN],
@@ -115,13 +116,16 @@ impl Pqmf {
                 *f = acc;
             }
 
-            for band in 0..PQMF_BANDS {
-                let row = &self.modulation[band * 64..(band + 1) * 64];
-                let mut acc = 0.0;
-                for (m, f) in row.iter().zip(&self.folded) {
-                    acc += m * f;
+            // Keep the 64 additions in their original order per band.
+            // Vectorizing across bands avoids a floating-point reduction.
+            let mut bands = [0.; PQMF_BANDS];
+            for (row, &sample) in self.modulation.iter().zip(&self.folded) {
+                for (acc, &m) in bands.iter_mut().zip(row) {
+                    *acc += m * sample;
                 }
-                out[band * GRANULE_SIZE + step] = acc;
+            }
+            for (dest, value) in out.as_chunks_mut::<GRANULE_SIZE>().0.iter_mut().zip(bands) {
+                dest[step] = value;
             }
         }
         true

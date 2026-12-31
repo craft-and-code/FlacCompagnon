@@ -77,6 +77,35 @@ fn a_tone_lands_in_the_band_that_covers_it() {
 }
 
 #[test]
+fn parallel_bands_match_the_scalar_filterbank_bit_for_bit() {
+    let pcm: Vec<_> = (0..2 * GRANULE_LEN)
+        .map(|i| ((i * 73 % 4093) as f64 - 2000.) / 2048.)
+        .collect();
+    let mut actual = vec![0.; PQMF_BANDS * GRANULE_SIZE];
+    let (prev, cur) = pcm.split_at(GRANULE_LEN);
+    assert!(Pqmf::new().granule(prev, cur, &mut actual));
+
+    for step in 0..GRANULE_SIZE {
+        let last = GRANULE_LEN + (step + 1) * PQMF_BANDS - 1;
+        for band in 0..PQMF_BANDS {
+            let mut reference = 0.0_f64;
+            for k in 0..64 {
+                let mut folded = 0.;
+                for n in (k..PQMF_WINDOW_LEN).step_by(64) {
+                    folded += pcm[last - n] * PQMF_WINDOW[n];
+                }
+                let angle = (2 * band + 1) as f64 * (k as f64 - 16.) * std::f64::consts::PI / 64.;
+                reference += angle.cos() * folded;
+            }
+            assert_eq!(
+                actual[band * GRANULE_SIZE + step].to_bits(),
+                reference.to_bits()
+            );
+        }
+    }
+}
+
+#[test]
 fn silence_analyzes_to_silence() {
     let mut pqmf = Pqmf::new();
     let mut out = vec![f64::NAN; PQMF_BANDS * GRANULE_SIZE];
