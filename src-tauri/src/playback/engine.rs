@@ -3,6 +3,7 @@ use super::session::Session;
 use super::source::{admit_inspection_source, check_playback_source, PlaybackRevision};
 use super::*;
 use crate::media_controls::{self, State};
+use flaccompagnon_core::parallel::ANALYSIS;
 
 fn publish_transport(app: &AppHandle, owner: u64, transport: Transport) {
     let _ = app.emit(
@@ -80,12 +81,17 @@ fn control_with<P>(
 }
 pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
     let mut current: Option<(Session, u64)> = None;
+    let mut headroom = None;
     let mut playback_revision = PlaybackRevision::default();
     let mut measurements = aede_audio::loudness::ProgrammeCache::default();
     let mut last_emit = Instant::now();
     let mut seek_revision = 0;
     let mut cleanup_fault: Option<String> = None;
     loop {
+        // Every close path, including errors and natural completion, clears current.
+        if current.is_none() {
+            headroom = None;
+        }
         match rx.recv_timeout(EMIT_INTERVAL) {
             Ok(Cmd::Quiet(stop, reply)) => {
                 media_controls::publish(&app, stop, State::Stopped, None);
@@ -127,6 +133,7 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
             }
             Ok(Cmd::Pause(owner)) => control(&mut current, &app, owner, |p| {
                 p.pause();
+                headroom = None;
                 media_controls::publish(&app, owner, State::Paused, None);
                 Ok(())
             }),
@@ -137,6 +144,7 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                     inspection_source.as_ref(),
                 )?;
                 check_playback_source(owner, source.as_ref())?;
+                headroom.get_or_insert_with(|| ANALYSIS.playback());
                 p.resume();
                 playback_revision.retain(owner, inspection_source);
                 media_controls::publish(&app, owner, State::Playing, None);
@@ -177,6 +185,7 @@ pub(super) fn audio_thread(rx: mpsc::Receiver<Cmd>, app: AppHandle) {
                         return Err(error);
                     }
                     close(&mut current)?;
+                    headroom.get_or_insert_with(|| ANALYSIS.playback());
                     let source =
                         admit_inspection_source(&REQUEST_SEQ, id, inspection_source.as_ref())?;
                     let mut player = Session::open(
