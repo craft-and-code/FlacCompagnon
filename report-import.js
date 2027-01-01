@@ -1,5 +1,6 @@
 // Local file admission is separate from presentation so late reads cannot restore a cleared report.
 export const MAX_REPORT_BYTES = 16 * 1024 * 1024;
+export const isReportFile = (file) => /\.json$/i.test(file.name);
 
 function normalizeLegacyDetections(text) {
   const legacyFields =
@@ -103,7 +104,7 @@ export function createReportImport({ show, clear, state }) {
       try {
         if (files.length !== 1) throw new Error("Choose one JSON report at a time.");
         const file = files[0];
-        if (!/\.json$/i.test(file.name))
+        if (!isReportFile(file))
           throw new Error("Choose a JSON report exported by FlacCompagnon.");
         if (file.size > MAX_REPORT_BYTES) throw new Error("The report exceeds the 16 MiB limit.");
         const document = await file.text();
