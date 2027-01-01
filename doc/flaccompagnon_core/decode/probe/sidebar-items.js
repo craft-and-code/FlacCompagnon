@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["probe_info"],"struct":["BasicInfo"]};
+window.SIDEBAR_ITEMS = {"fn":["probe_info"]};

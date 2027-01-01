@@ -60,12 +60,13 @@
 <a href=#60 id=60 data-nosnippet>60</a>        )
 <a href=#61 id=61 data-nosnippet>61</a>}
 <a href=#62 id=62 data-nosnippet>62</a>
-<a href=#63 id=63 data-nosnippet>63</a><span class="doccomment">/// Compute the STREAMINFO MD5 using Aède's shared validator for original FLAC PCM.
-<a href=#64 id=64 data-nosnippet>64</a></span><span class="kw">pub fn </span>compute_flac_md5(
-<a href=#65 id=65 data-nosnippet>65</a>    path: <span class="kw-2">&amp;</span>std::path::Path,
-<a href=#66 id=66 data-nosnippet>66</a>    cancelled: <span class="kw-2">&amp;</span><span class="kw">dyn </span>Fn() -&gt; bool,
-<a href=#67 id=67 data-nosnippet>67</a>) -&gt; <span class="prelude-ty">Result</span>&lt;[u8; <span class="number">16</span>], <span class="kw">crate</span>::AnalysisError&gt; {
-<a href=#68 id=68 data-nosnippet>68</a>    aede_audio::integer::compute_flac_md5(path, cancelled)
-<a href=#69 id=69 data-nosnippet>69</a>        .map_err(|error| <span class="kw">crate</span>::AnalysisError::Decode(error.to_string()))
-<a href=#70 id=70 data-nosnippet>70</a>}
+<a href=#63 id=63 data-nosnippet>63</a><span class="attr">#[cfg(not(target_arch = <span class="string">"wasm32"</span>))]
+<a href=#64 id=64 data-nosnippet>64</a></span><span class="doccomment">/// Compute the STREAMINFO MD5 using Aède's shared validator for original FLAC PCM.
+<a href=#65 id=65 data-nosnippet>65</a></span><span class="kw">pub fn </span>compute_flac_md5(
+<a href=#66 id=66 data-nosnippet>66</a>    path: <span class="kw-2">&amp;</span>std::path::Path,
+<a href=#67 id=67 data-nosnippet>67</a>    cancelled: <span class="kw-2">&amp;</span><span class="kw">dyn </span>Fn() -&gt; bool,
+<a href=#68 id=68 data-nosnippet>68</a>) -&gt; <span class="prelude-ty">Result</span>&lt;[u8; <span class="number">16</span>], <span class="kw">crate</span>::AnalysisError&gt; {
+<a href=#69 id=69 data-nosnippet>69</a>    aede_audio::integer::compute_flac_md5(path, cancelled)
+<a href=#70 id=70 data-nosnippet>70</a>        .map_err(|error| <span class="kw">crate</span>::AnalysisError::Decode(error.to_string()))
+<a href=#71 id=71 data-nosnippet>71</a>}
 </code></pre></div></section></main></body></html>

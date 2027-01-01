@@ -12,33 +12,33 @@
 <a href=#12 id=12 data-nosnippet>12</a>//! running statistics, and drops them. That is what lets a 200-track folder be
 <a href=#13 id=13 data-nosnippet>13</a>//! analyzed in parallel without filling memory.
 <a href=#14 id=14 data-nosnippet>14</a>//!
-<a href=#15 id=15 data-nosnippet>15</a>//! The detectors cannot work that way. They re-measure the same frames at
-<a href=#16 id=16 data-nosnippet>16</a>//! 1024 different sample alignments, so they need the whole signal resident,
-<a href=#17 id=17 data-nosnippet>17</a>//! in `f64`, for the duration. A five-minute stereo track at 44.1 kHz is about
-<a href=#18 id=18 data-nosnippet>18</a>//! 210 MB in that form — acceptable for one file at a time, ruinous for a
-<a href=#19 id=19 data-nosnippet>19</a>//! dozen decoded in parallel.
-<a href=#20 id=20 data-nosnippet>20</a>//!
-<a href=#21 id=21 data-nosnippet>21</a>//! The file is decoded again here and the buffer is released after its
-<a href=#22 id=22 data-nosnippet>22</a>//! sweeps. Concurrent callers each hold their own buffer; this function
-<a href=#23 id=23 data-nosnippet>23</a>//! does not serialize them or impose a global memory ceiling.
-<a href=#24 id=24 data-nosnippet>24</a>
-<a href=#25 id=25 data-nosnippet>25</a></span><span class="kw">use </span>std::path::Path;
-<a href=#26 id=26 data-nosnippet>26</a>
-<a href=#27 id=27 data-nosnippet>27</a><span class="kw">use </span><span class="kw">crate</span>::decode::decode_to_pcm_cancellable;
-<a href=#28 id=28 data-nosnippet>28</a><span class="kw">use </span><span class="kw">crate</span>::transcode::{
-<a href=#29 id=29 data-nosnippet>29</a>    search, supported_rate_khz, AacParams, LatticeResult, LatticeSkip, Mp3Params, Signatures,
-<a href=#30 id=30 data-nosnippet>30</a>    TranscodeEvidence,
-<a href=#31 id=31 data-nosnippet>31</a>};
-<a href=#32 id=32 data-nosnippet>32</a>
-<a href=#33 id=33 data-nosnippet>33</a><span class="doccomment">/// How many channels the detectors look at.
-<a href=#34 id=34 data-nosnippet>34</a>///
-<a href=#35 id=35 data-nosnippet>35</a>/// Two: a stereo master's content is in the first pair, and the detectors
-<a href=#36 id=36 data-nosnippet>36</a>/// already test that pair four ways (L, R, M, S). Surround channels would
-<a href=#37 id=37 data-nosnippet>37</a>/// multiply the cost of the most expensive step in the app for content that
-<a href=#38 id=38 data-nosnippet>38</a>/// carries the same lattice as the front pair.
-<a href=#39 id=39 data-nosnippet>39</a></span><span class="kw">const </span>MAX_CHANNELS: usize = <span class="number">2</span>;
-<a href=#40 id=40 data-nosnippet>40</a>
-<a href=#41 id=41 data-nosnippet>41</a><span class="doccomment">/// Decode `path` and ask **every** codec detector whether the audio sits on
+<a href=#15 id=15 data-nosnippet>15</a>//! The detectors rank overlapping windows across the track. Borrow the
+<a href=#16 id=16 data-nosnippet>16</a>//! decoder's interleaved f32 buffer and widen only while ranking or
+<a href=#17 id=17 data-nosnippet>17</a>//! collecting the selected spans. Five minutes of stereo at 44.1 kHz
+<a href=#18 id=18 data-nosnippet>18</a>//! takes about 101 MiB of PCM. Concurrent scans each hold their own buffer.
+<a href=#19 id=19 data-nosnippet>19</a>
+<a href=#20 id=20 data-nosnippet>20</a></span><span class="attr">#[cfg(not(target_arch = <span class="string">"wasm32"</span>))]
+<a href=#21 id=21 data-nosnippet>21</a></span><span class="kw">use </span>std::path::Path;
+<a href=#22 id=22 data-nosnippet>22</a>
+<a href=#23 id=23 data-nosnippet>23</a><span class="attr">#[cfg(not(target_arch = <span class="string">"wasm32"</span>))]
+<a href=#24 id=24 data-nosnippet>24</a></span><span class="kw">use </span><span class="kw">crate</span>::decode::decode_to_pcm_cancellable;
+<a href=#25 id=25 data-nosnippet>25</a><span class="kw">use </span><span class="kw">crate</span>::transcode::{
+<a href=#26 id=26 data-nosnippet>26</a>    search_source, AacParams, LatticeResult, LatticeSkip, Mp3Params, Signatures, Source,
+<a href=#27 id=27 data-nosnippet>27</a>    TranscodeEvidence,
+<a href=#28 id=28 data-nosnippet>28</a>};
+<a href=#29 id=29 data-nosnippet>29</a>
+<a href=#30 id=30 data-nosnippet>30</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">type </span>SearchResult = <span class="prelude-ty">Result</span>&lt;(TranscodeEvidence, <span class="prelude-ty">Option</span>&lt;Signatures&gt;), LatticeSkip&gt;;
+<a href=#31 id=31 data-nosnippet>31</a>
+<a href=#32 id=32 data-nosnippet>32</a><span class="doccomment">/// How many channels the detectors look at.
+<a href=#33 id=33 data-nosnippet>33</a>///
+<a href=#34 id=34 data-nosnippet>34</a>/// Two: a stereo master's content is in the first pair, and the detectors
+<a href=#35 id=35 data-nosnippet>35</a>/// already test that pair four ways (L, R, M, S). Surround channels would
+<a href=#36 id=36 data-nosnippet>36</a>/// multiply the cost of the most expensive step in the app for content that
+<a href=#37 id=37 data-nosnippet>37</a>/// carries the same lattice as the front pair.
+<a href=#38 id=38 data-nosnippet>38</a></span><span class="kw">const </span>MAX_CHANNELS: usize = <span class="number">2</span>;
+<a href=#39 id=39 data-nosnippet>39</a>
+<a href=#40 id=40 data-nosnippet>40</a><span class="attr">#[cfg(not(target_arch = <span class="string">"wasm32"</span>))]
+<a href=#41 id=41 data-nosnippet>41</a></span><span class="doccomment">/// Decode `path` and ask **every** codec detector whether the audio sits on
 <a href=#42 id=42 data-nosnippet>42</a>/// its lattice, returning the strongest evidence found.
 <a href=#43 id=43 data-nosnippet>43</a>///
 <a href=#44 id=44 data-nosnippet>44</a>/// Both detectors run, and both must: they look in different transforms, so a
@@ -66,120 +66,123 @@
 <a href=#66 id=66 data-nosnippet>66</a>    detect_with_depth(path, <span class="prelude-val">None</span>, aac_params, mp3_params, cancelled).map(|(e, <span class="kw">_</span>)| e)
 <a href=#67 id=67 data-nosnippet>67</a>}
 <a href=#68 id=68 data-nosnippet>68</a>
-<a href=#69 id=69 data-nosnippet>69</a><span class="doccomment">/// Reuse the depth from the measurement pass without probing the file again.
-<a href=#70 id=70 data-nosnippet>70</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>detect_with_depth(
-<a href=#71 id=71 data-nosnippet>71</a>    path: <span class="kw-2">&amp;</span>Path,
-<a href=#72 id=72 data-nosnippet>72</a>    bits: <span class="prelude-ty">Option</span>&lt;u32&gt;,
-<a href=#73 id=73 data-nosnippet>73</a>    aac_params: <span class="kw-2">&amp;</span>AacParams,
-<a href=#74 id=74 data-nosnippet>74</a>    mp3_params: <span class="kw-2">&amp;</span>Mp3Params,
-<a href=#75 id=75 data-nosnippet>75</a>    cancelled: <span class="kw-2">&amp;</span>(<span class="kw">dyn </span>Fn() -&gt; bool + Sync),
-<a href=#76 id=76 data-nosnippet>76</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(TranscodeEvidence, <span class="prelude-ty">Option</span>&lt;Signatures&gt;), LatticeSkip&gt; {
-<a href=#77 id=77 data-nosnippet>77</a>    <span class="kw">if </span>cancelled() {
-<a href=#78 id=78 data-nosnippet>78</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(LatticeSkip::Cancelled);
-<a href=#79 id=79 data-nosnippet>79</a>    }
-<a href=#80 id=80 data-nosnippet>80</a>    <span class="comment">// Check the decoded rate before either sweep so the reason is
-<a href=#81 id=81 data-nosnippet>81</a>    // the *specific* one: the detectors would refuse an untabulated rate too,
-<a href=#82 id=82 data-nosnippet>82</a>    // but by then it is indistinguishable from every other refusal.
-<a href=#83 id=83 data-nosnippet>83</a>    </span><span class="kw">let </span>pcm = <span class="kw">match </span>decode_to_pcm_cancellable(path, cancelled) {
-<a href=#84 id=84 data-nosnippet>84</a>        <span class="prelude-val">Ok</span>(pcm) =&gt; pcm,
-<a href=#85 id=85 data-nosnippet>85</a>        <span class="prelude-val">Err</span>(<span class="kw">_</span>) <span class="kw">if </span>cancelled() =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(LatticeSkip::Cancelled),
-<a href=#86 id=86 data-nosnippet>86</a>        <span class="prelude-val">Err</span>(error) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(LatticeSkip::Undecodable(error.to_string())),
-<a href=#87 id=87 data-nosnippet>87</a>    };
-<a href=#88 id=88 data-nosnippet>88</a>    <span class="kw">if </span>supported_rate_khz(pcm.sample_rate).is_none() {
-<a href=#89 id=89 data-nosnippet>89</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(LatticeSkip::UnsupportedRate(pcm.sample_rate));
-<a href=#90 id=90 data-nosnippet>90</a>    }
-<a href=#91 id=91 data-nosnippet>91</a>    <span class="kw">let </span>channels = deinterleave(<span class="kw-2">&amp;</span>pcm.samples, pcm.channels).ok_or(LatticeSkip::NoSamples)<span class="question-mark">?</span>;
-<a href=#92 id=92 data-nosnippet>92</a>    <span class="comment">// Dropped before the sweep starts: the interleaved `f32` copy is dead
-<a href=#93 id=93 data-nosnippet>93</a>    // weight from here on, and this is the one place in the app where holding
-<a href=#94 id=94 data-nosnippet>94</a>    // an extra copy of a whole track actually matters.
-<a href=#95 id=95 data-nosnippet>95</a>    </span>drop(pcm.samples);
-<a href=#96 id=96 data-nosnippet>96</a>
-<a href=#97 id=97 data-nosnippet>97</a>    <span class="kw">let </span>found = search(
-<a href=#98 id=98 data-nosnippet>98</a>        <span class="kw-2">&amp;</span>channels,
-<a href=#99 id=99 data-nosnippet>99</a>        pcm.sample_rate,
-<a href=#100 id=100 data-nosnippet>100</a>        bits,
-<a href=#101 id=101 data-nosnippet>101</a>        aac_params,
-<a href=#102 id=102 data-nosnippet>102</a>        mp3_params,
-<a href=#103 id=103 data-nosnippet>103</a>        cancelled,
-<a href=#104 id=104 data-nosnippet>104</a>    )<span class="question-mark">?</span>;
-<a href=#105 id=105 data-nosnippet>105</a>    <span class="kw">let </span>best = combine(
-<a href=#106 id=106 data-nosnippet>106</a>        found.aac,
-<a href=#107 id=107 data-nosnippet>107</a>        found.mp3,
-<a href=#108 id=108 data-nosnippet>108</a>        aac_params.significance,
-<a href=#109 id=109 data-nosnippet>109</a>        mp3_params.significance,
-<a href=#110 id=110 data-nosnippet>110</a>    )<span class="question-mark">?</span>;
-<a href=#111 id=111 data-nosnippet>111</a>    <span class="kw">let </span>signatures = best.detected.then_some(Signatures {
-<a href=#112 id=112 data-nosnippet>112</a>        mp3: found.mp3.is_some_and(|m| m.detected),
-<a href=#113 id=113 data-nosnippet>113</a>        aac: found.aac_confidence,
-<a href=#114 id=114 data-nosnippet>114</a>    });
-<a href=#115 id=115 data-nosnippet>115</a>    <span class="prelude-val">Ok</span>((best, signatures))
-<a href=#116 id=116 data-nosnippet>116</a>}
-<a href=#117 id=117 data-nosnippet>117</a>
-<a href=#118 id=118 data-nosnippet>118</a><span class="kw">fn </span>combine(
-<a href=#119 id=119 data-nosnippet>119</a>    found_aac: <span class="prelude-ty">Option</span>&lt;TranscodeEvidence&gt;,
-<a href=#120 id=120 data-nosnippet>120</a>    found_mp3: <span class="prelude-ty">Option</span>&lt;TranscodeEvidence&gt;,
-<a href=#121 id=121 data-nosnippet>121</a>    aac_threshold: f64,
-<a href=#122 id=122 data-nosnippet>122</a>    mp3_threshold: f64,
-<a href=#123 id=123 data-nosnippet>123</a>) -&gt; LatticeResult {
-<a href=#124 id=124 data-nosnippet>124</a>    <span class="comment">// A positive from either codec wins outright — the likelihoods are *not*
-<a href=#125 id=125 data-nosnippet>125</a>    // comparable across detectors, since each is a fraction measured against
-<a href=#126 id=126 data-nosnippet>126</a>    // its own threshold, and the two thresholds differ. Comparing the raw
-<a href=#127 id=127 data-nosnippet>127</a>    // numbers would let a near-miss on one codec outrank a clear hit on the
-<a href=#128 id=128 data-nosnippet>128</a>    // other.
-<a href=#129 id=129 data-nosnippet>129</a>    </span><span class="kw">match </span>(found_aac, found_mp3) {
-<a href=#130 id=130 data-nosnippet>130</a>        (<span class="prelude-val">Some</span>(a), <span class="prelude-val">Some</span>(m)) =&gt; <span class="prelude-val">Ok</span>(<span class="kw">match </span>(a.detected, m.detected) {
-<a href=#131 id=131 data-nosnippet>131</a>            (<span class="bool-val">true</span>, <span class="bool-val">false</span>) =&gt; a,
-<a href=#132 id=132 data-nosnippet>132</a>            (<span class="bool-val">false</span>, <span class="bool-val">true</span>) =&gt; m,
-<a href=#133 id=133 data-nosnippet>133</a>            <span class="comment">// Both agree: report whichever is further past its own threshold.
-<a href=#134 id=134 data-nosnippet>134</a>            </span><span class="kw">_ </span>=&gt; {
-<a href=#135 id=135 data-nosnippet>135</a>                <span class="kw">let </span>margin = |e: <span class="kw-2">&amp;</span>TranscodeEvidence, lambda: f64| e.likelihood / lambda;
-<a href=#136 id=136 data-nosnippet>136</a>                <span class="kw">if </span>margin(<span class="kw-2">&amp;</span>m, mp3_threshold) &gt; margin(<span class="kw-2">&amp;</span>a, aac_threshold) {
-<a href=#137 id=137 data-nosnippet>137</a>                    m
-<a href=#138 id=138 data-nosnippet>138</a>                } <span class="kw">else </span>{
-<a href=#139 id=139 data-nosnippet>139</a>                    a
-<a href=#140 id=140 data-nosnippet>140</a>                }
-<a href=#141 id=141 data-nosnippet>141</a>            }
-<a href=#142 id=142 data-nosnippet>142</a>        }),
-<a href=#143 id=143 data-nosnippet>143</a>        <span class="comment">// One positive is useful evidence, but one negative cannot clear a
-<a href=#144 id=144 data-nosnippet>144</a>        // codec that lacked enough frames to run its calibrated search.
-<a href=#145 id=145 data-nosnippet>145</a>        </span>(<span class="prelude-val">Some</span>(e), <span class="prelude-val">None</span>) | (<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(e)) <span class="kw">if </span>e.detected =&gt; <span class="prelude-val">Ok</span>(e),
-<a href=#146 id=146 data-nosnippet>146</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(LatticeSkip::TooShort),
-<a href=#147 id=147 data-nosnippet>147</a>    }
-<a href=#148 id=148 data-nosnippet>148</a>}
-<a href=#149 id=149 data-nosnippet>149</a>
-<a href=#150 id=150 data-nosnippet>150</a><span class="doccomment">/// Split interleaved samples into one `f64` buffer for each of the first two
-<a href=#151 id=151 data-nosnippet>151</a>/// channels.
-<a href=#152 id=152 data-nosnippet>152</a>///
-<a href=#153 id=153 data-nosnippet>153</a>/// `None` for a zero-channel or empty decode — both mean there is nothing to
-<a href=#154 id=154 data-nosnippet>154</a>/// analyze, and neither should reach the detector as an empty channel list it
-<a href=#155 id=155 data-nosnippet>155</a>/// would have to guess about.
-<a href=#156 id=156 data-nosnippet>156</a></span><span class="kw">pub fn </span>deinterleave(samples: <span class="kw-2">&amp;</span>[f32], channels: usize) -&gt; <span class="prelude-ty">Option</span>&lt;Vec&lt;Vec&lt;f64&gt;&gt;&gt; {
-<a href=#157 id=157 data-nosnippet>157</a>    <span class="kw">if </span>channels == <span class="number">0 </span>|| samples.is_empty() {
-<a href=#158 id=158 data-nosnippet>158</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#159 id=159 data-nosnippet>159</a>    }
-<a href=#160 id=160 data-nosnippet>160</a>    <span class="kw">let </span>kept = channels.min(MAX_CHANNELS);
-<a href=#161 id=161 data-nosnippet>161</a>    <span class="comment">// Integer division: a truncated final frame (a decoder returning half a
-<a href=#162 id=162 data-nosnippet>162</a>    // frame at EOF) is dropped rather than padded with silence, which would
-<a href=#163 id=163 data-nosnippet>163</a>    // put a discontinuity into the very last analysis window.
-<a href=#164 id=164 data-nosnippet>164</a>    </span><span class="kw">let </span>frames = samples.len() / channels;
-<a href=#165 id=165 data-nosnippet>165</a>    <span class="kw">if </span>frames == <span class="number">0 </span>{
-<a href=#166 id=166 data-nosnippet>166</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#167 id=167 data-nosnippet>167</a>    }
-<a href=#168 id=168 data-nosnippet>168</a>
-<a href=#169 id=169 data-nosnippet>169</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = <span class="macro">vec!</span>[Vec::with_capacity(frames); kept];
-<a href=#170 id=170 data-nosnippet>170</a>    <span class="kw">for </span>f <span class="kw">in </span><span class="number">0</span>..frames {
-<a href=#171 id=171 data-nosnippet>171</a>        <span class="kw">for </span>(c, buf) <span class="kw">in </span>out.iter_mut().enumerate() {
-<a href=#172 id=172 data-nosnippet>172</a>            <span class="comment">// `get` rather than indexing: `samples` comes from a decoded file,
-<a href=#173 id=173 data-nosnippet>173</a>            // and this crate does not panic on anything a file produced.
-<a href=#174 id=174 data-nosnippet>174</a>            </span><span class="kw">if let </span><span class="prelude-val">Some</span>(s) = samples.get(f * channels + c) {
-<a href=#175 id=175 data-nosnippet>175</a>                buf.push(<span class="kw-2">*</span>s <span class="kw">as </span>f64);
-<a href=#176 id=176 data-nosnippet>176</a>            }
-<a href=#177 id=177 data-nosnippet>177</a>        }
-<a href=#178 id=178 data-nosnippet>178</a>    }
-<a href=#179 id=179 data-nosnippet>179</a>    <span class="prelude-val">Some</span>(out)
-<a href=#180 id=180 data-nosnippet>180</a>}
-<a href=#181 id=181 data-nosnippet>181</a>
-<a href=#182 id=182 data-nosnippet>182</a><span class="attr">#[cfg(test)]
-<a href=#183 id=183 data-nosnippet>183</a>#[path = <span class="string">"../../tests/unit/pipeline/transcode.rs"</span>]
-<a href=#184 id=184 data-nosnippet>184</a></span><span class="kw">mod </span>tests;
+<a href=#69 id=69 data-nosnippet>69</a><span class="attr">#[cfg(not(target_arch = <span class="string">"wasm32"</span>))]
+<a href=#70 id=70 data-nosnippet>70</a></span><span class="doccomment">/// Reuse the depth from the measurement pass without probing the file again.
+<a href=#71 id=71 data-nosnippet>71</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>detect_with_depth(
+<a href=#72 id=72 data-nosnippet>72</a>    path: <span class="kw-2">&amp;</span>Path,
+<a href=#73 id=73 data-nosnippet>73</a>    bits: <span class="prelude-ty">Option</span>&lt;u32&gt;,
+<a href=#74 id=74 data-nosnippet>74</a>    aac_params: <span class="kw-2">&amp;</span>AacParams,
+<a href=#75 id=75 data-nosnippet>75</a>    mp3_params: <span class="kw-2">&amp;</span>Mp3Params,
+<a href=#76 id=76 data-nosnippet>76</a>    cancelled: <span class="kw-2">&amp;</span>(<span class="kw">dyn </span>Fn() -&gt; bool + Sync),
+<a href=#77 id=77 data-nosnippet>77</a>) -&gt; SearchResult {
+<a href=#78 id=78 data-nosnippet>78</a>    <span class="kw">if </span>cancelled() {
+<a href=#79 id=79 data-nosnippet>79</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(LatticeSkip::Cancelled);
+<a href=#80 id=80 data-nosnippet>80</a>    }
+<a href=#81 id=81 data-nosnippet>81</a>    <span class="comment">// Check the decoded rate before either sweep so the reason is
+<a href=#82 id=82 data-nosnippet>82</a>    // the *specific* one: the detectors would refuse an untabulated rate too,
+<a href=#83 id=83 data-nosnippet>83</a>    // but by then it is indistinguishable from every other refusal.
+<a href=#84 id=84 data-nosnippet>84</a>    </span><span class="kw">let </span>pcm = <span class="kw">match </span>decode_to_pcm_cancellable(path, cancelled) {
+<a href=#85 id=85 data-nosnippet>85</a>        <span class="prelude-val">Ok</span>(pcm) =&gt; pcm,
+<a href=#86 id=86 data-nosnippet>86</a>        <span class="prelude-val">Err</span>(<span class="kw">_</span>) <span class="kw">if </span>cancelled() =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(LatticeSkip::Cancelled),
+<a href=#87 id=87 data-nosnippet>87</a>        <span class="prelude-val">Err</span>(error) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(LatticeSkip::Undecodable(error.to_string())),
+<a href=#88 id=88 data-nosnippet>88</a>    };
+<a href=#89 id=89 data-nosnippet>89</a>    detect_channels(
+<a href=#90 id=90 data-nosnippet>90</a>        Source::interleaved(<span class="kw-2">&amp;</span>pcm.samples, pcm.channels),
+<a href=#91 id=91 data-nosnippet>91</a>        pcm.sample_rate,
+<a href=#92 id=92 data-nosnippet>92</a>        bits,
+<a href=#93 id=93 data-nosnippet>93</a>        aac_params,
+<a href=#94 id=94 data-nosnippet>94</a>        mp3_params,
+<a href=#95 id=95 data-nosnippet>95</a>        cancelled,
+<a href=#96 id=96 data-nosnippet>96</a>    )
+<a href=#97 id=97 data-nosnippet>97</a>}
+<a href=#98 id=98 data-nosnippet>98</a>
+<a href=#99 id=99 data-nosnippet>99</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>detect_channels(
+<a href=#100 id=100 data-nosnippet>100</a>    channels: <span class="prelude-ty">Option</span>&lt;Source&lt;<span class="lifetime">'_</span>&gt;&gt;,
+<a href=#101 id=101 data-nosnippet>101</a>    rate: u32,
+<a href=#102 id=102 data-nosnippet>102</a>    bits: <span class="prelude-ty">Option</span>&lt;u32&gt;,
+<a href=#103 id=103 data-nosnippet>103</a>    aac_params: <span class="kw-2">&amp;</span>AacParams,
+<a href=#104 id=104 data-nosnippet>104</a>    mp3_params: <span class="kw-2">&amp;</span>Mp3Params,
+<a href=#105 id=105 data-nosnippet>105</a>    cancelled: <span class="kw-2">&amp;</span>(<span class="kw">dyn </span>Fn() -&gt; bool + Sync),
+<a href=#106 id=106 data-nosnippet>106</a>) -&gt; SearchResult {
+<a href=#107 id=107 data-nosnippet>107</a>    <span class="kw">let </span>found = search_source(channels, rate, bits, aac_params, mp3_params, cancelled)<span class="question-mark">?</span>;
+<a href=#108 id=108 data-nosnippet>108</a>    <span class="kw">let </span>best = combine(
+<a href=#109 id=109 data-nosnippet>109</a>        found.aac,
+<a href=#110 id=110 data-nosnippet>110</a>        found.mp3,
+<a href=#111 id=111 data-nosnippet>111</a>        aac_params.significance,
+<a href=#112 id=112 data-nosnippet>112</a>        mp3_params.significance,
+<a href=#113 id=113 data-nosnippet>113</a>    )<span class="question-mark">?</span>;
+<a href=#114 id=114 data-nosnippet>114</a>    <span class="kw">let </span>signatures = best.detected.then_some(Signatures {
+<a href=#115 id=115 data-nosnippet>115</a>        mp3: found.mp3.is_some_and(|m| m.detected),
+<a href=#116 id=116 data-nosnippet>116</a>        aac: found.aac_confidence,
+<a href=#117 id=117 data-nosnippet>117</a>    });
+<a href=#118 id=118 data-nosnippet>118</a>    <span class="prelude-val">Ok</span>((best, signatures))
+<a href=#119 id=119 data-nosnippet>119</a>}
+<a href=#120 id=120 data-nosnippet>120</a>
+<a href=#121 id=121 data-nosnippet>121</a><span class="kw">fn </span>combine(
+<a href=#122 id=122 data-nosnippet>122</a>    found_aac: <span class="prelude-ty">Option</span>&lt;TranscodeEvidence&gt;,
+<a href=#123 id=123 data-nosnippet>123</a>    found_mp3: <span class="prelude-ty">Option</span>&lt;TranscodeEvidence&gt;,
+<a href=#124 id=124 data-nosnippet>124</a>    aac_threshold: f64,
+<a href=#125 id=125 data-nosnippet>125</a>    mp3_threshold: f64,
+<a href=#126 id=126 data-nosnippet>126</a>) -&gt; LatticeResult {
+<a href=#127 id=127 data-nosnippet>127</a>    <span class="comment">// A positive from either codec wins outright — the likelihoods are *not*
+<a href=#128 id=128 data-nosnippet>128</a>    // comparable across detectors, since each is a fraction measured against
+<a href=#129 id=129 data-nosnippet>129</a>    // its own threshold, and the two thresholds differ. Comparing the raw
+<a href=#130 id=130 data-nosnippet>130</a>    // numbers would let a near-miss on one codec outrank a clear hit on the
+<a href=#131 id=131 data-nosnippet>131</a>    // other.
+<a href=#132 id=132 data-nosnippet>132</a>    </span><span class="kw">match </span>(found_aac, found_mp3) {
+<a href=#133 id=133 data-nosnippet>133</a>        (<span class="prelude-val">Some</span>(a), <span class="prelude-val">Some</span>(m)) =&gt; <span class="prelude-val">Ok</span>(<span class="kw">match </span>(a.detected, m.detected) {
+<a href=#134 id=134 data-nosnippet>134</a>            (<span class="bool-val">true</span>, <span class="bool-val">false</span>) =&gt; a,
+<a href=#135 id=135 data-nosnippet>135</a>            (<span class="bool-val">false</span>, <span class="bool-val">true</span>) =&gt; m,
+<a href=#136 id=136 data-nosnippet>136</a>            <span class="comment">// Both agree: report whichever is further past its own threshold.
+<a href=#137 id=137 data-nosnippet>137</a>            </span><span class="kw">_ </span>=&gt; {
+<a href=#138 id=138 data-nosnippet>138</a>                <span class="kw">let </span>margin = |e: <span class="kw-2">&amp;</span>TranscodeEvidence, lambda: f64| e.likelihood / lambda;
+<a href=#139 id=139 data-nosnippet>139</a>                <span class="kw">if </span>margin(<span class="kw-2">&amp;</span>m, mp3_threshold) &gt; margin(<span class="kw-2">&amp;</span>a, aac_threshold) {
+<a href=#140 id=140 data-nosnippet>140</a>                    m
+<a href=#141 id=141 data-nosnippet>141</a>                } <span class="kw">else </span>{
+<a href=#142 id=142 data-nosnippet>142</a>                    a
+<a href=#143 id=143 data-nosnippet>143</a>                }
+<a href=#144 id=144 data-nosnippet>144</a>            }
+<a href=#145 id=145 data-nosnippet>145</a>        }),
+<a href=#146 id=146 data-nosnippet>146</a>        <span class="comment">// One positive is useful evidence, but one negative cannot clear a
+<a href=#147 id=147 data-nosnippet>147</a>        // codec that lacked enough frames to run its calibrated search.
+<a href=#148 id=148 data-nosnippet>148</a>        </span>(<span class="prelude-val">Some</span>(e), <span class="prelude-val">None</span>) | (<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(e)) <span class="kw">if </span>e.detected =&gt; <span class="prelude-val">Ok</span>(e),
+<a href=#149 id=149 data-nosnippet>149</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(LatticeSkip::TooShort),
+<a href=#150 id=150 data-nosnippet>150</a>    }
+<a href=#151 id=151 data-nosnippet>151</a>}
+<a href=#152 id=152 data-nosnippet>152</a>
+<a href=#153 id=153 data-nosnippet>153</a><span class="doccomment">/// Split interleaved samples into one `f64` buffer for each of the first two
+<a href=#154 id=154 data-nosnippet>154</a>/// channels.
+<a href=#155 id=155 data-nosnippet>155</a>///
+<a href=#156 id=156 data-nosnippet>156</a>/// `None` for a zero-channel or empty decode — both mean there is nothing to
+<a href=#157 id=157 data-nosnippet>157</a>/// analyze, and neither should reach the detector as an empty channel list it
+<a href=#158 id=158 data-nosnippet>158</a>/// would have to guess about.
+<a href=#159 id=159 data-nosnippet>159</a></span><span class="kw">pub fn </span>deinterleave(samples: <span class="kw-2">&amp;</span>[f32], channels: usize) -&gt; <span class="prelude-ty">Option</span>&lt;Vec&lt;Vec&lt;f64&gt;&gt;&gt; {
+<a href=#160 id=160 data-nosnippet>160</a>    <span class="kw">if </span>channels == <span class="number">0 </span>|| samples.is_empty() {
+<a href=#161 id=161 data-nosnippet>161</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#162 id=162 data-nosnippet>162</a>    }
+<a href=#163 id=163 data-nosnippet>163</a>    <span class="kw">let </span>kept = channels.min(MAX_CHANNELS);
+<a href=#164 id=164 data-nosnippet>164</a>    <span class="comment">// Integer division: a truncated final frame (a decoder returning half a
+<a href=#165 id=165 data-nosnippet>165</a>    // frame at EOF) is dropped rather than padded with silence, which would
+<a href=#166 id=166 data-nosnippet>166</a>    // put a discontinuity into the very last analysis window.
+<a href=#167 id=167 data-nosnippet>167</a>    </span><span class="kw">let </span>frames = samples.len() / channels;
+<a href=#168 id=168 data-nosnippet>168</a>    <span class="kw">if </span>frames == <span class="number">0 </span>{
+<a href=#169 id=169 data-nosnippet>169</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#170 id=170 data-nosnippet>170</a>    }
+<a href=#171 id=171 data-nosnippet>171</a>
+<a href=#172 id=172 data-nosnippet>172</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = <span class="macro">vec!</span>[Vec::with_capacity(frames); kept];
+<a href=#173 id=173 data-nosnippet>173</a>    <span class="kw">for </span>f <span class="kw">in </span><span class="number">0</span>..frames {
+<a href=#174 id=174 data-nosnippet>174</a>        <span class="kw">for </span>(c, buf) <span class="kw">in </span>out.iter_mut().enumerate() {
+<a href=#175 id=175 data-nosnippet>175</a>            <span class="comment">// `get` rather than indexing: `samples` comes from a decoded file,
+<a href=#176 id=176 data-nosnippet>176</a>            // and this crate does not panic on anything a file produced.
+<a href=#177 id=177 data-nosnippet>177</a>            </span><span class="kw">if let </span><span class="prelude-val">Some</span>(s) = samples.get(f * channels + c) {
+<a href=#178 id=178 data-nosnippet>178</a>                buf.push(<span class="kw-2">*</span>s <span class="kw">as </span>f64);
+<a href=#179 id=179 data-nosnippet>179</a>            }
+<a href=#180 id=180 data-nosnippet>180</a>        }
+<a href=#181 id=181 data-nosnippet>181</a>    }
+<a href=#182 id=182 data-nosnippet>182</a>    <span class="prelude-val">Some</span>(out)
+<a href=#183 id=183 data-nosnippet>183</a>}
+<a href=#184 id=184 data-nosnippet>184</a>
+<a href=#185 id=185 data-nosnippet>185</a><span class="attr">#[cfg(test)]
+<a href=#186 id=186 data-nosnippet>186</a>#[path = <span class="string">"../../tests/unit/pipeline/transcode.rs"</span>]
+<a href=#187 id=187 data-nosnippet>187</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

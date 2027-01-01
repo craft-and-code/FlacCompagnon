@@ -190,13 +190,18 @@
 <a href=#190 id=190 data-nosnippet>190</a><span class="doccomment">/// Analyze every supported audio file under `root`.
 <a href=#191 id=191 data-nosnippet>191</a></span><span class="kw">pub fn </span>analyze_folder(root: <span class="kw-2">&amp;</span>Path, opts: <span class="kw-2">&amp;</span>ScanOptions) -&gt; <span class="prelude-ty">Result</span>&lt;FolderReport, AnalysisError&gt; {
 <a href=#192 id=192 data-nosnippet>192</a>    <span class="kw">let </span>paths = list_audio_files(root, opts.recursive);
-<a href=#193 id=193 data-nosnippet>193</a>    <span class="kw">let </span><span class="kw-2">mut </span>files: Vec&lt;FileAnalysis&gt; = paths.iter().map(|p| analyze_file(p, opts)).collect();
-<a href=#194 id=194 data-nosnippet>194</a>    <span class="kw">crate</span>::album_loudness::analyze(<span class="kw-2">&amp;mut </span>files, <span class="kw-2">&amp;</span>|| <span class="bool-val">false</span>)
-<a href=#195 id=195 data-nosnippet>195</a>        .map_err(|error| AnalysisError::Io(std::io::Error::other(error)))<span class="question-mark">?</span>;
-<a href=#196 id=196 data-nosnippet>196</a>    <span class="prelude-val">Ok</span>(folder_report(root, files))
-<a href=#197 id=197 data-nosnippet>197</a>}
-<a href=#198 id=198 data-nosnippet>198</a>
-<a href=#199 id=199 data-nosnippet>199</a><span class="attr">#[cfg(test)]
-<a href=#200 id=200 data-nosnippet>200</a>#[path = <span class="string">"../tests/unit/scan.rs"</span>]
-<a href=#201 id=201 data-nosnippet>201</a></span><span class="kw">mod </span>tests;
+<a href=#193 id=193 data-nosnippet>193</a>    <span class="kw">let </span><span class="kw-2">mut </span>files = <span class="kw">crate</span>::parallel::ANALYSIS.map_completed(
+<a href=#194 id=194 data-nosnippet>194</a>        <span class="kw-2">&amp;</span>paths,
+<a href=#195 id=195 data-nosnippet>195</a>        || <span class="bool-val">false</span>,
+<a href=#196 id=196 data-nosnippet>196</a>        |p| <span class="prelude-val">Some</span>(analyze_file(p, opts)),
+<a href=#197 id=197 data-nosnippet>197</a>        |<span class="kw">_</span>, <span class="kw">_</span>| {},
+<a href=#198 id=198 data-nosnippet>198</a>    );
+<a href=#199 id=199 data-nosnippet>199</a>    <span class="kw">crate</span>::album_loudness::analyze(<span class="kw-2">&amp;mut </span>files, <span class="kw-2">&amp;</span>|| <span class="bool-val">false</span>)
+<a href=#200 id=200 data-nosnippet>200</a>        .map_err(|error| AnalysisError::Io(std::io::Error::other(error)))<span class="question-mark">?</span>;
+<a href=#201 id=201 data-nosnippet>201</a>    <span class="prelude-val">Ok</span>(folder_report(root, files))
+<a href=#202 id=202 data-nosnippet>202</a>}
+<a href=#203 id=203 data-nosnippet>203</a>
+<a href=#204 id=204 data-nosnippet>204</a><span class="attr">#[cfg(test)]
+<a href=#205 id=205 data-nosnippet>205</a>#[path = <span class="string">"../tests/unit/scan.rs"</span>]
+<a href=#206 id=206 data-nosnippet>206</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>
