@@ -63,7 +63,11 @@ pub mod frames;
 pub mod mdct;
 pub mod mp3;
 pub mod mp3_tables;
+#[cfg(any(target_arch = "wasm32", test))]
+mod packed;
 pub mod pqmf;
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) use packed::PackedPcm;
 mod source;
 pub(crate) use source::Source;
 
@@ -194,6 +198,9 @@ pub enum LatticeSkip {
     UnsupportedRate(u32),
     /// Fewer frames than one sweep needs.
     TooShort,
+    /// The browser could stream measurements but could not retain the codec search input.
+    #[cfg(target_arch = "wasm32")]
+    BrowserLimit(&'static str),
     /// The user cancelled the analysis.
     Cancelled,
 }
@@ -209,6 +216,8 @@ impl std::fmt::Display for LatticeSkip {
                 *hz as f64 / 1000.0
             ),
             Self::TooShort => write!(f, "the file is too short for all requested analysis windows; transcoding is inconclusive"),
+            #[cfg(target_arch = "wasm32")]
+            Self::BrowserLimit(reason) => f.write_str(reason),
             Self::Cancelled => write!(f, "the analysis was cancelled"),
         }
     }

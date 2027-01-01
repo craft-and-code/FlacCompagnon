@@ -42,11 +42,15 @@ the signal with a completed report. Download saved PNGs to keep them.
 The page analyzes one local FLAC at a time in 256 KiB chunks, retiring each worker before starting the next.
 It uses the shared Rust decoder, track measurements, detection rules and JSON
 serializer. The test supports native mono and stereo FLAC up to 24 bits at
-8–192 kHz. At 32, 44.1 and 48 kHz, the full codec search needs a known frame
-count. It caps the interleaved PCM at 16,777,216 frames (128 MiB stereo or
-64 MiB mono). Only selected windows are stored in double precision. Uncheck
-authenticity to measure the streaming pass on its own or to analyze longer
-tracks at these rates. The input file must be smaller than 4 GiB.
+8–192 kHz. At 32, 44.1 and 48 kHz, the AAC/MP3 search keeps up to 128 MiB
+of decoded PCM at the file's original bit depth. Storage grows as the browser
+decodes audio, in blocks of at most 1.5 MiB. At 44.1 kHz stereo this
+covers about 12 min 41 s at 16 bits or 8 min 27 s at 24 bits. If the track
+exceeds that budget or the FLAC header omits the sample count, the other
+checks still run. The same applies if the browser cannot allocate more memory.
+The report explains why AAC/MP3 has no result. Use the
+desktop app for the full search on those tracks. The input file must be
+smaller than 4 GiB.
 
 Install the root npm dependencies with `npm ci`. Build from the repository root with the `wasm32-unknown-unknown` target and
 `wasm-bindgen-cli` 0.2.132 installed.

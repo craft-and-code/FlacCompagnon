@@ -7,9 +7,11 @@ const read = (file) => readFileSync(new URL(file, import.meta.url));
 const original = read("../../core/tests/fixtures/native-extra/padded24.flac");
 const { memory } = initSync({ module: read("./dist/flac_bg.wasm") });
 let input;
+const stages = [];
 globalThis.readSlice = (start, length) => input.subarray(start, start + length);
-globalThis.onStage = () => {};
+globalThis.onStage = (stage) => stages.push(stage);
 function run(bytes, full = true) {
+  stages.length = 0;
   input = bytes;
   return JSON.parse(analyze("fixture.flac", input.length, full)).report.files[0];
 }
@@ -37,15 +39,40 @@ assert.throws(() => run(unsupported), /up to 24 bits/);
 // A file that becomes shorter after selection must not produce a partial report.
 input = original.subarray(0, -1);
 assert.throws(() => analyze("short.flac", original.length, true), /metadata/i);
-// Forge only the rate and sample count in STREAMINFO. The prototype
-// must reject the declaration before reserving space or reading frames.
-for (const count of [0n, (1n << 24n) + 1n]) {
-  const invalid = Buffer.from(original);
-  const layout = invalid.readBigUInt64BE(18) & (0xffn << 36n);
-  invalid.writeBigUInt64BE((44100n << 44n) | layout | count, 18);
-  const before = memory.buffer.byteLength;
-  assert.throws(() => run(invalid), /codec search memory limit/);
-  assert.equal(memory.buffer.byteLength, before);
+// Exercise the codec search path with a supported sample rate. Zero denotes
+// an unknown sample count, so streaming checks must still complete.
+function withCount(frames) {
+  const bytes = Buffer.from(original);
+  const layout = bytes.readBigUInt64BE(18) & (0xffn << 36n);
+  bytes.writeBigUInt64BE((44100n << 44n) | layout | frames, 18);
+  return bytes;
+}
+const unknown = run(withCount(0n));
+assert.equal(unknown.flac_md5.state, "Match");
+assert.equal(unknown.real_bit_depth, 16);
+assert.equal(unknown.lattice_score, null);
+assert.match(unknown.detections.detail, /no sample count/);
+assert.deepEqual(stages, ["probing", "decoding"]);
+const noSignature = withCount(2048n);
+noSignature.fill(0, 26, 42);
+const unsigned = run(noSignature);
+assert.equal(unsigned.flac_md5.state, "NoSignature");
+assert.match(unsigned.detections.detail, /too short/);
+assert.ok(stages.includes("transcoding_search"));
+// The frame itself carries 24-bit values even if STREAMINFO claims 16 bits.
+const wrongDepth = Buffer.from(noSignature);
+const header = wrongDepth.readBigUInt64BE(18);
+wrongDepth.writeBigUInt64BE((header & ~(31n << 36n)) | (15n << 36n), 18);
+assert.throws(() => run(wrongDepth), /exceeds STREAMINFO bit depth/);
+assert.throws(() => run(wrongDepth, false), /exceeds STREAMINFO bit depth/);
+assert.throws(() => run(withCount(2047n)), /exceeds STREAMINFO/);
+// Both sides of the budget must reject a truncated stream. Even the largest
+// admissible declaration must allocate only in proportion to decoded blocks.
+const before = memory.buffer.byteLength;
+const maxMono24 = (128n << 20n) / 3n;
+for (const count of [maxMono24, maxMono24 + 1n, 1n << 35n]) {
+  assert.throws(() => run(withCount(count)), /incomplete audio stream/);
+  assert.ok(memory.buffer.byteLength - before < 4 * 1024 * 1024);
 }
 assert.deepEqual(run(original), reference);
 console.log("Wasm FLAC checks passed");

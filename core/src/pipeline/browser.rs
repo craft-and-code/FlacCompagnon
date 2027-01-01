@@ -43,33 +43,35 @@ pub fn analyze_flac(
         crc: crc32fast::Hasher::new(),
         bytes: 0,
     };
-    let mut pcm = Vec::new();
     stage::enter(stage::Stage::Decoding);
-    let (outcome, status) = decode::analyze_reader(&mut source, selection, &mut pcm)?;
+    let decoded = decode::analyze_reader(&mut source, selection)?;
+    let outcome = decoded.outcome;
     if source.bytes != size {
         return Err(AnalysisError::Decode("Incomplete FLAC file".into()));
     }
     let mut result = record::empty(Path::new(name), size);
     result.file_md5 = Some(format!("{:x}", source.md5.finalize()));
     result.file_crc32 = Some(format!("{:08x}", source.crc.finalize()));
-    result.flac_md5 = Some(status);
+    result.flac_md5 = Some(decoded.md5);
     let packets = decode::packet_stats(size - metadata, &outcome);
     if packets.frames == 0 {
         return Err(AnalysisError::Decode("No FLAC audio frames".into()));
     }
     let rate = outcome.sample_rate;
     let bits = outcome.declared_bits;
-    let source = crate::transcode::Source::interleaved(&pcm, outcome.channels);
-    measurements::finish_with_search(outcome, packets, &mut result, selection, &|| false, || {
-        transcode::detect_channels(
-            source,
-            rate,
-            bits,
-            &Default::default(),
-            &Default::default(),
-            &|| false,
-        )
+    let search = decoded.pcm.map(|pcm| {
+        move || {
+            transcode::detect_channels(
+                Some(crate::transcode::Source::Flac(&pcm)),
+                rate,
+                bits,
+                &Default::default(),
+                &Default::default(),
+                &|| false,
+            )
+        }
     });
+    measurements::finish_with_search(outcome, packets, &mut result, selection, &|| false, search);
     result.bitrate_kbps = result
         .bitrate_kbps
         .or_else(|| record::bitrate_kbps(size, result.duration_secs));

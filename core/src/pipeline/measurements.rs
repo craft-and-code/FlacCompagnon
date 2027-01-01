@@ -18,7 +18,7 @@ pub(super) fn finish_pcm(
     cancelled: &(dyn Fn() -> bool + Sync),
 ) {
     let bits = outcome.declared_bits;
-    finish_with_search(outcome, packets, result, selection, cancelled, || {
+    let search = || {
         super::transcode::detect_with_depth(
             path,
             bits,
@@ -26,7 +26,8 @@ pub(super) fn finish_pcm(
             &Default::default(),
             cancelled,
         )
-    });
+    };
+    finish_with_search(outcome, packets, result, selection, cancelled, Ok(search));
 }
 
 pub(super) fn finish_with_search(
@@ -35,7 +36,7 @@ pub(super) fn finish_with_search(
     result: &mut FileAnalysis,
     selection: AnalysisSelection,
     cancelled: &(dyn Fn() -> bool + Sync),
-    search: impl FnOnce() -> super::transcode::SearchResult,
+    search: Result<impl FnOnce() -> super::transcode::SearchResult, crate::transcode::LatticeSkip>,
 ) {
     use crate::transcode::{supported_rate_khz, LatticeSkip};
 
@@ -49,6 +50,7 @@ pub(super) fn finish_with_search(
         if supported_rate_khz(outcome.sample_rate).is_none() {
             return Err(LatticeSkip::UnsupportedRate(outcome.sample_rate));
         }
+        let search = search?;
         super::stage::enter(super::stage::Stage::TranscodingSearch);
         search()
     });

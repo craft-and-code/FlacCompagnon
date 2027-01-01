@@ -25,6 +25,7 @@ pub(super) struct FlacDecoded {
     pub(super) channels: usize,
     pub(super) bits: u32,
     pub(super) duration_secs: f64,
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) frame_count: u64,
     pub(super) analyzer: Option<StreamAnalyzer>,
     pub(super) md5: FlacMd5Status,
@@ -54,11 +55,22 @@ pub(super) type IntegerSink<'a> =
     dyn FnMut(&[i32], &super::BasicInfo) -> Result<(), AnalysisError> + 'a;
 
 #[cfg(target_arch = "wasm32")]
+type BrowserPcm = Result<crate::transcode::PackedPcm, crate::transcode::LatticeSkip>;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) struct BrowserDecode {
+    pub(crate) outcome: DecodeOutcome,
+    pub(crate) md5: FlacMd5Status,
+    pub(crate) pcm: BrowserPcm,
+}
+
+#[cfg(target_arch = "wasm32")]
 pub(crate) fn analyze_reader(
     source: impl Read,
     selection: crate::AnalysisSelection,
-    pcm: &mut Vec<f32>,
-) -> Result<(DecodeOutcome, FlacMd5Status), AnalysisError> {
+) -> Result<BrowserDecode, AnalysisError> {
+    use crate::transcode::{LatticeSkip, PackedPcm};
+
     let reader = validate_reader(
         claxon::FlacReader::new(source)
             .map_err(|e| AnalysisError::Decode(format!("flac open failed: {e}")))?,
@@ -72,55 +84,24 @@ pub(crate) fn analyze_reader(
             "Expected mono or stereo FLAC, 8–192 kHz, up to 24 bits".into(),
         ));
     }
-    let decoded = |result: FlacDecoded| {
-        if info
-            .samples
-            .is_some_and(|expected| expected != result.frame_count)
-        {
-            return Err(AnalysisError::Decode(
-                "FLAC frame count differs from STREAMINFO".into(),
-            ));
-        }
-        result.outcome()
-    };
     let retain = selection.enabled(crate::AnalysisKind::Authenticity)
         && crate::transcode::supported_rate_khz(info.sample_rate).is_some();
-    if !retain {
-        return decoded(read_blocks(reader, true, Some(selection), None, &|| false)?);
-    }
-
-    // Keep the experiment's duration limit. Interleaved stereo now
-    // needs at most 128 MiB at the original 2^24 frame cap.
-    const MAX_FRAMES: usize = 1 << 24;
-    let too_large = || {
-        AnalysisError::Unsupported("Track exceeds the prototype's codec search memory limit".into())
+    let mut pcm = if !retain {
+        Err(LatticeSkip::NoSamples)
+    } else if let Some(frames) = info.samples {
+        PackedPcm::new(frames, info.channels as usize, info.bits_per_sample).ok_or(
+            LatticeSkip::BrowserLimit(
+                "the decoded track exceeds the 128 MiB browser limit for the AAC/MP3 search",
+            ),
+        )
+    } else {
+        Err(LatticeSkip::BrowserLimit(
+            "the FLAC header has no sample count for the browser AAC/MP3 search",
+        ))
     };
-    let frames = info
-        .samples
-        .and_then(|n| usize::try_from(n).ok())
-        .filter(|&n| n <= MAX_FRAMES)
-        .ok_or_else(too_large)?;
-    let samples = frames
-        .checked_mul(info.channels as usize)
-        .ok_or_else(too_large)?;
-    pcm.try_reserve_exact(samples).map_err(|_| too_large())?;
-    let scale = scale_factor(info.bits_per_sample);
-    let mut collect = |packet: &[i32], _: &super::BasicInfo| {
-        if packet.len() > samples.saturating_sub(pcm.len()) {
-            return Err(AnalysisError::Decode(
-                "FLAC frame count exceeds STREAMINFO".into(),
-            ));
-        }
-        pcm.extend(packet.iter().map(|&sample| sample as f32 * scale));
-        Ok(())
-    };
-    decoded(read_blocks(
-        reader,
-        true,
-        Some(selection),
-        Some(&mut collect),
-        &|| false,
-    )?)
+    let result = read_blocks(reader, true, Some(selection), None, &mut pcm, &|| false)?;
+    let (outcome, md5) = result.outcome()?;
+    Ok(BrowserDecode { outcome, md5, pcm })
 }
 
 fn scale_factor(bits: u32) -> f32 {
@@ -132,6 +113,7 @@ pub(super) fn read_blocks(
     verify_md5: bool,
     selection: Option<crate::AnalysisSelection>,
     mut sink: Option<&mut IntegerSink<'_>>,
+    #[cfg(target_arch = "wasm32")] packed: &mut BrowserPcm,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<FlacDecoded, AnalysisError> {
     if cancelled() {
@@ -153,6 +135,7 @@ pub(super) fn read_blocks(
         selection.map(|selection| StreamAnalyzer::new_selected(channels, sample_rate, selection));
     let mut frame_f32 = vec![0.0f32; channels];
     let mut frame_i32 = vec![0i32; channels];
+    let sample_bound = 1_i64 << (bits - 1);
     let mut byte_row: Vec<u8> = Vec::new();
     let mut frame_count: u64 = 0;
     let mut native_packet = Vec::new();
@@ -186,13 +169,30 @@ pub(super) fn read_blocks(
         };
         validate_block_channels(&block, channels)?;
         let n = block.duration() as usize;
-        if hasher.is_some() {
+        #[cfg(target_arch = "wasm32")]
+        if total_frames_hint.is_some_and(|expected| frame_count + n as u64 > expected) {
+            return Err(AnalysisError::Decode(
+                "FLAC frame count exceeds STREAMINFO".into(),
+            ));
+        }
+        // The same bytes feed MD5 and the browser search, independently.
+        let need_bytes = hasher.is_some();
+        #[cfg(target_arch = "wasm32")]
+        let need_bytes = need_bytes || packed.is_ok();
+        if need_bytes {
             byte_row.clear();
             byte_row.reserve(n * channels * bytes_per_sample);
         }
         for t in 0..n {
             for c in 0..channels {
                 let s = block_sample(&block, c, t)?;
+                // A frame may specify a wider depth than STREAMINFO. Never
+                // discard its high bits when packing the search or MD5 input.
+                if !(-sample_bound..sample_bound).contains(&i64::from(s)) {
+                    return Err(AnalysisError::Decode(
+                        "FLAC sample exceeds STREAMINFO bit depth".into(),
+                    ));
+                }
                 if sink.is_some() {
                     native_packet.push(s);
                 }
@@ -200,7 +200,7 @@ pub(super) fn read_blocks(
                     frame_i32[c] = s;
                     frame_f32[c] = s as f32 * scale;
                 }
-                if hasher.is_some() {
+                if need_bytes {
                     let le = (s as u32).to_le_bytes();
                     byte_row.extend_from_slice(&le[..bytes_per_sample]);
                 }
@@ -212,6 +212,12 @@ pub(super) fn read_blocks(
         }
         if let Some(sink) = &mut sink {
             sink(&native_packet, &basic)?;
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Ok(pcm) = packed {
+            if let Err(reason) = pcm.append(&byte_row) {
+                *packed = Err(crate::transcode::LatticeSkip::BrowserLimit(reason));
+            }
         }
         if let Some(h) = &mut hasher {
             h.update(&byte_row);
@@ -242,6 +248,7 @@ pub(super) fn read_blocks(
         .unwrap_or(frame_count as f64 / sample_rate as f64);
 
     Ok(FlacDecoded {
+        #[cfg(not(target_arch = "wasm32"))]
         frame_count,
         sample_rate,
         channels,

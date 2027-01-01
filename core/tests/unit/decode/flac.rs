@@ -226,3 +226,19 @@ fn integrity_only_32bit_missing_signature_mismatch_and_truncation_stay_distinct(
     assert!(verify_flac_md5(&path, true).is_err());
     assert_eq!(std::fs::read(path).unwrap(), bytes);
 }
+
+#[test]
+fn a_false_streaminfo_depth_cannot_truncate_the_samples_before_verification() {
+    let mut file = include_bytes!("../../fixtures/native-extra/padded24.flac").to_vec();
+    // Declare 16 bits in STREAMINFO but keep the original 24-bit frames.
+    let stream = u64::from_be_bytes(file[18..26].try_into().unwrap());
+    file[18..26].copy_from_slice(&((stream & !(31 << 36)) | (15 << 36)).to_be_bytes());
+    file[26..42].fill(0);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("wrong-depth.flac");
+    std::fs::write(&path, file).unwrap();
+    assert!(
+        matches!(decode_and_analyze_flac(&path, true), Err(AnalysisError::Decode(message))
+        if message.contains("bit depth"))
+    );
+}

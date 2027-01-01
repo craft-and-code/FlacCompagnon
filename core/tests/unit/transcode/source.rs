@@ -78,5 +78,75 @@ fn packed_and_planar_pcm_give_identical_scores_and_offsets() {
         .unwrap();
         assert!(expected.aac.is_some() && expected.mp3.is_some());
         assert_eq!(actual, expected);
+        if channels <= 2 {
+            // The float-only case above includes values over full scale.
+            // Back off one bit so both integer widths represent every sample exactly.
+            let limited: Vec<_> = pcm.iter().map(|&x| x * 0.5).collect();
+            for bits in [16u32, 24] {
+                let expected = search_source(
+                    Source::interleaved(&limited, channels),
+                    48_000,
+                    Some(bits),
+                    &aac,
+                    &mp3,
+                    &|| false,
+                )
+                .unwrap();
+                let mut packed = crate::transcode::PackedPcm::new(12_345, channels, bits).unwrap();
+                let mut packet = Vec::new();
+                for &sample in &limited {
+                    let signed = (sample * (1 << (bits - 1)) as f32) as i32;
+                    packet.extend_from_slice(&signed.to_le_bytes()[..(bits / 8) as usize]);
+                }
+                packed.append(&packet).unwrap();
+                let actual = search_source(
+                    Some(Source::Flac(&packed)),
+                    48_000,
+                    Some(bits),
+                    &aac,
+                    &mp3,
+                    &|| false,
+                )
+                .unwrap();
+                assert_eq!(actual, expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn flac_search_windows_preserve_the_signed_low_bits_and_mono_channels() {
+    use crate::transcode::PackedPcm;
+    for bits in [8u32, 12, 16, 20, 24] {
+        let scale = 1i32 << (bits - 1);
+        let width = bits.div_ceil(8) as usize;
+        let integers = [-scale, scale - 1, -1, 1, 0, scale / 2];
+        for channels in [1, 2] {
+            let frames = integers.len() / channels;
+            let mut pcm = PackedPcm::new(frames as u64, channels, bits).unwrap();
+            let mut packet = Vec::new();
+            for sample in integers {
+                packet.extend_from_slice(&sample.to_le_bytes()[..width]);
+            }
+            pcm.append(&packet).unwrap();
+            let source = Source::Flac(&pcm);
+            assert_eq!(source.stereo(), channels == 2);
+            assert_eq!(source.len(), frames);
+            for (index, frame) in integers.chunks_exact(channels).enumerate() {
+                let left = f64::from(frame[0]) / f64::from(scale);
+                let right = f64::from(frame[channels - 1]) / f64::from(scale);
+                for (signal, expected) in [
+                    (Signal::Left, left),
+                    (Signal::Right, right),
+                    (Signal::Mid(0.5), (left + right) * 0.5),
+                    (Signal::Side(1.), left - right),
+                ] {
+                    let actual: Vec<_> = source.window(signal, index..index + 1).unwrap().collect();
+                    assert_eq!(actual, [expected]);
+                }
+            }
+            assert!(source.window(Signal::Left, 0..usize::MAX).is_none());
+            assert!(source.window(Signal::Right, 0..frames + 1).is_none());
+        }
     }
 }
