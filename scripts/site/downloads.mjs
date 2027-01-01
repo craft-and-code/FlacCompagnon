@@ -57,14 +57,11 @@ export function releaseBadge(release) {
   const width = labelWidth + valueWidth;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="20" role="img" aria-label="download: ${version}">
   <title>download: ${version}</title>
-  <clipPath id="frame"><rect width="${width}" height="20" rx="3"/></clipPath>
-  <g clip-path="url(#frame)">
-    <path fill="#414655" d="M0 0h${labelWidth}v20H0z"/>
-    <path fill="#3ecf8e" d="M${labelWidth} 0h${valueWidth}v20H${labelWidth}z"/>
-  </g>
-  <g font-family="Verdana, sans-serif" font-size="11" text-anchor="middle">
-    <text fill="#fff" x="${labelWidth / 2}" y="14">download</text>
-    <text fill="#0d0e13" x="${labelWidth + valueWidth / 2}" y="14">${version}</text>
+  <rect width="${width}" height="20" rx="3" fill="#4b82f0"/>
+  <path d="M${labelWidth} 4v12" stroke="#0d0e13" stroke-opacity=".35"/>
+  <g fill="#0d0e13" font-family="Verdana, sans-serif" font-size="11" text-anchor="middle">
+    <text x="${labelWidth / 2}" y="14">download</text>
+    <text x="${labelWidth + valueWidth / 2}" y="14">${version}</text>
   </g>
 </svg>\n`;
 }
