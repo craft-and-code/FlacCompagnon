@@ -11,17 +11,17 @@ import "./AnalysisMetrics.css";
 
 type Metric = { label: string; value: string; detail?: string | undefined; qualifier?: string };
 
-export function AnalysisMetrics(props: { track: Track; compact?: boolean }) {
+export function AnalysisMetrics(props: { track: Track; compact?: boolean; pending?: boolean }) {
   const t = useLanguage();
   const metrics = createMemo(() => trackMetrics(props.track, t));
   return (
-    <Show when={!props.compact} fallback={<MetricList metrics={metrics().compact} />}>
-      <div class="inspect-metric-groups">
+    <Show when={!props.compact} fallback={<MetricList metrics={metrics().compact} pending={!!props.pending} />}>
+      <div class="inspect-metric-groups" aria-busy={props.pending || undefined}>
         <For each={metrics().groups}>
           {(group) => (
             <section class="inspect-metric-group" aria-label={group.label}>
               <h3>{group.label}</h3>
-              <MetricList metrics={group.metrics} />
+              <MetricList metrics={group.metrics} pending={!!props.pending} />
             </section>
           )}
         </For>
@@ -215,16 +215,18 @@ function frequency(value: number | null | undefined) {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? hz(value) : "—";
 }
 
-function MetricList(props: { metrics: Metric[] }) {
+function MetricList(props: { metrics: Metric[]; pending: boolean }) {
   return (
     <dl class="inspect-metrics">
       <For each={props.metrics}>
         {({ label, value, detail, qualifier }) => (
           <div>
             <dt>{label}</dt>
-            <dd title={detail}>
-              {value}
-              {qualifier && <span class="inspect-metric-qualifier"> · {qualifier}</span>}
+            <dd title={props.pending ? undefined : detail}>
+              <Show when={!props.pending} fallback={<span class="inspect-placeholder" aria-hidden="true" />}>
+                {value}
+                {qualifier && <span class="inspect-metric-qualifier"> · {qualifier}</span>}
+              </Show>
             </dd>
           </div>
         )}

@@ -1,0 +1,17 @@
+.batch-page .track-summary-card > div {
+  flex: 1;
+  min-width: 0;
+}
+.batch-page .track-summary-card .inspect-placeholder {
+  margin-top: 2px;
+  font: 12px/1.35 var(--sans);
+  width: 65%;
+}
+.batch-page .track-summary-card .inspect-placeholder:last-child {
+  width: 85%;
+}
+.batch-waiting {
+  padding-inline-start: 24px;
+  font-weight: 600;
+  color: var(--muted);
+}

@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-solid";
+import { useLanguage } from "../inspection/translation";
 import { createSignal } from "solid-js";
 import { IconButton } from "./IconButton";
 import "./ResultsPagination.css";
@@ -12,21 +13,22 @@ export function ResultsPagination(props: {
   disabled: boolean;
   onPage: (page: number) => void;
 }) {
+  const t = useLanguage();
   const [draft, setDraft] = createSignal<string | null>(null);
-  const number = new Intl.NumberFormat("en");
+  const number = new Intl.NumberFormat(t("en","fr"));
   const go = (page: number) => {
     setDraft(null);
     if (Number.isInteger(page) && page >= 0 && !props.disabled) props.onPage(page);
   };
   return (
-    <nav class="results-pagination" aria-label="Results pagination">
+    <nav class="results-pagination" aria-label={t("Results pagination","Pagination des résultats")}>
       <span aria-live="polite">
         {number.format(props.offset + 1)}–{number.format(props.offset + props.count)} /{" "}
         {number.format(props.total)}
       </span>
       <IconButton
         icon={<ChevronLeft size={14} strokeWidth={1.6} aria-hidden="true" />}
-        title="Previous page"
+        title={t("Previous page","Page précédente")}
         disabled={props.disabled || props.page === 0}
         onClick={() => go(props.page - 1)}
       />
@@ -45,11 +47,11 @@ export function ResultsPagination(props: {
             if (event.key === "Escape") setDraft(null);
           }}
         />
-        <span>of {number.format(props.pages)}</span>
+        <span>{t("of", "sur")} {number.format(props.pages)}</span>
       </label>
       <IconButton
         icon={<ChevronRight size={14} strokeWidth={1.6} aria-hidden="true" />}
-        title="Next page"
+        title={t("Next page", "Page suivante")}
         disabled={props.disabled || props.page + 1 === props.pages}
         onClick={() => go(props.page + 1)}
       />

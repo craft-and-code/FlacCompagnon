@@ -23,13 +23,7 @@ pub(super) struct ProbedTrack {
     pub params: CodecParameters,
 }
 
-/// Totals for the selected audio track, excluding container metadata.
-#[derive(Debug, Default)]
-pub(crate) struct PacketStats {
-    pub frames: u64,
-    pub audio_bytes: u64,
-    pub untrimmed_frames: u64,
-}
+pub(crate) use super::PacketStats;
 
 /// Probe `path` and locate its default track.
 ///
@@ -248,18 +242,7 @@ impl<T: Sample + ConvertibleSample> InterleavedBuf<T> {
     }
 }
 
-/// Lightweight header information obtained without decoding the whole file.
-#[derive(Debug, Clone)]
-pub struct BasicInfo {
-    /// Sample rate declared by the header, in Hz.
-    pub sample_rate: u32,
-    /// Channel count declared by the header.
-    pub channels: usize,
-    /// Bit depth declared by the header, when the format has one.
-    pub bits: Option<u32>,
-    /// Human-readable format label (e.g. "FLAC", "DSF").
-    pub format: String,
-}
+pub use super::BasicInfo;
 
 /// Read basic stream parameters from a file's header only (fast — no full
 /// decode). Used e.g. to caption spectrogram images.

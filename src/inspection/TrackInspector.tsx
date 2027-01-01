@@ -45,6 +45,7 @@ export default function TrackInspector(
     return finding ? { finding } : undefined;
   });
   let back!: HTMLButtonElement;
+  let body!: HTMLDivElement;
   onMount(() => {
     const origin = document.activeElement;
     back?.focus();
@@ -59,6 +60,7 @@ export default function TrackInspector(
   function step(delta: number) {
     const file = files()[index() + delta];
     if (file) {
+      body.scrollTop = 0;
       setReportOpen(false);
       setMeasurementsOpen(false);
       props.choose(file.path);
@@ -100,7 +102,7 @@ export default function TrackInspector(
           </Button>
         </div>
       </div>
-      <div class="track-body">
+      <div class="track-body" ref={body}>
         <Show when={track()} keyed>
           {(file) => (
             <TrackBody

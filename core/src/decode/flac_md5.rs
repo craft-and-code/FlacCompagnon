@@ -60,6 +60,7 @@ pub fn can_reuse_verification(
         )
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Compute the STREAMINFO MD5 using Aède's shared validator for original FLAC PCM.
 pub fn compute_flac_md5(
     path: &std::path::Path,

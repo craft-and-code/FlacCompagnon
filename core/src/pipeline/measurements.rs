@@ -4,8 +4,10 @@ use crate::decode;
 use crate::dsd as dsd_format;
 use crate::types::FileAnalysis;
 use crate::{AnalysisKind, AnalysisSelection};
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Run the same requested checks and quality rules for all PCM decoders.
 pub(super) fn finish_pcm(
     path: &Path,
@@ -15,7 +17,27 @@ pub(super) fn finish_pcm(
     selection: AnalysisSelection,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) {
-    use crate::transcode::{supported_rate_khz, AacParams, LatticeSkip, Mp3Params};
+    let bits = outcome.declared_bits;
+    finish_with_search(outcome, packets, result, selection, cancelled, || {
+        super::transcode::detect_with_depth(
+            path,
+            bits,
+            &Default::default(),
+            &Default::default(),
+            cancelled,
+        )
+    });
+}
+
+pub(super) fn finish_with_search(
+    outcome: decode::DecodeOutcome,
+    packets: decode::PacketStats,
+    result: &mut FileAnalysis,
+    selection: AnalysisSelection,
+    cancelled: &(dyn Fn() -> bool + Sync),
+    search: impl FnOnce() -> super::transcode::SearchResult,
+) {
+    use crate::transcode::{supported_rate_khz, LatticeSkip};
 
     let check = selection.enabled(AnalysisKind::Authenticity)
         && !outcome.codec.as_deref().is_some_and(lossy::is_lossy_codec);
@@ -28,13 +50,7 @@ pub(super) fn finish_pcm(
             return Err(LatticeSkip::UnsupportedRate(outcome.sample_rate));
         }
         super::stage::enter(super::stage::Stage::TranscodingSearch);
-        super::transcode::detect_with_depth(
-            path,
-            outcome.declared_bits,
-            &AacParams::default(),
-            &Mp3Params::default(),
-            cancelled,
-        )
+        search()
     });
     if matches!(transcoded, Some(Err(LatticeSkip::Cancelled))) || cancelled() {
         result.error = Some("decode error: cancelled".into());

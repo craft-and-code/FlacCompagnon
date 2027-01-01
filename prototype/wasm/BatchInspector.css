@@ -1,0 +1,25 @@
+.batch-inspector {
+  width: min(1280px, 96vw);
+  max-width: none;
+  max-height: 94dvh;
+  padding: 0 clamp(12px, 2vw, 24px) 20px;
+  overflow: auto;
+  scroll-padding-block-start: calc(var(--form-control-height) + 32px);
+}
+.batch-inspector[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.batch-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding-block: 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.batch-nav .inspect-actions > span {
+  color: var(--muted);
+  font: 12px var(--mono);
+}

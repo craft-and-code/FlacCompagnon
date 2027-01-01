@@ -15,9 +15,11 @@
 //! in the first half calls anything in the second. Both are re-exported here,
 //! so callers keep writing `core::dsd::parse` / `core::dsd::DsdInfo`.
 
+#[cfg(not(target_arch = "wasm32"))]
 pub mod container;
 pub mod spectral;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use container::{parse, DsdInfo, DSD64_RATE};
 pub use spectral::{dsd_heritage_check, pcm_source_check, PcmSourceCheck, PCM_CLIFF_DB};
 
@@ -40,5 +42,6 @@ impl crate::FileAnalysis {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Exact cached coordinates, revalidated against the retained SACD TOC.
 pub use aede_audio::dsd::sacd::Selection as SacdSelection;

@@ -1,0 +1,107 @@
+.batch-page .report-drop {
+  justify-content: center;
+  min-height: clamp(200px, 30vh, 320px);
+}
+.batch-page .reader[data-dragging="true"][data-loaded="true"] {
+  outline: 2px dashed var(--accent);
+  outline-offset: 6px;
+}
+.batch-page .batch-actions {
+  gap: 12px;
+}
+.batch-page dialog {
+  margin: auto;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overscroll-behavior: contain;
+}
+.batch-page dialog::backdrop {
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.batch-picker {
+  padding: 18px;
+}
+.batch-picker .inspect-actions {
+  margin-top: 16px;
+  gap: 10px;
+}
+.batch-picker .phemios-button {
+  flex: 1 0 auto;
+}
+.batch-page .batch-actions .phemios-checkbox-row {
+  flex: 1;
+  color: var(--muted);
+}
+.batch-page .inspect-results > :is(.inspect-analysis-line, .batch-progress) {
+  min-block-size: max(var(--form-control-height), var(--status-height, 0px));
+  align-items: center;
+}
+.batch-timing {
+  color: var(--muted);
+  font: 12px var(--mono);
+  margin-inline-start: auto;
+}
+.batch-page .track-summary-card {
+  min-block-size: 80px;
+}
+.batch-page .inspect-results {
+  container: measurements / inline-size;
+}
+/* Keep the rows aligned when stereo qualifiers, the PCM range or the
+   noise floor need a second line. Stack compactly on narrow screens. */
+.batch-page .inspect-metric-group:last-child dd {
+  min-block-size: 2lh;
+}
+@container measurements (min-width: 612px) {
+  .batch-page .inspect-metric-group dd {
+    min-block-size: 2lh;
+  }
+}
+@container measurements (max-width: 386px) {
+  .batch-page .inspect-metrics > div:last-child dd {
+    min-block-size: 2lh;
+  }
+}
+.batch-page .reader-audio > .inspect-line > small {
+  flex: 1;
+  min-width: 0;
+}
+.batch-errors {
+  max-height: 10rem;
+  overflow: auto;
+}
+.batch-errors summary {
+  cursor: pointer;
+}
+.batch-page .batch-errors p {
+  color: var(--error);
+}
+
+/* Allow the finding badges and timing to wrap without shifting the signal. */
+@media (max-width: 960px) {
+  .batch-page .reader > .inspect-results {
+    --status-height: 56px;
+  }
+}
+@media (max-width: 680px) {
+  .batch-page .reader > .inspect-results {
+    --status-height: 78px;
+  }
+}
+@media (max-width: 600px) {
+  .batch-page .track-title {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .batch-page .track-title h2 {
+    white-space: normal;
+  }
+  .batch-page .track-badges {
+    max-width: 100%;
+    min-height: 22px;
+  }
+}

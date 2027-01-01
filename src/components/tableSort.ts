@@ -23,6 +23,14 @@ import {
 } from "../format";
 import type { FileAnalysis, TagSet } from "../types";
 import { isTagSortColumn, tagTableValue, type TagSortColumn, type TagTableField } from "./tagTableColumns";
+// An unreadable or queued file has an identity, but no measured values.
+export type UnmeasuredFile = Pick<FileAnalysis, "path" | "file_name" | "format" | "error"> & {
+  unmeasured: true;
+  badge?: never;
+  flac_md5?: never;
+};
+export type ListedFile = FileAnalysis | UnmeasuredFile;
+
 type FileSortColumn =
   | "file"
   | "folder"
@@ -75,7 +83,7 @@ const naturalOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 
 
 // Match the album report convention for numbered disc directories. Group by
 // full path so two editions or artists with the same album name stay distinct.
-function albumFolders(file: FileAnalysis) {
+function albumFolders(file: ListedFile) {
   const folder = parentDir(file.path);
   const disc = /^(?:cd|disc|disk)[ _-]*(\d+)$/i.exec(baseName(folder));
   const album = disc ? parentDir(folder) || folder : folder;
@@ -108,7 +116,7 @@ function md5Rank(m: FileAnalysis["flac_md5"]): number | null {
 /// sorts last, in either direction — it isn't the smallest value, it's simply
 /// unranked.
 function sortValue(
-  f: FileAnalysis,
+  f: ListedFile,
   col: FileSortColumn,
   albumLevels?: ReadonlyMap<string, AlbumLoudness>,
 ): string | number | null {
@@ -121,6 +129,9 @@ function sortValue(
       return parentDir(f.path).toLowerCase();
     case "filePath":
       return f.path;
+  }
+  if ("unmeasured" in f) return null;
+  switch (col) {
     case "format":
       return f.format.toLowerCase();
     case "codec":
@@ -225,12 +236,12 @@ function compareValues(
 }
 /// A new, sorted array — `files` itself is never mutated, since callers
 /// (`ResultsTable`) also rely on it for the natural/manual order underneath.
-export function sortFiles(
-  files: FileAnalysis[],
+export function sortFiles<T extends ListedFile>(
+  files: T[],
   sort: SortState,
   albumLevels?: ReadonlyMap<string, AlbumLoudness>,
   tags?: Pick<ReadonlyMap<string, TagSet | null>, "get">,
-): FileAnalysis[] {
+): T[] {
   const { column, direction } = sort;
   // Read each tag once. Artwork loads separately from text and may publish
   // new cache snapshots while the table is displaying this order.
@@ -240,7 +251,7 @@ export function sortFiles(
       .sort((a, b) => compareValues(a.value, b.value, direction, true))
       .map(({ file }) => file);
   }
-  const compare = (a: FileAnalysis, b: FileAnalysis) =>
+  const compare = (a: T, b: T) =>
     compareValues(sortValue(a, column, albumLevels), sortValue(b, column, albumLevels), direction,
       column === "file" || column === "filePath");
   if (column === "file" && sort.byAlbum) {

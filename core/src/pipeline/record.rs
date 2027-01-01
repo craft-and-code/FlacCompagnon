@@ -13,6 +13,7 @@ use std::path::Path;
 use crate::analysis::detections::Detections;
 use crate::types::{ClippingInfo, FileAnalysis};
 
+#[cfg(not(target_arch = "wasm32"))]
 /// The record we can already fill in before decoding anything, so an
 /// unreadable file still produces a useful row.
 pub(super) fn skeleton(
@@ -38,7 +39,17 @@ pub(super) fn skeleton(
     let size_bytes = meta.as_ref().map(|m| m.len()).unwrap_or(0);
     let modified = meta.as_ref().and_then(crate::source_modified_time);
 
-    let result = FileAnalysis {
+    let mut result = empty(path, size_bytes);
+    result.modified_unix = modified.map(|(seconds, _)| seconds);
+    result.modified_subsec_nanos = modified.map(|(_, nanos)| nanos);
+    result.file_md5 = digest.as_ref().map(|d| d.md5.clone());
+    result.file_crc32 = digest.map(|d| d.crc32);
+    result.error = error;
+    (result, meta)
+}
+
+pub(super) fn empty(path: &Path, size_bytes: u64) -> FileAnalysis {
+    FileAnalysis {
         album_loudness: None,
         decoder_provenance: Some(crate::provenance::DECODER_PROVENANCE.into()),
         analyses_run: None,
@@ -62,8 +73,8 @@ pub(super) fn skeleton(
         lossy_bandwidth_hint: None,
         band_edge: None,
         bitrate_estimate: None,
-        modified_unix: modified.map(|(seconds, _)| seconds),
-        modified_subsec_nanos: modified.map(|(_, nanos)| nanos),
+        modified_unix: None,
+        modified_subsec_nanos: None,
         detections: Detections::not_analyzed(),
         signal_revision: Some(crate::provenance::SIGNAL_REVISION),
         cutoff_hz: None,
@@ -94,16 +105,10 @@ pub(super) fn skeleton(
         loudness_range_lu: None,
         discontinuities: None,
         flac_md5: None,
-        // Computed here, beside `size_bytes` and `modified_unix`, and for the
-        // same reason: it describes the file as an object rather than the
-        // audio inside it, so a track that fails to decode still gets an
-        // honest fingerprint. One extra read of the file — negligible next to
-        // the spectral analysis and the lattice sweep that follow.
-        file_md5: digest.as_ref().map(|d| d.md5.clone()),
-        file_crc32: digest.as_ref().map(|d| d.crc32.clone()),
-        error,
-    };
-    (result, meta)
+        file_md5: None,
+        file_crc32: None,
+        error: None,
+    }
 }
 
 /// Average bitrate in kbps of `size_bytes` played over `duration_secs` — the

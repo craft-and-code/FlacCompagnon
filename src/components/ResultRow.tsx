@@ -16,7 +16,7 @@ import { TagTableCell } from "./TagTableCell";
 import { tagDraftPictures } from "./tagTableDraft";
 import type { TagTableColumn } from "./tagTableColumns";
 import type { useTagTable } from "./useTagTable";
-import { ResultFilterBadge } from "./ResultFilterBadge";
+import { isInspectionClick, ResultValues } from "./ResultValues";
 import type { ResultFilterControls } from "./resultFilters";
 import "./ResultRow.css";
 export interface ResultRowProps {
@@ -218,11 +218,7 @@ export function ResultRow(props: ResultRowProps) {
       onClick={props.onRowClick}
       onContextMenu={props.onContextMenu}
       onDblClick={(event) => {
-        if (event.button || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
-          return;
-        if ((event.target as Element).closest("button, a, input, select, textarea, .drag-handle"))
-          return;
-        props.onInspect();
+        if (isInspectionClick(event)) props.onInspect();
       }}
     >
       {dragHandleCell()}
@@ -237,24 +233,18 @@ export function ResultRow(props: ResultRowProps) {
         onCancel={props.onCancelRename}
         onSubmit={props.onSubmitRename}
       />
-      <Show when={props.tagEditor} fallback={props.file.error ? (
-        props.columns.length > 0 && (
-          <td colSpan={props.columns.length} class="c-bad">
-            <ResultFilterBadge filter="Error" controls={props.filterControls}>Error</ResultFilterBadge>
-            {" "}{props.file.error}
-          </td>
-        )
-      ) : (
-        <For each={props.columns}>
-          {(col) => <>{col.render(
-            props.file,
-            props.tag ?? null,
-            undefined,
-            props.trackActionsDisabled || props.missing ? undefined : props.onInspect,
-            props.filterControls,
-          )}</>}
-        </For>
-      )}>
+      <Show
+        when={props.tagEditor}
+        fallback={
+          <ResultValues
+            file={props.file}
+            columns={props.columns}
+            tag={props.tag}
+            filterControls={props.filterControls}
+            onInspect={props.trackActionsDisabled || props.missing ? undefined : props.onInspect}
+          />
+        }
+      >
         {(editor) => (
           <For each={props.tagColumns}>
             {(column) => {

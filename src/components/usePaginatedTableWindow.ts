@@ -1,11 +1,10 @@
 import { createEffect, createMemo, on, onCleanup, type Accessor } from "solid-js";
 import { bindHandle, type MutableRef } from "../handles";
-import type { FileAnalysis } from "../types";
 import { RESULTS_PAGE_SIZE, useResultsPage } from "./useResultsPage";
 import { useTableWindow, type TableScrollHandle } from "./useTableWindow";
 
-export function usePaginatedTableWindow(
-  files: Accessor<FileAnalysis[]>,
+export function usePaginatedTableWindow<T extends {path:string}>(
+  files: Accessor<T[]>,
   resetKey: Accessor<string>,
   editingPath: Accessor<string | null>,
   tableRef: MutableRef<HTMLTableElement | null>,

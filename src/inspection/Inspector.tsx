@@ -22,6 +22,7 @@ export function Inspector(props: {
   audio: AudioSource;
   driver: Driver;
   track?: Track;
+  analysisPending?: boolean;
   findingRequest?: FindingRequest;
   view: Snapshot;
   change: (view: Snapshot) => void;
@@ -271,7 +272,7 @@ export function Inspector(props: {
           active={active()}
           choose={choose}
           listen={listen}
-          hasReport={!!props.track}
+          hasReport={!!props.track || !!props.analysisPending}
           next={clips().length > 1 ? next : undefined}
         />
         <Notes

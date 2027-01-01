@@ -1,5 +1,7 @@
 import { detectionLabels, DIGITAL_SILENCE } from "../format";
 import { english, missingChecks, trackWarnings } from "../inspection/coverage";
+import type { Translator } from "../inspection/model";
+import type { ListedFile } from "./tableSort";
 import type { FileAnalysis } from "../types";
 
 export const resultFilterLabels = [
@@ -19,6 +21,25 @@ export const resultFilterLabels = [
 ] as const;
 export type ResultFilter = (typeof resultFilterLabels)[number];
 
+// The app, search field and reports use the same technical status names.
+// Only the actions that group several results are translated.
+export function filterLabel(filter: ResultFilter, t: Translator) {
+  switch (filter) {
+    case "To review":
+      return t(filter, "À examiner");
+    case "Checks without results":
+      return t(filter, "Contrôles sans résultat");
+    case "Missing files":
+      return t(filter, "Fichiers manquants");
+    default:
+      return filter;
+  }
+}
+
+export function resultFilterKey(query: string, filters: readonly { active: () => boolean }[]) {
+  return JSON.stringify([query, filters.map((filter) => filter.active())]);
+}
+
 export interface ResultFilterControls {
   active: (filter: ResultFilter) => boolean;
   select: (filter: ResultFilter) => void;
@@ -33,11 +54,12 @@ export function fileDetectionLabels(
   return labels;
 }
 
-export function resultFilterPaths(files: readonly FileAnalysis[]) {
+export function resultFilterPaths(files: readonly ListedFile[]) {
   const paths = new Map<ResultFilter, Set<string>>(
     resultFilterLabels.map((label) => [label, new Set<string>()]),
   );
   for (const file of files) {
+    if ("unmeasured" in file && !file.error) continue;
     for (const label of fileDetectionLabels(file)) {
       if (label !== "—") paths.get(label)?.add(file.path);
     }

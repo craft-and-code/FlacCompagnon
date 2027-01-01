@@ -8,7 +8,7 @@ import { useLanguage } from "../inspection/translation";
 import type { FileAnalysis } from "../types";
 import { For, Show } from "solid-js";
 import { ResultFilterBadge } from "./ResultFilterBadge";
-import { fileDetectionLabels, type ResultFilter, type ResultFilterControls } from "./resultFilters";
+import { fileDetectionLabels, filterLabel, type ResultFilter, type ResultFilterControls } from "./resultFilters";
 import "./ResultCells.css";
 
 export function DetectionsCell(props: { file: FileAnalysis; controls?: ResultFilterControls }) {
@@ -56,7 +56,7 @@ export function DetectionBadges(props: {
           class={label === "Bandwidth hint" ? "bandwidth-hint" : undefined}
           title={badgeTitle(label)}
         >
-          {label}
+          {filterLabel(label, t)}
         </ResultFilterBadge>
       )}
     </For>

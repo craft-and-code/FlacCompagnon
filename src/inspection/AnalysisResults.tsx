@@ -1,4 +1,4 @@
-import { createMemo, For, Show, type JSX } from "solid-js";
+import { children, createMemo, For, Show, type JSX } from "solid-js";
 import { ChevronRight, CircleCheck, TriangleAlert, CircleHelp, Info } from "lucide-solid";
 import { DIGITAL_SILENCE } from "../format";
 import type { TagSet } from "../types";
@@ -12,11 +12,13 @@ import "./AnalysisResults.css";
 export function AnalysisResults(props: {
   track: Track;
   tags?: TagSet | null;
+  status?: JSX.Element;
   reportOpen?: boolean;
   onReportToggle?: (open: boolean) => void;
   children?: JSX.Element;
 }) {
   const t = useLanguage();
+  const status = children(() => props.status);
   const warnings = createMemo(() => fileWarnings(props.track, t));
   const notes = createMemo(() => [...warnings(), ...trackNotes(props.track, t)]);
   const signals = createMemo(() => signalFindings(props.track, t));
@@ -38,7 +40,7 @@ export function AnalysisResults(props: {
           </div>
         </div>
       }>
-        <Show when={signals().length || notes().length || checks().length}>
+        <Show when={signals().length || notes().length || checks().length || status()}>
           <div class="inspect-analysis-line">
             <For each={signals()}>
               {(finding) => <AnalysisStatus label={signalLabel(finding)} kind="warning" />}
@@ -64,6 +66,7 @@ export function AnalysisResults(props: {
                 />
               )}
             </Show>
+            {status()}
           </div>
         </Show>
         <TrackSummary track={props.track} tags={props.tags ?? null} />

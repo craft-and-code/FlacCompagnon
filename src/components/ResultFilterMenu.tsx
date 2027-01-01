@@ -1,7 +1,8 @@
 import { IconButton } from "@phemios/ui";
 import { Funnel } from "lucide-solid";
 import { createEffect, createMemo, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
-import type { ResultFilter } from "./resultFilters";
+import { filterLabel, type ResultFilter } from "./resultFilters";
+import { useLanguage } from "../inspection/translation";
 import "./ResultFilterMenu.css";
 
 export interface ResultFilterOption {
@@ -16,6 +17,7 @@ export function ResultFilterMenu(props: {
   onClear: () => void;
   disabled: boolean;
 }) {
+  const t = useLanguage();
   const [open, setOpen] = createSignal(false);
   const panelId = createUniqueId();
   const activeCount = createMemo(() => props.filters.filter((filter) => filter.active()).length);
@@ -68,14 +70,14 @@ export function ResultFilterMenu(props: {
             </Show>
           </>
         }
-        label="Filter results"
+        label={t("Filter results", "Filtrer les résultats")}
         size="compact"
         class="icon-btn topbar-toolbtn result-filter-trigger"
         classList={{ "result-filter-active": activeCount() > 0 }}
         disabled={props.disabled}
         aria-description={
           activeCount()
-            ? `${activeCount()} active ${activeCount() === 1 ? "filter" : "filters"}`
+            ? `${activeCount()} ${activeCount() === 1 ? t("active filter", "filtre actif") : t("active filters", "filtres actifs")}`
             : undefined
         }
         aria-expanded={open()}
@@ -86,7 +88,7 @@ export function ResultFilterMenu(props: {
         id={panelId}
         class="checkbox-popup result-filter-panel"
         role="group"
-        aria-label="Result filters"
+        aria-label={t("Result filters", "Filtres des résultats")}
         hidden={!open()}
       >
         <For each={props.filters}>
@@ -94,7 +96,7 @@ export function ResultFilterMenu(props: {
             <>
               <label class="checkbox-popup-row">
                 <input type="checkbox" checked={filter.active()} onChange={filter.toggle} />
-                {filter.label}
+                {filterLabel(filter.label, t)}
                 <span class="result-filter-count">{filter.count()}</span>
               </label>
               <Show when={filter.label === "Missing files"}>
@@ -112,7 +114,7 @@ export function ResultFilterMenu(props: {
             closeAndFocusTrigger();
           }}
         >
-          Clear filters
+          {t("Clear filters", "Effacer les filtres")}
         </button>
       </div>
     </div>

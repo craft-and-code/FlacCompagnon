@@ -15,24 +15,37 @@
 //! back with [`FileAnalysis::error`] set and best-effort defaults elsewhere, so
 //! one bad file never aborts a batch.
 
+#[cfg(not(target_arch = "wasm32"))]
 mod additional;
+#[cfg(target_arch = "wasm32")]
+mod browser;
+#[cfg(not(target_arch = "wasm32"))]
 mod dsd;
+#[cfg(target_arch = "wasm32")]
+pub use browser::analyze_flac;
 mod measurements;
 mod record;
+#[cfg(not(target_arch = "wasm32"))]
 mod source;
 pub mod stage;
 pub mod transcode;
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 
 use crate::analysis::lossy::is_lossy_codec;
-use crate::decode;
-use crate::decode::FlacMd5Status;
-use crate::types::{FileAnalysis, ScanOptions};
-use crate::{AnalysisKind as Kind, AnalysisSelection};
+use crate::FileAnalysis;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::{
+    decode::{self, FlacMd5Status},
+    AnalysisKind as Kind, AnalysisSelection, ScanOptions,
+};
+#[cfg(not(target_arch = "wasm32"))]
 use record::bitrate_kbps;
+#[cfg(not(target_arch = "wasm32"))]
 use source::analyze_selected_cancellable;
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Analyze a single audio file end-to-end.
 ///
 /// The file is opened **read-only** and never modified. This never panics and
@@ -62,6 +75,7 @@ pub fn analyze_file(path: &Path, opts: &ScanOptions) -> FileAnalysis {
     analyze_file_cancellable(path, opts, &|| false)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Analyze a file with cancellation checkpoints during fingerprinting,
 /// progressive decoding and codec sweeps.
 pub fn analyze_file_cancellable(
@@ -72,6 +86,7 @@ pub fn analyze_file_cancellable(
     analyze_selected_cancellable(path, opts, AnalysisSelection::all(), cancelled)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Execute only the requested measurements and their decode dependencies.
 /// No selected measurement means metadata only; existing APIs still select all.
 pub fn analyze_file_selected(
@@ -82,6 +97,7 @@ pub fn analyze_file_selected(
     analyze_selected_cancellable(path, opts, selection, &|| false)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// [`analyze_file_selected`] with the cancellation checkpoints of
 /// [`analyze_file_cancellable`]; the desktop app's "checks to run" choice.
 pub fn analyze_file_selected_cancellable(
@@ -93,6 +109,7 @@ pub fn analyze_file_selected_cancellable(
     analyze_selected_cancellable(path, opts, selection, cancelled)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Build a list row from filesystem metadata and the container header, without
 /// decoding audio, calculating fingerprints or running any checks.
 pub fn list_file(path: &Path) -> FileAnalysis {
@@ -104,6 +121,7 @@ pub fn list_file(path: &Path) -> FileAnalysis {
     file
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn analyze_contents(
     path: &Path,
     opts: &ScanOptions,
@@ -229,6 +247,7 @@ fn analyze_contents(
     result
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Compare the container the magic bytes say this is against what the
 /// extension claims. `overwrite_format` is false on the DSD path, where
 /// `format` already holds the more informative "DSD64" style label.

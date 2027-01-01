@@ -1727,6 +1727,28 @@ test("the Side/Mid width guide distinguishes stereo width from mono cancellation
   }
 });
 
+test("switching tracks starts at the new measurements instead of the previous signal scroll position", async () => {
+  const dispose = await inspectionFixture();
+  try {
+    await drop(["/fixture"]);
+    click(button("Full analysis"));
+    await tick();
+    const body = root.querySelector(".track-inspector .track-body");
+    const metrics = () => body.querySelector(".inspect-metric-groups");
+    for (const step of ["Inspect next track", "Inspect previous track"]) {
+      body.scrollTop = 320;
+      click(button(step));
+      await tick();
+      const signal = body.querySelector(".reader-audio, .track-opening");
+      assert.ok(metrics().compareDocumentPosition(signal) & Node.DOCUMENT_POSITION_FOLLOWING);
+      assert.equal(body.scrollTop, 0);
+    }
+  } finally {
+    dispose();
+    await tick();
+  }
+});
+
 test("the inspector keeps the expanded report and live graph when album loudness arrives", async () => {
   const dispose = await inspectionFixture();
   let finishAlbum;
@@ -1743,6 +1765,8 @@ test("the inspector keeps the expanded report and live graph when album loudness
     await tick();
     const liveGraph = graph();
     assert.ok(liveGraph);
+    const body = liveGraph.closest(".track-body");
+    body.scrollTop = 218;
     const openings = calls.filter(([name]) => name === "open_inspection").length;
     click(report().querySelector("summary"));
     assert.equal(measurements().open, false);
@@ -1772,6 +1796,7 @@ test("the inspector keeps the expanded report and live graph when album loudness
     assert.ok(report().open);
     assert.ok(measurements().open);
     assert.match(report().textContent, /-19\.25 LUFS/);
+    assert.equal(body.scrollTop, 218);
     assert.equal(button("Cancel album measurement"), undefined);
     assert.equal(calls.filter(([name]) => name === "open_inspection").length, openings);
     assert.ok(graph() === liveGraph, "updating the report keeps the mounted signal graph");
@@ -3773,6 +3798,10 @@ test("the first sort click after dragging a column to another header takes effec
 
 test("a Signal timestamp opens the waveform around the reported event", async () => {
   const dispose = await inspectionFixture();
+  const prototype = document.defaultView.HTMLElement.prototype;
+  const previous = prototype.scrollIntoView;
+  const scrolled = [];
+  prototype.scrollIntoView = function () { scrolled.push(this); };
   try {
     localStorage.setItem("resultColumns", JSON.stringify({ order: ["signal"], hidden: [] }));
     files[0].discontinuities = {
@@ -3783,10 +3812,13 @@ test("a Signal timestamp opens the waveform around the reported event", async ()
     click(button("Possible dropout · 1:42.000"));
     await new Promise((resolve) => setTimeout(resolve, 350));
     assert.match(root.querySelector(".track-inspector h2").textContent, /Track 0/);
+    assert.ok(scrolled.includes(root.querySelector(".track-inspector .reader-audio")));
     const waveform = calls.filter(([name]) => name === "inspection_waveform");
     assert.ok(waveform.some(([, args]) => args.start < 102 && args.start > 101 && args.end > 102 && args.end < 103));
     assert.equal(calls.some(([name]) => name === "play_track"), false);
   } finally {
+    if (previous) prototype.scrollIntoView = previous;
+    else delete prototype.scrollIntoView;
     dispose();
     await tick();
   }

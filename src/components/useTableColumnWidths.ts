@@ -9,6 +9,7 @@ import type { MutableRef } from "../handles";
 export function useTableColumnWidths(
   tableRef: Accessor<MutableRef<HTMLTableElement | null>>,
   key: Accessor<string>,
+  ready: Accessor<boolean>,
 ) {
   const [layout, setLayout] = createSignal<{
     key: string;
@@ -17,13 +18,13 @@ export function useTableColumnWidths(
   const widths = createMemo(() => (layout().key === key() ? layout().widths : []));
   createEffect(
     on(
-      () => [key(), layout().key, tableRef(), widths().length],
+      () => [key(), layout().key, tableRef(), widths().length, ready()],
       () => {
-        if (layout().key === key() && widths().length > 0) return;
+        if (!ready() || widths().length > 0) return;
         const cells = tableRef().current?.tHead?.rows[0]?.cells;
         if (!cells) return;
         const measured = Array.from(cells, (cell) => cell.getBoundingClientRect().width);
-        if (measured.length > 0) setLayout({ key: key(), widths: measured });
+        if (measured.some((width) => width > 0)) setLayout({ key: key(), widths: measured });
       },
     ),
   );

@@ -39,3 +39,11 @@
   color: var(--muted);
   font: 500 12px var(--sans);
 }
+.inspect-placeholder {
+  display: block;
+  inline-size: min(75%, 10ch);
+  block-size: 1lh;
+  border-block: 0.23lh solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--border) padding-box;
+}

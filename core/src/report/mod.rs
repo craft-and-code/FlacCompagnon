@@ -9,11 +9,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Detections, FileAnalysis, FolderReport};
 
+#[cfg(not(target_arch = "wasm32"))]
 mod csv;
+#[cfg(not(target_arch = "wasm32"))]
 mod file;
+#[cfg(not(target_arch = "wasm32"))]
 mod phase;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use csv::{build_csv, CSV_FILE_NAME};
+#[cfg(not(target_arch = "wasm32"))]
 pub use file::{
     open_regular_file, read_json, validate_destination, write_atomic_bytes,
     write_atomic_bytes_cancellable, write_csv, write_json, write_new_atomic_bytes, MAX_JSON_BYTES,

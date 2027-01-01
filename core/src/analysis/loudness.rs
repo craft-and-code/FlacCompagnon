@@ -175,6 +175,7 @@ impl LoudnessMeter {
         })
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn for_trace(sample_rate: u32, channels: usize) -> Option<Self> {
         let mut meter = Self::new(sample_rate, channels)?;
         // A chart needs complete rolling windows, but no programme gates or maxima.
@@ -250,10 +251,12 @@ impl LoudnessMeter {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn window_lengths(&self) -> [u64; 2] {
         [self.power_ring.len() as u64, self.short_ring.len() as u64]
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn window_levels(&self) -> [Option<f32>; 2] {
         let [momentary, short_term] = self.window_lengths();
         let level = |valid, length, sum| {

@@ -4,10 +4,9 @@ import { batch, createEffect, createMemo, createSignal, on } from "solid-js";
 // component under src/components — this file should stay readable as a
 // description of the app's shape.
 import { albumLoudnessByPath } from "../albumEvidence";
-import { fileSearchFields, folderName, matchesSearch, tagSearchFields } from "../format";
-import { resultFilterLabels, resultFilterPaths, type ResultFilter } from "./resultFilters";
-import { isTagSortColumn, tagTableColumns, type TagTableColumn } from "./tagTableColumns";
-import { byAlbumSort, nextSort, sortFiles, type SortColumn, type SortState } from "./tableSort";
+import { tagTableColumns, type TagTableColumn } from "./tagTableColumns";
+import { byAlbumSort } from "./tableSort";
+import { useResultView } from "./useResultView";
 import { useAnalysis } from "./useAnalysis";
 import { useDockStatus } from "./dockStatus";
 import { useMissingFiles } from "./useMissingFiles";
@@ -16,15 +15,6 @@ import { useTagCache } from "./useTagCache";
 import { useToast } from "./useToast";
 /** Own the complete list, its display projection and its path-qualified caches. */
 export function createWorkspace(toastState: ReturnType<typeof useToast>) {
-  const [searchQuery, setSearchQuery] = createSignal("");
-  const [sort, setSort] = createSignal<SortState | null>(byAlbumSort);
-  const [filters, setFilters] = createSignal<ReadonlySet<ResultFilter>>(new Set());
-  const clearResultFilters = () => setFilters(new Set<ResultFilter>());
-  const resultFilter = {
-    active: (label: ResultFilter) => filters().has(label),
-    select: (label: ResultFilter) =>
-      setFilters((state) => new Set(state.size === 1 && state.has(label) ? [] : [label])),
-  };
   const [renderedPaths, setRenderedPaths] = createSignal<string[]>([]);
   const cache = useTagCache();
   // Selection and caches follow the file list: a row that no longer exists
@@ -66,89 +56,29 @@ export function createWorkspace(toastState: ReturnType<typeof useToast>) {
       return toastState.showToast;
     },
   });
-  // Search only filters the table and playback. Exports retain every track
-  // in the table's sort order, including tracks hidden by the filter.
-  //
-  // Matches against the row data and the embedded tags already held by the
-  // shared cache, not just the file name — so "24-bit", "transcoded", an
-  // artist, album or catalogue number all filter the list. A multiword query
-  // must occur together within one value; words from unrelated tags must not
-  // combine into a false match.
-  const hasSearchQuery = createMemo(() => searchQuery().trim().length > 0);
-  const filterPaths = createMemo(() => resultFilterPaths(analysis.report?.files ?? []));
-  const pathsForFilter = (label: ResultFilter) =>
-    label === "Missing files" ? presence.missing : filterPaths().get(label);
+  const {
+    searchQuery, setSearchQuery, sort, setSort, resultFilters, clearResultFilters, resultFilter,
+    visiblePaths, filesInTableOrder, displayedFiles, manualOrder, onSortChange, pathsForFilter,
+  } = useResultView(() => analysis.orderedFiles, {
+    reportFiles: () => analysis.report?.files ?? [],
+    missing: () => presence.missing,
+    tagsOnly: analysis.tagsOnly,
+    tags: () => cache.searchTags,
+    albumLevels,
+  });
   const dock = useDockStatus({
     busy: () => analysis.busy,
     percent: () => analysis.progressPercent,
     review: () => pathsForFilter("To review")?.size ?? 0,
   });
-  const resultFilters = resultFilterLabels.map((label) => ({
-    label,
-    active: () => resultFilter.active(label),
-    count: () => pathsForFilter(label)?.size ?? 0,
-    toggle: () => setFilters((state) => {
-      const next = new Set(state);
-      if (next.has(label)) next.delete(label);
-      else next.add(label);
-      return next;
-    }),
-  }));
-  const visiblePaths = createMemo(() => {
-    const query = searchQuery();
-    const searching = hasSearchQuery();
-    const active = [...filters()].map(pathsForFilter);
-    if (!searching && !active.length) return null;
-    const term = query.trim().toLowerCase();
-    const tagsOnly = analysis.tagsOnly();
-    const lossyQuery = !tagsOnly && term === "lossy";
-    const hintQuery = !tagsOnly && (term === "bandwidth hint" || term === "bandwidth hints");
-    const matches = new Set<string>();
-    for (const f of analysis.orderedFiles) {
-      if (active.length && !active.some((paths) => paths?.has(f.path))) continue;
-      if (lossyQuery && !pathsForFilter("Lossy")?.has(f.path)) continue;
-      if (hintQuery && !pathsForFilter("Bandwidth hint")?.has(f.path)) continue;
-      if (
-        !searching ||
-        lossyQuery ||
-        hintQuery ||
-        matchesSearch(
-          tagsOnly
-            ? [f.path, f.file_name, folderName(f.path), ...tagSearchFields(cache.searchTags.get(f.path))]
-            : fileSearchFields(f, cache.searchTags.get(f.path), albumLevels().get(f.path)?.lufs),
-          query,
-        )
-      ) {
-        matches.add(f.path);
-      }
-    }
-    return matches;
-  });
   // Keep the order explicitly saved in reopened reports.
   createEffect(on(() => analysis.reportLoadVersion, () => setSort(null), { defer: true }));
-  const manualOrder = () => setSort(null);
   function reorderFiles(paths: string[]) {
     batch(() => {
       analysis.setDisplayOrder(paths);
       manualOrder();
     });
   }
-  const onSortChange = (column: SortColumn) => {
-    setSort((s) => nextSort(s, column));
-  };
-  const filesInTableOrder = createMemo(() => {
-    const files = analysis.orderedFiles;
-    const ordering = sort();
-    if (!ordering) return files;
-    const tags = isTagSortColumn(ordering.column) ? cache.searchTags : undefined;
-    return sortFiles(files, ordering, albumLevels(), tags);
-  });
-  // Playback follows the view. Report and playlist writers use the full sorted list.
-  const displayedFiles = createMemo(() => {
-    const paths = visiblePaths();
-    const files = filesInTableOrder();
-    return paths == null ? files : files.filter((file) => paths.has(file.path));
-  });
   const displayedPaths = createMemo(() => displayedFiles().map((f) => f.path));
   const selection = useSelection(orderedPaths, displayedPaths);
   createEffect(

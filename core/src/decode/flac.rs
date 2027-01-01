@@ -14,11 +14,11 @@ use std::path::Path;
 #[path = "flac_integrity.rs"]
 mod integrity;
 
-use md5::{Digest, Md5};
+pub(super) use super::flac_reader::{block_sample, validate_block_channels};
+use super::flac_reader::{read_blocks, validate_reader, FlacDecoded};
 
+use super::DecodeOutcome;
 use super::FlacMd5Status;
-use super::{validate_decoded_frames, DecodeOutcome};
-use crate::analysis::analyzer::StreamAnalyzer;
 use crate::AnalysisError;
 
 /// Decode a FLAC into an interleaved `f32` buffer using claxon.
@@ -121,21 +121,7 @@ pub(crate) fn decode_and_analyze_flac_selected(
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(DecodeOutcome, FlacMd5Status), AnalysisError> {
     let decoded = decode_flac(path, verify_md5, Some(selection), cancelled)?;
-    let analyzer = decoded.analyzer.ok_or_else(|| {
-        AnalysisError::Decode("FLAC analysis did not produce measurements".into())
-    })?;
-    Ok((
-        DecodeOutcome {
-            format: "FLAC".to_string(),
-            codec: None,
-            sample_rate: decoded.sample_rate,
-            channels: decoded.channels,
-            declared_bits: Some(decoded.bits),
-            duration_secs: decoded.duration_secs,
-            analyzer,
-        },
-        decoded.md5,
-    ))
+    decoded.outcome()
 }
 
 /// Identify native or Ogg FLAC, retaining the declared `.flac` contract for malformed inputs.
@@ -212,25 +198,7 @@ pub fn flac_md5_signature(path: &Path) -> Result<FlacMd5Status, AnalysisError> {
 pub(super) fn open_flac(path: &Path) -> Result<claxon::FlacReader<std::fs::File>, AnalysisError> {
     let reader = claxon::FlacReader::open(path)
         .map_err(|e| AnalysisError::Decode(format!("flac open failed: {e}")))?;
-    let info = reader.streaminfo();
-    if info.sample_rate == 0
-        || info.channels == 0
-        || info.bits_per_sample == 0
-        || info.bits_per_sample > 32
-    {
-        return Err(AnalysisError::Decode("invalid FLAC stream info".into()));
-    }
-    Ok(reader)
-}
-
-struct FlacDecoded {
-    sample_rate: u32,
-    channels: usize,
-    bits: u32,
-    duration_secs: f64,
-    frame_count: u64,
-    analyzer: Option<StreamAnalyzer>,
-    md5: FlacMd5Status,
+    validate_reader(reader)
 }
 
 fn decode_flac(
@@ -239,18 +207,22 @@ fn decode_flac(
     selection: Option<crate::AnalysisSelection>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<FlacDecoded, AnalysisError> {
-    decode_flac_with_sink(path, verify_md5, selection, None, cancelled)
+    if cancelled() {
+        return Err(AnalysisError::Decode("cancelled".into()));
+    }
+    read_blocks(open_flac(path)?, verify_md5, selection, None, cancelled)
 }
-
-type IntegerSink<'a> = dyn FnMut(&[i32], &super::BasicInfo) -> Result<(), AnalysisError> + 'a;
 
 /// Visit exact native FLAC samples through the existing MD5/length validator.
 pub(crate) fn visit_flac_integer(
     path: &Path,
-    sink: &mut IntegerSink<'_>,
+    sink: &mut super::flac_reader::IntegerSink<'_>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(super::BasicInfo, u64, FlacMd5Status), AnalysisError> {
-    let decoded = decode_flac_with_sink(path, true, None, Some(sink), cancelled)?;
+    if cancelled() {
+        return Err(AnalysisError::Decode("cancelled".into()));
+    }
+    let decoded = read_blocks(open_flac(path)?, true, None, Some(sink), cancelled)?;
     Ok((
         super::BasicInfo {
             sample_rate: decoded.sample_rate,
@@ -261,160 +233,6 @@ pub(crate) fn visit_flac_integer(
         decoded.frame_count,
         decoded.md5,
     ))
-}
-
-fn decode_flac_with_sink(
-    path: &Path,
-    verify_md5: bool,
-    selection: Option<crate::AnalysisSelection>,
-    mut sink: Option<&mut IntegerSink<'_>>,
-    cancelled: &dyn Fn() -> bool,
-) -> Result<FlacDecoded, AnalysisError> {
-    if cancelled() {
-        return Err(AnalysisError::Decode("cancelled".into()));
-    }
-    let mut reader = open_flac(path)?;
-    let info = reader.streaminfo();
-    let sample_rate = info.sample_rate;
-    let channels = info.channels as usize;
-    let bits = info.bits_per_sample;
-    let total_frames_hint = info.samples;
-    let stored = info.md5sum;
-    let has_signature = stored != [0u8; 16];
-
-    let scale = 1.0f32 / (1u64 << (bits - 1)) as f32;
-    let bytes_per_sample = bits.div_ceil(8) as usize;
-    let mut hasher = (has_signature && verify_md5).then(Md5::new);
-
-    let mut analyzer =
-        selection.map(|selection| StreamAnalyzer::new_selected(channels, sample_rate, selection));
-    let mut frame_f32 = vec![0.0f32; channels];
-    let mut frame_i32 = vec![0i32; channels];
-    let mut byte_row: Vec<u8> = Vec::new();
-    let mut frame_count: u64 = 0;
-    let mut native_packet = Vec::new();
-    let basic = super::BasicInfo {
-        sample_rate,
-        channels,
-        bits: Some(bits),
-        format: "FLAC".into(),
-    };
-
-    let mut blocks = reader.blocks();
-    let mut buffer: Vec<i32> = Vec::new();
-    loop {
-        if cancelled() {
-            return Err(AnalysisError::Decode("cancelled".into()));
-        }
-        native_packet.clear();
-        let block = match blocks.read_next_or_eof(buffer) {
-            Ok(Some(b)) => b,
-            Ok(None) => break,
-            Err(claxon::Error::Unsupported(feature)) => {
-                return Err(AnalysisError::Unsupported(format!("FLAC: {feature}")));
-            }
-            // claxon predates the 32-bit frame-header code (RFC 9639 §9.1.4).
-            // Route this profile through the shared verifier, which still
-            // requires complete frames, valid CRCs and the original MD5.
-            Err(claxon::Error::FormatError(_)) if bits == 32 => {
-                return Err(AnalysisError::Unsupported("FLAC: 32-bit frames".into()));
-            }
-            Err(e) => return Err(AnalysisError::Decode(format!("flac decode error: {e}"))),
-        };
-        validate_block_channels(&block, channels)?;
-        let n = block.duration() as usize;
-        if hasher.is_some() {
-            byte_row.clear();
-            byte_row.reserve(n * channels * bytes_per_sample);
-        }
-        for t in 0..n {
-            for c in 0..channels {
-                let s = block_sample(&block, c, t)?;
-                if sink.is_some() {
-                    native_packet.push(s);
-                }
-                if selection.is_some() {
-                    frame_i32[c] = s;
-                    frame_f32[c] = s as f32 * scale;
-                }
-                if hasher.is_some() {
-                    let le = (s as u32).to_le_bytes();
-                    byte_row.extend_from_slice(&le[..bytes_per_sample]);
-                }
-            }
-            if let Some(analyzer) = &mut analyzer {
-                analyzer.push_frame(&frame_f32, Some(&frame_i32));
-            }
-            frame_count += 1;
-        }
-        if let Some(sink) = &mut sink {
-            sink(&native_packet, &basic)?;
-        }
-        if let Some(h) = &mut hasher {
-            h.update(&byte_row);
-        }
-        buffer = block.into_buffer();
-    }
-    if cancelled() {
-        return Err(AnalysisError::Decode("cancelled".into()));
-    }
-    validate_decoded_frames(frame_count, total_frames_hint)?;
-
-    let md5_status = if !has_signature {
-        FlacMd5Status::NoSignature
-    } else if let Some(h) = hasher {
-        // `finalize` consumes the hasher, so this cannot be a match guard.
-        if h.finalize().as_slice() == stored.as_slice() {
-            FlacMd5Status::Match
-        } else {
-            FlacMd5Status::Mismatch
-        }
-    } else {
-        // A signature is present but verification was not asked for.
-        FlacMd5Status::Present
-    };
-
-    let duration_secs = total_frames_hint
-        .map(|n| n as f64 / sample_rate as f64)
-        .unwrap_or(frame_count as f64 / sample_rate as f64);
-
-    Ok(FlacDecoded {
-        frame_count,
-        sample_rate,
-        channels,
-        bits,
-        duration_secs,
-        analyzer,
-        md5: md5_status,
-    })
-}
-
-pub(super) fn validate_block_channels(
-    block: &claxon::frame::Block,
-    channels: usize,
-) -> Result<(), AnalysisError> {
-    if block.channels() as usize != channels {
-        return Err(AnalysisError::Decode(
-            "FLAC channel count changed during decoding".into(),
-        ));
-    }
-    Ok(())
-}
-
-pub(super) fn block_sample(
-    block: &claxon::frame::Block,
-    channel: usize,
-    frame: usize,
-) -> Result<i32, AnalysisError> {
-    // `channel()` can panic, so validate against this block, not STREAMINFO.
-    if channel >= block.channels() as usize {
-        return Err(AnalysisError::Decode("invalid FLAC channel index".into()));
-    }
-    block
-        .channel(channel as u32)
-        .get(frame)
-        .copied()
-        .ok_or_else(|| AnalysisError::Decode("incomplete FLAC block".into()))
 }
 
 #[cfg(test)]

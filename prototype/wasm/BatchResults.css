@@ -1,0 +1,132 @@
+.batch-page {
+  --batch-surface: var(--surface);
+}
+.batch-results {
+  --bg-elev: var(--batch-surface);
+  --bg-elev2: var(--surface-raised);
+  --row-hover: var(--surface-raised);
+  --accent-contrast: var(--accent-text);
+  --shadow: var(--bg);
+  --radius-lg: var(--radius-card);
+  min-width: 0;
+}
+.batch-results .batch-tools {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  margin-block: 12px;
+}
+.batch-state {
+  min-height: var(--form-control-height);
+  min-width: 0;
+  display: grid;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.batch-tap {
+  display: none;
+}
+.batch-count {
+  color: var(--muted);
+  font-size: 13px;
+  margin-inline-start: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.batch-search {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--control-gap);
+  min-width: 0;
+}
+.batch-search > label {
+  display: flex;
+  align-items: center;
+  height: var(--form-control-height);
+  min-width: 0;
+  gap: 8px;
+  padding-inline: 10px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.batch-search .phemios-search-input {
+  width: 220px;
+  min-width: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  border: none;
+}
+/* The local page only permits local assets. Use the native clear control
+   instead of the shared inline SVG mask. */
+.batch-search .phemios-search-input::-webkit-search-cancel-button {
+  all: revert;
+  cursor: pointer;
+}
+.batch-search .result-filter-trigger {
+  width: var(--form-control-height);
+  height: var(--form-control-height);
+}
+.batch-results .table-wrap {
+  max-height: 62dvh;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.batch-results thead th:nth-child(-n + 3) {
+  width: auto;
+}
+.batch-results .no-matches {
+  text-align: left;
+}
+.batch-results .no-matches span {
+  position: sticky;
+  inset-inline-start: 12px;
+}
+.batch-results td.detections .phemios-status {
+  white-space: nowrap;
+}
+.batch-results td.batch-open {
+  padding: 4px 0 4px 8px;
+  width: var(--row-action-size);
+}
+.batch-results .fname {
+  max-width: min(300px, 56vw);
+}
+.batch-results .table-wrap tr:has(.batch-open button:enabled) .fname {
+  cursor: pointer;
+}
+@media (max-width: 830px) {
+  .batch-results .batch-tools {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .batch-state {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+@media (pointer: coarse) {
+  .batch-tap {
+    display: inline;
+  }
+  .batch-hint {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .batch-search,
+  .batch-search > label,
+  .batch-search .phemios-search-input {
+    width: 100%;
+  }
+  .batch-results .batch-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .batch-state {
+    grid-row: 3;
+  }
+}

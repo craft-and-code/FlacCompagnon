@@ -1,20 +1,18 @@
 import "@phemios/ui/tokens.css";
 import { render } from "solid-js/web";
-import { createMemo, createSignal, Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import { Button, IconButton } from "@phemios/ui";
-import { AudioLines, FileJson, FolderOpen, Upload, X } from "lucide-solid";
+import { AudioLines, FileJson, FolderOpen, X } from "lucide-solid";
 import { Language } from "../../src/inspection/translation";
-import { DIGITAL_SILENCE, measuredClipping } from "../../src/format";
+import { ReaderFrame } from "./ReaderFrame";
 import { albumLoudnessByPath } from "../../src/albumEvidence";
 import type { Translator } from "../../src/inspection/model";
 import { useReader, type Host } from "./useReader";
 import { SelectField } from "../../src/inspection/SelectField";
 import { AudioPanel } from "../../src/inspection/AudioPanel";
-import { AnalysisResults } from "../../src/inspection/AnalysisResults";
-import { ReportDetails } from "../../src/inspection/ReportDetails";
+import { ReaderResults } from "./ReaderResults";
 import { BadgedTrackTitle } from "../../src/inspection/TrackBadges";
 import { pickDirectory } from "./files";
-import { ReportIntegrity } from "./ReportIntegrity";
 import "../../src/shared.css";
 import "../../src/inspection/inspection.css";
 import "../../src/fieldFocus.css";
@@ -58,35 +56,20 @@ function Reader(props: { host: Host; t: Translator }) {
     switchTrack,
   } = useReader(host, t);
   const albumLevels = createMemo(() => albumLoudnessByPath(tracks()));
-  const [dragging, drag] = createSignal(false);
-  let depth = 0;
   function chooseFile(accept: string) {
     input.accept = accept;
     input.click();
   }
   return (
-    <div
-      class="reader inspection"
-      data-loaded={loaded()}
-      data-dragging={dragging()}
-      onDragEnter={(e) => {
-        e.preventDefault();
-        depth++;
-        drag(true);
-      }}
-      onDragOver={(e) => e.preventDefault()}
-      onDragLeave={() => {
-        if (--depth <= 0) {
-          depth = 0;
-          drag(false);
-        }
-      }}
-      onDrop={(e) => {
-        e.preventDefault();
-        drag(false);
-        depth = 0;
-        open(Array.from(e.dataTransfer?.files ?? []));
-      }}
+    <ReaderFrame
+      loaded={loaded()}
+      browse={() => chooseFile(".json,.flac,.wav")}
+      drop={(data) => open(Array.from(data.files))}
+      title={t("Drop a report or audio file here", "Déposez un rapport ou un fichier audio ici")}
+      hint={t(
+        "or click to browse · JSON (16 MiB) · FLAC · WAV",
+        "ou cliquez pour parcourir · JSON (16 Mio) · FLAC · WAV",
+      )}
     >
       <input
         type="file"
@@ -99,18 +82,6 @@ function Reader(props: { host: Host; t: Translator }) {
           open(files);
         }}
       />
-      <Show when={!loaded()}>
-        <button class="report-drop" type="button" onClick={() => chooseFile(".json,.flac,.wav")}>
-          <Upload size={30} />
-          <strong>
-            {t("Drop a report or audio file here", "Déposez un rapport ou un fichier audio ici")}
-          </strong>
-          <span>
-            {t("or click to browse", "ou cliquez pour parcourir")} · JSON (16 {t("MiB", "Mio")}) ·
-            FLAC · WAV
-          </span>
-        </button>
-      </Show>
       <div class="inspect-line">
         <div class="inspect-actions">
           <Button icon={<FileJson />} onClick={() => chooseFile(".json")}>
@@ -209,25 +180,11 @@ function Reader(props: { host: Host; t: Translator }) {
           }
         >
           {(f) => (
-            <AnalysisResults track={f}>
-              <ReportIntegrity track={f} />
-              {/* Shared results already handle silence, which the pinned renderer labels "Not analyzed". */}
-              <ReportDetails
-                track={f}
-                showBitrates
-                albumLufs={f.path ? albumLevels().get(f.path)?.lufs ?? null : undefined}
-                render={f.detections?.summary === DIGITAL_SILENCE
-                  ? undefined
-                  // Keep clipping availability in sync with the shared results.
-                  // The shared integrity table already presents both fingerprints.
-                  : (element, track) => host.render(element, {
-                    ...track,
-                    clipping: measuredClipping(track),
-                    file_md5: undefined,
-                    file_crc32: undefined,
-                  })}
-              />
-            </AnalysisResults>
+            <ReaderResults
+              track={f}
+              render={host.render}
+              albumLufs={f.path ? (albumLevels().get(f.path)?.lufs ?? null) : undefined}
+            />
           )}
         </Show>
         <Show when={advanced()}>
@@ -247,6 +204,6 @@ function Reader(props: { host: Host; t: Translator }) {
           </Show>
         </Show>
       </Show>
-    </div>
+    </ReaderFrame>
   );
 }

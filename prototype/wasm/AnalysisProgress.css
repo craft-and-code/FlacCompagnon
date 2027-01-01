@@ -1,0 +1,26 @@
+.batch-progress {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(32px, 1fr) auto;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+.batch-progress progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.batch-results .batch-progress {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+}
+.batch-results .batch-progress p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.batch-results .batch-progress button {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}

@@ -1,6 +1,7 @@
 import { StatusBadge, type StatusTone } from "@phemios/ui";
 import type { JSX } from "solid-js";
-import type { ResultFilter, ResultFilterControls } from "./resultFilters";
+import { useLanguage } from "../inspection/translation";
+import { filterLabel, type ResultFilter, type ResultFilterControls } from "./resultFilters";
 import "./ResultFilterBadge.css";
 
 const tones: Partial<Record<ResultFilter, StatusTone>> = {
@@ -21,6 +22,8 @@ export function ResultFilterBadge(props: {
   class?: string;
   children: JSX.Element;
 }) {
+  const t = useLanguage();
+  const label = () => filterLabel(props.filter, t);
   const badge = () => (
     <StatusBadge
       tone={tones[props.filter] ?? "muted"}
@@ -34,9 +37,9 @@ export function ResultFilterBadge(props: {
     <button
       type="button"
       class={`result-filter-chip ${props.class ?? ""}`}
-      aria-label={names[props.filter] ?? `Filter by ${props.filter.toLowerCase()}`}
+      aria-label={t(names[props.filter] ?? `Filter by ${props.filter.toLowerCase()}`, "Filtrer par " + label())}
       aria-pressed={props.controls.active(props.filter)}
-      title={props.title ?? `Show only: ${props.filter}`}
+      title={props.title ?? t(`Show only: ${props.filter}`, "Afficher uniquement « " + label() + " »")}
       onClick={(event) => {
         event.stopPropagation();
         props.controls?.select(props.filter);

@@ -1,40 +1,22 @@
 import type { Finding } from "../inspection/evidence";
-import { createMemo, createSignal, For, Show } from "solid-js";
 import type { AlbumLoudness } from "../albumEvidence";
 import type { MutableRef } from "../handles";
 import type { CoverArt, FileAnalysis, TagSet } from "../types";
-import { ColumnHeader } from "./ColumnHeader";
-import { ColumnMenu } from "./ColumnMenu";
 import { RowMenu } from "./RowMenu";
 import { useResultsRowMenu } from "./useResultsRowMenu";
-import { dropZone } from "./dropZones";
-import "./ResultsTable.css";
-import { ResultsPagination } from "./ResultsPagination";
-import type { ColumnDef } from "./resultColumns";
 import type { ResultFilterControls } from "./resultFilters";
-import { TableRows } from "./TableRows";
 import type { TagTableColumn } from "./tagTableColumns";
 import type { SortColumn, SortState } from "./tableSort";
-import { useColumnDrag } from "./useColumnDrag";
-import { useColumnPreferences, useColumnPrefs } from "./useColumnPrefs";
-import { usePaginatedTableWindow } from "./usePaginatedTableWindow";
 import type { NowPlaying } from "./usePlayback";
 import { useRowDrag } from "./useRowDrag";
-import { useTableColumnWidths } from "./useTableColumnWidths";
 import type { TableScrollHandle } from "./useTableWindow";
 import type { useTagTable } from "./useTagTable";
-// Columns that precede the reorderable ones and never move: the drag handle,
-// reveal, thumbnail and filename cells. "File" sorts (there's a real column
-// beneath it) but its position is fixed, same as the trailing delete column.
-const LEAD_HEADERS: {
-  label: string;
-  sort?: SortColumn;
-}[] = [
-  { label: "" }, // drag handle
-  { label: "" }, // reveal button
-  { label: "" }, // thumbnail / play button
-  { label: "File", sort: "file" },
-];
+import { createMemo } from "solid-js";
+import { ResultsGrid } from "./ResultsGrid";
+import type { GridRowProps } from "./TableRows";
+import { RENAME_CLICK_GAP_MS } from "./useTrackInspection";
+import { ResultRow } from "./ResultRow";
+
 export interface ResultsTableProps {
   /// Complete list in table order, including tracks hidden by the filter.
   files: FileAnalysis[];
@@ -95,20 +77,7 @@ export function ResultsTable(props: ResultsTableProps) {
     current: HTMLTableElement | null;
   };
   const orderedPaths = createMemo(() => props.files.map((f) => f.path));
-  const resetKey = createMemo(() => JSON.stringify([props.filterKey, props.sort]));
-  const { pages, window: tableWindowState } = usePaginatedTableWindow(
-    () => props.displayedFiles,
-    resetKey,
-    () => props.editingPath ?? props.tagEditor?.editing()?.path ?? null,
-    tableRef,
-    props.scrollRef,
-    props.onRenderedPaths,
-  );
-  const noMatches = createMemo(() => props.files.length > 0 && props.displayedFiles.length === 0);
   const canReorder = () => !props.sort || props.sort.byAlbum;
-  // Tracks only the most recent click on *a* name cell — clicking a
-  // different row's name in between resets eligibility for both, same as
-  // Finder: the "second click" has to be the second click on that same row.
   const rowDragState = useRowDrag({
     tableRef,
     get orderedPaths() {
@@ -129,168 +98,111 @@ export function ResultsTable(props: ResultsTableProps) {
       };
     },
   });
-  const showMd5 = createMemo(() => props.files.some((f) => f.flac_md5 != null));
-  const showBadge = createMemo(() => props.files.some((f) => f.badge != null));
-  // Quality/MD5 additionally require relevant data, even when enabled.
-  const columnPrefsState = useColumnPrefs();
-  const tagPrefs = useColumnPreferences(() => props.tagColumns ?? [], "tagTableColumns");
-  const prefs = () => props.tagEditor ? tagPrefs : columnPrefsState;
-  const visibleTagColumns = () => tagPrefs.visibleColumns;
-  const middleColumns = createMemo(() =>
-    columnPrefsState.visibleColumns
-      .filter((col) => {
-        if (col.conditional === "badge") return showBadge();
-        if (col.conditional === "md5") return showMd5();
-        return true;
-      })
-      .map((column): ColumnDef =>
-        column.key === "albumLoudness"
-          ? {
-              ...column,
-              render: (file, tag) => column.render(file, tag, props.albumLevels?.get(file.path)),
-            }
-          : column,
-      ),
-  );
-  // A filter only changes which rows are visible; it must not reset the
-  // layout. A new result set, or a user column change, gets one fresh natural
-  // sizing pass before widths are fixed for scrolling.
-  const columns = () => props.tagEditor ? visibleTagColumns() : middleColumns();
-  const resultSetKey = createMemo(() =>
-    props.files.map((file) => file.path).sort().join("\u0000"),
-  );
-  const columnLayoutKey = createMemo(() =>
-    JSON.stringify([columns().map((column) => column.key), resultSetKey()]),
-  );
-  const columnWidths = useTableColumnWidths(
-    () => tableRef,
-    () => columnLayoutKey(),
-  );
-  const [colMenu, setColMenu] = createSignal<{
-    x: number;
-    y: number;
-  } | null>(null);
   const rowMenu = useResultsRowMenu(props);
-  const columnDragState = useColumnDrag({
-    get onReorder() {
-      return prefs().reorder;
-    },
-  });
-  const headers = () => [...LEAD_HEADERS, ...columns()];
-  const totalColumns = createMemo(() => headers().length + 1); // +1: delete button
-  const widthsLocked = createMemo(() => columnWidths().length === totalColumns());
-  const tableClassName = createMemo(
-    () =>
-      [
-        !canReorder() && !props.onDragOut ? "drag-disabled" : "",
-        widthsLocked() ? "column-widths-locked" : "",
-      ]
-        .filter(Boolean)
-        .join(" ") || undefined,
-  );
-  const tableMinWidth = createMemo(() =>
-    widthsLocked()
-      ? `${Math.ceil(columnWidths().reduce((total, width) => total + width, 0))}px`
-      : undefined,
-  );
-  const table = (
-    // Dropping audio anywhere on this list adds it, the same way the
-    // empty-state dropzone this replaces does — see dropZones.ts.
-    <div
-      ref={(element) => {
-        tableWindowState.viewportRef.current = element;
-      }}
-      onScroll={tableWindowState.onScroll}
-      class="table-wrap"
-      classList={{ "table-wrap-drop": !!props.dragOver }}
-      {...dropZone(props.tagEditor ? "tags" : "list")}
+  const row = desktopRow(props, rowDragState, rowMenu.open);
+  return (
+    <ResultsGrid
+      {...props}
+      tableRef={tableRef}
+      dragDisabled={!canReorder() && !props.onDragOut}
+      row={row}
     >
-      <table
-        ref={(element) => {
-          tableRef.current = element;
-        }}
-        class={tableClassName()}
-        style={tableMinWidth() ? { "min-width": tableMinWidth() } : undefined}
-        aria-rowcount={props.displayedFiles.length + 1}
-      >
-        <colgroup>
-          {columnWidths().map((width) => (
-            <col style={{ width: `${width}px` }} />
-          ))}
-        </colgroup>
-        <thead
-          onContextMenu={(ev) => {
-            ev.preventDefault();
-            setColMenu({ x: ev.clientX, y: ev.clientY });
-          }}
-        >
-          <tr>
-            <For each={headers()}>
-              {(col) => (
-                <ColumnHeader
-                  col={col}
-                  drag={columnDragState}
-                  sort={props.sort}
-                  onSort={props.onSortChange}
-                />
-              )}
-            </For>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {noMatches() && (
-            <tr>
-              <td class="no-matches muted" colSpan={totalColumns()}>
-                {props.indexingTags ? "Searching tags…" : "No files match the filter."}
-              </td>
-            </tr>
-          )}
-          <TableRows
-            {...props}
-            displayedFiles={pages.rows()}
-            pageOffset={pages.offset()}
-            indices={tableWindowState.indices}
-            offsets={tableWindowState.offsets}
-            columns={middleColumns()}
-            tagColumns={visibleTagColumns()}
-            totalColumns={totalColumns()}
-            drag={rowDragState}
-            onRowContextMenu={rowMenu.open}
-          />
-        </tbody>
-      </table>
-      <ColumnMenu
-        open={colMenu() != null}
-        x={colMenu()?.x ?? 0}
-        y={colMenu()?.y ?? 0}
-        rows={prefs().menuRows}
-        onToggle={prefs().toggle}
-        onManualOrder={props.sort ? props.onManualOrder : undefined}
-        onClose={() => setColMenu(null)}
-      />
       <RowMenu
         at={rowMenu.anchor()}
         title={rowMenu.title()}
         items={rowMenu.items()}
         onClose={rowMenu.close}
       />
-    </div>
+    </ResultsGrid>
   );
-  return (
-    <>
-      <Show when={pages.count() > 1}>
-        <ResultsPagination
-          page={pages.index()}
-          pages={pages.count()}
-          offset={pages.offset()}
-          count={pages.rows().length}
-          total={props.displayedFiles.length}
-          disabled={props.editingPath != null || props.tagEditor?.editing() != null}
-          onPage={pages.select}
-        />
-      </Show>
-      {table}
-    </>
-  );
+}
+
+function desktopRow(
+  props: ResultsTableProps,
+  drag: ReturnType<typeof useRowDrag>,
+  onRowContextMenu: (path: string, event: MouseEvent) => void,
+) {
+  const selected = createMemo(() => new Set(props.selectedPaths));
+  const dragging = createMemo(() => new Set(drag.dragState.active ? drag.dragState.paths : []));
+  let lastRowClick: { path: string; time: number } | null = null;
+
+  return (row: GridRowProps<FileAnalysis>) => {
+    const path = row.file.path;
+    const canRename = () =>
+      selected().has(path) &&
+      props.selectedPaths.length === 1 &&
+      !props.trackActionsDisabled &&
+      !props.editingPath &&
+      !props.missing.has(path);
+    return (
+      <ResultRow
+        file={row.file}
+        rowIndex={row.rowIndex}
+        cover={props.covers.get(path)}
+        tag={props.tags.get(path)}
+        tagEditor={props.tagEditor}
+        tagColumns={row.tagColumns}
+        columns={row.columns}
+        filterControls={props.filterControls}
+        playing={props.nowPlaying?.path === path}
+        dop={props.nowPlaying?.path === path && props.nowPlaying.transport?.mode === "dop"}
+        playingRequestId={
+          props.nowPlaying?.path === path && props.nowPlaying.transport
+            ? props.nowPlaying.requestId
+            : null
+        }
+        selected={selected().has(path)}
+        dragging={dragging().has(path)}
+        dropEdge={
+          drag.dragState.dropTarget?.path === path
+            ? drag.dragState.dropTarget.before
+              ? "before"
+              : "after"
+            : null
+        }
+        editing={props.editingPath === path}
+        canRename={canRename()}
+        renameBusy={props.renameBusy}
+        trackActionsDisabled={props.trackActionsDisabled}
+        missing={props.missing.has(path)}
+        onReveal={() => props.onReveal(path)}
+        onTogglePlay={() => props.onTogglePlay(path)}
+        onDelete={() => props.onDelete(path, selected().has(path))}
+        onCancelRename={props.onCancelRename}
+        onSubmitRename={(name) => props.onSubmitRename(path, name)}
+        onMouseDown={(event) => {
+          if (!props.trackActionsDisabled) drag.onRowMouseDown(path, event);
+        }}
+        onInspect={(finding) => {
+          lastRowClick = null;
+          if (!props.trackActionsDisabled && !props.editingPath) props.onInspect?.(path, finding);
+        }}
+        onContextMenu={(event) => onRowContextMenu(path, event)}
+        onRowClick={(event) => {
+          if (drag.consumeClickSuppression()) return;
+          const cell = (event.target as HTMLElement).closest("td");
+          const clickedName = cell?.classList.contains("fname");
+          const tag = props.tagEditor
+            ? props.tagColumns?.find((column) => column.field === cell?.dataset.tagField)
+            : undefined;
+          const field = clickedName ? "file" : (tag?.field ?? null);
+          const plainClick =
+            event.detail < 2 &&
+            !event.shiftKey &&
+            !event.ctrlKey &&
+            !event.metaKey &&
+            !event.altKey;
+          const spaced =
+            lastRowClick?.path !== path ||
+            event.timeStamp - lastRowClick.time > RENAME_CLICK_GAP_MS;
+          lastRowClick =
+            plainClick && !props.trackActionsDisabled ? { path, time: event.timeStamp } : null;
+          if (field && plainClick && spaced && canRename()) {
+            if (tag?.field) props.tagEditor?.start(path, tag.field);
+            else props.onStartRename(path);
+          } else props.onSelectRow(path, event);
+        }}
+      />
+    );
+  };
 }

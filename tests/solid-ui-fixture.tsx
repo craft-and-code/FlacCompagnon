@@ -6,54 +6,9 @@ import { render } from "solid-js/web";
 import { App } from "../src/App";
 import { DeferredPanel } from "../src/components/DeferredPanel";
 import { ResultsTable, type ResultsTableProps } from "../src/components/ResultsTable";
-import type { FileAnalysis } from "../src/types";
+import { fixtureFiles } from "./analysis-fixtures";
+export { fixtureFiles };
 
-export function fixtureFiles(count: number): FileAnalysis[] {
-  return Array.from({ length: count }, (_, index) => ({
-    path: `/fixture/track-${index}.flac`,
-    file_name: `Track ${index}.flac`,
-    format: "FLAC",
-    codec: null,
-    ext_mismatch: false,
-    sample_rate: 44100,
-    channels: 2,
-    declared_bits: 16,
-    duration_secs: 180,
-    size_bytes: 20000000,
-    bitrate_kbps: 889,
-    modified_unix: null,
-    detections: {
-      upscaling: false,
-      upsampling: false,
-      transcoding: false,
-      detail: "",
-      summary: "Clean",
-    },
-    cutoff_hz: 20000,
-    cutoff_ratio: 0.9,
-    real_bit_depth: 16,
-    lattice_score: null,
-    fake_stereo: false,
-    badge: null,
-    clipping: {
-      clipped: false,
-      clipped_samples: 0,
-      clip_events: 0,
-      peak: 0.9,
-      peak_dbfs: -1,
-      true_peak: 0.9,
-      true_peak_dbtp: -1,
-    },
-    dr_db: 12,
-    rms_dbfs: -16.25,
-    crest_factor_db: 15.25,
-    signal_revision: 1,
-    flac_md5: { state: "Match" },
-    file_md5: null,
-    file_crc32: null,
-    error: null,
-  }));
-}
 export function mountApp(element: HTMLElement) {
   return render(() => <App />, element);
 }

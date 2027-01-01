@@ -17,5 +17,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "site/reader"]
+  "include": ["src", "site/reader", "prototype/wasm/*.ts", "prototype/wasm/*.tsx"]
 }

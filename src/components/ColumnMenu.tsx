@@ -1,4 +1,5 @@
 import { For, Show, createEffect, on, onCleanup } from "solid-js";
+import { useLanguage } from "../inspection/translation";
 import { Button } from "@phemios/ui";
 // Right-click menu on the results table's header: check/uncheck a column to
 // show or hide it — see useColumnPrefs.ts for how the choice is computed and
@@ -27,6 +28,7 @@ export interface ColumnMenuProps {
   onClose: () => void;
 }
 export function ColumnMenu(props: ColumnMenuProps) {
+  const t = useLanguage();
   createEffect(
     on(
       () => [props.open, props.onClose],
@@ -57,7 +59,7 @@ export function ColumnMenu(props: ColumnMenuProps) {
           style={{ "--column-menu-x": `${props.x}px`, "--column-menu-y": `${props.y}px` }}
           onClick={(ev) => ev.stopPropagation()}
         >
-          <p class="column-menu-hint">To move a column, hold its header and drag it.</p>
+          <p class="column-menu-hint">{t("To move a column, hold its header and drag it.", "Pour déplacer une colonne, maintenez son en-tête et faites-le glisser.")}</p>
           <Show when={props.onManualOrder}>
             {(reset) => (
               <>

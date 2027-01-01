@@ -1,9 +1,7 @@
 import { createReportImport } from "./report-import.js";
 import { reportTranslate } from "./report-copy.js";
-import {
-  parseAnalysisDocument,
-  mountAnalysisReport,
-} from "./vendor/phemios-analysis/flac-analysis-report.js";
+import { reportRenderer } from "./report-render.js";
+import { parseAnalysisDocument } from "./vendor/phemios-analysis/flac-analysis-report.js";
 import { mountReader } from "./inspection.js";
 
 class ReportViewer extends HTMLElement {
@@ -16,14 +14,7 @@ class ReportViewer extends HTMLElement {
       translate,
       reportImport: createReportImport,
       parse: parseAnalysisDocument,
-      render(host, track) {
-        const view = mountAnalysisReport(host, {
-          document: JSON.stringify(track),
-          locale,
-          translate,
-        });
-        return () => view.dispose();
-      },
+      render: reportRenderer(locale, translate),
     });
   }
 

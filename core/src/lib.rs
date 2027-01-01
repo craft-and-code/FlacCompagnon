@@ -78,33 +78,46 @@
 // an otherwise-green build red on CI while someone is mid-refactor.
 #![warn(missing_docs)]
 
+#[cfg(not(target_arch = "wasm32"))]
 pub mod album_loudness;
 pub mod analysis;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod compare;
 pub mod decode;
 pub mod dsd;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod eac;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod hash;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod inspection;
 pub mod parallel;
 pub mod pipeline;
 pub mod provenance;
 pub mod report;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod scan;
 pub mod selection;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod spectrogram;
 pub mod transcode;
 pub mod types;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod waveform;
 
 pub use analysis::detections::Detections;
-pub use decode::{probe_info, BasicInfo, FlacMd5Status};
+#[cfg(not(target_arch = "wasm32"))]
+pub use decode::probe_info;
+pub use decode::{BasicInfo, FlacMd5Status};
+#[cfg(not(target_arch = "wasm32"))]
 pub use hash::{file_digest, FileDigest};
 pub use pipeline::stage::{with_stage_hook, Stage};
+#[cfg(not(target_arch = "wasm32"))]
 pub use pipeline::{
     analyze_file, analyze_file_cancellable, analyze_file_selected,
     analyze_file_selected_cancellable,
 };
+#[cfg(not(target_arch = "wasm32"))]
 pub use scan::{
     analyze_folder, display_root, folder_report, gather_targets, gather_targets_cancellable,
     is_supported_audio, list_audio_files, matches_source_metadata, source_modified_time,

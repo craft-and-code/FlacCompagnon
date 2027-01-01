@@ -12,7 +12,8 @@
 .report-page .lead {
   margin-bottom: 28px;
 }
-flac-report-viewer {
+flac-report-viewer,
+.batch-page {
   display: block;
   --analysis-background: var(--bg);
   --analysis-surface: var(--card);

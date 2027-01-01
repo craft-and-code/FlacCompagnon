@@ -26,42 +26,67 @@
 //!
 //! [`StreamAnalyzer`]: crate::analysis::analyzer::StreamAnalyzer
 
-pub mod additional;
-pub mod container;
-pub mod dsd;
-pub mod dsd_native;
-pub mod flac;
 pub mod flac_md5;
 mod flac_metadata;
-pub mod pcm;
-pub mod playback;
-pub mod probe;
-pub mod stream;
-mod wavpack;
+mod flac_reader;
 
 use crate::analysis::analyzer::StreamAnalyzer;
-use std::ffi::OsStr;
-use std::process::Command;
-
-pub(crate) use dsd_native::decode_and_analyze_dsd_selected;
-pub(crate) use flac::{decode_and_analyze_flac_selected, verify_flac_md5_cancellable};
+pub use flac_md5::FlacMd5Status;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use flac_metadata::flac_packet_stats;
-pub(crate) use playback::decode_to_pcm_cancellable;
-pub(crate) use probe::PacketStats;
-pub(crate) use stream::decode_and_analyze_selected;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use flac_metadata::{metadata_bytes, packet_stats};
+#[cfg(target_arch = "wasm32")]
+pub(crate) use flac_reader::analyze_reader;
 
-pub use container::{detect_container, ext_canonical, has_dsd_signature};
-pub use dsd::decode_and_analyze_dsd;
-pub use flac::{
-    decode_and_analyze_flac, decode_flac_to_pcm, flac_md5_signature, is_flac_source,
-    verify_flac_md5,
+#[cfg(not(target_arch = "wasm32"))]
+pub mod additional;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod container;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod dsd;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod dsd_native;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod flac;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod pcm;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod playback;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod probe;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod stream;
+#[cfg(not(target_arch = "wasm32"))]
+mod wavpack;
+
+#[cfg(not(target_arch = "wasm32"))]
+use std::{ffi::OsStr, process::Command};
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use self::{
+    dsd_native::decode_and_analyze_dsd_selected,
+    flac::{decode_and_analyze_flac_selected, verify_flac_md5_cancellable},
+    playback::decode_to_pcm_cancellable,
+    stream::decode_and_analyze_selected,
 };
-pub use flac_md5::{compute_flac_md5, FlacMd5Status};
-pub use pcm::visit_pcm;
-pub use playback::{decode_to_pcm, PcmAudio, PcmStreamDecoder};
-pub use probe::{probe_info, BasicInfo};
-pub use stream::decode_and_analyze;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use self::{
+    container::{detect_container, ext_canonical, has_dsd_signature},
+    dsd::decode_and_analyze_dsd,
+    flac::{
+        decode_and_analyze_flac, decode_flac_to_pcm, flac_md5_signature, is_flac_source,
+        verify_flac_md5,
+    },
+    flac_md5::compute_flac_md5,
+    pcm::visit_pcm,
+    playback::{decode_to_pcm, PcmAudio, PcmStreamDecoder},
+    probe::probe_info,
+    stream::decode_and_analyze,
+};
+
+#[cfg(not(target_arch = "wasm32"))]
 /// Start an FFmpeg command restricted to local files and pipes.
 ///
 /// Container probing can otherwise follow embedded network references even
@@ -71,6 +96,27 @@ pub fn local_ffmpeg_command(program: impl AsRef<OsStr>) -> Command {
     let mut command = Command::new(program);
     command.args(["-protocol_whitelist", "file,pipe"]);
     command
+}
+
+/// Totals for the selected audio track, excluding container metadata.
+#[derive(Debug, Default)]
+pub(crate) struct PacketStats {
+    pub frames: u64,
+    pub audio_bytes: u64,
+    pub untrimmed_frames: u64,
+}
+
+/// Lightweight header information obtained without decoding the whole file.
+#[derive(Debug, Clone)]
+pub struct BasicInfo {
+    /// Sample rate declared by the header, in Hz.
+    pub sample_rate: u32,
+    /// Channel count declared by the header.
+    pub channels: usize,
+    /// Bit depth declared by the header, when the format has one.
+    pub bits: Option<u32>,
+    /// Human-readable format label (e.g. "FLAC", "DSF").
+    pub format: String,
 }
 
 /// Result of decoding a file: metadata plus a fully-fed analyzer ready for
@@ -114,4 +160,5 @@ pub(super) fn validate_decoded_frames(
     Ok(())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod measure;

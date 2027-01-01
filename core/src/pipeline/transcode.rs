@@ -17,13 +17,17 @@
 //! collecting the selected spans. Five minutes of stereo at 44.1 kHz
 //! takes about 101 MiB of PCM. Concurrent scans each hold their own buffer.
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::decode::decode_to_pcm_cancellable;
 use crate::transcode::{
     search_source, AacParams, LatticeResult, LatticeSkip, Mp3Params, Signatures, Source,
     TranscodeEvidence,
 };
+
+pub(super) type SearchResult = Result<(TranscodeEvidence, Option<Signatures>), LatticeSkip>;
 
 /// How many channels the detectors look at.
 ///
@@ -33,6 +37,7 @@ use crate::transcode::{
 /// carries the same lattice as the front pair.
 const MAX_CHANNELS: usize = 2;
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Decode `path` and ask **every** codec detector whether the audio sits on
 /// its lattice, returning the strongest evidence found.
 ///
@@ -61,6 +66,7 @@ pub fn detect(
     detect_with_depth(path, None, aac_params, mp3_params, cancelled).map(|(e, _)| e)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Reuse the depth from the measurement pass without probing the file again.
 pub(super) fn detect_with_depth(
     path: &Path,
@@ -68,7 +74,7 @@ pub(super) fn detect_with_depth(
     aac_params: &AacParams,
     mp3_params: &Mp3Params,
     cancelled: &(dyn Fn() -> bool + Sync),
-) -> Result<(TranscodeEvidence, Option<Signatures>), LatticeSkip> {
+) -> SearchResult {
     if cancelled() {
         return Err(LatticeSkip::Cancelled);
     }
@@ -80,14 +86,25 @@ pub(super) fn detect_with_depth(
         Err(_) if cancelled() => return Err(LatticeSkip::Cancelled),
         Err(error) => return Err(LatticeSkip::Undecodable(error.to_string())),
     };
-    let found = search_source(
+    detect_channels(
         Source::interleaved(&pcm.samples, pcm.channels),
         pcm.sample_rate,
         bits,
         aac_params,
         mp3_params,
         cancelled,
-    )?;
+    )
+}
+
+pub(super) fn detect_channels(
+    channels: Option<Source<'_>>,
+    rate: u32,
+    bits: Option<u32>,
+    aac_params: &AacParams,
+    mp3_params: &Mp3Params,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> SearchResult {
+    let found = search_source(channels, rate, bits, aac_params, mp3_params, cancelled)?;
     let best = combine(
         found.aac,
         found.mp3,

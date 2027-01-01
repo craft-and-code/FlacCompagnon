@@ -6,6 +6,7 @@ import { TrackPreview } from "../inspection/TrackPreview";
 import type { createAppState } from "./createAppState";
 import { dragFilesOut } from "./dragOut";
 import { Footer } from "./Footer";
+import { resultFilterKey } from "./resultFilters";
 import { ResultsSummary } from "./ResultsSummary";
 import { ResultsTable } from "./ResultsTable";
 import type { useTrackInspection } from "./useTrackInspection";
@@ -52,7 +53,7 @@ export function WorkspaceListing(props: {
         scrollRef={app.resultsTableRef}
         onRenderedPaths={app.setRenderedPaths}
         indexingTags={app.cache.indexing() && !!app.searchQuery().trim()}
-        filterKey={`${app.resultFilters.map((filter) => filter.active()).join(",")}:${app.searchQuery()}`}
+        filterKey={resultFilterKey(app.searchQuery(), app.resultFilters)}
         filterControls={app.resultFilter}
         tagColumns={tagsOnly() ? app.tagColumns() : undefined}
         tagEditor={tagsOnly() ? app.tagTable : undefined}

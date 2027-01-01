@@ -24,7 +24,12 @@ export type Session = {
   fft?: Snapshot["options"]["fft"];
 };
 
-export function AudioPanel(props: { session: Session; track?: Track; findingRequest?: FindingRequest }) {
+export function AudioPanel(props: {
+  session: Session;
+  track?: Track;
+  analysisPending?: boolean;
+  findingRequest?: FindingRequest;
+}) {
   const t = useLanguage(),
     session = props.session,
     audio = session.source;
@@ -126,11 +131,15 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
     expand(false);
     status("");
   }
+  let panel!: HTMLElement;
   createEffect(on(() => props.findingRequest, (request) => {
-    if (request && preview()) resume();
+    if (!request) return;
+    if (preview()) resume();
+    // A direct link to a finding opens the graph below the measurements.
+    panel.scrollIntoView?.({ block: "start" });
   }));
   return (
-    <section class="reader-audio">
+    <section class="reader-audio" ref={panel}>
       <div class="inspect-line">
         <small>
           {audio.bits ? audio.bits + " bits · " : ""} {audio.buffer.sampleRate / 1000} kHz ·{" "}
@@ -141,7 +150,9 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
               : audio.buffer.numberOfChannels + " ch"}{" "}
           ·{" "}
           {!props.track
-            ? t("Audio only", "Audio seul")
+            ? props.analysisPending
+              ? t("Analyzing…", "Analyse en cours…")
+              : t("Audio only", "Audio seul")
             : props.track.file_crc32
               ? t("Matched CRC32", "CRC32 vérifié")
               : t("Report", "Rapport")}
@@ -206,6 +217,7 @@ export function AudioPanel(props: { session: Session; track?: Track; findingRequ
                 audio={audio}
                 driver={session.driver}
                 track={props.track}
+                analysisPending={props.analysisPending}
                 findingRequest={props.findingRequest}
                 view={view()}
                 change={change}

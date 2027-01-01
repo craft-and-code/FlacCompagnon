@@ -2,13 +2,9 @@ import { batch, createMemo, createSignal, onCleanup } from "solid-js";
 import type { Track } from "../../src/inspection/evidence";
 import type { Translator } from "../../src/inspection/model";
 import type { RenderReport } from "../../src/inspection/ReportDetails";
-import type { Session as PanelSession } from "../../src/inspection/AudioPanel";
-import { useSignal } from "../../src/inspection/useSignal";
-import { useListen } from "../../src/inspection/useListen";
-import type { LocalAudio } from "./files";
-type Session = PanelSession & { source: LocalAudio };
+import { audioSession } from "./audioSession";
 import { audioFiles, decode, matches, pickDirectory, type Directory } from "./files";
-import { existing, storeVersion } from "./versions";
+import { existing } from "./versions";
 export interface Host {
   french: boolean;
   parse: (text: string) => { source_data: Track }[];
@@ -26,7 +22,7 @@ export function useReader(host: Host, t: Translator) {
     [index, setIndex] = createSignal(0);
   const [report, setReport] = createSignal(""),
     [busy, setBusy] = createSignal(false);
-  const [session, setSession] = createSignal<Session>();
+  const [session, setSession] = createSignal<ReturnType<typeof audioSession>>();
   const [directory, setDirectory] = createSignal<Directory>(),
     [files, setFiles] = createSignal<string[]>([]);
   const [chosen, select] = createSignal("");
@@ -116,16 +112,7 @@ export function useReader(host: Host, t: Translator) {
       if (id !== generation) return;
       batch(() => {
         setIndex(Math.max(0, i));
-        setSession({
-          source,
-          versions,
-          persistent: !!dir,
-          store: (...args) => storeVersion(dir, ...args),
-          driver: {
-            signal: (options, span) => useSignal(source.buffer, options, span),
-            listen: (channel, error, initial) => useListen(source.buffer, channel, error, initial),
-          },
-        });
+        setSession(audioSession(source, dir, versions));
         setAdvanced(true);
       });
     });

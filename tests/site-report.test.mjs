@@ -420,3 +420,27 @@ test("the vendored renderer matches its immutable provenance", async () => {
   assert.match(provenance.revision, /^[a-f0-9]{40}$/);
   assert.doesNotMatch(bundle.toString(), /\b(?:fetch|XMLHttpRequest|WebSocket|sendBeacon)\s*\(/);
 });
+
+test("only freshly analyzed FLACs are labeled as local measurements", async () => {
+  const { window } = new JSDOM("<main></main>");
+  globalThis.window = window;
+  globalThis.document = window.document;
+  try {
+    const { reportRenderer } = await import("../site/report-render.js");
+    const host = document.querySelector("main");
+    const imported = reportRenderer("en", reportTranslate("en"))(host, track());
+    assert.match(host.textContent, /current file not verified/);
+    imported();
+    for (const locale of ["en", "fr"]) {
+      const render = reportRenderer(locale, reportTranslate(locale, "local"));
+      const dispose = render(host, track());
+      assert.doesNotMatch(host.textContent, /not verified|does not reverify|non vérifié|ne revérifie/);
+      assert.match(host.textContent, /Local analysis|Analyse locale/);
+      dispose();
+    }
+  } finally {
+    delete globalThis.window;
+    delete globalThis.document;
+    window.close();
+  }
+});

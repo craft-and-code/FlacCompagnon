@@ -169,6 +169,7 @@ impl AnalysisSelection {
         Self(checks)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn dsd_pcm(self) -> Self {
         // DSD authenticity uses the spectrum only. Integer padding, codec
         // grids and PCM discontinuity heuristics do not apply after filtering.

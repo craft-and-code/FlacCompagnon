@@ -13,11 +13,6 @@ name = "flaccompagnon_core"
 path = "src/lib.rs"
 
 [dependencies]
-flaccompagnon-spectrogram = { path = "../spectrogram" }
-# Shared native decoding and complete-programme measurement; no catalogue/server/account dependency.
-aede-audio = { workspace = true, features = ["decode", "loudness-json", "integrity-sha256"] }
-# Multi-format audio decoding (FLAC, WAV, AIFF, ALAC/MP4, MP3, AAC, OGG/Vorbis, ...)
-symphonia = { version = "0.5", features = ["all"] }
 # FFT for spectral analysis
 rustfft = "6"
 # Native FLAC parsing for STREAMINFO MD5 read + verification
@@ -31,6 +26,13 @@ crc32fast = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "1"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flaccompagnon-spectrogram = { path = "../spectrogram" }
+# Shared native decoding and complete-programme measurement; no catalogue/server/account dependency.
+aede-audio = { workspace = true, features = ["decode", "loudness-json", "integrity-sha256"] }
+# Multi-format audio decoding (FLAC, WAV, AIFF, ALAC/MP4, MP3, AAC, OGG/Vorbis, ...)
+symphonia = { version = "0.5", features = ["all"] }
 # Recursive folder walking
 walkdir = "2"
 tempfile = "3"    # atomic report replacement beside its destination

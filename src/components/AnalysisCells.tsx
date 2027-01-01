@@ -1,11 +1,13 @@
 import { createMemo, For, Show } from "solid-js";
-import { english, missingChecks, signalFindings, signalLabel } from "../inspection/coverage";
+import { useLanguage } from "../inspection/translation";
+import { missingChecks, signalFindings, signalLabel } from "../inspection/coverage";
 import type { Finding } from "../inspection/evidence";
 import type { FileAnalysis } from "../types";
 import "./AnalysisCells.css";
 
 export function ChecksCell(props: { file: FileAnalysis }) {
-  const checks = createMemo(() => missingChecks(props.file, english));
+  const t = useLanguage();
+  const checks = createMemo(() => missingChecks(props.file, t));
   return (
     <Show when={checks().length} fallback={<td class="c-muted">—</td>}>
       <td
@@ -22,7 +24,8 @@ export function ChecksCell(props: { file: FileAnalysis }) {
 }
 
 export function SignalCell(props: { file: FileAnalysis; inspect?: (finding: Finding) => void }) {
-  const items = createMemo(() => signalFindings(props.file, english));
+  const t = useLanguage();
+  const items = createMemo(() => signalFindings(props.file, t));
   return (
     <Show when={items().length} fallback={<td class="c-muted">—</td>}>
       <td>
