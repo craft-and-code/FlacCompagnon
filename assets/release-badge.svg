@@ -1,12 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="123" height="20" role="img" aria-label="download: v0.12.1">
   <title>download: v0.12.1</title>
-  <clipPath id="frame"><rect width="123" height="20" rx="3"/></clipPath>
-  <g clip-path="url(#frame)">
-    <path fill="#414655" d="M0 0h62v20H0z"/>
-    <path fill="#3ecf8e" d="M62 0h61v20H62z"/>
-  </g>
-  <g font-family="Verdana, sans-serif" font-size="11" text-anchor="middle">
-    <text fill="#fff" x="31" y="14">download</text>
-    <text fill="#0d0e13" x="92.5" y="14">v0.12.1</text>
+  <rect width="123" height="20" rx="3" fill="#4b82f0"/>
+  <path d="M62 4v12" stroke="#0d0e13" stroke-opacity=".35"/>
+  <g fill="#0d0e13" font-family="Verdana, sans-serif" font-size="11" text-anchor="middle">
+    <text x="31" y="14">download</text>
+    <text x="92.5" y="14">v0.12.1</text>
   </g>
 </svg>
