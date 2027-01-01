@@ -3,6 +3,12 @@ name: CI
 on:
   push:
     branches: [main, master]
+    paths-ignore:
+      - "site/**"
+      - "scripts/site/**"
+      - "scripts/build-site.mjs"
+      - "scripts/check-site.mjs"
+      - ".github/workflows/site.yml"
   pull_request:
   workflow_dispatch:
 
