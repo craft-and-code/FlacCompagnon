@@ -278,9 +278,9 @@ Dans le PDF, **Bandwidth for bitrate** indique **Not checked** quand la bande pa
 
 **Clipped samples** affiche un tiret quand l’écrêtage n’a pas été demandé ou n’a pas pu être mesuré. Un décompte mesuré à zéro reste à `0`.
 
-Déposez un rapport JSON dans le [lecteur web](https://craft-and-code.github.io/FlacCompagnon/report.html) pour le lire dans le navigateur. Les badges de qualité et de détection ainsi que le bouclier MD5 FLAC apparaissent à côté du titre selon les données du rapport. Dans **Résultats d’analyse complets → Source et intégrité**, vous pouvez consulter le résultat du contrôle MD5 et copier les empreintes du fichier.
+Depuis l’accueil, cliquez sur **Essayez** et déposez un rapport JSON dans [l’analyseur web](https://craft-and-code.github.io/FlacCompagnon/analyze/) pour consulter les résultats enregistrés. Les badges de qualité et de détection ainsi que le bouclier MD5 FLAC apparaissent à côté du titre selon les données du rapport. Dans **Résultats d’analyse complets → Source et intégrité**, vous pouvez consulter le résultat du contrôle MD5 et copier les empreintes du fichier.
 
-Pour lancer une nouvelle analyse dans le navigateur, ouvrez [l’analyseur FLAC en ligne](https://craft-and-code.github.io/FlacCompagnon/analyze/) et choisissez des fichiers FLAC ou un dossier. Les fichiers restent dans le navigateur. Double-cliquez sur une piste analysée dans le tableau pour ouvrir ses mesures, sa forme d’onde et son spectrogramme.
+Pour lancer une nouvelle analyse, choisissez des fichiers FLAC ou un dossier. Si un rapport est ouvert, utilisez d’abord **Tout effacer**. Les fichiers restent dans le navigateur. Double-cliquez sur une piste analysée dans le tableau pour ouvrir ses mesures, sa forme d’onde et son spectrogramme.
 
 Le M3U étendu attend la lecture des tags en cours, ramène leurs libellés sur une seule ligne et utilise le nom du fichier si le titre est vide ou indisponible. Si un chemin de fichier contient un saut de ligne, FlacCompagnon le signale et conserve la playlist qui existe déjà à cet emplacement.
 

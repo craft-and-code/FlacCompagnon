@@ -292,9 +292,9 @@ In the PDF, **Bandwidth for bitrate** shows **Not checked** when the bandwidth c
 
 **Clipped samples** shows a dash when clipping was skipped or could not be measured. A measured count of zero still appears as `0`.
 
-Drop a JSON report into the [web reader](https://craft-and-code.github.io/FlacCompagnon/en/report.html) to view it in your browser. The track heading includes the quality badges, detection badges and FLAC MD5 shield when the report provides them. Expand **Full analysis results → Source & integrity** to check the saved MD5 status or copy the file fingerprints.
+Open **Try it** on the homepage and drop a JSON report into the [web analyzer](https://craft-and-code.github.io/FlacCompagnon/en/analyze/) to review stored results. The track heading includes the quality badges, detection badges and FLAC MD5 shield when the report provides them. Expand **Full analysis results → Source & integrity** to check the saved MD5 status or copy the file fingerprints.
 
-To run a new analysis in your browser, open the [web FLAC analyzer](https://craft-and-code.github.io/FlacCompagnon/en/analyze/) and choose FLAC files or a folder. Your files stay in the browser. Double-click a completed track in the results table to open its measurements, waveform and spectrogram.
+For a new analysis, choose FLAC files or a folder. Use **Clear all** first if a report is open. Your files stay in the browser. Double-click a completed track in the results table to open its measurements, waveform and spectrogram.
 
 Extended M3U waits for pending tag reads, keeps tag labels on one line and uses the filename when the title tag is empty or unavailable. If a file path contains a line break, FlacCompagnon reports it and preserves any existing playlist at the destination.
 

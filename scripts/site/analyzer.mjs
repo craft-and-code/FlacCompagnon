@@ -12,8 +12,8 @@ function analyzerPage(lang, entry, css) {
   const home = "../";
   const title = fr ? "Analyser des fichiers FLAC" : "Analyze FLAC files";
   const description = fr
-    ? "Vérifiez l’intégrité de fichiers FLAC dans votre navigateur. Explorez les mesures, le spectrogramme et la forme d’onde."
-    : "Check FLAC integrity in your browser. Explore the measurements, spectrogram and waveform.";
+    ? "Analysez des fichiers FLAC ou ouvrez un rapport JSON dans votre navigateur. Explorez les mesures, le spectrogramme et la forme d’onde."
+    : "Analyze FLAC files or open a JSON report in your browser. Explore the measurements, spectrogram and waveform.";
   return `<!doctype html>
 <html lang="${lang}"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
@@ -27,7 +27,7 @@ function analyzerPage(lang, entry, css) {
 <link rel="icon" href="${root}assets/favicon.ico" sizes="any"/>
 <link rel="stylesheet" href="${root}${css}"/>
 </head><body>
-<div id="root" data-locale="${lang}" data-home="${home}" data-report="${home}report.html"></div>
+<div id="root" data-locale="${lang}" data-home="${home}"></div>
 <noscript><main class="report-page"><h1>${title}</h1>
 <p>${fr ? "Activez JavaScript pour analyser vos fichiers dans ce navigateur." : "Enable JavaScript to analyze your files in this browser."}</p>
 <a href="${home}">${fr ? "Retour au site" : "Back to the website"}</a></main></noscript>

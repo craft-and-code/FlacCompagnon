@@ -527,7 +527,7 @@ Tag reading/writing and playlist building are tested in `flaccompagnon-services`
 cargo test            # the whole workspace
 ```
 
-The [web analyzer](https://craft-and-code.github.io/FlacCompagnon/en/analyze/) analyzes FLAC files and folders in a browser worker. Drop them onto the dashed area or click it to choose files or a folder. For a folder or multiple files, the desktop results table fills in as tracks finish. Double-click a completed row to see the measurements above the waveform and spectrogram. A single file opens directly in this view, with labels and a progress bar while the values are being calculated. The [local build instructions](prototype/wasm/README.md) include checks against the native CLI.
+Choose **Try it** on the homepage to open the [web analyzer](https://craft-and-code.github.io/FlacCompagnon/en/analyze/). Drop FLAC files or a folder onto the dashed area to analyze them in the browser. You can also drop a FlacCompagnon JSON report to review saved results on the same page. For a folder or multiple files, the desktop results table fills in as tracks finish. Double-click a completed row to see the measurements above the waveform and spectrogram. A single FLAC opens directly in this view, with labels and a progress bar while the values are being calculated. The [local build instructions](prototype/wasm/README.md) include checks against the native CLI.
 
 ### Probing one real file by hand
 

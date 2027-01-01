@@ -11,5 +11,5 @@ mountAnalyzer(
   root,
   locale,
   reportRenderer(locale, reportTranslate(locale, "local")),
-  { home: root.dataset.home, report: root.dataset.report },
+  { home: root.dataset.home },
 );

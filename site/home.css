@@ -4,6 +4,16 @@
   color: var(--text);
   white-space: nowrap;
 }
+.nav-right > .nav-try {
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 6px 11px;
+  white-space: nowrap;
+}
+.nav-links a {
+  white-space: nowrap;
+}
 .section .analysis-directory {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 38px;
@@ -191,13 +201,22 @@
   gap: 12px;
   font: 12px var(--mono);
 }
-@media (max-width: 1000px) {
+@media (max-width: 1100px) {
   .nav-links {
-    gap: 14px;
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-left: 0;
+    order: 1;
   }
   .nav {
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    position: relative;
   }
+}
+@media (max-width: 1000px) {
   .section .analysis-directory {
     grid-template-columns: 1fr 1fr;
   }

@@ -23,13 +23,17 @@ export function mountReader(element: HTMLElement, host: Host) {
   return render(
     () => (
       <Language.Provider value={t}>
-        <Reader host={host} t={t} />
+        <ReportReader host={host} t={t} />
       </Language.Provider>
     ),
     element,
   );
 }
-function Reader(props: { host: Host; t: Translator }) {
+export function ReportReader(props: {
+  host: Host;
+  t: Translator;
+  reader?: ReturnType<typeof useReader>;
+}) {
   const { host, t } = props;
   let input!: HTMLInputElement;
   const {
@@ -54,7 +58,7 @@ function Reader(props: { host: Host; t: Translator }) {
     open,
     numbers,
     switchTrack,
-  } = useReader(host, t);
+  } = props.reader ?? useReader(host, t);
   const albumLevels = createMemo(() => albumLoudnessByPath(tracks()));
   function chooseFile(accept: string) {
     input.accept = accept;

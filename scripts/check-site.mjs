@@ -33,14 +33,27 @@ for (const markup of [
 }
 const englishHomepage = html.get(resolve(output, "en/index.html"));
 assert.ok(englishHomepage, "Missing English homepage");
+for (const home of [homepage, englishHomepage]) {
+  const menu = home.match(/<nav class="nav-links"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(menu, "Missing section navigation");
+  assert.deepEqual(
+    [...menu.matchAll(/href="([^"]+)"/g)].map(([, href]) => href),
+    ["#detections", "#integrite", "#spectrogrammes", "#tags", "#cli"],
+  );
+}
 if (process.env.FLACCOMPAGNON_SITE_ANALYZER === "1") {
   for (const [prefix, lang, home, label] of [
-    ["", "fr", homepage, "Essayer l’analyse"],
-    ["en/", "en", englishHomepage, "Try the analyzer"],
+    ["", "fr", homepage, "Essayez"],
+    ["en/", "en", englishHomepage, "Try it"],
   ]) {
     const analyzer = html.get(resolve(output, prefix, "analyze/index.html"));
     assert.ok(analyzer, `Missing ${lang} FLAC analyzer`);
     assert.ok(analyzer.includes(`data-locale="${lang}"`), `Wrong analyzer locale: ${lang}`);
+    const actions = home.match(/<div class="nav-right">([\s\S]*?)<\/div>/)?.[1];
+    assert.ok(
+      actions?.includes(`class="btn btn-outline nav-try" href="analyze/">${label}</a>`),
+      `Missing analyzer action in the ${lang} header`,
+    );
     const links = [...home.matchAll(/<a\b[^>]*href="analyze\/"[^>]*>([^<]+)<\/a>/g)];
     assert.equal(
       links.filter(([, text]) => text === label).length,

@@ -296,7 +296,7 @@ async function withAnalyzer(t, run, locale = "en", folders = true) {
     const drop = async (...files) => {
       const event = new window.Event("drop", { bubbles: true, cancelable: true });
       Object.defineProperty(event, "dataTransfer", { value: { files } });
-      root.querySelector(".report-drop").dispatchEvent(event);
+      (root.querySelector(".report-drop") ?? root.querySelector(".reader")).dispatchEvent(event);
       await tick();
       assert.ok(event.defaultPrevented);
     };
@@ -377,6 +377,45 @@ test("the first drop shows indeterminate progress and Cancel restores the dashed
     assert.ok(root.querySelector(".report-drop"));
     assert.equal(root.querySelector("progress"), null);
     assert.equal(root.querySelector(".inspect-results"), null);
+  });
+});
+
+test("the analyzer opens a dropped report in place and keeps the FLAC result if import fails", async (t) => {
+  await withAnalyzer(t, async ({ root, jobs, drop, window }) => {
+    await drop(sample);
+    jobs[0].send(result);
+    await tick();
+    assert.match(root.querySelector(".reader h2").textContent, /test\.flac/);
+
+    await drop(new File(["this is not JSON"], "invalid.json"));
+    assert.match(root.querySelector(".reader h2").textContent, /test\.flac/);
+    assert.ok(root.querySelector(".reader [role='alert']")?.textContent);
+
+    const tracks = [
+      { file_name: "Saved track.flac", format: "FLAC", flac_md5: { state: "Match" } },
+      { file_name: "Another track.flac", format: "FLAC" },
+    ];
+    const bytes = JSON.stringify({
+      format: "flaccompagnon-report",
+      version: 1,
+      report: { files: tracks },
+    });
+    await drop(new File([bytes], "album.JSON"));
+    assert.equal(jobs.length, 1, "The JSON report never starts a FLAC analysis worker");
+    assert.ok(jobs[0].stopped);
+    assert.match(root.querySelector(".reader h2").textContent, /Saved track\.flac/);
+    assert.match(root.querySelector(".reader-name small").textContent, /album\.JSON/);
+
+    root.querySelector('[aria-label="Clear all"]').click();
+    const input = root.querySelector("input[accept]");
+    assert.match(input.accept, /\.json/);
+    assert.ok(root.querySelector(".report-drop"));
+    Object.defineProperty(input, "files", { value: [new File([bytes], "reopened.json")] });
+    input.dispatchEvent(new window.Event("change", { bubbles: true }));
+    await tick();
+    assert.match(root.querySelector(".reader h2").textContent, /Saved track\.flac/);
+    assert.match(root.querySelector(".reader-name small").textContent, /reopened\.json/);
+    assert.equal(jobs.length, 1);
   });
 });
 

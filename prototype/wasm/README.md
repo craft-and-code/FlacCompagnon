@@ -8,6 +8,10 @@ the area. Browsers without folder selection open the file picker directly.
 A new selection replaces the results only if it contains FLAC files. Subfolders
 are included. Other extensions are skipped. The browser only needs read access.
 
+Drop a FlacCompagnon JSON report onto the same area or select it with **Open files**.
+The saved measurements open in the report reader on the same page. Select the
+matching audio to inspect its signal, or use **Clear all** to start a new analysis.
+
 A single FLAC opens directly in the shared signal inspector. The three groups
 of measurements appear above the signal as soon as the file is selected.
 A progress bar identifies the current step. Placeholder bars leave room for

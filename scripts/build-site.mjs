@@ -16,7 +16,7 @@ const includeAnalyzer = process.env.FLACCOMPAGNON_SITE_ANALYZER === "1";
 await rm(output, { recursive: true, force: true });
 await cp(resolve(root, "site"), output, {
   recursive: true,
-  filter: (source) => source !== resolve(root, "site/reader"),
+  filter: (source) => source !== resolve(root, "site/reader") && !source.endsWith(".d.ts"),
 });
 await cp(resolve(root, "docs/research"), resolve(output, "docs/research"), {
   recursive: true,
@@ -53,12 +53,12 @@ function homeLanguageLinks(language) {
 
 function localizeHome(source, language) {
   const fr = language === "fr";
-  const analyzerLabel = fr ? "Essayer l’analyse" : "Try the analyzer";
+  const analyzerLabel = fr ? "Essayez" : "Try it";
   let home = source
     .replace("<!-- HOME_LANGUAGES -->", homeLanguageLinks(language))
     .replace(
-      "<!-- ANALYSIS_NAV -->",
-      includeAnalyzer ? `<a href="analyze/">${analyzerLabel}</a>` : '<a href="#integrite">Analyses</a>',
+      "<!-- ANALYZER_NAV -->",
+      includeAnalyzer ? `<a class="btn btn-outline nav-try" href="analyze/">${analyzerLabel}</a>` : "",
     )
     .replace(
       "<!-- ANALYZER_BUTTON -->",
@@ -69,8 +69,8 @@ function localizeHome(source, language) {
     .replace(
       "<!-- ANALYZER_LINK -->",
       includeAnalyzer
-        ? `<p class="lead"><a href="analyze/">${fr ? "Analyser des fichiers FLAC dans le navigateur →" : "Analyze FLAC files in your browser →"}</a></p>`
-        : "",
+        ? `<p class="lead"><a href="analyze/">${fr ? "Analysez des FLAC ou ouvrez un rapport JSON dans le navigateur →" : "Analyze FLAC files or open a JSON report in your browser →"}</a></p>`
+        : `<p class="lead"><a href="report.html">${fr ? "Ouvrez un rapport JSON ou examinez une piste audio →" : "Open a JSON report or inspect an audio track →"}</a></p>`,
     )
     .replace("<!-- ANALYSIS_DIRECTORY -->", articleList(language, true));
   home = home.replace(
