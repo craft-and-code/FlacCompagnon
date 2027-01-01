@@ -368,7 +368,8 @@ Hover over **Transcoded** for the signatures and the AAC stability indicator. **
 
 Each codec keeps its own parameters (scalefactor bias, δ range, significance threshold) as the standards and the author's tuning define them; they are not interchangeable. The score is the fraction of (band, scalefactor) trials whose rounding error fell below its statistical threshold, pooled across selected frames after choosing each frame's best window shape, then maximised over alignments and tested channel modes (L/R/M/S). It runs at 32/44.1/48 kHz, the rates the scalefactor band tables cover.
 
-> [!WARNING] **Calibration is preliminary.** AAC uses 64 frames × 64 scalefactors and λ = 0.0125; MP3 uses 8 × 8 and the provisional λ = 0.031. Each group uses the same frames across channel modes. A high score can fail the agreement or contrast checks. A detector that lacks its full frame count abstains rather than reusing its threshold on fewer observations. Trials that round every coefficient to zero can guide alignment but do not vote for a positive score. A pure lossless 24-bit sine can still cross the AAC threshold. The score is not proof of provenance.
+> [!WARNING]
+> **Calibration is preliminary.** AAC uses 64 frames × 64 scalefactors and λ = 0.0125; MP3 uses 8 × 8 and the provisional λ = 0.031. Each group uses the same frames across channel modes. A high score can fail the agreement or contrast checks. A detector that lacks its full frame count abstains rather than reusing its threshold on fewer observations. Trials that round every coefficient to zero can guide alignment but do not vote for a positive score. A pure lossless 24-bit sine can still cross the AAC threshold. The score is not proof of provenance.
 
 The [751-WAV comparison](docs/transcoding.md#validation-study) found the following results. Codec identification credits the known last codec even when both signatures appear.
 
@@ -670,6 +671,7 @@ On the tagging side: **AcoustID/Chromaprint audio fingerprinting** so a track ca
 
 ### Project inspirations
 
+- **Lossless Audio Checker (LAC)** was the original inspiration for FlacCompagnon. Its checks for upscaling, upsampling, and lossy transcoding shaped the project's goal of verifying audio presented as lossless. [AES paper](https://aes.org/publications/elibrary-page/?id=17972)
 - Reviewing **Audio Inspector** prompted us to add whole-track RMS and crest factor to reports and revisit how spectral cutoff handles out-of-phase channels. It also inspired exporting a PNG spectrogram and a JSON report in one CLI command. FlacCompagnon implements these features with its own Rust analysis, renderer, and report format. [Audio Inspector (MIT)](https://github.com/rpmn0ise/audio-inspector)
 - **Spek** inspired the compact single-file spectrogram layout and the idea of building the spectrogram during decoding in a single pass. FlacCompagnon implements both in its own code. [Spek (GPL-3.0)](https://github.com/alexkay/spek)
 - The **SoniqTools Audio Quality Analyzer** inspired the plain-language explanations for clipping and dynamics. FlacCompagnon generates these summaries from its own track measurements. [SoniqTools analyzer](https://soniqtools.com/analyzer/) · [Terms of use](https://soniqtools.com/terms)
