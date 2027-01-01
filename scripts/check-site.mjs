@@ -33,6 +33,23 @@ for (const markup of [
 }
 const englishHomepage = html.get(resolve(output, "en/index.html"));
 assert.ok(englishHomepage, "Missing English homepage");
+if (process.env.FLACCOMPAGNON_SITE_ANALYZER === "1") {
+  for (const [prefix, lang, home, label] of [
+    ["", "fr", homepage, "Essayer l’analyse"],
+    ["en/", "en", englishHomepage, "Try the analyzer"],
+  ]) {
+    const analyzer = html.get(resolve(output, prefix, "analyze/index.html"));
+    assert.ok(analyzer, `Missing ${lang} FLAC analyzer`);
+    assert.ok(analyzer.includes(`data-locale="${lang}"`), `Wrong analyzer locale: ${lang}`);
+    const links = [...home.matchAll(/<a\b[^>]*href="analyze\/"[^>]*>([^<]+)<\/a>/g)];
+    assert.equal(
+      links.filter(([, text]) => text === label).length,
+      2,
+      `Missing analyzer link from ${lang} navigation or homepage button`,
+    );
+  }
+  assert.ok(files.some((file) => file.endsWith(".wasm")), "Missing analyzer WebAssembly module");
+}
 for (const markup of [
   '<html lang="en">',
   '<link rel="canonical" href="https://craft-and-code.github.io/FlacCompagnon/en/"',

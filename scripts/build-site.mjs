@@ -8,9 +8,11 @@ import { guidePage, articleList } from "./site/template.mjs";
 import { DICT } from "../site/copy.js";
 import { reportPage } from "./site/report-page.mjs";
 import { releaseBadge, renderDownloads } from "./site/downloads.mjs";
+import { publishAnalyzer } from "./site/analyzer.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const output = resolve(root, "dist-site");
+const includeAnalyzer = process.env.FLACCOMPAGNON_SITE_ANALYZER === "1";
 await rm(output, { recursive: true, force: true });
 await cp(resolve(root, "site"), output, {
   recursive: true,
@@ -19,8 +21,8 @@ await cp(resolve(root, "site"), output, {
 await cp(resolve(root, "docs/research"), resolve(output, "docs/research"), {
   recursive: true,
 });
-// Bundle only the reader. The landing pages remain static and the pinned report export
-// is copied unchanged. Relative worker URLs work under GitHub Pages' project prefix.
+// The landing pages stay static. Relative worker URLs work under GitHub Pages'
+// project prefix for both the report reader and the FLAC analyzer.
 await build({
   configFile: false,
   base: "./",
@@ -50,8 +52,26 @@ function homeLanguageLinks(language) {
 }
 
 function localizeHome(source, language) {
+  const fr = language === "fr";
+  const analyzerLabel = fr ? "Essayer l’analyse" : "Try the analyzer";
   let home = source
     .replace("<!-- HOME_LANGUAGES -->", homeLanguageLinks(language))
+    .replace(
+      "<!-- ANALYSIS_NAV -->",
+      includeAnalyzer ? `<a href="analyze/">${analyzerLabel}</a>` : '<a href="#integrite">Analyses</a>',
+    )
+    .replace(
+      "<!-- ANALYZER_BUTTON -->",
+      includeAnalyzer
+        ? `<a class="btn btn-outline" href="analyze/">${analyzerLabel}</a>`
+        : "",
+    )
+    .replace(
+      "<!-- ANALYZER_LINK -->",
+      includeAnalyzer
+        ? `<p class="lead"><a href="analyze/">${fr ? "Analyser des fichiers FLAC dans le navigateur →" : "Analyze FLAC files in your browser →"}</a></p>`
+        : "",
+    )
     .replace("<!-- ANALYSIS_DIRECTORY -->", articleList(language, true));
   home = home.replace(
     /<([a-z][a-z0-9]*)\b([^>]*\bdata-i18n(-html)?="([^"]+)"[^>]*)>[\s\S]*?<\/\1\s*>/g,
@@ -146,6 +166,7 @@ await writeFile(resolve(output, "en", "index.html"), englishHome(englishLocalize
 await writeFile(resolve(output, "report.html"), reportPage("fr"));
 await writeFile(resolve(output, "en", "report.html"), reportPage("en"));
 const urls = [baseUrl, `${baseUrl}en/`, `${baseUrl}report.html`, `${baseUrl}en/report.html`];
+if (includeAnalyzer) urls.push(...(await publishAnalyzer(root, output)));
 for (const lang of ["fr", "en"]) {
   const dir = resolve(output, "docs", lang);
   await mkdir(dir, { recursive: true });

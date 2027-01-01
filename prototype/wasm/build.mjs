@@ -1,7 +1,7 @@
 import { build } from "vite";
 import solid from "vite-plugin-solid";
 
-// Keep the local analyzer and both workers out of the GitHub Pages build.
+// Build the standalone test page. The site bundles the same analyzer entry.
 await build({
   configFile: false,
   plugins: [solid()],

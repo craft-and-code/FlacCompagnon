@@ -10,10 +10,10 @@ on:
     branches: [main, master]
     paths:
       - "site/**"
-      - "src/inspection/**"
-      - "src/fieldFocus.css"
-      - "src/format.ts"
-      - "src/spectrogramColors.ts"
+      - "src/**"
+      - "core/**"
+      - "prototype/wasm/**"
+      - "Cargo.toml"
       - "vendor/phemios-ui/**"
       - "docs/**"
       - "scripts/build-site.mjs"
@@ -47,9 +47,23 @@ jobs:
           cache: npm
       - name: Install site build dependencies
         run: npm ci
+      - name: Install Rust with the WebAssembly target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build and verify the browser analyzer
+        env:
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS: "-C target-feature=+simd128"
+        run: |
+          cargo build --locked --release --manifest-path prototype/wasm/Cargo.toml --target wasm32-unknown-unknown
+          cargo install wasm-bindgen-cli --version 0.2.132 --locked --bin wasm-bindgen
+          wasm-bindgen --target web --no-typescript --out-dir prototype/wasm/dist \
+            --out-name flac prototype/wasm/target/wasm32-unknown-unknown/release/flaccompagnon_web_prototype.wasm
+          node prototype/wasm/check.mjs
       - name: Build and check the bilingual site
         env:
           GH_TOKEN: ${{ github.token }}
+          FLACCOMPAGNON_SITE_ANALYZER: "1"
         run: |
           release_json="$RUNNER_TEMP/flaccompagnon-release.json"
           if gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$release_json"; then

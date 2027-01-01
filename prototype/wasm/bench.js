@@ -2,11 +2,14 @@ import { reportTranslate } from "../../site/report-copy.js";
 import { reportRenderer } from "../../site/report-render.js";
 import { mountAnalyzer } from "./Analyzer.tsx";
 
-const locale = navigator.language.startsWith("fr") ? "fr" : "en";
+const root = document.getElementById("root");
+const locale = (root.dataset.locale ?? navigator.language).startsWith("fr") ? "fr" : "en";
 document.documentElement.lang = locale;
-document.title = (locale === "fr" ? "Analyse FLAC" : "FLAC analysis") + " · FlacCompagnon";
+if (!root.dataset.locale)
+  document.title = (locale === "fr" ? "Analyse FLAC" : "FLAC analysis") + " · FlacCompagnon";
 mountAnalyzer(
-  document.getElementById("root"),
+  root,
   locale,
   reportRenderer(locale, reportTranslate(locale, "local")),
+  { home: root.dataset.home, report: root.dataset.report },
 );

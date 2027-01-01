@@ -1,7 +1,8 @@
-# Local WebAssembly analysis for FLAC
+# WebAssembly analysis for FLAC
 
-This standalone prototype runs on localhost. The website build does not publish
-it. Drop FLAC files or a folder onto the dashed area, or click it to choose
+The GitHub Pages build publishes the analyzer at `analyze/` and `en/analyze/`.
+The same analyzer also runs as a standalone page on localhost. Drop FLAC files
+or a folder onto the dashed area, or click it to choose
 **Open files** or **Open folder**. Both shortcuts are also available below
 the area. Browsers without folder selection open the file picker directly.
 A new selection replaces the results only if it contains FLAC files. Subfolders
@@ -69,6 +70,9 @@ python3 -m http.server 4175 --bind 127.0.0.1 --directory prototype/wasm/dist/pag
 Open [the analyzer](http://127.0.0.1:4175/prototype/wasm/bench.html) in a browser
 with WebAssembly SIMD and module worker support. Set the authenticity option before choosing files.
 Rebuild the page after changing the worker, the Wasm module or the UI.
+To build the complete site with the analyzer after generating the Wasm module,
+run `FLACCOMPAGNON_SITE_ANALYZER=1 npm run build:site`. The two localized
+analyzer pages are then available in `dist-site`.
 Analysis time covers file reads through JSON serialization after module
 initialization. Wasm memory is the linear memory size before worker shutdown.
 Browser process memory also includes JavaScript, file blocks, the selected audio buffer and the signal worker.

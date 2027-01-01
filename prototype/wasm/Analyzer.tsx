@@ -21,18 +21,25 @@ import "../../site/vendor/phemios-analysis/flac-analysis-report.css";
 import "../../site/report-viewer.css";
 import "./Analyzer.css";
 
-export function mountAnalyzer(root: HTMLElement, locale: string, report: RenderReport) {
+type AnalyzerLinks = { home?: string; report?: string };
+
+export function mountAnalyzer(
+  root: HTMLElement,
+  locale: string,
+  report: RenderReport,
+  links: AnalyzerLinks = {},
+) {
   return render(
     () => (
       <Language.Provider value={(en, fr) => (locale === "fr" ? fr : en)}>
-        <Analyzer report={report} />
+        <Analyzer report={report} links={links} />
       </Language.Provider>
     ),
     root,
   );
 }
 
-function Analyzer(props: { report: RenderReport }) {
+function Analyzer(props: { report: RenderReport; links: AnalyzerLinks }) {
   const t = useLanguage();
   const job = useBatch(t);
   const views: SavedViews = new WeakMap();
@@ -68,11 +75,28 @@ function Analyzer(props: { report: RenderReport }) {
   return (
     <>
       <header class="nav">
-        <div class="brand">
-          <img src={logo} width="28" height="28" alt="" />
-          FlacCompagnon
-        </div>
+        <Show
+          when={props.links.home}
+          fallback={
+            <div class="brand">
+              <Brand />
+            </div>
+          }
+        >
+          {(home) => (
+            <a class="brand" href={home()}>
+              <Brand />
+            </a>
+          )}
+        </Show>
         <div class="nav-right">
+          <Show when={props.links.report}>
+            {(report) => (
+              <a class="nav-docs" href={report()}>
+                {t("Open a report", "Ouvrir un rapport")}
+              </a>
+            )}
+          </Show>
           <LockKeyhole size={15} aria-hidden="true" />
           {t("Local analysis", "Analyse locale")}
         </div>
@@ -200,6 +224,15 @@ function Analyzer(props: { report: RenderReport }) {
           </Show>
         </ReaderFrame>
       </main>
+    </>
+  );
+}
+
+function Brand() {
+  return (
+    <>
+      <img src={logo} width="28" height="28" alt="" />
+      FlacCompagnon
     </>
   );
 }

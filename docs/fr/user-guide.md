@@ -280,6 +280,8 @@ Dans le PDF, **Bandwidth for bitrate** indique **Not checked** quand la bande pa
 
 Déposez un rapport JSON dans le [lecteur web](https://craft-and-code.github.io/FlacCompagnon/report.html) pour le lire dans le navigateur. Les badges de qualité et de détection ainsi que le bouclier MD5 FLAC apparaissent à côté du titre selon les données du rapport. Dans **Résultats d’analyse complets → Source et intégrité**, vous pouvez consulter le résultat du contrôle MD5 et copier les empreintes du fichier.
 
+Pour lancer une nouvelle analyse dans le navigateur, ouvrez [l’analyseur FLAC en ligne](https://craft-and-code.github.io/FlacCompagnon/analyze/) et choisissez des fichiers FLAC ou un dossier. Les fichiers restent dans le navigateur. Double-cliquez sur une piste analysée dans le tableau pour ouvrir ses mesures, sa forme d’onde et son spectrogramme.
+
 Le M3U étendu attend la lecture des tags en cours, ramène leurs libellés sur une seule ligne et utilise le nom du fichier si le titre est vide ou indisponible. Si un chemin de fichier contient un saut de ligne, FlacCompagnon le signale et conserve la playlist qui existe déjà à cet emplacement.
 
 Pour les traitements automatisés, consultez aussi [Utiliser la CLI](cli.md). Elle permet les mêmes analyses depuis un terminal et peut écrire ce même format JSON. Lors d’un export automatisé, vérifiez le code de sortie en plus du rapport.
